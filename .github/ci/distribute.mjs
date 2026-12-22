@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import { appendFileSync } from 'node:fs'
 
-// Standard Linux hosts exercise layout, semantics, navigation and package installation.
-// Tests requiring a stable animation tier or frame sampling run on the author's graphics host.
+// Keep layout, semantic and navigation tests on hosted Linux. A real-time
+// cancel window, stable optical tier or sampled frame needs the graphics host.
 const portable = new Set([
-  'accessibility', 'base-rendering', 'calendar', 'chips',
-  'data', 'data-interactions', 'dock', 'gallery-nav', 'glass-polish',
-  'picker', 'sidebar', 'studio-document', 'studio-gallery', 'studio-project', 'studio-reuse',
+  'accessibility', 'calendar', 'chips', 'data-interactions', 'gallery-nav',
+  'picker', 'sidebar', 'studio-document', 'studio-gallery', 'studio-project',
   'studio-variants', 'union-actions'
 ])
 

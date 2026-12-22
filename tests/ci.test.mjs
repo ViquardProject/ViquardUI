@@ -77,6 +77,7 @@ test('cloud and graphics host partition the entire plan without gaps or duplicat
     const inventory = list => list.flatMap(({engine, cases, shard}) =>
       [...(shard === 1 ? ['layout'] : []), ...cases].map(name => engine + '/' + name)).sort()
     assert.deepEqual(inventory([...cloud, ...local]), inventory(workers))
-    assert(!cloud.some(w => w.engine === 'pressure' || w.cases.includes('timing')))
+    const sensitive = ['timing', 'data', 'glass-polish', 'consumer', 'mobile']
+    assert(!cloud.some(w => w.engine === 'pressure' || sensitive.some(name => w.cases.includes(name))))
   }
 })
