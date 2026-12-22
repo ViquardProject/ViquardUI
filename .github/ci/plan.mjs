@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readdirSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 
 export const branch = new RegExp('^(main|(feat|fix|docs|refactor|perf|test|build|ci|chore|release|revert)/[a-z0-9]+(-[a-z0-9]+)*|dependabot/(npm_and_yarn|github_actions)/[a-zA-Z0-9._/-]+)$')
 const engines = ['chromium', 'firefox', 'webkit']
@@ -90,7 +89,7 @@ export function changed(base, head) {
   return git('diff', '--no-renames', '--name-only', '-z', base, head, '--').split('\0').filter(Boolean)
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const { BASE, GITHUB_SHA, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY, GITHUB_HEAD_REF, PR_HEAD } = process.env
   const head = git('rev-parse', 'HEAD')
   if (GITHUB_OUTPUT) {

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { appendFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 
 // Standard Linux hosts exercise layout, semantics, navigation and package installation.
 // Tests requiring a stable animation tier or frame sampling run on the author's graphics host.
@@ -36,7 +35,7 @@ export function distribute(workers) {
   return { cloud, local }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const { MATRIX, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env
   const { cloud, local } = distribute(JSON.parse(MATRIX).include)
   const summary = JSON.stringify({ cloud, local }, null, 2)

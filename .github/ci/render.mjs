@@ -1,7 +1,7 @@
 // Run only from a reviewed checkout. Never pull or run another author's code unattended.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { distribute } from './distribute.mjs'
@@ -10,7 +10,7 @@ const repo = 'ViquardProject/ViquardUI'
 const output = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000 }).trim()
 const head = output('git','rev-parse','HEAD')
 const branch = output('git','branch','--show-current')
-const dir = mkdtempSync(join(tmpdir(), 'viquard-review-'))
+const dir = mkdtempSync(join(realpathSync(tmpdir()), 'viquard-review-'))
 const logs = resolve('artifacts', 'review', head)
 const started = Date.now()
 const context = 'ViquardUI rendering'
