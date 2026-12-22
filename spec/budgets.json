@@ -1,0 +1,35 @@
+{
+  "status": "proposed",
+  "entryGzipKiB": { "baseCss": 10, "baseJs": 24, "extraMotion": 12, "extraOptics": 36 },
+  "tiers": {
+    "L0": { "liveBlurPx": 0, "opticalPx": 0, "maxScale": 0, "maxShapes": 0, "gpuContexts": 0, "managedMiB": 0, "uploadKiB": 0 },
+    "L1": { "liveBlurPx": 96000, "opticalPx": 0, "maxScale": 0, "maxShapes": 0, "gpuContexts": 0, "managedMiB": 2, "uploadKiB": 0 },
+    "L2": { "liveBlurPx": 160000, "opticalPx": 96000, "maxScale": 2, "maxShapes": 4, "gpuContexts": 1, "managedMiB": 8, "uploadKiB": 256 }
+  },
+  "local": { "glyph": 72000, "scroll": 48000, "fineScroll": 96000, "highlight": 96000, "toolbar": 47000 },
+  "preview": {
+    "player": 48000, "finePlayer": 108000, "photo": 9000, "finePhoto": 20000,
+    "photoToolbar": 48000, "paper": 3600000,
+    "projection": {
+      "L1": { "player": 15500, "setting": 44000, "tool": 32000, "pane": 16000 },
+      "L2": { "player": 36000, "setting": 92000, "tool": 64000, "pane": 48000 }
+    }
+  },
+  "frame": {
+    "jsP95Periods": 0.12, "jsP99Periods": 0.24,
+    "eventToPresentP95Periods": 2, "eventToPresentP99Periods": 3,
+    "gapP95Periods": 1.1, "gapP99Periods": 1.25,
+    "missRatioMax": 0.005, "consecutiveMissMax": 1, "stallMs": 50,
+    "repeatableHitchesMax": 0, "lostTerminalEventsMax": 0, "wrongFramesMax": 0,
+    "idleCallbacksMax": 0, "idleDrawsMax": 0
+  },
+  "sampling": {
+    "coldLaunches": 30, "runsPerCase": 3, "activeSeconds": 60,
+    "idleSeconds": 60, "thermalMinutes": 15, "mountCycles": 100,
+    "minP99Samples": 1000
+  },
+  "controller": {
+    "windowFrames": 30, "lateRatio": 1.5, "lateCount": 2, "emergencyPeriods": 3,
+    "healthyFrames": 180, "upgradeCooldownMs": 30000, "upgradesPerVisit": 1
+  }
+}

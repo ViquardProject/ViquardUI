@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+
+async function contact(page) {
+  await page.locator('[data-grade=L1]').click()
+  const add = page.locator('#C01 .vq-primary')
+  await add.hover()
+  const box = await add.boundingBox()
+  await page.mouse.down()
+  assert.equal(await add.getAttribute('data-vq-pulse'), '')
+  await page.mouse.move(box.x, box.y - 20)
+  assert.equal(await add.getAttribute('data-vq-pulse'), null)
+  await page.mouse.up()
+  await add.focus()
+  await page.keyboard.down('Space')
+  assert.equal(await add.getAttribute('data-vq-pulse'), '')
+  await page.locator('[data-grade=L0]').evaluate(button => button.click())
+  assert.equal(await add.getAttribute('data-vq-pulse'), null)
+  await page.keyboard.up('Space')
+  await page.locator('[data-grade=L1]').click()
+  const chip = page.locator('#C02 .vq-chip').first()
+  const before = await chip.boundingBox()
+  await chip.locator('[aria-pressed]').click()
+  assert.equal((await chip.boundingBox()).width, before.width)
+}
+
+async function suggestions(page) {
+  const city = page.locator('#C25 input')
+  const list = page.locator('#C25 [role=listbox]')
+  await city.focus()
+  await list.waitFor({ state: 'visible' })
+  assert.equal(await list.getAttribute('data-enter'), '')
+  await city.fill('州')
+  await list.waitFor({ state: 'visible' })
+  assert.equal(await list.getAttribute('data-enter'), null)
+  assert.deepEqual(await list.locator('li').allTextContents(), ['杭州', '苏州'])
+  await city.press('Escape')
+  assert.equal(await city.getAttribute('aria-expanded'), 'false')
+  await list.waitFor({ state: 'hidden' })
+}
+
+async function previews(page) {
+  const start = page.locator('#C28 .vq-primary')
+  const ready = page.locator('#C28 .vq-data-strip [data-ready]')
+  await start.click()
+  await ready.first().waitFor({ state: 'visible' })
+  await page.locator('#C28 .vq-row button').last().click()
+  assert.equal(await ready.count(), Number(await page.locator('#C28 progress').getAttribute('value')))
+  await start.click()
+  await page.waitForFunction(() => document.querySelector('#C28 progress').value === 5)
+  assert.equal(await ready.count(), 5)
+  assert.equal(await page.locator('#C28 .vq-meter-track [data-ready]').count(), 0)
+}
+
+async function divider(page) {
+  const handle = page.locator('#C34 [role=separator]')
+  await handle.scrollIntoViewIfNeeded()
+  const rect = await handle.boundingBox()
+  const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2
+  const panes = page.locator('#C34 .vq-split > div')
+  const measure = () => panes.evaluateAll(items => items.map(item => ({
+    width: item.offsetWidth,
+    x: item.querySelector('span').getBoundingClientRect().x,
+    scale: new DOMMatrix(getComputedStyle(item, '::before').transform).a,
+  })))
+  const before = await measure()
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 32, y, { steps: 3 })
+  // The first pointermove starts the preview. The last position is applied
+  // on the next animation frame, which can follow the automation response.
+  await page.waitForFunction(() => {
+    const handle = document.querySelector('#C34 [data-dragging]')
+    return handle && Math.abs(parseFloat(handle.style.getPropertyValue('--vq-drag-offset')) - 32) < 3
+  })
+  const preview = await measure()
+  for (const [i, pane] of preview.entries()) {
+    assert.equal(pane.width, before[i].width)
+    assert(Math.abs(pane.x - before[i].x - 16) < 1.6)
+    assert(i === 0 ? pane.scale > 1 : pane.scale < 1)
+  }
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await measure(), before)
+}
+
+async function toolbar(page) {
+  const bold = page.locator('#C36 [data-command=bold]')
+  await bold.hover()
+  const box = await bold.boundingBox()
+  await page.mouse.down()
+  await page.waitForFunction(() => {
+    const bar = document.querySelector('#C36 [role=toolbar]')
+    const transform = getComputedStyle(bar, '::before').transform
+    return transform !== 'none' && new DOMMatrix(transform).a > 1.04
+  })
+  assert.deepEqual(await bold.boundingBox(), box)
+  await page.mouse.up()
+  assert.equal(await bold.getAttribute('aria-pressed'), 'true')
+}
+
+export async function check(page) {
+  await contact(page)
+  await suggestions(page)
+  await previews(page)
+  await divider(page)
+  await toolbar(page)
+}

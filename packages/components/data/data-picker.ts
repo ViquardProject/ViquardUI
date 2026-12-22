@@ -1,0 +1,271 @@
+import { picker as msFor } from '../../tokens/timing.js'
+import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
+import { watchMotion } from '../../dom/preferences.js'
+import { followAnchor } from '../../dom/anchor.js'
+import { surface } from '../../dom/surface.js'
+import { listen } from './data-events.js'
+import { bindValue } from '../shared/field-value.js'
+import { menuFlex } from '../shared/panel-pull.js'
+import { noMotion, stopSurface, travel } from '../../dom/presence.js'
+
+/** Keep the same opening edge when filtering a list. Only resize/scroll may flip it. */
+function place(anchor: HTMLElement, panel: HTMLElement, entering = false) {
+  const box = anchor.getBoundingClientRect()
+  const view = window.visualViewport
+  const left = view?.offsetLeft ?? 0
+  const top = view?.offsetTop ?? 0
+  const width = view?.width ?? innerWidth
+  const height = view?.height ?? innerHeight
+  const above = box.top - top - 12
+  const below = top + height - box.bottom - 12
+  const popup = panel.matches('[role=menu]') && !matchMedia('(pointer:coarse)').matches
+  const up = !popup && below < 206 && above > below
+  const size = Math.min(box.width, width - 16)
+  const limit = Math.max(52, Math.min(320, popup ? height - 16 : up ? above : below))
+  panel.toggleAttribute('data-above', up)
+  panel.style.width = size + 'px'
+  panel.style.maxHeight = limit + 'px'
+  let x = box.left
+  let y = box.bottom + 4
+  if (popup) {
+    // AppKit's check column overhangs the field. Align using real line boxes at
+    // any zoom, including wrapped labels and a scrolled list of options.
+    const row = panel.querySelector<HTMLElement>('[aria-checked=true]') ?? panel.firstElementChild
+    if (row instanceof HTMLElement) {
+      const offset = row.offsetTop + row.offsetHeight / 2 + panel.clientTop
+      if (entering && panel.scrollHeight > panel.clientHeight) panel.scrollTop = offset - panel.clientHeight / 2
+      const style = getComputedStyle(anchor)
+      const inset = parseFloat(getComputedStyle(row).paddingInlineStart) + parseFloat(getComputedStyle(panel).paddingInlineStart)
+      const shift = inset - parseFloat(style.paddingInlineStart)
+      x += style.direction === 'rtl' ? shift : -shift
+      y = box.top + box.height / 2 - offset + panel.scrollTop
+      y = Math.max(top + 8, Math.min(top + height - 8 - panel.offsetHeight, y))
+    }
+  }
+  panel.style.left = Math.max(left + 8, Math.min(left + width - size - 8, x)) + 'px'
+  panel.style.top = up ? 'auto' : y + 'px'
+  panel.style.bottom = up ? innerHeight - box.top + 4 + 'px' : 'auto'
+  surface(panel)
+}
+
+/** Mouse tracking is opt-in. A pointer parked above the menu must never
+ * override an arrow-key highlight, even when the options are replaced. */
+function trackRow(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal) {
+  function mark(row?: Element | null) {
+    const previous = panel.querySelector('[data-hot]')
+    if (previous === row) return
+    previous?.removeAttribute('data-hot')
+    row?.setAttribute('data-hot', '')
+  }
+  function track(event: Event) {
+    if (event.target instanceof Element && event.target.parentElement === panel) mark(event.target)
+  }
+  listen(signal, panel, 'focusin', track)
+  listen(signal, panel, 'pointerdown', track)
+  listen(signal, panel, 'pointermove', event => {
+    if (event.pointerType === 'mouse') track(event)
+  })
+  listen(signal, anchor, 'keydown', () => mark())
+  return (closing: boolean) => {
+    if (!closing) mark()
+    else if (!panel.querySelector('[data-hot]')) {
+      const id = anchor.getAttribute('aria-activedescendant')
+      if (id) mark(document.getElementById(id))
+    }
+  }
+}
+
+/** Desktop menu tracking ends in-place. Preserve row, check and text through
+ * the short opacity tail. Touch uses the same interruptible travel as popovers. */
+function pickerMotion(panel: HTMLElement) {
+  let fade: Animation | undefined
+  function stop() {
+    stopSurface(panel)
+    fade?.cancel()
+    fade = undefined
+  }
+  function run(incoming: boolean, end?: () => void) {
+    if (panel.matches('[role=listbox]') || matchMedia('(pointer:coarse)').matches) {
+      return travel(panel, 'list', incoming, end)
+    }
+    const opacity = incoming && !fade ? 0 : Number(getComputedStyle(panel).opacity)
+    stop()
+    if (noMotion() || !panel.animate) return end?.()
+    const animation = panel.animate([{ opacity }, { opacity: incoming ? 1 : 0 }], {
+      duration: incoming ? msFor.enter : msFor.exit,
+      easing: incoming ? 'ease-out' : 'cubic-bezier(.32,.08,.32,1)',
+      fill: 'both',
+    })
+    fade = animation
+    watchMotion(animation)
+    animation.onfinish = () => {
+      if (animation !== fade) return
+      end?.()
+      stop()
+    }
+  }
+  return { stop, run }
+}
+
+function observe(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal,
+  position: () => void, leave: () => void) {
+  const outside = (event: Event) => {
+    const target = event.target as Node
+    if (!anchor.contains(target) && !panel.contains(target)) leave()
+  }
+  listen(signal, document, 'pointerdown', outside)
+  listen(signal, document, 'focusin', outside)
+  followAnchor(anchor, signal, () => place(anchor, panel), leave, false)
+  window.addEventListener('resize', position, { signal })
+  window.visualViewport?.addEventListener('resize', position, { signal })
+  window.visualViewport?.addEventListener('scroll', position, { signal })
+}
+
+export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal, dismiss?: () => void) {
+  const track = trackRow(anchor, panel, signal)
+  const motion = pickerMotion(panel)
+  let session: AbortController | undefined
+  let frame = 0
+  panel.setAttribute('popover', 'manual')
+  panel.classList.add('vq-choices')
+  function position() {
+    if (session && !frame) frame = requestFrame(() => {
+      frame = 0
+      if (session) place(anchor, panel)
+    })
+  }
+  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => position()) : null
+  function hide() {
+    if (!panel.hidden && panel.isConnected) panel.hidePopover?.()
+    panel.hidden = true
+  }
+  function close() {
+    if (!session) return
+    session.abort()
+    session = undefined
+    resize?.disconnect()
+    cancelFrame(frame)
+    frame = 0
+    anchor.setAttribute('aria-expanded', 'false')
+    track(true)
+    panel.inert = true
+    motion.run(false, hide)
+  }
+  function open() {
+    if (signal.aborted || session) return
+    session = new AbortController()
+    menuFlex(panel,session.signal)
+    anchor.setAttribute('aria-expanded', 'true')
+    panel.inert = false
+    track(false)
+    if (panel.hidden) {
+      panel.hidden = false
+      panel.showPopover?.()
+    }
+    place(anchor, panel, true)
+    observe(anchor, panel, session.signal, position, dismiss ?? close)
+    resize?.observe(panel)
+    resize?.observe(anchor)
+    motion.run(true, () => panel.removeAttribute('data-enter'))
+  }
+  signal.addEventListener('abort', () => {
+    close()
+    motion.stop()
+    hide()
+  }, { once: true })
+  return { open, close, visible: () => !!session }
+}
+
+function regionRows(select: HTMLSelectElement, panel: HTMLElement) {
+  const rows = Array.from(select.options, option => {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.tabIndex = -1
+    row.setAttribute('role', 'menuitemradio')
+    row.setAttribute('aria-checked', String(option.selected))
+    row.textContent = option.label
+    row.disabled = option.matches(':disabled')
+    row.value = String(option.index)
+    row.dataset.value = option.value
+    return row
+  })
+  panel.replaceChildren(...rows)
+  return rows.filter(row => !row.disabled)
+}
+
+function menuKeys(event: KeyboardEvent, rows: HTMLButtonElement[], leave: () => void) {
+  if (event.isComposing || event.metaKey || event.ctrlKey) return
+  const index = rows.findIndex(row => document.activeElement === row)
+  const count = rows.length
+  if (event.key === 'Escape' || event.key === 'Tab') {
+    leave()
+    if (event.key === 'Tab') return
+  } else if (event.key === 'ArrowDown') rows[(index + 1) % count]?.focus()
+  else if (event.key === 'ArrowUp') rows[(index + count - 1) % count]?.focus()
+  else if (event.key === 'Home') rows[0]?.focus()
+  else if (event.key === 'End') rows[count - 1]?.focus()
+  else return
+  event.preventDefault()
+}
+
+function choose(select: HTMLSelectElement, rows: HTMLButtonElement[], row: HTMLButtonElement) {
+  if (select.selectedIndex === Number(row.value)) return
+  rows.forEach(item => item.setAttribute('aria-checked', String(item === row)))
+  select.selectedIndex = Number(row.value)
+  select.dispatchEvent(new Event('input', { bubbles: true }))
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+/** The original select owns the submitted value, change events and reset behavior. */
+export function bindSelect(
+  select: HTMLSelectElement, button: HTMLButtonElement, menu: HTMLElement, signal: AbortSignal,
+) {
+  if (signal.aborted || select.multiple || select.size > 1) return
+  const panel = choicePanel(button, menu, signal)
+  const label = select.labels?.[0]
+  const target = label?.getAttribute('for')
+  if (label && button.id) label.htmlFor = button.id
+  button.hidden = false
+  let rows: HTMLButtonElement[] = []
+  function sync() {
+    if (signal.aborted) return
+    const value = select.selectedOptions[0]?.label ?? ''
+    const name = select.getAttribute('aria-label')
+    button.querySelector('span')!.textContent = value
+    if (name) button.setAttribute('aria-label', name + '，' + value)
+    panel.close()
+  }
+  function open() {
+    if (select.matches(':disabled') || panel.visible()) return
+    rows = regionRows(select, menu)
+    if (!rows.length) return
+    panel.open()
+    const target = rows.find(row => row.getAttribute('aria-checked') === 'true') ?? rows[0]
+    target?.focus({ preventScroll: true })
+  }
+  function leave() {
+    button.focus({ preventScroll: true })
+    panel.close()
+  }
+  bindValue(select, button, signal, sync)
+  listen(signal, button, 'click', () => panel.visible() ? leave() : open())
+  listen(signal, button, 'keydown', event => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    open()
+  })
+  listen(signal, menu, 'keydown', event => menuKeys(event, rows, leave))
+  listen(signal, menu, 'click', event => {
+    const row = rows.find(item => item === event.target)
+    if (!row || !panel.visible()) return
+    leave()
+    choose(select, rows, row)
+  })
+  signal.addEventListener('abort', () => {
+    if (label && button.id) {
+      if (target == null) label.removeAttribute('for')
+      else label.htmlFor = target
+    }
+    button.hidden = true
+  }, { once: true })
+}

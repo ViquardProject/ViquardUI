@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+
+export async function check(page) {
+  await page.locator('[data-grade=L1]').click()
+  await page.locator('#lab-options').click()
+  await page.locator('#lab-specimen').check()
+  const lens = page.locator('#lab-lens')
+  // Revealing the specimen resets the page scroll and resizes the lens.
+  // Start the test gesture once that layout has been committed.
+  await page.waitForSelector('#lab-hero:not([hidden]) .lab-zoom[data-warp]')
+  await page.evaluate(() => window.scrollTo(0, 82))
+  await page.waitForFunction(() => !!document.querySelector('#lab-lens').style.getPropertyValue('--lab-glint'))
+  assert.notEqual(await lens.evaluate(el => el.style.getPropertyValue('--lab-glint')), '-28deg')
+  const menu = page.locator('#C19 [aria-haspopup]')
+  const layer = page.locator('#C19 [role=menu]')
+  await menu.click()
+  await page.keyboard.press('Escape')
+  assert(await layer.isHidden())
+  assert(await menu.evaluate(b => b === document.activeElement))
+  await page.keyboard.press('Enter')
+  assert(await layer.isVisible())
+  await page.keyboard.press('Escape')
+  const track = page.locator('#C04 .vq-adjust-path')
+  await track.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const { x, y, width } = await track.boundingBox()
+  const value = page.locator('#C04 input[type=range]')
+  await page.mouse.move(x + .62 * width, y + 3)
+  await page.mouse.down()
+  await page.mouse.move(x + .81 * width, y + 3)
+  await page.waitForFunction(() => Number(document.querySelector('#C04 input[type=range]').value) > 76)
+  await page.locator('[data-grade=L0]').evaluate(b => b.click())
+  await page.mouse.move(x + .4 * width, y + 3)
+  await page.mouse.up()
+  assert.equal(await value.inputValue(), '40')
+  assert(await value.evaluate(b => b === document.activeElement))
+  await page.locator('#C04 .lab-reset').click()
+  assert.equal(await value.inputValue(), '62')
+}

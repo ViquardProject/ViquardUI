@@ -1,0 +1,177 @@
+/* 圆点与正文共用页坐标。拖到两端时只移动圆点与玻璃，命中区保持静止。 */
+.vq-data.vq-page-view { position: relative; gap: 16px; }
+.vq-page-view .vq-page-items {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.vq-page-content, .vq-page-control {
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.vq-page-content { overflow: hidden; }
+.vq-page-strip {
+  display: flex;
+  transform: translateX(calc(var(--vq-page, 0) * -100%));
+}
+[dir=rtl] .vq-page-strip { transform: translateX(calc(var(--vq-page, 0) * 100%)); }
+.vq-page-strip > span {
+  display: grid;
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  text-align: center;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.vq-pages.vq-page-control {
+  --vq-dot-pitch: 18px;
+  --vq-dot-pad: 9.5px;
+  --vq-dot: #c6c6c9;
+  --vq-dot-on: #0088ff;
+  --vq-dot-base: 234 234 234;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  gap: 0;
+  min-height: 44px;
+  padding: 0 var(--vq-dot-pad);
+  border: none;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+[data-theme=dark] .vq-pages.vq-page-control {
+  --vq-dot-base: 60 60 63;
+  --vq-dot: #47474a;
+  --vq-dot-on: #0091ff;
+}
+[data-accent] .vq-pages.vq-page-control { --vq-dot-on: var(--vq-accent); }
+.vq-page-control::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 9px 0;
+  pointer-events: none;
+  border-radius: 100px;
+  background: var(--vq-soft);
+  background: rgb(var(--vq-dot-base) / calc(.15 + .3 * var(--vq-glass-tint, .5)));
+}
+.vq-pages.vq-page-control a.vq-page-dot {
+  width: var(--vq-dot-pitch);
+  height: 44px;
+  gap: 0;
+  font-size: 0;
+  background: none;
+  color: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.vq-page-control .vq-page-dot::before {
+  content: '';
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background-color: var(--vq-dot);
+}
+.vq-page-control .vq-page-dot[data-page-on]::before { background-color: var(--vq-dot-on); }
+.vq-page-control .vq-page-dot:focus-visible { outline-offset: -2px; }
+.vq-pages .vq-page-edge {
+  position: absolute;
+  inset-inline-start: -44px;
+  opacity: 0;
+  pointer-events: none;
+}
+.vq-pages .vq-page-edge:last-child { inset-inline-start: 100%; }
+.vq-pages .vq-page-edge:focus-visible { opacity: 1; pointer-events: auto; }
+.vq-page-control .vq-page-mark {
+  top: 0;
+  bottom: 0;
+  inset-inline-start: var(--vq-dot-pad);
+  width: var(--vq-dot-pitch);
+}
+.vq-liquid .vq-page-control .vq-page-mark::before {
+  inset: 13px 0;
+  opacity: 0;
+  background: var(--vq-dot-on);
+  box-shadow: none;
+}
+.vq-liquid .vq-page-control[data-panning] .vq-page-mark::before { opacity: .14; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .vq-page-control::before, .vq-page-control .vq-page-dot::before, .vq-page-control .vq-page-mark {
+    translate: var(--vq-page-pull, none);
+  }
+  .vq-page-control::before {
+    scale: calc(1 + .072 * var(--vq-page-strain, 0)) calc(1 - .034 * var(--vq-page-strain, 0));
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-liquid .vq-page-control:not([data-panning]) .vq-page-mark::before {
+    inset: 8px -5px;
+    background: var(--vq-graze, none), rgb(var(--vq-dot-base) / .1);
+    box-shadow: var(--vq-sheen, var(--vq-glass-shadow));
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-page-control:is([data-holding],[data-tracking]):not([data-panning]) .vq-page-mark { z-index: 1; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-liquid .vq-page-control:is([data-holding],[data-tracking]):not([data-panning]) .vq-page-mark::before {
+    opacity: 1;
+    -webkit-backdrop-filter: saturate(1.32);
+    backdrop-filter: saturate(1.32) var(--vq-bend,);
+  }
+}
+@media (hover:hover) and (pointer:fine) {
+  .vq-page-control .vq-page-dot:hover:not([data-page-on])::before {
+    background: color-mix(in srgb,var(--vq-dot) 76%,var(--vq-muted));
+  }
+  .vq-page-content { cursor: grab; }
+  .vq-page-content:active { cursor: grabbing; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control {
+    --vq-page-lift: transform 183ms cubic-bezier(.32,.04,.34,1);
+    --vq-dot-fade: 133ms;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control[data-tracking] {
+    --vq-dot-fade: 250ms;
+  }
+  .vq-page-control::before, .vq-page-control .vq-page-dot::before {
+    transition: var(--vq-page-lift, none);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  .vq-page-control:is([data-holding],[data-tracking]):not([data-panning])::before {
+    transform: scale(1.045);
+    background-image: var(--vq-graze, none);
+    box-shadow: var(--vq-sheen, none);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  .vq-page-control:is([data-holding],[data-tracking]):not([data-panning]) .vq-page-dot::before {
+    transform: translateX(calc(var(--vq-dot-offset, 0) * var(--vq-direction, 1) * .8px)) scale(1.045);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control .vq-page-dot:not([data-page-on])::before {
+    transition: var(--vq-page-lift), background-color var(--vq-dot-fade) ease-out;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-strip:not([data-tracking]) {
+    transition: transform var(--vq-morph) cubic-bezier(.2,.76,.27,1);
+  }
+}
+:root .vq-liquid .vq-page-control[data-tracking] .vq-page-mark,
+:root .vq-page-strip[data-tracking] { transition: none; }
+:root:is([data-solid=true],[data-contrast=true]) .vq-page-control::before {
+  background: var(--vq-soft);
+  box-shadow: inset 0 0 0 1px var(--vq-line);
+}
+:root[data-contrast=true] .vq-page-control .vq-page-dot[data-page-on]::before {
+  background: var(--vq-accent);
+  outline: 2px solid var(--vq-ink);
+  outline-offset: 1px;
+}
+@media (forced-colors:active) {
+  .vq-page-control .vq-page-dot::before { border: 1px solid ButtonText; }
+  .vq-page-control .vq-page-dot[data-page-on]::before { border: 4px solid Highlight; }
+}

@@ -1,0 +1,140 @@
+/* A stationary shell keeps the optical rim attached while a short viewport scrolls its content. */
+#lab-settings {
+  --lab-panel: 247 247 249;
+  --lab-shift: 22px;
+  --lab-groove: #3c3c4333;
+  --lab-well: #ffffff57;
+  --lab-bright: #fff;
+  --lab-corner: var(--vq-panel-radius);
+  position: absolute;
+  isolation: isolate;
+  inset-inline-end: 0;
+  top: calc(100% - 8px);
+  z-index: 9;
+  width: min(300px,100%);
+  border-radius: var(--lab-corner);
+  background-color: rgb(var(--lab-panel));
+  box-shadow: 0 0 0 .65px #0002, 0 4px 11px #1616200c, 0 14px 34px #16162021;
+  font-size: var(--vq-body);
+  line-height: var(--vq-leading);
+  transform-origin: calc(100% - 22px) 0;
+  overflow: hidden;
+}
+#lab-settings:dir(rtl) { transform-origin: 22px 0; --lab-shift: -22px; }
+[data-theme=dark] #lab-settings {
+  --lab-panel: 41 41 44;
+  --lab-well: #ffffff0b;
+  --lab-groove: #ebebf536;
+  --lab-bright: #ffffff45;
+  box-shadow: 0 0 0 .7px #ffffff1f, 0 6px 13px #0003, 0 19px 40px #0006;
+}
+#lab-settings::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(166deg,#ffffff08 0,transparent 16%,transparent 89%,#ffffff04);
+  box-shadow: inset 0 1px 1px var(--lab-bright), inset 1px 0 .75px #ffffff20,
+    inset -1px -1px 1px #ffffff12, inset 0 0 0 .5px #0002;
+}
+#lab-settings > [data-setting-glass] {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.lab-setting-body {
+  max-height: calc(100vh - var(--lab-scroll-top) - 12px);
+  max-height: calc(100dvh - var(--lab-scroll-top) - max(12px,env(safe-area-inset-bottom)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 17px 17px 5px;
+  scrollbar-width: thin;
+}
+#lab-settings strong { display: block; font-size: var(--vq-title); font-weight: var(--vq-semibold); line-height: var(--vq-tight); margin: 0 2px 13px; }
+#lab-settings label { justify-content: space-between; gap: 12px; cursor: pointer; }
+#lab-settings label[for=lab-tint] { margin-inline: 2px; min-height: 23px; }
+#lab-settings .vq-adjust { width: 100%; min-width: 0; }
+#lab-tint-value { font-variant-numeric: tabular-nums; color: var(--vq-muted); }
+#lab-material { font-size: var(--vq-subhead); color: var(--vq-muted); line-height: var(--vq-leading); margin: 0 2px 13px; }
+.lab-setting-choices { border-radius: 18px; background-color: var(--lab-well); }
+.lab-setting-choices label { margin-inline: 11px; min-height: 39px; }
+.lab-setting-choices label + label { border-top: .5px solid var(--vq-line); }
+#lab-settings input[type=checkbox] { width: 17px; height: 17px; flex-shrink: 0; }
+.lab-setting-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 3px 2px 0;
+  gap: 2px;
+}
+.lab-setting-links :is(a,button) { padding-block: 12px; min-height: 44px; color: var(--vq-accent); text-decoration: none; }
+.lab-setting-links :is(a,button):hover { text-decoration: underline; }
+#lab-options[aria-expanded=true] { color: var(--vq-accent); background: var(--vq-wash); }
+#lab-settings[inert] { pointer-events: none; }
+[data-contrast=true] #lab-settings { border: 2px solid var(--vq-ink); }
+
+@media (pointer:coarse) {
+  #lab-settings { width: min(344px,100%); --lab-corner: 32px; }
+  .lab-setting-choices label { min-height: 49px; }
+}
+@media (pointer:coarse) and (forced-colors:none) {
+  :root:not([data-contrast=true]) #lab-settings .vq-choice {
+    position: relative;
+    width: 46px;
+    height: 28px;
+    display: block;
+    padding: 3px;
+    border-radius: 18px;
+    background: var(--lab-groove);
+    box-shadow: none;
+  }
+  :root:not([data-contrast=true]) #lab-settings .vq-choice::before {
+    display: block;
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    clip-path: none;
+    background: #fff;
+    box-shadow: 0 .5px .5px #0001, 0 1px 3px #0002;
+    width: 25px;
+    border-radius: 14px;
+    height: 22px;
+    opacity: 1;
+    transform: none;
+  }
+  :root:not([data-contrast=true]) #lab-settings .vq-choice:checked { background: var(--vq-switch-on); }
+  :root:not([data-contrast=true]) #lab-settings .vq-choice:checked::before {
+    transform: translateX(calc(15px * var(--lab-sign)));
+  }
+  :root:not([data-contrast=true]) #lab-settings .vq-choice:active:not(:disabled) { transform: none; }
+  #lab-settings .vq-choice:active:not(:disabled)::before { scale: 1.14 1.08; }
+}
+/* The stationary fade protects the title. One transparent strip draws just
+   the exposed tool boundaries, without filtering a full-width sticky row. */
+.lab-toolbar > [data-tool-glass], [data-vq-pane] > [data-pane-glass] {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  border-radius: inherit;
+}
+#lab-main .lab-toolbar:has(> [data-tool-glass]) :is(.lab-search,.lab-display,.lab-rail-toggle,#lab-open,
+  #lab-scene-tools .vq-toolgroup,#lab-scene-tools [data-overflow]) {
+  --lab-mix: calc(40% + 46% * var(--vq-glass-tint,.5));
+  background-color: color-mix(in srgb,var(--lab-float) var(--lab-mix),transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-vq-pane] > [data-pane-glass] {
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
+[data-vq-pane]:is([data-flow],[data-full],[data-grab],[data-landing]) > [data-pane-glass] { display: none; }

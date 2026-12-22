@@ -1,0 +1,250 @@
+import { contentMotion, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, searchBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
+import { commands, group, tool, disclosure as menuAttributes } from './studio-parts.js'
+import { bottomBar } from './nav-bottom.js'
+import { glyph, icon } from './icons.js'
+import { layers } from './nav-layers.js'
+import { button, command, part, popup } from './nav-parts.js'
+import { reading } from './nav-reading.js'
+import type { Demo } from './types.js'
+
+const sections = [
+  ['概览', '流动玻璃', '左右拖动选区，观察弧边经过文字。'],
+  ['材质', '透明与散射', '让背景的色彩透过表面。'],
+  ['动效', '轻触与回弹', '形状随指尖移动，松开后归位。'],
+]
+const tabDemo: Demo = {
+  id: 'C09', title: '标签页', name: 'Tabs', mount: tabs,
+  html: `<div class="vq-stack vq-nav vq-tab-view">
+    <div class="vq-nav-rail" role="tablist" aria-label="设计主题">
+      ${sections.map(([name], i) => `<button type="button" role="tab" id="vq-tab-${i}"
+        aria-controls="vq-panel-${i}" aria-selected="${i === 0}"><span data-vq-sample>${name}</span></button>`).join('')}
+    </div>
+    ${sections.map(([, heading, text], i) => `<div id="vq-panel-${i}" role="tabpanel" tabindex="0"
+      aria-labelledby="vq-tab-${i}" ${i ? 'hidden' : ''}><strong>${heading}</strong>
+      <div class="vq-muted">${text}</div></div>`).join('')}
+  </div>`,
+}
+
+const paths = ['资料库', '设计', '组件', '导航']
+const crumbs: Demo = {
+  id: 'C11', title: '顶栏与面包屑', name: 'Breadcrumbs',
+  html: `<div class="vq-stack vq-nav vq-nav-edge vq-nav-edge-top"><header>
+    <nav aria-label="文件路径" class="vq-nav-crumbs">
+      ${navIconMarkup({ icon: 'back', label: '返回上级' })}
+      <div data-vq-path></div>
+      <strong aria-current="page"></strong>
+      ${navIconMarkup({ icon: 'more', label: '完整路径', menu: 'vq-path' })}
+    </nav></header>
+    ${popup('vq-path', '完整路径', paths.map((p, i) => command('folder', p, String(i))).join(''))}
+    <div class="vq-nav-scroll" data-vq-reflect tabindex="0" role="region" aria-label="文件位置"></div>
+  </div>`,
+  mount(root, signal) {
+    const scroll = part(root, '.vq-nav-scroll')
+    const back = part<HTMLButtonElement>(root, 'button')
+    const trail = part(root, '[data-vq-path]')
+    const enter = contentMotion(signal)
+    let current = paths.length - 1
+    const show = (index: number) => {
+      const delta = index - current
+      current = index
+      back.disabled = index === 0
+      const active = part(root, '[aria-current]')
+      active.textContent = paths[index] ?? ''
+      active.title = paths.slice(0, index + 1).join(' / ')
+      trail.innerHTML = paths.slice(0, index).map((title, i) =>
+        `<button type="button" data-vq-elastic="row" data-level="${i}" title="${title}">${title}</button>`).join(icon('chevron-right', 11))
+      trail.hidden = false
+      part(root, '.vq-nav-crumbs').style.setProperty('--vq-fold', '0')
+      const heading = document.createElement('div')
+      heading.setAttribute('data-vq-heading', '')
+      heading.setAttribute('aria-hidden', 'true')
+      heading.textContent = active.textContent
+      scroll.replaceChildren(heading, ...[...paths, '首页', '最近浏览', '海岸日记', '山间漫步', '晨雾'].map(title => {
+        const row = document.createElement('div')
+        row.textContent = title
+        return row
+      }))
+      scroll.scrollTop = 0
+      if (delta) enter(scroll, delta, 18)
+    }
+    trail.addEventListener('click', event => {
+      const level = event.target instanceof HTMLElement ? event.target.dataset.level : undefined
+      if (level === undefined) return
+      show(Number(level))
+      part(root, '[aria-haspopup]').focus({ preventScroll: true })
+    }, { signal })
+    back.addEventListener('click', () => {
+      show(Math.max(0, current - 1))
+      if (back.disabled) part(root, '[aria-haspopup]').focus()
+    }, { signal })
+    menu(part(root, '[aria-haspopup]'), part(root, '[role="menu"]'), signal, key => show(Number(key)))
+    scrollBar(scroll, part(root, 'header'), signal)
+    show(current)
+  },
+}
+
+function shareWork(status: HTMLElement, title: string) {
+  const link = document.createElement('a')
+  link.className = 'vq-action'
+  link.href = '#C12'
+  link.textContent = title + ' · 工具栏示例链接'
+  status.replaceChildren(link)
+  link.focus()
+}
+
+const toolbar: Demo = {
+  id: 'C12', title: '工具栏', name: 'Toolbar',
+  html: `<div class="vq-stack vq-nav vq-nav-work">
+    <input class="vq-field" aria-label="作品名称" value="蓝色时刻" readonly maxlength="40">
+    <div class="vq-tools" role="toolbar" aria-label="作品操作">
+      ${group(1, tool('edit','编辑','pencil-simple','','<span>编辑</span>'),
+        tool('share','分享','arrow-square-out','','<span>分享</span>'),
+        tool('more','更多操作','dots-three',menuAttributes('vq-edit')))}
+    </div>
+    ${commands('vq-edit', '更多操作', command('star', '标星', 'star') + command('edit', '重命名', 'edit'))}
+    <output class="vq-muted"></output>
+  </div>`,
+  mount(root, signal) {
+    const bar = part(root, '[role="toolbar"]')
+    const field = part<HTMLInputElement>(root, 'input')
+    const status = part(root, 'output')
+    const start = part(root, '[role="toolbar"] button')
+    const share = part(root, 'button:nth-child(2)')
+    const end = part(root, '[aria-haspopup]')
+    const morph = layoutMotion(part(bar, '.vq-toolgroup'), signal)
+    let title = field.value
+    let starred = false
+    const change = (edit: boolean) => morph(() => {
+      bar.toggleAttribute('data-edit', edit)
+      field.readOnly = !edit
+      field.value = title
+      share.hidden = edit
+      start.innerHTML = edit ? '取消' : glyph('pencil-simple') + '<span>编辑</span>'
+      end.innerHTML = edit ? '完成' : glyph('dots-three')
+      start.setAttribute('aria-label', start.title = edit ? '取消' : '编辑')
+      end.setAttribute('aria-label', end.title = edit ? '完成' : '更多操作')
+      if (edit) {
+        end.removeAttribute('aria-haspopup')
+        end.removeAttribute('aria-controls')
+        end.removeAttribute('aria-expanded')
+        status.textContent = ''
+        field.select()
+      } else {
+        end.setAttribute('aria-haspopup', 'menu')
+        end.setAttribute('aria-controls', 'vq-edit')
+        end.setAttribute('aria-expanded', 'false')
+        start.focus()
+      }
+    })
+    bindToolbar(bar, signal)
+    start.addEventListener('click', () => change(field.readOnly), { signal })
+    const save = () => {
+      title = field.value.trim() || title
+      change(false)
+      status.textContent = '已保存'
+    }
+    end.addEventListener('click', event => {
+      if (!field.readOnly) { event.stopImmediatePropagation(); save() }
+    }, { signal })
+    end.addEventListener('keydown', event => {
+      if (!field.readOnly && ['ArrowDown', 'ArrowUp'].includes(event.key)) event.stopImmediatePropagation()
+    }, { signal })
+    field.addEventListener('keydown', event => {
+      if (field.readOnly || event.isComposing) return
+      if (event.key === 'Enter') save()
+      if (event.key === 'Escape') change(false)
+    }, { signal })
+    share.addEventListener('click', () => shareWork(status, title), { signal })
+    menu(end, part(root, '[role="menu"]'), signal, key => {
+      if (key === 'edit') return change(true)
+      starred = !starred
+      status.textContent = starred ? '已标星' : '已移除星标'
+      part(root, '[data-value="star"]').lastChild!.textContent = starred ? '移除星标' : '标星'
+    })
+  },
+}
+
+const sidebar: Demo = {
+  id: 'C13', title: '侧栏与抽屉', name: 'Sidebar', wide: true,
+  html: `<div class="vq-nav vq-nav-split">
+    <div data-dock id="vq-dock-categories"><h4>分类</h4><nav aria-label="文件分类">
+      ${['全部文件', '已收藏', '最近查看'].map((name, i) =>
+        `<button type="button" class="vq-action" data-vq-elastic="row" ${i ? '' : 'aria-current="page"'}>${icon(['folder', 'star', 'file'][i]!, 19)}${name}</button>`
+      ).join('')}
+    </nav></div>
+    <div class="vq-nav-file">
+      ${navIconMarkup({ icon: 'sidebar', label: '收起分类侧栏', marker: 'fold-rail',
+        controls: 'vq-dock-categories', expanded: true, hidden: true })}
+      ${navIconMarkup({ icon: 'back', label: '返回分类', marker: 'back', controls: 'vq-sidebar', hidden: true })}
+      <strong aria-live="polite">全部文件</strong><span class="vq-muted">12 个项目</span>
+      <button type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="vq-sidebar" hidden>分类</button>
+    </div>
+    <dialog id="vq-sidebar" aria-label="文件分类" class="vq-nav-side">
+      <div data-index>
+        <form method="dialog"><h3>
+          <button type="submit" data-safe aria-label="关闭分类" title="返回当前文件夹">分类</button>
+        </h3></form>
+      </div>
+      <div data-depart aria-hidden="true"></div>
+      <div data-arrow aria-hidden="true">${icon('chevron-left', 31)}</div>
+    </dialog>
+  </div>`,
+  mount(root, signal) {
+    drawer(root, signal)
+    const enter = contentMotion(signal)
+    let last = 0
+    part(root, 'nav').querySelectorAll('button').forEach((item, i) => {
+      item.addEventListener('click', () => {
+        if (part(root,'dialog').hasAttribute('data-returning')) return
+        const heading = part(root, 'strong')
+        heading.textContent = item.textContent
+        if (last !== i) enter(heading, i - last)
+        last = i
+        part(root, 'span.vq-muted').textContent = [12, 4, 7][i] + ' 个项目'
+      }, { signal })
+    })
+  },
+}
+
+const folders: Demo = {
+  id: 'C14', title: '折叠目录', name: 'Disclosure',
+  html: `<div class="vq-nav vq-stack vq-nav-folders">
+    ${['界面设计', '开发文档'].map((title, i) => `<details ${i ? '' : 'open'}>
+      <summary data-vq-elastic="row">${title}${icon('chevron-right', 16)}</summary>
+      <div class="vq-nav-list">
+        ${(i ? ['组件接口', '测试计划'] : ['材质研究', '动态原型']).map((item, j) =>
+          `<button type="button" data-vq-elastic="row" class="vq-btn" aria-pressed="${i === 0 && j === 0}">${item}${icon('chevron-right', 16)}</button>`).join('')}
+      </div></details>`).join('')}
+  </div>`,
+  mount(root, signal) {
+    disclosure(root, signal)
+    root.addEventListener('click', event => {
+      const target = event.target instanceof Element && event.target.closest('details button')
+      if (!target) return
+      part(root, '[aria-pressed="true"]').setAttribute('aria-pressed', 'false')
+      target.setAttribute('aria-pressed', 'true')
+    }, { signal })
+  },
+}
+
+const search: Demo = {
+  id: 'C15', title: '搜索栏', name: 'Search',
+  html: `<div class="vq-nav vq-stack vq-nav-search">
+    ${button('search', '<span>搜索文档</span>', 'aria-expanded="false" aria-controls="vq-searchbar" aria-label="搜索文档"')}
+    <form role="search" id="vq-searchbar" hidden aria-label="文档">
+      <div>${icon('search')}<input aria-label="搜索文档" placeholder="搜索文档" autocomplete="off">
+      <button type="button" class="vq-action vq-inline-icon" data-clear aria-label="清除" hidden>${icon('x', 16)}</button></div>
+      ${navIconMarkup({ icon: 'close', label: '取消搜索', marker: 'cancel' })}
+    </form>
+    <output class="vq-muted"></output>
+  </div>`,
+  mount(root, signal) {
+    const output = part(root, 'output')
+    searchBar(root, signal, query => {
+      const hits = ['材质研究', '动态原型', '组件接口', '测试计划'].filter(item => item.includes(query.trim()))
+      output.textContent = query.trim() ? hits.join(' · ') || '未找到文档' : ''
+    }, () => { output.textContent = '' })
+  },
+}
+
+export const navigation: Demo[] = [tabDemo, bottomBar, crumbs, toolbar, sidebar, folders, search, ...reading, ...layers]

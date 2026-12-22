@@ -1,0 +1,67 @@
+/* A stationary 44px target. Only the glass and its glyph follow a pull. */
+.vq-nav-icon {
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--vq-ink);
+  touch-action: pan-y;
+  --vq-icon-rgb: 255 255 255;
+  --vq-icon-edge: #1b253122;
+}
+[data-theme=dark] .vq-nav-icon { --vq-icon-rgb: 99 99 108; --vq-icon-edge: #ffffff21; }
+:is(button,a).vq-nav-icon.vq-btn[aria-label] {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.vq-nav-icon[hidden] { display: none !important; }
+.vq-nav-icon:is(:disabled,[aria-disabled=true]) { opacity: .55; cursor: default; }
+.vq-nav-icon.vq-btn:focus-visible { outline: 2px solid var(--vq-accent); outline-offset: 2px; }
+.vq-nav-icon.vq-btn[data-vq-icon=back]:dir(rtl) > svg { scale: -1 1; }
+.vq-nav-icon.vq-btn > svg { display: block; flex: none; pointer-events: none; }
+.vq-nav-icon.vq-btn[aria-label]::before {
+  content: '';
+  position: absolute;
+  inset: var(--vq-icon-inset,0);
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+  background: var(--vq-rest);
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+}
+.vq-nav-icon.vq-btn:active:not(:disabled)::before { background: var(--vq-press-fill); }
+.vq-nav-icon[data-vq-lit] { --vq-icon-light: var(--vq-key); }
+.vq-nav-icon:is([aria-pressed=true],[aria-expanded=true],[data-vq-flex]) { --vq-icon-light: #ffffff2c; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    :is(button,a).vq-btn.vq-nav-icon[aria-label]::before {
+    background: radial-gradient(ellipse 75% 85% at var(--vq-light-at,30% -10%),var(--vq-icon-light,#ffffff18),transparent),
+      linear-gradient(145deg,#ffffff1c,transparent 27%,transparent 77%,#ffffff0b),
+      rgb(var(--vq-icon-rgb) / calc(.09 + .33 * var(--vq-glass-tint,.5)));
+    box-shadow: var(--vq-rim-shadow),0 0 0 .6px var(--vq-icon-edge),0 3px 9px -3px var(--vq-shade);
+    -webkit-backdrop-filter: blur(1px) saturate(1.22);
+    backdrop-filter: blur(1px) saturate(1.22) var(--vq-icon-bend,);
+  }
+}
+/* A scrolling list already projects the refracted edge behind each glyph. */
+.vq-nav-edge-top .vq-nav-icon { --vq-icon-bend: ; }
+.vq-nav-route article a.vq-nav-icon { position: absolute; }
+.vq-nav-search form .vq-inline-icon {
+  flex: none;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--vq-muted);
+}
+.vq-nav-search [data-cancel].vq-nav-icon svg { width: 22px; height: 22px; }

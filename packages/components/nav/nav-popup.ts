@@ -1,0 +1,216 @@
+import { followAnchor } from '../../dom/anchor.js'
+import { dismissModal, travel, stopSurface } from '../../dom/presence.js'
+import { bindMenu, type Anchor } from './nav-menu-directory.js'
+import { menuFlex } from '../shared/panel-pull.js'
+import { menuMotion, type MenuPoint } from './nav-menu.js'
+
+import { surface } from '../../dom/surface.js'
+export { surface } from '../../dom/surface.js'
+
+/** Menus, popovers and the wide-screen picker all anchor to the visible viewport. */
+export function placement(trigger: HTMLElement, panel: HTMLElement, point?: MenuPoint): void {
+  const box = trigger.getBoundingClientRect()
+  const viewport = window.visualViewport
+  const start = (viewport ? viewport.offsetLeft : 0) + 8
+  const end = start + (viewport ? viewport.width : innerWidth) - 16
+  const min = (viewport ? viewport.offsetTop : 0) + 8
+  const max = min + (viewport ? viewport.height : innerHeight) - 16
+  const source = trigger.classList.contains('vq-menu-source') && !panel.hasAttribute('data-fine')
+  const desk = panel.hasAttribute('data-fine')
+  const gap = panel.classList.contains('vq-callout') ? 14 : desk ? 4 : 8
+  const lower = point ? point.y : source ? box.top : box.bottom + gap
+  const upper = point ? point.y : source ? box.bottom : box.top - gap
+  const picker = panel.classList.contains('vq-nav-sheet')
+  if (picker) panel.style.setProperty('--vq-room', Math.max(136, upper - min, max - lower) + 'px')
+  const width = panel.offsetWidth
+  const height = panel.offsetHeight
+  if (panel.classList.contains('vq-nav-menu')) {
+    panel.toggleAttribute('data-fits',panel.scrollHeight <= panel.clientHeight)
+  }
+  if (panel.hasAttribute('data-stack')) {
+    const cap = panel.querySelector<HTMLElement>(':scope > .vq-parent-preview')
+    panel.style.setProperty('--vq-stack-height', (cap ? cap.offsetHeight : 0) + 'px')
+  }
+  const above = lower + height > max && upper - min > max - lower
+  const x = point ? point.x - (getComputedStyle(panel).direction === 'rtl' ? width : 0)
+    : desk ? getComputedStyle(panel).direction === 'rtl' ? box.right - width : box.left
+      : box.left + (box.width - width) / 2
+  const left = Math.max(start, Math.min(end - width, x))
+  const top = Math.max(min, Math.min(max - height, above ? upper - height : lower))
+  panel.style.left = left + 'px'
+  panel.style.top = top + 'px'
+  panel.style.setProperty('--vq-tip-x', box.left + box.width / 2 - left + 'px')
+  panel.dataset.side = above ? 'above' : 'below'
+  surface(panel, width, height)
+}
+
+function escapeKey(signal: AbortSignal, exit: () => void) {
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+    event.preventDefault()
+    exit()
+  }, { signal })
+}
+
+function hidePanel(panel: HTMLElement) {
+  if (typeof panel.hidePopover === 'function' && !panel.hidden && panel.isConnected) panel.hidePopover()
+  panel.hidden = true
+  panel.inert = false
+}
+
+export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
+  motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
+  const hint = panel.getAttribute('role') === 'tooltip'
+  let scope: AbortController | undefined
+  let point: MenuPoint | undefined
+  const contains = (e: Event) => e.target instanceof Node && (trigger.contains(e.target) || panel.contains(e.target))
+  const place = align ?? (() => placement(trigger, panel, point))
+  const hide = () => hidePanel(panel)
+  const close = (restore = false) => {
+    if (!scope) return
+    scope.abort()
+    scope = undefined
+    motion?.dismiss(point)
+    trigger.removeAttribute('data-vq-context')
+    trigger.removeAttribute('data-vq-open')
+    panel.removeAttribute('data-hover')
+    if (restore && trigger.isConnected && !signal.aborted) trigger.focus({ preventScroll: true })
+    if (motion || signal.aborted) hide()
+    else if (animate) {
+      panel.inert = true
+      animate(panel, hint ? 'hint' : 'panel', false, hide)
+    }
+    if (!hint) trigger.setAttribute('aria-expanded', 'false')
+  }
+  const open = (at?: MenuPoint) => {
+    if (scope || signal.aborted) return
+    point = at
+    if (at) trigger.setAttribute('data-vq-context', '')
+    trigger.setAttribute('data-vq-open', '')
+    scope = new AbortController()
+    if (panel.matches('.vq-nav-menu,.vq-union-menu,.vq-callout')) menuFlex(panel,scope.signal)
+    const options = { signal: scope.signal, capture: true }
+    if (panel.hidden) {
+      panel.hidden = false
+      panel.showPopover?.()
+    }
+    panel.inert = false
+    if (!hint) trigger.setAttribute('aria-expanded', 'true')
+    place()
+    animate?.(panel, hint ? 'hint' : 'panel', true)
+    document.addEventListener('pointerdown', event => { if (!contains(event)) close() }, options)
+    document.addEventListener('focusin', event => {
+      if (event.target instanceof Element && event.target.contains(panel)) return
+      if (!contains(event)) close()
+    }, options)
+    escapeKey(scope.signal, () => close(!hint))
+    followAnchor(trigger, scope.signal, place, () => close(panel.contains(document.activeElement)), !!motion)
+    const resize = () => {
+      motion?.stop()
+      motion?.columns.adapt()
+      place()
+      motion?.columns.layout()
+    }
+    window.addEventListener('resize', resize, options)
+    window.visualViewport?.addEventListener('resize', resize, options)
+  }
+  panel.setAttribute('popover', 'manual')
+  signal.addEventListener('abort', () => { close(); stopSurface(panel); hide() }, { once: true })
+  return { open, close, isOpen: () => !!scope, place }
+}
+
+export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): Anchor {
+  const layer = anchor(trigger, panel, signal, undefined, travel)
+  trigger.addEventListener('click', () => {
+    if (layer.isOpen()) layer.close()
+    else {
+      layer.open()
+      const first = panel.querySelector<HTMLElement>('button:not(:disabled),input,a[href]')
+      ;(first || panel).focus({ preventScroll: true })
+    }
+  }, { signal })
+  return layer
+}
+
+export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): void {
+  const layer = anchor(trigger, panel, signal, undefined, travel)
+  let timer = 0
+  let hovered = false
+  const cancel = () => window.clearTimeout(timer)
+  for (const node of [trigger, panel]) {
+    node.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'touch') return
+      hovered = true
+      cancel()
+      if (!layer.isOpen()) timer = window.setTimeout(layer.open, 400)
+    }, { signal })
+    node.addEventListener('pointerleave', () => {
+      hovered = false
+      cancel()
+      if (!trigger.matches(':focus-visible')) timer = window.setTimeout(() => layer.close(), 120)
+    }, { signal })
+  }
+  trigger.addEventListener('focus', () => {
+    cancel()
+    layer.open()
+  }, { signal })
+  trigger.addEventListener('blur', () => { if (!hovered) layer.close() }, { signal })
+  trigger.addEventListener('keydown', event => { if (event.key === 'Escape') cancel() }, { signal })
+  signal.addEventListener('abort', cancel, { once: true })
+}
+
+/** One menu controller per trigger, including the optional context-menu entry point. */
+export function menu(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
+  action: (key: string) => void): (x: number, y: number) => void {
+  const motion = menuMotion(trigger, panel, signal)
+  return bindMenu(trigger, panel, signal, action, motion, anchor(trigger, panel, signal, motion))
+}
+
+/** A single picker keeps selection, focus and scrolling across input or viewport changes. */
+export function placePicker(trigger: HTMLElement, panel: HTMLDialogElement, compact: boolean, initial: boolean) {
+  const focused = document.activeElement
+  const options = !compact && panel.hasAttribute('data-options') && matchMedia('(pointer:fine)').matches
+  panel.toggleAttribute('data-compact', compact)
+  panel.toggleAttribute('data-fine', options)
+  panel.classList.toggle('vq-callout', !compact && !options)
+  if (compact) {
+    const view = window.visualViewport
+    const height = view?.height ?? innerHeight
+    panel.style.removeProperty('left')
+    panel.style.removeProperty('top')
+    panel.style.setProperty('--vq-view-height', Math.max(0, height - 12) + 'px')
+    panel.style.setProperty('--vq-bottom', Math.max(0, innerHeight - height - (view?.offsetTop ?? 0)) + 'px')
+    surface(panel)
+  } else placement(trigger, panel)
+  const list = panel.querySelector<HTMLElement>('.vq-nav-list')
+  const selected = list?.querySelector<HTMLElement>('[aria-pressed=true]')
+  if (!selected || !list) return
+  const item = !initial && focused instanceof HTMLElement && list.contains(focused) ? focused : selected
+  if (!compact && (initial || focused?.hasAttribute('data-expand') || options && focused?.hasAttribute('data-safe'))) {
+    item.focus({ preventScroll: true })
+  }
+  if (item.offsetTop < list.offsetTop + list.scrollTop || item.offsetTop + item.offsetHeight >
+    list.offsetTop + list.scrollTop + list.clientHeight) list.scrollTop = item.offsetTop - list.offsetTop
+}
+
+export function pickerCommands(panel: HTMLDialogElement, signal: AbortSignal) {
+  panel.addEventListener('close',menuFlex(panel,signal),{signal})
+  panel.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || !(event.target instanceof HTMLElement)) return
+    const rows = Array.from(panel.querySelectorAll<HTMLElement>('.vq-nav-list button:not(:disabled)'))
+    if (!rows.length) return
+    const index = rows.indexOf(event.target)
+    const next: Record<string, number> = { Home: 0, End: rows.length - 1,
+      ArrowUp: index < 1 ? rows.length - 1 : index - 1, ArrowDown: (index + 1) % rows.length }
+    const to = next[event.key]
+    if (typeof to !== 'number') return
+    event.preventDefault()
+    rows[to]?.focus()
+  }, { signal })
+  panel.addEventListener('click', event => {
+    if (!panel.open || event.target !== panel) return
+    const rect = panel.getBoundingClientRect()
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) dismissModal(panel)
+  }, { signal })
+}

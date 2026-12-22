@@ -1,0 +1,190 @@
+#lab-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #414247;
+  color: white;
+  --lab-diameter: clamp(151px, 14.5vw, 235px);
+  --lab-stage: clamp(198px, 17vw, 275px);
+  --lab-row: 67px;
+}
+#lab-art, .lab-field, .lab-zoom, .lab-field img, #lab-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+#lab-art, .lab-field img, .lab-zoom { width: 100%; height: 100%; }
+#lab-art, .lab-field img { z-index: -1; }
+.lab-type {
+  display: block;
+  height: var(--lab-stage);
+  line-height: var(--lab-stage);
+  text-align: center;
+  white-space: pre;
+  user-select: none;
+  -webkit-user-select: none;
+  font-weight: 596;
+  font-size: var(--lab-letter, 7vw);
+  letter-spacing: -.032em;
+  font-kerning: normal;
+  color: white;
+}
+#lab-hero[data-grid] .lab-type { visibility: hidden; }
+#lab-hero > .lab-type { max-width: 100%; overflow: hidden; }
+.lab-tools, #lab-copy {
+  position: relative;
+  z-index: 4;
+  align-self: stretch;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: var(--lab-row);
+  padding: 0 25px 19px;
+  pointer-events: none;
+}
+.lab-tools p {
+  opacity: .9;
+  margin-left: auto;
+  font-size: .85rem;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lab-tools button, #lab-copy button, #lab-copy input {
+  scroll-margin-block-start: min(calc(var(--lab-stage) + 8px), 60vh);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .86rem;
+  border-radius: 30px;
+  border: 1px solid #ffffff6e;
+  background: #ffffff14;
+  padding: 8px 15px;
+  min-height: 40px;
+  transition: transform var(--vq-press);
+}
+@media (hover:hover) and (pointer:fine) {
+  .lab-tools button:hover:not(:disabled,[aria-pressed=true]) { background-color: #ffffff1c; }
+}
+.lab-tools button:active { transform: scale(.94); }
+.lab-tools button[aria-pressed="true"], #lab-copy input { color: #19191a; background: #fff; }
+#lab-copy { justify-content: center; }
+#lab-copy input { min-width: 0; width: min(19rem, 65%); font-size: 1rem; }
+#lab-copy button { min-width: 40px; justify-content: center; padding: 8px; }
+#lab-lens {
+  width: var(--lab-diameter);
+  height: var(--lab-diameter);
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
+  z-index: 2;
+  color: white;
+  font-size: 0;
+}
+.lab-lens-skin {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transform: var(--vq-strain,none);
+  background: #ffffff05;
+  box-shadow: inset 0 1px 3px #ffffff36, 0 2px 8px #02132829;
+  transition: box-shadow var(--vq-lift) ease;
+}
+#lab-lens:active { cursor: grabbing; }
+#lab-lens:active .lab-lens-skin {
+  box-shadow: inset 0 1px 4px #ffffff66, 0 7px 18px #02132847;
+}
+#lab-hero :focus-visible, #lab-lens:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.lab-zoom { overflow: hidden; border-radius: inherit; clip-path: circle(49.95%); }
+.lab-field { isolation: isolate; transform-origin: 0 0; }
+.lab-zoom[data-warp] { filter: url(#lab-curve); }
+.lab-return {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: circle(49%);
+  mask-image: radial-gradient(closest-side, transparent 71%, black 89%, transparent 99%);
+  opacity: calc(.53 * var(--lab-lift, 0));
+  pointer-events: none;
+}
+.lab-return .lab-type { transform-origin: 0 0; }
+.lab-lens-skin:has(> canvas) :is(.lab-zoom, .lab-return), [data-grid] .lab-return,
+[data-solid="true"] .lab-return, [data-contrast="true"] .lab-return,
+[data-motion="reduce"] .lab-return, #lab-lens[data-free] .lab-return { visibility: hidden; }
+.lab-lens-skin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px solid #ffffff75;
+  border-top-color: #ffffffc9;
+  border-bottom-color: #ffffff42;
+  transform: rotate(calc(var(--lab-glint, -31deg) + var(--vq-tilt,0deg)));
+  z-index: 2;
+}
+[data-solid="true"] #lab-lens .lab-zoom, [data-contrast="true"] #lab-lens .lab-zoom { display: none; }
+[data-solid="true"] #lab-lens, [data-contrast="true"] #lab-lens { background: transparent; box-shadow: inset 0 0 0 3px var(--vq-ink); }
+:is([data-solid="true"],[data-contrast="true"]) .lab-lens-skin::before { display: none; }
+[data-contrast="true"] #lab-hero, [data-contrast="true"] .lab-tools button { background: #111; color: #fff; }
+[data-contrast="true"] #lab-art { visibility: hidden; }
+@media (max-width: 1120px) { .lab-tools p { display: none; } }
+@media (max-width: 920px) {
+  .lab-tools button:is(#lab-edit,#lab-change) span { display:none; }
+}
+@media (max-width: 650px) {
+  #lab-hero {
+    --lab-diameter: clamp(93px, 27vw, 142px);
+    --lab-stage: clamp(132px, 39vw, 192px);
+    --lab-row: 59px;
+    border-radius: 22px;
+  }
+  .lab-tools, #lab-copy { padding: 0 12px 15px; gap: 6px; justify-content: center; }
+  .lab-tools button { font-size: .78rem; padding: 7px 12px; gap: 5px; }
+  .lab-tools button:is(#lab-edit,#lab-change) { padding: 8px; justify-content: center; width: 42px; }
+}
+@media (max-width: 380px) {
+  .lab-tools button span { display: none; }
+  .lab-tools button { width: 42px; justify-content:center; }
+}
+@media (forced-colors: active) {
+  #lab-art, .lab-zoom { display: none; }
+  #lab-lens { border: 1px solid ButtonText; }
+}
+#lab-hero[data-floating] { overflow: visible; z-index: 11; }
+#lab-hero[data-floating] #lab-art { border-radius: inherit; }
+#lab-lens[data-free], #lab-home { position: fixed; top: 0 !important; left: 0 !important; }
+#lab-lens[data-free] .lab-field { display: none; }
+#lab-home {
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: var(--vq-surface);
+  color: var(--vq-ink);
+  box-shadow: 0 1px 6px #18181a21;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.lab-reading { display:block; position:absolute; inset:0; pointer-events:none; transform:scale(calc(1.04 + var(--lab-lift,0) * .16)); }
+.lab-reading-echo {
+  z-index: 1;
+  transform: translateY(105.5%) scale(1,-.29);
+  transform-origin: 50% 0;
+  mask-image: linear-gradient(transparent, black 40%, transparent);
+  opacity: calc(.24 * var(--lab-lift, 0));
+}
+#lab-lens[data-free] .lab-lens-skin { clip-path: circle(50%); }

@@ -1,0 +1,62 @@
+/* One inherited color feeds the physical fill and both ends of the lens. */
+.vq-adjust-range { --vq-adjust-ink: var(--vq-slider-ink,var(--vq-accent)); }
+[data-theme='dark'] .vq-adjust-range .vq-adjust-thumb::after {
+  background: linear-gradient(#0003,transparent 40% 70%,#ffffff04);
+  box-shadow: 0 5px 9px #0002, inset .48px .15px .5px #fff2, inset -.4px -.54px .5px #fff5;
+}
+[data-contrast='true'] .vq-adjust-range {
+  --vq-adjust-ink: var(--vq-accent);
+}
+/* The physical track continues past both end stops. Keep the input
+   interval and the two rounded fill endpoints in logical coordinates. */
+.vq-adjust-range .vq-adjust-path { background: none; box-shadow: none; }
+.vq-adjust-range .vq-adjust-path::before {
+  content: '';
+  position: absolute;
+  inset: 0 -18px;
+  border-radius: inherit;
+  background: var(--vq-adjust-rail);
+}
+[data-adjust='slider'] .vq-adjust-path::before, [data-adjust='slider'] .vq-adjust-fill {
+  scale: 1 var(--vq-thin, 1);
+}
+[data-adjust='slider'] .vq-adjust-fill {
+  left: -18px;
+  width: calc(100% + 36px);
+  clip-path: inset(0 calc(100% - var(--vq-progress) + var(--vq-cap,18px) * var(--vq-cap-shift)) 0 0 round 3px);
+  transform-origin: center;
+}
+.vq-adjust-range .vq-adjust-slide, [data-adjust='range'] .vq-adjust-fill { left: auto; }
+[data-adjust='range']:dir(rtl) .vq-adjust-fill { transform-origin: right center; }
+[data-adjust='slider']:dir(rtl) .vq-adjust-fill { transform: scaleX(-1); }
+.vq-adjust-range .vq-adjust-bend {
+  --vq-cap-start: clamp(0px, (var(--vq-ink-span, 0px) - 14px) * 1.8, 7px);
+  --vq-cap-end: clamp(0px, (var(--vq-to, 0px) - 14px) * 1.5, 6px);
+  border-radius: inherit;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse var(--vq-cap-start) 7px at -1px 50%,var(--vq-adjust-ink) 23%,transparent 85%),
+    radial-gradient(ellipse var(--vq-cap-end) 7px at 100% 50%,var(--vq-adjust-rail) 18%,transparent 82%),
+    var(--vq-surface);
+}
+.vq-adjust-range .vq-adjust-bend::before,
+.vq-adjust-range .vq-adjust-bend::after {
+  content: '';
+  position: absolute;
+  inset-block: calc(50% - var(--vq-track-r, 2px));
+  left: calc(50% - var(--vq-from, 40px));
+  right: calc(50% - var(--vq-to, 40px));
+  border-radius: 99px;
+  background: var(--vq-adjust-rail);
+  filter: blur(var(--vq-rail-blur,0));
+}
+.vq-adjust-range .vq-adjust-bend::after {
+  left: calc(50% - var(--vq-ink-span, 40px));
+  right: calc(50% - var(--vq-tip, 0px));
+  background: var(--vq-adjust-ink);
+}
+.vq-adjust-range [data-reversed='true'] .vq-adjust-bend { transform: scaleX(-1); }
+.vq-adjust-range .vq-adjust-thumb::after {
+  background: linear-gradient(180deg,#33313429,transparent 39%,transparent 63%,#ffffff40);
+  box-shadow: 0 6px 7px -1px #1818201c, inset .4px .4px .5px #1818205e, inset -.4px -.45px .35px #fff9;
+}

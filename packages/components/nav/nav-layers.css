@@ -1,0 +1,94 @@
+@import "./nav-menu.css";
+
+/* The contents of oversized panels remain legible without a full-area blur. */
+.vq-float, .vq-nav-modal, .vq-menu-outline {
+  box-sizing: border-box;
+  color: var(--vq-ink);
+  font: 400 var(--vq-body)/var(--vq-leading) var(--vq-font);
+  letter-spacing: var(--vq-tracking);
+  text-align: start;
+  background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+  border: 1px solid transparent;
+  border-radius: 34px;
+  box-shadow: 0 10px 34px var(--vq-depth);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.vq-float {
+  position: fixed;
+  inset: auto;
+  z-index: 12;
+  margin: 0;
+  width: max-content;
+  padding: 18px;
+}
+[data-contrast=true] :is(.vq-float,.vq-nav-modal) { border: 2px solid var(--vq-ink); }
+
+/* Only the settled surface can sample the page. Blur footprints include the filter halo. */
+:root {
+  --vq-pane-rgb: 250 250 251;
+  --vq-pane-depth: #00000019;
+  --vq-glint: #ffffffe6;
+  --vq-pane-shadow: 0 0 0 .5px #0002, 0 8px 24px var(--vq-pane-depth),
+    inset 0 0 0 .5px var(--vq-glint), inset 0 1px 1px var(--vq-glint);
+}
+:root[data-theme=dark] { --vq-pane-rgb: 43 43 46; --vq-pane-depth: #0006; --vq-glint: #fff4; }
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) {
+  /* The foreground never inherits the density of the colour layer. */
+  --vq-control-mix: calc(32% + 56% * var(--vq-glass-tint,.5));
+  --vq-pane-alpha: calc(.71 + .26 * var(--vq-glass-tint,.5));
+  --vq-frost-alpha: calc(.34 + .47 * var(--vq-glass-tint,.5));
+}
+:where([data-tier=L1],[data-tier=L2]) :is(.vq-float:not([data-flow]),.vq-menu-outline,.vq-nav-modal) {
+  box-shadow: var(--vq-pane-shadow);
+}
+:root[data-theme=dark] :is(.vq-nav-menu,.vq-callout,.vq-glass-source) { --vq-pane-rgb: 59 59 62; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-vq-pane], [data-vq-pane]::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    --vq-alpha: 1 !important;
+  }
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  [data-vq-pane] {
+    --vq-pane-blur: none;
+    --vq-edge-content: none;
+    --vq-alpha: var(--vq-pane-alpha,1);
+  }
+  :root[data-tier=L1] [data-vq-pane][data-small],
+  :root[data-tier=L2] [data-vq-pane][data-frost] {
+    --vq-pane-blur: blur(6px) saturate(1.38);
+    --vq-alpha: var(--vq-frost-alpha,1);
+  }
+  :root:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    [data-vq-pane]:not([data-flow],[data-grab],[data-full],[data-landing],[data-enter]) {
+    -webkit-backdrop-filter: var(--vq-pane-blur);
+    backdrop-filter: var(--vq-pane-blur);
+    background-color: rgb(var(--vq-pane-rgb) / var(--vq-alpha));
+  }
+  /* Choose exactly one strip when the full surface exceeds the physical pixel budget. */
+  :root[data-tier=L1] [data-soft-rim]:not([data-small]),
+  :root[data-tier=L2] [data-rim]:not([data-frost]) { --vq-edge-content: ''; }
+  :root[data-tier=L1] [data-soft-rim=thin],
+  :root[data-tier=L2] [data-rim=thin] {
+    --vq-rim-height: 12px;
+    --vq-rim-blur: 2px;
+  }
+  :root:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    [data-vq-pane][data-rim]:not([data-flow],[data-grab],[data-full],[data-landing],[data-enter])::before {
+    content: var(--vq-edge-content,none);
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--vq-rim-height,24px);
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    --vq-strip: blur(var(--vq-rim-blur,3px)) saturate(1.5);
+    -webkit-backdrop-filter: var(--vq-strip);
+    backdrop-filter: var(--vq-strip);
+    mask-image: linear-gradient(black,transparent);
+  }
+}

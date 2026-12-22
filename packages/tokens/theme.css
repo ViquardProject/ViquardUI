@@ -1,0 +1,70 @@
+/* Hosts opt into these colors on their root and can override each token. */
+:root {
+  color-scheme: light;
+  --vq-font: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  --vq-body: .875rem;
+  --vq-title: 1rem;
+  --vq-subhead: .8125rem;
+  --vq-caption: .75rem;
+  --vq-semibold: 600;
+  --vq-leading: 1.43;
+  --vq-tight: 1.25;
+  --vq-tracking: -.01em;
+  --vq-panel-radius: 22px;
+  --vq-menu-radius: 18px;
+  --vq-field-radius: 15px;
+  --vq-ink: #1c1c1e;
+  --vq-muted: #626268;
+  --vq-accent: #0062c9;
+  --vq-dock-ink: #007ff6;
+  --vq-switch-on: #34c759;
+  --vq-on-accent: white;
+  --vq-surface: #fff;
+  --vq-line: #dbe1ec;
+  --vq-soft: #f0f0f3;
+  --vq-rest: #fdfdff;
+  --vq-contour: #17172720;
+  --vq-panel: rgb(255 255 255 / .90);
+  --vq-edge: rgb(255 255 255 / .9);
+  --vq-depth: rgb(26 53 105 / .08);
+  --vq-hover-fill: rgb(22 28 43 / .035);
+  --vq-press-fill: rgb(22 28 43 / .065);
+  --vq-wash: #e3eeff;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  :root {
+    --vq-body: 1rem;
+    --vq-title: 1.0625rem;
+    --vq-subhead: .875rem;
+    --vq-caption: .8125rem;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --vq-ink: #f7f7f8;
+  --vq-dock-ink: #20a7ff;
+  --vq-switch-on: #30d158;
+  --vq-muted: #b3b3b8;
+  --vq-accent: #64b8ff;
+  --vq-on-accent: #0b1c38;
+  --vq-surface: #1c1c1e;
+  --vq-line: #39393c;
+  --vq-soft: #2c2c2e;
+  --vq-rest: #38383c;
+  --vq-contour: #ffffff26;
+  --vq-panel: rgb(38 38 40 / .95);
+  --vq-edge: rgb(255 255 255 / .13);
+  --vq-depth: rgb(0 0 0 / .28);
+  --vq-hover-fill: rgb(255 255 255 / .044);
+  --vq-press-fill: rgb(255 255 255 / .07);
+  --vq-wash: #233e53;
+}
+:root[data-solid="true"], :root[data-contrast="true"] { --vq-panel: var(--vq-surface); }
+:root[data-contrast="true"] { --vq-line: var(--vq-ink); --vq-muted: var(--vq-ink); }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --vq-panel: var(--vq-surface); }
+}
+@media (prefers-contrast: more) {
+  :root { --vq-line: var(--vq-ink); --vq-muted: var(--vq-ink); }
+}

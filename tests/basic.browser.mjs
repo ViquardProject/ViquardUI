@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+
+async function gallery(page) {
+  const cards = page.locator('.lab-card:visible')
+  await page.locator('[data-group="1"]').click()
+  assert.equal(await cards.count(), 11)
+  await page.keyboard.press('/')
+  const search = page.locator('#lab-search')
+  await search.fill('slider')
+  assert.equal(await cards.count(), 1)
+  assert.equal(await cards.first().getAttribute('id'), 'C04')
+  await search.fill('不匹配的关键字')
+  await page.locator('#lab-clear').click()
+  assert.equal(await cards.count(), 37)
+  await page.keyboard.press('Escape')
+  await page.locator('#lab-theme').click()
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
+  await page.locator('#lab-options').click()
+  await page.locator('#lab-solid').check()
+  assert.equal(await page.locator('html').getAttribute('data-solid'), 'true')
+  await page.locator('#lab-system').click()
+  await page.keyboard.press('Escape')
+  await page.locator('#lab-settings').waitFor({ state: 'hidden' })
+}
+
+async function actions(page) {
+  const add = page.locator('#C01 .vq-primary')
+  await add.evaluate(el => { el.click(); el.click() })
+  await page.waitForFunction(() => document.querySelector('#C01 output').textContent === '已添加 1 项')
+  await page.locator('#C01 [data-clear]').click()
+  assert.equal(await page.locator('#C01 output').textContent(), '已清空')
+  const heart = page.locator('#C01 [aria-pressed]')
+  await heart.click()
+  assert.equal(await heart.getAttribute('aria-pressed'), 'true')
+  await page.locator('#C01 .lab-reset').click()
+  assert.equal(await heart.getAttribute('aria-pressed'), 'false')
+  const chips = page.locator('#C02 [aria-pressed]')
+  await chips.first().click()
+  assert.equal(await chips.first().getAttribute('aria-pressed'), 'false')
+  await page.locator('#C02 [data-remove]').first().click()
+  assert.equal(await chips.count(), 2)
+  assert(await chips.first().evaluate(el => el === document.activeElement))
+  await page.locator('#C02 .lab-reset').click()
+  assert.equal(await chips.count(), 3)
+}
+
+async function fields(page) {
+  const value = page.locator('#C06 input')
+  await page.locator('#C06 [data-action=up]').click()
+  assert.equal(await value.inputValue(), '4')
+  await value.fill('99')
+  const up = page.locator('#C06 [data-action=up]')
+  assert(await up.isDisabled())
+  await up.press('Enter')
+  assert.equal(await value.inputValue(), '99')
+  await value.fill('-5')
+  await value.press('Tab')
+  assert.equal(await value.inputValue(), '99')
+  const all = page.locator('#C07 input[data-all]')
+  assert(await all.evaluate(el => el.indeterminate))
+  await all.click()
+  assert.equal(await page.locator('#C07 input[data-choice]:checked').count(), 2)
+  await all.click()
+  assert.equal(await page.locator('#C07 input[data-choice]:checked').count(), 0)
+  const radio = page.locator('#C07 input[type=radio]')
+  await radio.first().press('ArrowRight')
+  assert(await radio.last().isChecked())
+}
+
+async function light(page) {
+  await page.locator('[data-grade=L1]').click()
+  const button = page.locator('#C01 [data-clear]')
+  await button.scrollIntoViewIfNeeded()
+  const initial = await button.boundingBox()
+  const y = initial.y + initial.height / 2
+  await page.mouse.move(initial.x + 9, y)
+  await page.waitForFunction(() => document.querySelector('#C01 [data-clear]').hasAttribute('data-vq-lit'))
+  const origin = await button.evaluate(el => el.style.getPropertyValue('--vq-light-at'))
+  await page.mouse.move(initial.x + initial.width - 9, y)
+  await page.waitForFunction(point => {
+    const el = document.querySelector('#C01 [data-clear]')
+    return el.hasAttribute('data-vq-lit') && el.style.getPropertyValue('--vq-light-at') !== point
+  }, origin)
+  await page.mouse.down()
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#C01 [data-clear]')
+    return getComputedStyle(el, '::before').transform !== 'none'
+  })
+  assert.deepEqual(await button.boundingBox(), initial)
+  await page.mouse.up()
+  await page.locator('[data-grade=L0]').click()
+  await button.hover()
+  assert.equal(await button.getAttribute('data-vq-lit'), null)
+  await page.locator('[data-grade=L1]').click()
+}
+
+// Seek the browser's own CSS transition. Frame sampling with timer delays
+// would race short peaks on slower machines.
+async function rebound(page) {
+  const button = page.locator('#C01 [data-clear]')
+  const response = await button.evaluate(el => {
+    const height = () => {
+      const transform = getComputedStyle(el, '::before').transform
+      return transform === 'none' ? 1 : new DOMMatrix(transform).d
+    }
+    const finish = () => el.getAnimations({ subtree: true }).forEach(a => a.finish())
+    const press = () => el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    finish()
+    press()
+    finish()
+    const held = height()
+    el.removeAttribute('data-vq-pulse')
+    const release = el.getAnimations({ subtree: true }).find(a => a.transitionProperty === 'transform')
+    release.pause()
+    const at = fraction => {
+      release.currentTime = release.effect.getTiming().duration * fraction
+      return height()
+    }
+    const peak = at(.375)
+    const returnHeight = at(.75)
+    const during = at(.16)
+    press()
+    const repressed = height()
+    finish()
+    const heldAgain = height()
+    el.removeAttribute('data-vq-pulse')
+    finish()
+    return { held, peak, returnHeight, during, repressed, heldAgain, rest: height() }
+  })
+  assert(response.held < .95 && response.held > .9)
+  assert(response.peak > 1.005 && response.peak < 1.02)
+  assert(response.returnHeight < response.peak && Math.abs(1 - response.returnHeight) < .005)
+  assert(response.during > response.held && response.during < 1)
+  assert(Math.abs(response.repressed - response.during) < .0001)
+  assert.equal(response.heldAgain, response.held)
+  assert.equal(response.rest, 1)
+}
+
+async function pagerReversal(page) {
+  const movement = await page.locator('#C33 nav').evaluate(nav => {
+    const plate = nav.querySelector('.vq-page-mark')
+    const links = nav.querySelectorAll('a')
+    const x = () => new DOMMatrix(getComputedStyle(plate).transform).e
+    const width = plate.offsetWidth
+    const start = x()
+    links[2].click()
+    const transition = plate.getAnimations().find(a => a.transitionProperty === 'transform')
+    transition.pause()
+    const duration = transition.effect.getTiming().duration
+    transition.currentTime = duration * .46
+    const peak = x()
+    transition.currentTime = duration * .2
+    const midway = x()
+    links[1].click()
+    const reversed = x()
+    plate.getAnimations().forEach(a => a.finish())
+    return { width, start, peak, midway, reversed, end: x() }
+  })
+  assert(movement.peak > 1.03 * movement.width && movement.peak < 1.08 * movement.width)
+  assert(movement.midway > movement.start && movement.midway < movement.width)
+  assert(Math.abs(movement.reversed - movement.midway) < .001)
+  assert.equal(movement.end, movement.start)
+}
+
+async function primaryHold(page) {
+  const add = page.locator('#C01 .vq-primary')
+  await add.scrollIntoViewIfNeeded()
+  const box = await add.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  // No settling delay. The first press after returning from the pager
+  // must hit the button even before an intersection observer could run.
+  await page.mouse.down()
+  assert.equal(await add.getAttribute('data-vq-pulse'), '', 'First press missed the button after a long scroll')
+  const scale = await add.evaluate(el => new Promise(resolve => {
+    setTimeout(() => resolve(new DOMMatrix(getComputedStyle(el, '::before').transform).a), 270)
+  }))
+  assert(scale > 1.12 && scale < 1.18, 'Held primary scale ' + scale)
+  assert.equal(await add.getAttribute('data-vq-pulse'), '')
+  assert.deepEqual(await add.boundingBox(), box)
+  await page.mouse.move(box.x, box.y - 30)
+  await page.mouse.up()
+  assert.equal(await add.getAttribute('data-vq-pulse'), null)
+}
+
+async function reducedFeedback(page) {
+  const button = page.locator('#C01 [data-clear]')
+  await page.locator('[data-grade=L0]').click()
+  const heights = await button.evaluate(el => {
+    const height = () => new DOMMatrix(getComputedStyle(el, '::before').transform).d
+    el.setAttribute('data-vq-pulse', '')
+    el.getAnimations({ subtree: true }).forEach(a => a.finish())
+    const samples = [height()]
+    el.removeAttribute('data-vq-pulse')
+    const release = el.getAnimations({ subtree: true }).find(a => a.transitionProperty === 'transform')
+    release.pause()
+    for (const fraction of [.25, .5, .75]) {
+      release.currentTime = release.effect.getTiming().duration * fraction
+      samples.push(height())
+    }
+    release.finish()
+    return samples
+  })
+  assert(Math.abs(heights[0] - .98) < .001)
+  assert(heights.every((h, i) => h <= 1 && (!i || h > heights[i - 1])))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForSelector('html[data-motion=reduce]')
+  await button.hover()
+  await page.mouse.down()
+  assert.equal(await button.evaluate(el => getComputedStyle(el, '::before').transform), 'none')
+  await page.mouse.up()
+}
+
+export async function check(page) {
+  await gallery(page)
+  await actions(page)
+  await fields(page)
+  await light(page)
+  await rebound(page)
+  await pagerReversal(page)
+  await primaryHold(page)
+  await reducedFeedback(page)
+}

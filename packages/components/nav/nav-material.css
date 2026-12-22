@@ -1,0 +1,71 @@
+/* The rim changes with tint. Only the thin edge of a scrolling list is sampled. */
+.vq-nav {
+  --vq-divider: var(--vq-line);
+  --vq-divider: color-mix(in srgb,var(--vq-ink) 16%,transparent);
+  --vq-bar-glass: var(--vq-rest);
+  --vq-bar-edge: var(--vq-contour);
+  --vq-bar-shadow: inset 0 0 0 1px var(--vq-bar-edge), 0 2px 6px -2px var(--vq-depth);
+}
+:root[data-contrast=true] .vq-nav { --vq-divider: currentColor; --vq-bar-edge: currentColor; }
+:root[data-theme=dark] .vq-nav { --vq-bar-glass: #222225; }
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav {
+  --density: var(--vq-glass-tint,.5);
+  --vq-bar-edge: rgb(23 23 28 / calc(.24 - .08 * var(--density)));
+  --vq-bar-glass: linear-gradient(175deg, #fff6 0%, transparent 34%, #d4d4df14 86%, #fff4),
+    rgb(252 252 254 / calc(.36 + .49 * var(--density)));
+  --vq-bar-shadow: 0 0 0 .65px var(--vq-bar-edge), inset 0 1px 1px var(--vq-edge),
+    inset 0 -1px 1px #ffffff40, 0 4px 14px rgb(22 22 30 / .055);
+}
+:root[data-theme=dark]:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav {
+  --vq-bar-edge: rgb(255 255 255 / calc(.2 - .08 * var(--density)));
+  --vq-bar-glass: linear-gradient(168deg, #ffffff0c,transparent 42%, #0001),
+    rgb(28 28 30 / calc(.32 + .52 * var(--density)));
+  --vq-bar-shadow: 0 0 0 .65px var(--vq-bar-edge), inset .5px 1px .8px #ffffff1a,
+    inset -.5px -.5px .6px #ffffff13, 0 4px 16px #0003;
+}
+.vq-nav .vq-nav-tools .vq-btn, .vq-nav .vq-nav-crumbs > .vq-btn:not(.vq-nav-icon),
+.vq-nav-search.vq-nav > .vq-btn, .vq-nav-search.vq-nav form > div,
+.vq-nav-search.vq-nav [data-cancel]:not(.vq-nav-icon), .vq-nav-route article a:not(.vq-nav-icon),
+.vq-nav-audio .vq-playing, .vq-nav-audio .vq-track-tabs,
+.vq-nav-edge.vq-nav .vq-nav-dock, .vq-nav-edge.vq-nav .vq-nav-dock[data-vq-liquid] {
+  background: var(--vq-bar-glass);
+  box-shadow: var(--vq-bar-shadow);
+  border-color: transparent;
+  color: var(--vq-ink);
+}
+.vq-nav-search.vq-nav > .vq-btn { color: var(--vq-muted); }
+.vq-nav-search.vq-nav [data-cancel]:not(.vq-nav-icon) { width: 46px; min-height: 46px; padding: 0; }
+.vq-nav-search.vq-nav > .vq-btn, .vq-nav-tools .vq-btn { font-size: var(--vq-body); font-weight: 400; }
+.vq-nav .vq-nav-tools .vq-btn {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 15px;
+  white-space: normal;
+}
+.vq-nav .vq-nav-tools button[aria-haspopup] { padding: 0; width: 48px; }
+.vq-nav-tools button[aria-haspopup] svg { width: 25px; height: 25px; }
+.vq-nav .vq-nav-tools .vq-btn::before, .vq-nav-search > .vq-btn::before { background: none; }
+.vq-nav-edge.vq-nav .vq-nav-dock[data-vq-liquid]::after {
+  background: var(--vq-bar-glass);
+  opacity: calc(var(--vq-lifted) * .44);
+}
+.vq-nav .vq-nav-dock[data-vq-liquid] .vq-nav-glass::before,
+.vq-nav .vq-nav-rail[role=tablist][data-vq-liquid] .vq-nav-glass::before {
+  opacity: calc(1 - var(--vq-lifted) * (.60 - .36 * var(--vq-glass-tint,.5)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-search [data-cancel] {
+    animation: vq-search-cancel .32s cubic-bezier(.22,.9,.22,1) both;
+  }
+}
+@keyframes vq-search-cancel {
+  from { opacity: 0; transform: translateX(calc(-32px * var(--vq-sign))) scale(.83); }
+}
+.vq-nav.vq-tab-view { width: min(100%,300px); gap: 20px; }
+.vq-nav.vq-nav-edge-top, .vq-nav.vq-nav-edge:has(.vq-nav-dock) { width: min(100%,360px); }
+.vq-nav-edge-top.vq-nav .vq-nav-scroll > div:not([data-vq-heading]) {
+  font-size: var(--vq-body);
+  line-height: max(52px,3em);
+  border-color: var(--vq-divider);
+}
+.vq-nav-edge-top.vq-nav .vq-nav-scroll > [data-vq-heading] { font-size: 2.125rem; }

@@ -1,0 +1,288 @@
+/* Inline actions keep the layout, hit box and typography of the row or toolbar.
+   Fade the contact surface independently so reversing a press does not move the label. */
+:where(.vq-action) {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.vq-action:disabled { cursor: default; }
+.vq-action:focus-visible { outline-offset: -2px; }
+.vq-action.vq-inline-icon {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+/* An icon inside a sheet belongs to that sheet. Keep the hit target
+   generous without putting a second outline, glint or shadow around it. */
+.vq-liquid .vq-action.vq-inline-icon::after { content: none; }
+.vq-inline-icon svg { display: block; margin: auto; opacity: var(--inline-opacity,.73); }
+.vq-inline-icon:is(:hover,:focus-visible,:active), [data-contrast=true] .vq-inline-icon { --inline-opacity: 1; }
+.vq-action.vq-inline-icon:focus-visible { outline-offset: -6px; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) .vq-inline-icon svg { scale: var(--inline-press,none); transition: opacity .14s, scale .18s ease-out; }
+  .vq-inline-icon:active { --inline-press: .88; }
+}
+.vq-action:where(:active:not(:disabled,[aria-disabled=true],[aria-selected=true],[aria-pressed=true],[aria-expanded=true])) {
+  background-color: var(--vq-press-fill);
+}
+.vq-select-field, .vq-color-field {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+.vq-select-field { width: 100%; }
+.vq-color-field { flex: none; }
+.vq-select, .vq-search-field, .vq-color {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--vq-field-hit,34px);
+  font: inherit;
+  color: inherit;
+  border: none;
+  border-radius: var(--vq-field-corner,10px);
+  background: var(--vq-field-fill,var(--vq-fill,var(--vq-rest)));
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+}
+.vq-select, .vq-select-field select {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  text-align: start;
+}
+:is(.vq-select-field,.vq-color-field) .vq-form-value {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+}
+.vq-select > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vq-select > svg, .vq-search-field > svg { flex: none; }
+.vq-select[aria-expanded=true] > svg { transform: rotate(180deg); }
+.vq-select[aria-expanded=true]:enabled { background-color: var(--vq-line); }
+.vq-color { width: 100%; min-width: 42px; padding: 4px; }
+.vq-color::before {
+  content: '';
+  align-self: stretch;
+  width: 100%;
+  border-radius: max(4px,calc(var(--vq-field-corner,10px) - 3px));
+  box-shadow: inset 0 0 0 .6px #76767b6b;
+  background: var(--vq-color);
+}
+.vq-color[aria-expanded=true] { box-shadow: 0 0 0 1px var(--vq-ink); }
+.vq-search-field { cursor: text; border-radius: 99px; }
+.vq-search-field:focus-within { outline: 2px solid var(--vq-accent); }
+.vq-search-field input[type=search] {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vq-ink);
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  caret-color: var(--vq-accent);
+}
+.vq-search-field input[type=search]:focus { outline: none; }
+.vq-search-field input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.vq-search-field [data-clear] { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.vq-swatch {
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 38px;
+  position: relative;
+}
+.vq-swatch input, .vq-swatch svg { grid-area: 1/1; }
+.vq-swatch input {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  width: 23px;
+  height: 23px;
+  background: var(--vq-color,var(--vq-accent));
+  border: .6px solid #76767b40;
+  border-radius: 50%;
+  cursor: inherit;
+  outline-offset: 2px;
+}
+.vq-swatch input:checked { outline: 1.65px solid var(--vq-color,var(--vq-accent)); }
+.vq-swatch input:focus-visible, [data-contrast=true] .vq-swatch input:checked { outline: 2px solid var(--vq-ink); }
+.vq-swatch svg {
+  pointer-events: none;
+  color: var(--vq-on-color,var(--vq-on-accent));
+  position: relative;
+  opacity: 0;
+  transform: scale(.68);
+}
+.vq-swatch input:checked + svg { opacity: 1; transform: none; }
+.vq-swatch:has(input:disabled) { opacity: .6; cursor: default; }
+.vq-float.vq-palette { width: 288px; }
+.vq-float.vq-palette > div { padding: 12px; display: grid; gap: 10px; }
+.vq-palette [role=radiogroup] { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.vq-palette .vq-swatch { flex: 1 1 16%; width: auto; }
+.vq-palette label:has(.vq-field) { display: flex; align-items: center; gap: 9px; padding-inline: 6px; }
+.vq-palette label > span { flex: none; white-space: nowrap; }
+.vq-palette input[aria-invalid=true] { outline: 2px solid var(--vq-ink); }
+.vq-palette .vq-field { flex: 1; font: 500 1rem var(--vq-font); }
+@media (max-width: 700px), (any-pointer:coarse) {
+  .vq-swatch, .vq-search-field [data-clear], .vq-search-field, .vq-select, .vq-color {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .vq-float.vq-palette { width: min(300px,calc(100vw - 16px)); }
+  .vq-search-field input[type=search] { font-size: max(16px,1em); }
+}
+
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  /* Vertical gestures in overflowing menus belong to native scrolling. */
+  :root:is([data-tier=L1],[data-tier=L2]) :is(.vq-nav-menu,.vq-union-menu) [role=menuitem] {
+    touch-action: pan-y pinch-zoom;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]) :is(.vq-nav-menu,.vq-union-menu)[data-fits] [role=menuitem] {
+    touch-action: pinch-zoom;
+  }
+  /* Keep content behind the dock private. Only the face and rim collect light. */
+  .vq-liquid .vq-drawer {
+    background-image: var(--vq-graze,none);
+  }
+  .vq-liquid .vq-drawer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: var(--vq-glass-shadow,none);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-liquid :is(.vq-action,.vq-select,.vq-color,.vq-search-field,.vq-swatch) {
+    --vq-action-light: radial-gradient(ellipse 48% 85% at var(--vq-light-at,38% 5%),var(--vq-key),transparent);
+    --vq-action-in: var(--vq-release);
+    --vq-action-out: var(--vq-press) var(--vq-ease);
+    --vq-action-fade: var(--vq-fade) ease;
+  }
+  .vq-liquid :is(.vq-action,.vq-select,.vq-color,.vq-search-field)::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--vq-action-light,none);
+    opacity: 0;
+    transition: transform var(--vq-action-in,0s), opacity var(--vq-action-fade,0s);
+  }
+  /* Inline actions share their parent's glass. Only self-contained fields add a rim and filter. */
+  .vq-liquid :is(.vq-select,.vq-color,.vq-search-field)::after {
+    background: var(--vq-action-light,none), var(--vq-graze,none);
+    box-shadow: var(--vq-sheen,none);
+    opacity: .62;
+  }
+  .vq-liquid .vq-action[data-vq-lit]::after { opacity: .5; }
+  .vq-liquid :is(.vq-select,.vq-color,.vq-search-field):is([data-vq-lit],:focus-visible)::after {
+    opacity: 1;
+  }
+  .vq-liquid :is(.vq-action,.vq-select,.vq-color):enabled:is([data-vq-pulse],:active)::after {
+    opacity: 1;
+    transform: scale(.955,.93);
+    transition: transform var(--vq-action-out,0s);
+  }
+  .vq-liquid .vq-select > svg, .vq-liquid .vq-swatch svg, .vq-liquid .vq-swatch input, .vq-liquid .vq-color::before {
+    transition: transform var(--color-duration,var(--vq-action-in,0s)), opacity var(--vq-action-fade,0s);
+  }
+  .vq-liquid .vq-swatch input {
+    background-image: var(--vq-graze,none);
+    box-shadow: var(--vq-sheen,none);
+  }
+  .vq-liquid .vq-swatch[data-vq-lit] input { background-image: var(--vq-action-light,none); }
+  .vq-liquid :is(.vq-swatch,.vq-color):is([data-vq-pulse],:active) {
+    --color-press: scale(.91);
+    --color-duration: var(--vq-press);
+  }
+  .vq-liquid .vq-swatch input:enabled, .vq-liquid .vq-color:enabled::before {
+    transform: var(--color-press,none);
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-liquid :is(.vq-select,.vq-color,.vq-search-field)[data-vq-optic]::after {
+    -webkit-backdrop-filter: blur(3px) saturate(1.4);
+    backdrop-filter: blur(3px) saturate(1.4) var(--vq-bend,);
+  }
+}
+:root[data-contrast=true] :is(.vq-select,.vq-color,.vq-search-field) { outline: 1px solid var(--vq-ink); }
+@media (forced-colors:active) {
+  .vq-swatch input { -webkit-appearance: auto; appearance: auto; }
+  .vq-swatch svg { display: none; }
+  .vq-color::before { forced-color-adjust: none; }
+  :is(.vq-select,.vq-color,.vq-search-field) { outline: 1px solid ButtonText; }
+}
+
+/* Edit on the page itself. Native selection stays opaque and never enters a backdrop projection. */
+.vq-editor {
+  appearance: none;
+  resize: none;
+  background: transparent;
+  outline: none;
+  min-width: 0;
+  caret-color: var(--vq-editor-caret,currentColor);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.vq-editor:focus-visible { outline: 1px solid var(--vq-editor-focus,var(--vq-accent)); outline-offset: var(--vq-editor-offset,-1px); }
+.vq-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 1;
+  background: rgb(5 9 15 / .2);
+  pointer-events: auto;
+}
+.vq-scrim[inert] { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-scrim {
+    transition: opacity var(--vq-present,220ms) ease-out, visibility var(--vq-present,220ms);
+  }
+}
+
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid [data-vq-flex=group] {
+    transform: var(--vq-pull);
+    transition: none;
+  }
+  .vq-liquid :is(.vq-select,.vq-color)[data-vq-flex=group]:enabled::after {
+    transform: none;
+    transition: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-liquid :is(.vq-actions .vq-btn,.vq-chip button,.vq-step button,.vq-glass-source,.vq-tools .vq-action,.vq-format .vq-data-icon) {
+    touch-action: pinch-zoom;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

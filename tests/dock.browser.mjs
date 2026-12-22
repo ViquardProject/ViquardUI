@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+
+export async function check(page) {
+  await page.setViewportSize({ width: 402, height: 874 })
+  await page.goto(new URL('../dist/dock.html', import.meta.url).href)
+  await page.waitForSelector('html[data-ready=true][data-tier=L1]')
+  const bar = page.locator('#C10 nav')
+  const items = bar.locator('a')
+  const box = await bar.boundingBox()
+  assert.equal(box.width, 360)
+  assert.equal(box.x, 21)
+  assert(Math.abs(box.y + box.height / 2 - 822) < 2)
+  const first = await items.first().boundingBox()
+  assert.equal(first.width, 85)
+  const x = first.x + 42.5, y = first.y + first.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  const lens = bar.locator('canvas')
+  await lens.waitFor({ state: 'attached' })
+  await page.mouse.move(x + 170, y, { steps: 12 })
+  assert.equal(await items.first().getAttribute('aria-current'), 'page')
+  await page.mouse.up()
+  assert.equal(await items.nth(2).getAttribute('aria-current'), 'page')
+  await lens.waitFor({ state: 'detached' })
+  await page.goBack()
+  await bar.locator('a[data-key=home][aria-current=page]').waitFor()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForSelector('html[data-tier=L0]')
+  await items.nth(1).click()
+  assert.equal(await items.nth(1).getAttribute('aria-current'), 'page')
+  assert.equal(await lens.count(), 0)
+}

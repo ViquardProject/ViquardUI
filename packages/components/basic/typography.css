@@ -1,0 +1,16 @@
+/* Keep control-specific scales and line boxes intact. The host owns the root size. */
+:where(.vq-row,.vq-stack,.vq-step,.vq-adjust,.vq-nav,.vq-data) {
+  font: var(--vq-body)/var(--vq-leading) var(--vq-font);
+}
+:where(.vq-liquid,.vq-adjust,.vq-nav,.vq-data) :where(button,input,textarea,select) {
+  font: inherit;
+}
+:where(.vq-nav,.vq-data) :where(strong,h3,h4) {
+  font-weight: var(--vq-semibold);
+}
+:where(.vq-nav,.vq-data,.vq-step,.vq-adjust) :where(output,[type=number]) {
+  font-variant-numeric: tabular-nums;
+}
+.vq-adjust-switch > span:first-child, .vq-adjust-header > span:first-child {
+  font-size: var(--vq-body);
+}

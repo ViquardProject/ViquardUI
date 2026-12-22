@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+
+async function controls(page, name) {
+  await page.goto(new URL('../dist/'+name+'.html',import.meta.url).href)
+  await page.evaluate(() => { document.documentElement.dataset.tier = 'L1' })
+  const first = page.locator('#first')
+  await first.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  assert(await page.locator('#p2').isVisible())
+  const a = await first.boundingBox(), b = await page.locator('#second').boundingBox()
+  await page.mouse.move(b.x+b.width/2, b.y+b.height/2)
+  await page.mouse.down()
+  await page.mouse.move(a.x+a.width/2,a.y+a.height/2,{ steps:4 })
+  await page.mouse.up()
+  assert(await page.locator('#p1').isVisible())
+  assert.equal(await page.locator('[data-vq-liquid]').count(), Number(name === 'enhanced'))
+  assert.equal(await page.locator('canvas').count(),0)
+}
+
+export async function check(page) {
+  await page.addInitScript(() => {
+    const create = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind,...args) {
+      if (kind === 'webgl2') {
+        const state = document.documentElement.dataset
+        state.contexts = String(Number(state.contexts || 0)+1)
+      }
+      return create.call(this,kind,...args)
+    }
+  })
+  for (const name of ['base','enhanced']) {
+    await controls(page,name)
+    assert.equal(await page.locator('html').getAttribute('data-contexts'),null)
+  }
+  await page.addScriptTag({url:new URL('../dist/optics.js',import.meta.url).href})
+  const root = page.locator('html')
+  assert.equal(await root.getAttribute('data-contexts'),'1')
+  const input = page.locator('input[type=range]')
+  const rail = await page.locator('[data-adjust=slider] .vq-adjust-path').boundingBox()
+  const move = fraction => page.mouse.move(rail.x+rail.width*fraction,rail.y+rail.height/2)
+  await move(.25)
+  await page.mouse.down()
+  await move(.53)
+  const canvas = page.locator('.vq-adjust-thumb > canvas')
+  await canvas.waitFor()
+  assert.equal(await page.locator('canvas').count(),1)
+  const old = Number(await input.inputValue())
+  const loss = await canvas.evaluate(el => {
+    const ext = el.getContext('webgl2').getExtension('WEBGL_lose_context')
+    if (ext) ext.loseContext()
+    else el.dispatchEvent(new Event('webglcontextlost'))
+    return !!ext
+  })
+  console.log('Installed L2 context loss', loss ? 'WEBGL_lose_context' : 'synthetic')
+  await page.waitForSelector('html[data-tier=L1]')
+  await canvas.waitFor({state:'detached'})
+  assert.equal(Number(await input.inputValue()),old)
+  await move(.8)
+  await page.mouse.up()
+  assert(Number(await input.inputValue()) > old+15)
+}
