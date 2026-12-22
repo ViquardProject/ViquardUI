@@ -44,6 +44,9 @@ export async function check(page) {
   const canvas = page.locator('.vq-adjust-thumb > canvas')
   await canvas.waitFor()
   assert.equal(await page.locator('canvas').count(),1)
+  // Wait for the pointer move to commit before testing whether context loss
+  // changes the value. The canvas can already be present on pointerdown.
+  await page.waitForFunction(() => Number(document.querySelector('input[type=range]').value) === 53)
   const old = Number(await input.inputValue())
   const loss = await canvas.evaluate(el => {
     const ext = el.getContext('webgl2').getExtension('WEBGL_lose_context')

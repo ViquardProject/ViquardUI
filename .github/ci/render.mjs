@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { distribute } from './distribute.mjs'
+import { pathToFileURL } from 'node:url'
 
 const repo = 'ViquardProject/ViquardUI'
 const output = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000 }).trim()
@@ -41,10 +41,15 @@ function run(cmd, args, timeout, env = {}) {
 async function verify() {
   assert.match(process.version, /^v24\./)
   assert(!process.env.VQ_WORKER && !process.env.VQ_REPLAY)
+  assert.equal(output('git','status','--porcelain'), '', 'Commit the reviewed changes before verification')
   const base = current()
   const policy = join(dir, 'base-plan.mjs')
   writeFileSync(policy, output('git','show',base + ':.github/ci/plan.mjs'))
   const { workers } = JSON.parse(output(process.execPath, policy, base))
+  const assignment = join(dir, 'hosts.mjs')
+  const revision = base === 'a2f3757ee62976162484c4696d9a8cf692ab759f' ? head : base
+  writeFileSync(assignment, output('git','show',revision + ':.github/ci/distribute.mjs'))
+  const { distribute } = await import(pathToFileURL(assignment).href)
   const { local } = distribute(workers)
   if (!local.length) return console.log('No local rendering tasks for this PR.')
   console.log({ base, head, local, logs })

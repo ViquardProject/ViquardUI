@@ -4,8 +4,8 @@ import { appendFileSync } from 'node:fs'
 // Standard Linux hosts exercise layout, semantics, navigation and package installation.
 // Tests requiring a stable animation tier or frame sampling run on the author's graphics host.
 const portable = new Set([
-  'accessibility', 'adjust', 'base-rendering', 'basic', 'calendar', 'chips', 'consumer',
-  'data', 'data-interactions', 'dock', 'gallery-nav', 'glass-polish', 'layers', 'menu-depth',
+  'accessibility', 'base-rendering', 'calendar', 'chips',
+  'data', 'data-interactions', 'dock', 'gallery-nav', 'glass-polish',
   'picker', 'sidebar', 'studio-document', 'studio-gallery', 'studio-project', 'studio-reuse',
   'studio-variants', 'union-actions'
 ])
