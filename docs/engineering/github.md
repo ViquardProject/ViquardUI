@@ -1,0 +1,64 @@
+# GitHub 协作与合并
+
+[仓库](https://github.com/ViquardProject/ViquardUI) · [检查记录](https://github.com/ViquardProject/ViquardUI/actions/workflows/verify.yml) · [工程规范](standards.md) · [验证方法](../verification.md)
+
+## 从任务到 PR
+
+从最新的 `main` 建短分支。新克隆可执行一次 `git config --local core.hooksPath .githooks` 提前检查推送目标。远端规则始终生效。
+
+```sh
+git switch main
+git pull --ff-only
+git switch -c fix/slider-focus
+# 完成改动，用 pnpm build 重建画廊，按需暂存文件
+git add -p
+git commit -m "fix(slider): restore focus after cancellation"
+node .github/ci/plan.mjs origin/main
+git push -u origin HEAD
+```
+
+分支使用 `类型/英文任务名`。类型可选 `feat`、`fix`、`docs`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`release`、`revert`。任务名限小写字母和数字，单词用单个连字符分隔。依赖机器人有独立的命名空间。不要按工具或作者命名。
+
+将相关改动集中在一个 PR，开发中保留草稿。转为可审查状态后检查合并候选。普通分支推送、草稿和合入后不重复执行完整矩阵。同一 PR 更新会取消旧的 Actions 运行。计划预览比较两个已提交的树，未提交内容不计入。预览前先同步主线，最终以运行摘要里的基线和合并提交为准。
+
+## 两项必需检查
+
+- **ViquardUI gate** 由 GitHub Actions 执行。检查范围以 `prepare` 摘要为准。需要浏览器时，在 Ubuntu 上构建一次，同批任务共享产物。每个浏览器单独执行，失败不会取消其他浏览器。无障碍扫描只运行一次。
+- **ViquardUI rendering** 负责依赖图形环境的回放和压力诊断。若摘要中 `local` 为空，Actions 自动完成此项，无需本地操作。否则在已审阅的 PR 分支上执行下面的命令，可和云端任务同时开始。
+
+```sh
+# 首次在验证机上使用，或 Playwright 版本有变动时
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm exec playwright install chromium firefox webkit
+
+# 已推送、主线已同步、PR 已就绪
+pnpm verify:pr
+```
+
+本地验证机需要 Git、已登录且有本仓库提交状态写权限的 GitHub CLI、Node 24.18.0、pnpm 10.34.5 和支持 WebGL2 的图形环境。先审阅要执行的源码与测试，尤其是外来变更。临时目录用于隔离文件，不能用于安全执行不可信代码。
+
+命令核对 PR 头提交与主线，按提交内容解包、冻结安装、重建并核对画廊，执行分配到本机的用例。压力诊断单独运行。成功前再次核对 PR 和基线，向 GitHub 写入当前提交的状态。通过记录保存在 `artifacts/review/<提交>/`。本地状态由有权限的验证人提交，属于作者自验。没有常驻的自托管执行器。新提交需要本次选测的新结果。若中断，原状态不能用于放行。在 Mac 上可用 `caffeinate -i pnpm verify:pr` 避免验证期间因空闲而休眠。
+
+## 怎样选测试
+
+工作流从主线读取选测规则，核对合并提交的两个父提交，再比较完整树。重命名按删除和新增两端计算，多个范围取并集。缺基线、空差异、必要任务跳过、失败或取消都会阻止放行。具体分组见 `.github/ci/plan.mjs` 与 `.github/ci/distribute.mjs`。
+
+| 改动 | 执行范围 |
+| --- | --- |
+| README、手册 Markdown、PR 模板 | 手册链接、画廊锚点、预算与覆盖关系及拒绝样例，无需安装依赖 |
+| 仅单元测试 | 边界、预算、类型、重建画廊、手册与单元测试 |
+| 独立浏览器用例 | 在上述基础上离线安装消费包，运行变动用例及对应引擎的布局检查 |
+| 已登记的场景和独立组件实现 | 运行对应交互和组合场景、移动端、无障碍与布局检查。音乐播放改动包括滚动玻璃和文稿切换，步进器改动包括文稿和尺寸示例 |
+| 共享入口、样式、构建、锁、检查策略或未知输入 | 完整浏览器矩阵、离线消费验证及独立无 GPU 压力诊断 |
+
+首版有 151 项浏览器检查。单独改动日历网格时，计划选中 31 项。只改音乐播放场景实现时选中 34 项。修改锁文件时全部运行，并单独检查压力与静置行为。以后新增用例时以实际计划为准。
+
+每个引擎的四个视口只检查一次。用例归属有回归测试，确保本地与云端的并集恰好覆盖计划。依赖缓存只加快安装。完整本地检查可用 `pnpm verify`。独立复现可用 `node tools/browser.mjs chromium --case=volume`。
+
+## 怎样审查和合入
+
+采用 `type(scope): description` 写 PR 标题和提交摘要。说明用户操作与编号、验证结果及缺口、回退办法。作者可以兼任验证人，无需第二人批准。公开合同、预算及运行时依赖的变动按工程规范补充决策依据。涉及工作流、选测代码和规则本身时，人工核对差异和拒绝样例。
+
+解决所有讨论、保持分支最新并通过两项检查后可合入。主线前进时先更新分支并验证新候选。可按 PR 开启自动合并。仅允许 Squash，合并后自动清理远端任务分支。禁止直推、强推或删除主线。已创建的 `v*` 发布标签禁止移动或删除。
+
+检查失败先查看首个失败步骤。确认属于临时基础设施故障且候选未变时，只重跑失败任务。断言失败要保留日志并修复原因。记录不同平台出现的实际差异，自动降档与固定档位的视觉检查分别核验。首次在 [Linux 虚拟机回放全套用例](https://github.com/ViquardProject/ViquardUI/actions/runs/50969532623) 时出现过自动降至 L0、触摸、局部像素和计时断言失败。图形主机通过的用例不能据此认定在 Linux 上也已通过。服务器诊断不能证明真实旧机或手机的操作延迟。合并不会发布包、部署页面或更新消费项目。
