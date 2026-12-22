@@ -1,0 +1,68 @@
+/* 真实列表与悬浮栏共享一格。留出首末行所需空间，浏览器处理滚动与回弹。 */
+.vq-nav-edge.vq-stack {
+  --vq-bar-h: max(64px, calc(3.5rem + 10px));
+  --vq-port: 6em;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+  isolation: isolate;
+}
+.vq-nav-edge.vq-nav-edge-top { --vq-bar-h: max(52px, 3.25rem); --vq-port: 9.6em; --vq-port-align: end; }
+.vq-nav-edge.vq-nav-audio { --vq-bar-h: max(102px, 5.5rem); }
+.vq-nav-edge > :is(header, nav, section), .vq-nav-edge > .vq-nav-scroll {
+  grid-area: 1 / 1;
+  align-self: end;
+}
+.vq-nav-edge > .vq-nav-scroll {
+  /* Header and footer swap places on resize. Keep the list's numeric position. */
+  overflow-anchor: none;
+  height: calc(var(--vq-port) + var(--vq-bar-h));
+  padding-block-end: var(--vq-bar-h);
+  scroll-padding-block-end: var(--vq-bar-h);
+  mask-image: linear-gradient(black calc(var(--vq-port) - 4px), transparent calc(var(--vq-port) + 12px));
+}
+.vq-nav-edge-top > .vq-nav-scroll {
+  padding-block: var(--vq-bar-h) 0;
+  scroll-padding-block: var(--vq-bar-h) 0;
+  mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 10px), black calc(var(--vq-bar-h) + 4px));
+}
+/* A mask clips the scroller's own outline. Surround the exposed rows in
+   the same grid cell, keeping focus off the floating controls. */
+.vq-nav-edge:has(> .vq-nav-scroll:focus-visible)::after {
+  content: '';
+  grid-area: 1 / 1;
+  align-self: var(--vq-port-align,start);
+  height: var(--vq-port);
+  border-radius: 12px;
+  outline: 3px solid var(--vq-accent);
+  outline-offset: -1px;
+  pointer-events: none;
+  z-index: 1;
+}
+.vq-nav-edge:has(> .vq-nav-scroll:focus-visible) > .vq-nav-scroll { outline: none; }
+.vq-nav-edge > header { align-self: start; }
+.vq-nav-edge .vq-nav-player:not([data-compact]) { min-height: var(--vq-bar-h); }
+.vq-nav-edge .vq-nav-scroll > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+.vq-nav-edge .vq-nav-scroll > div::before {
+  content: '';
+  width: .9em;
+  height: .9em;
+  border-radius: 4px;
+  background: var(--vq-muted);
+  opacity: .5;
+}
+.vq-nav-edge :is(.vq-nav-dock,.vq-nav-player) {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(178deg, transparent -56%, var(--vq-panel) 37%);
+  box-shadow: 0 1px 3px var(--vq-depth), 0 4px 15px var(--vq-depth);
+}
+.vq-nav-edge .vq-nav-dock[data-vq-liquid] {
+  background: var(--vq-panel);
+  box-shadow: 0 6px 23px #0001;
+}

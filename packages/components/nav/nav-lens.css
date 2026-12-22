@@ -1,0 +1,123 @@
+/* 几何单位是一个等宽标签。原字与投影的裁切椭圆共享同一中心。 */
+.vq-nav .vq-nav-rail {
+  --vq-position: var(--vq-index,0);
+  --vq-lifted: 0;
+  --vq-stretch: 0;
+  --vq-unit: calc(var(--vq-sign) * var(--vq-position));
+  --vq-magnify: calc(1 + var(--vq-lifted) * .025);
+  --vq-film: var(--vq-surface);
+  background: var(--vq-soft);
+  box-shadow: none;
+}
+.vq-nav-rail:not([data-compact]) > :is(a,button) {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+}
+.vq-nav-rail [data-vq-sample], .vq-nav-print > span {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.vq-nav-dock [data-vq-sample], .vq-nav-dock .vq-nav-print > span {
+  flex-direction: column;
+  font-weight: 500;
+  font-size: .625rem;
+  gap: 1px;
+  line-height: 1.2;
+  padding-block: 3px;
+}
+.vq-nav-dock :is(.vq-nav-print,[data-vq-sample]) svg { width: 28px; height: 28px; transform: translateY(-.5px); }
+.vq-nav-dock .vq-nav-print svg { color: var(--vq-dock-ink, currentColor); }
+.vq-nav-dock .vq-nav-print [data-solid-icon] { fill: currentColor; stroke: none; fill-rule: evenodd; }
+.vq-nav-glass { display: none; }
+.vq-nav .vq-nav-rail[data-vq-track]::before { transition: none; }
+.vq-nav-rail[data-vq-track] { cursor: grabbing; }
+.vq-nav-rail[data-vq-liquid]::before { display: none; }
+.vq-nav-rail[data-vq-liquid] [data-vq-sample] {
+  --vq-center: calc(50% + (var(--vq-position) - var(--vq-slot)) * var(--vq-sign) * 100%);
+  mask-image: linear-gradient(black,black),
+    radial-gradient(ellipse 50% 50% at var(--vq-center) 50%, black 99%, transparent 100%);
+  mask-composite: exclude;
+}
+.vq-nav-rail[data-vq-liquid] > .vq-nav-glass {
+  position: absolute;
+  z-index: 1;
+  inset-block: 4px;
+  inset-inline-start: 4px;
+  width: calc((100% - 8px) / var(--vq-count));
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  transform: translateX(calc(100% * var(--vq-unit)));
+  border-radius: 100px;
+  color: var(--vq-accent);
+  font-weight: 650;
+}
+.vq-nav-glass::before, .vq-nav-glass::after {
+  /* 只改变外壳比例。文字和命中区不跟随拉伸，运动方向上的伸长由垂直方向收窄抵消。 */
+  --vq-elongation: calc(1 + var(--vq-stretch) * .15);
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: scale(calc((1 + var(--vq-lifted) * .064) * var(--vq-elongation)),
+    calc((1 + var(--vq-lifted) * .14) / var(--vq-elongation)));
+}
+.vq-nav-glass::before {
+  background: var(--vq-film);
+  opacity: calc(1 - var(--vq-lifted) * .55);
+  box-shadow: 0 1px 4px var(--vq-depth);
+}
+.vq-nav-glass::after {
+  opacity: var(--vq-lifted);
+  box-shadow: inset 0 0 0 1px var(--vq-edge), 0 4px 12px var(--vq-depth);
+}
+.vq-nav-glass > span { position: absolute; inset: 0; clip-path: ellipse(50% 50%); }
+.vq-nav-print {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(var(--vq-count), minmax(0,1fr));
+  width: calc(100% * var(--vq-count));
+  height: 100%;
+  inset-inline-start: 0;
+  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count)));
+}
+.vq-nav-print svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vq-nav-face .vq-nav-print {
+  transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
+  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count))) scale(var(--vq-magnify),var(--tall,var(--vq-magnify)));
+}
+.vq-nav-rail:dir(rtl) :is(.vq-nav-face, .vq-nav-rim) .vq-nav-print {
+  transform-origin: calc(100% - (50% + var(--vq-position) * 100%) / var(--vq-count)) center;
+}
+.vq-nav-rim {
+  mask-image: radial-gradient(ellipse 50% 50%,transparent 78%,black 96%);
+  opacity: calc(var(--vq-lifted) * .72);
+}
+.vq-nav-rim .vq-nav-print {
+  transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
+  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count))) scale(.91,1.12);
+}
+.vq-nav-rail[data-vq-liquid] > :is(a,button):active { background: none; }
+[data-contrast="true"] .vq-nav .vq-nav-rail, [data-solid="true"] .vq-nav .vq-nav-rail {
+  background: var(--vq-soft);
+}
+[data-contrast="true"] .vq-nav-rail::before, [data-solid="true"] .vq-nav-rail::before {
+  background: var(--vq-surface);
+}
+
+.vq-nav-glass[data-prism] :is(.vq-nav-face,.vq-nav-print) { visibility: hidden; }
+.vq-nav-glass[data-prism] .vq-nav-rim { mask-image: none; opacity: 1; }

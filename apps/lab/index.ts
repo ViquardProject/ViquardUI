@@ -1,0 +1,302 @@
+import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { bindSpecular } from '../../packages/components/basic.js'
+import { accents } from './palette.js'
+import { demos } from './demos.js'
+import { catalog } from './studio-catalog.js'
+import { suggestions, setupScenes } from './studio.js'
+import { groups } from './gallery.js'
+import { installLens } from './lens.js'
+import { settingGlass } from './setting-glass.js'
+import { preferences } from './preferences.js'
+import { contentMotion, folderMotion, railMotion } from '../../packages/components/nav.js'
+import type { Demo } from './types.js'
+
+const get = (id: string) => document.getElementById('lab-' + id)!
+const search = get('search') as HTMLInputElement
+const lifetime = new AbortController()
+const { signal } = lifetime
+
+function mountDemo(demo: Demo) {
+  const card = document.getElementById(demo.id)!
+  const stage = card.querySelector<HTMLElement>('.lab-stage')!
+  let session = new AbortController()
+  demo.mount?.(stage, session.signal)
+  card.querySelector('button.lab-reset')!.addEventListener('click', () => {
+    session.abort()
+    if (location.hash.startsWith('#' + demo.id + '-')) history.replaceState(null, '', '#' + demo.id)
+    session = new AbortController()
+    stage.innerHTML = demo.html
+    demo.mount?.(stage, session.signal)
+  }, { signal })
+  signal.addEventListener('abort', () => session.abort(), { once: true })
+}
+
+function drawer() {
+  const side = get('sidebar')
+  const open = get('open')
+  const screen = matchMedia('(max-width: 900px)')
+  const main = get('main')
+  const plate = side.querySelector<HTMLElement>('.lab-side-panel')!
+  const glass = settingGlass(plate, signal)
+  let flight = 0
+  function toggle(shown: boolean, focus = true) {
+    side.classList.toggle('open', shown)
+    clearTimeout(flight)
+    if (shown || !screen.matches || document.documentElement.dataset.tier === 'L0') glass(shown)
+    else flight = window.setTimeout(() => glass(false), 295)
+    side.inert = screen.matches && !shown
+    if (shown) {
+      side.setAttribute('role', 'dialog')
+      side.setAttribute('aria-modal', 'true')
+    } else {
+      side.removeAttribute('role')
+      side.removeAttribute('aria-modal')
+    }
+    main.inert = shown
+    get('skip').inert = shown
+    open.setAttribute('aria-expanded', String(shown))
+    document.body.style.overflow = shown ? 'hidden' : ''
+    if (focus) {
+      if (shown && plate.scrollTop) plate.scrollTop = 0
+      ;(shown ? get('close') : open).focus({ preventScroll: true })
+    }
+  }
+  signal.addEventListener('abort', () => clearTimeout(flight), { once: true })
+  toggle(false, false)
+  open.addEventListener('click', () => toggle(true), { signal })
+  get('close').addEventListener('click', () => toggle(false), { signal })
+  get('backdrop').addEventListener('click', () => toggle(false), { signal })
+  screen.addEventListener('change', () => {
+    const focused = side.contains(document.activeElement)
+    toggle(false, screen.matches && focused)
+    if (!screen.matches && focused) {
+      const focus = get('rail').getAttribute('aria-expanded') === 'false' ? get('rail') :
+        side.querySelector<HTMLElement>('.lab-nav[aria-pressed=true]')
+      focus?.focus({preventScroll:true})
+    }
+  }, { signal })
+  side.addEventListener('keydown', e => {
+    if (!screen.matches || e.defaultPrevented) return
+    if (e.key === 'Escape') toggle(false)
+    if (e.key !== 'Tab') return
+    const first = get('close')
+    const last = get('tiers').querySelector<HTMLElement>('[data-grade=L2]')!
+    if (e.target !== (e.shiftKey ? first : last)) return
+    e.preventDefault()
+    const next = e.shiftKey ? last : first
+    next.focus()
+  }, { signal })
+  return () => { if (side.classList.contains('open')) toggle(false) }
+}
+
+function desktopRail() {
+  const button = get('rail')
+  const side = get('sidebar')
+  const main = get('main')
+  const move = railMotion(signal)
+  const screen = matchMedia('(min-width:901px)')
+  let closed = new URLSearchParams(location.search).get('rail') === '0'
+  function layout() {
+    const hide = closed && screen.matches
+    document.documentElement.toggleAttribute('data-collapsed',hide)
+    if (screen.matches) {
+      if (hide && side.contains(document.activeElement)) button.focus({ preventScroll: true })
+      side.inert = hide
+    }
+    button.setAttribute('aria-expanded',String(!hide))
+    button.title = hide ? '展开画廊侧栏' : '收起画廊侧栏'
+    button.setAttribute('aria-label',button.title)
+  }
+  button.addEventListener('click', () => {
+    const visible = [button, get('title')]
+    if (!main.dataset.scene) {
+      for (const item of main.querySelectorAll<HTMLElement>('.lab-section > h2, .lab-card')) {
+        const box = item.getBoundingClientRect()
+        if (box.top > innerHeight || visible.length >= 14) break
+        if (box.bottom > 0) visible.push(item)
+      }
+    }
+    closed = !closed
+    move(visible, layout)
+  },{signal})
+  screen.addEventListener('change',layout,{signal})
+  get('appearance').addEventListener('click',() => get('theme').click(),{signal})
+  layout()
+}
+
+function directory(close: () => void, reveal: () => void) {
+  const side = get('sidebar')
+  side.querySelectorAll<HTMLElement>('.lab-disclose').forEach(button => {
+    const list = document.getElementById(button.getAttribute('aria-controls')!)!
+    const fold = folderMotion(button, list, signal)
+    button.addEventListener('click', () => fold(button.getAttribute('aria-expanded') !== 'true'), { signal })
+    list.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      fold(false)
+      button.focus()
+    }, { signal })
+  })
+  const links = side.querySelectorAll<HTMLAnchorElement>('.lab-directory a')
+  const mark = () => {
+    const target = location.hash.split('-')[0]
+    for (const link of links) {
+      if (link.hash === target) link.setAttribute('aria-current', 'location')
+      else link.removeAttribute('aria-current')
+    }
+    const card = target && document.getElementById(target.slice(1))
+    if (card && card.matches('.lab-card[hidden]')) {
+      reveal()
+      card.scrollIntoView({ block: 'start' })
+    }
+  }
+  for (const link of links) link.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+    const card = document.getElementById(link.hash.slice(1))!
+    close()
+    if (card.hidden || get('main').dataset.scene) reveal()
+    card.focus({ preventScroll: true })
+  }, { signal })
+  window.addEventListener('hashchange', mark, { signal })
+  mark()
+}
+
+function selection() {
+  let animation: Animation | undefined
+  const enter = contentMotion(signal)
+  const side = get('sidebar')
+  return (button: HTMLElement, update: () => void) => {
+    const old = side.querySelector<HTMLElement>('.lab-nav[aria-pressed=true]')
+    if (old === button || !old || !button.animate || !motionAllowed()) return update()
+    const plate = button.querySelector('i')!
+    const delta = old.querySelector('i')!.getBoundingClientRect().top - plate.getBoundingClientRect().top
+    animation?.cancel()
+    update()
+    enter(get('title'), -delta, 6)
+    if (side.inert) return
+    animation = plate.animate([
+      { transform: 'translateY(' + delta + 'px)' },
+      { transform: 'translateY(' + delta * .22 + 'px) scale(.99,1.1)', offset: .46 },
+      { transform: 'none' },
+    ], { duration: 245, easing: 'cubic-bezier(.22,.76,.3,1.08)' })
+    watchMotion(animation)
+  }
+}
+
+function searchLabels(items: HTMLElement[]) {
+  const aliases: Record<string, string> = { C10: '底部导航 顶部导航', C37: '胶囊 融合 分离 更多 玻璃 toolbar liquid glass menu',
+    C23: '底部面板 弹出选择器 sheet popover' }
+  return items.map(item => (item.id + ' ' + item.querySelector('h3')!.textContent + ' ' +
+    (aliases[item.id] ?? '')).toLowerCase())
+}
+
+function filter() {
+  const items = Array.from(document.querySelectorAll<HTMLElement>('.lab-card'))
+  const labels = searchLabels(items)
+  const categories = document.querySelectorAll<HTMLElement>('#lab-sidebar [data-group]')
+  const sections = document.querySelectorAll<HTMLElement>('.lab-section')
+  const specimen = get('specimen') as HTMLInputElement
+  let active = -1
+  function showSpecimen() {
+    get('hero').hidden = !specimen.checked || active >= 0 || !!search.value.trim()
+  }
+  specimen.addEventListener('change', () => {
+    if (specimen.checked && (get('main').dataset.scene || active >= 0 || search.value.trim())) {
+      search.value = ''
+      active = -1
+      apply()
+    } else showSpecimen()
+    if (get('options').getAttribute('aria-expanded') === 'true') get('options').click()
+    get('options').focus({ preventScroll: true })
+    // Inserting the specimen above the first card can anchor the old card
+    // below the sticky toolbar. Expose the lens even when opened at the footer.
+    if (specimen.checked) window.scrollTo({ top: 0, behavior: 'instant' })
+  }, { signal })
+  function apply() {
+    leaveScene()
+    const query = search.value.trim().toLowerCase()
+    const group = groups[active]
+    let count = 0
+    items.forEach((el, i) => {
+      el.hidden = !labels[i]!.includes(query) || (!!group && !group.ids.includes(Number(el.id.slice(1))))
+      if (!el.hidden) count++
+    })
+    sections.forEach(el => { el.hidden = !el.querySelector('.lab-card:not([hidden])') })
+    categories.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.group) === active)))
+    get('title').textContent = group?.title ?? '组件画廊'
+    showSpecimen()
+    search.parentElement!.classList.toggle('has-query', !!query)
+    get('erase').hidden = !search.value
+    get('results').hidden = !query
+    get('empty').hidden = suggestions(get('results'),query,count) + count > 0
+    window.scrollTo(0, 0)
+  }
+  const close = drawer()
+  const select = selection()
+  const showCard = (id: string) => { active = -1; search.value = id; apply() }
+  catalog(signal, close, showCard)
+  const reset = () => { active = -1; search.value = ''; apply() }
+  const leaveScene = setupScenes(get('main'),signal,select,close,reset)
+  directory(close, reset)
+  categories.forEach(el => el.addEventListener('click', () => {
+    active = Number(el.dataset.group)
+    search.value = ''
+    close()
+    select(el, apply)
+  }, { signal }))
+  search.addEventListener('input', () => { active = -1; apply() }, { signal })
+  get('clear').addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
+  searchControl(close, apply)
+}
+
+function searchControl(close: () => void, apply: () => void) {
+  const toolbar = search.closest<HTMLElement>('.lab-toolbar')!
+  const cancel = get('cancel-search')
+  const erase = get('erase')
+  search.parentElement!.addEventListener('click', event => {
+    if (event.target instanceof Element && !event.target.closest('input,button')) search.focus()
+  }, { signal })
+  erase.addEventListener('pointerdown', e => e.preventDefault(), { signal })
+  erase.addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
+  const leave = () => {
+    toolbar.classList.remove('searching')
+    search.value = ''
+    apply()
+    search.blur()
+  }
+  search.addEventListener('focus', () => toolbar.classList.add('searching'), { signal })
+  toolbar.addEventListener('focusout', e => {
+    if (e.relatedTarget !== search && e.relatedTarget !== cancel && e.relatedTarget !== erase) toolbar.classList.remove('searching')
+  }, { signal })
+  cancel.addEventListener('pointerdown', e => e.preventDefault(), { signal })
+  cancel.addEventListener('click', () => { leave(); get('open').focus({ preventScroll: true }) }, { signal })
+  document.addEventListener('keydown', e => {
+    if (e.isComposing || e.defaultPrevented) return
+    if ((e.target === search || e.target === cancel || e.target === erase) && e.key === 'Escape') {
+      e.preventDefault()
+      leave()
+      return
+    }
+    if (e.key !== '/' || e.altKey || e.metaKey || e.ctrlKey) return
+    if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
+    e.preventDefault()
+    close()
+    if (get('main').dataset.scene) get('sidebar').querySelector<HTMLElement>('[data-group="-1"]')!.click()
+    search.focus()
+  }, { signal })
+}
+
+accents(signal)
+bindSpecular(document.body, signal)
+filter()
+desktopRail()
+const lens = installLens(signal)
+preferences(signal, lens)
+if (new URLSearchParams(location.search).get('specimen') === 'pull') get('specimen').click()
+// Resolve system preferences and the startup tier before enabling indicator travel.
+const tiers = get('tiers')
+tiers.addEventListener('click', () => tiers.toggleAttribute('data-interactive', true),
+  { signal, capture: true, once: true })
+for (const demo of demos) mountDemo(demo)
+window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort() }, { signal })
+document.documentElement.dataset.ready = 'true'

@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:white;font:15px system-ui}
+section{height:64px;display:flex;align-items:center}
+span{width:130px;text-align:center}
+b{display:block;position:relative;width:240px;height:48px;background:linear-gradient(90deg,#183056 50%,#ffe896 50%)}
+i{position:absolute;inset:0}
+#direct{filter:url(#move)}
+#back{-webkit-backdrop-filter:url(#move);backdrop-filter:url(#move)}
+#blur{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+</style>
+<svg style="position:absolute" width="0" height="0"><filter id="move" color-interpolation-filters="sRGB" x="-15%" y="0" width="130%" height="100%"><feOffset dx="-20" dy="0"/></filter></svg>
+<section><span>Reference</span><b></b></section>
+<section><span>filter · SVG</span><b id="direct"></b></section>
+<section><span>backdrop · SVG</span><b><i id="back"></i></b></section>
+<section><span>backdrop · blur</span><b><i id="blur"></i></b></section>
+<script>
+for(let node of [...document.querySelectorAll('section')]){
+ let copy=node.cloneNode(true);
+ copy.querySelector('b').style.background='linear-gradient(90deg,#183056 60%,#ffe896 60%)';
+ document.body.append(copy);
+}
+document.body.insertAdjacentHTML('beforeend','<p style="text-align:center">CSS.supports · backdrop SVG &nbsp; '+ CSS.supports('backdrop-filter','url(#move)')+'</p>')
+</script>

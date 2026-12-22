@@ -1,0 +1,258 @@
+/* Settings remain stationary while each size samples the same set of commands. */
+.var-studio {
+  --var-rule: var(--lab-line, var(--vq-line));
+  --var-plate: #ffffffd9;
+  --var-edge: inset 0 .8px 1px #fffe, inset 0 -.6px .65px #ffffff68, 0 0 0 .55px #11131a22, 0 3px 8px #1d314824;
+  container: samples / inline-size;
+}
+[data-theme=dark] .var-studio {
+  --var-plate: #22242bd9;
+  --var-edge: inset 0 .85px .85px #ffffff62, inset 0 -.55px .6px #ffffff36, 0 0 0 .6px #11131846, 0 3px 8px #0003;
+}
+:is(.var-studio,.var-tints .vq-swatch)[data-hue=blue] { --vq-color: #0767dd; }
+:is(.var-studio,.var-tints .vq-swatch)[data-hue=orange] { --vq-color: #ff9f0a; --vq-on-color: #341800; }
+:is(.var-studio,.var-tints .vq-swatch)[data-hue=rose] { --vq-color: #ce2251; }
+:is(.var-studio,.var-tints .vq-swatch)[data-hue=violet] { --vq-color: #7952cb; }
+[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=blue] { --vq-color: #5fb3ff; --vq-on-color: #091d38; }
+[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=rose] { --vq-color: #ff6683; --vq-on-color: #300211; }
+[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=violet] { --vq-color: #b79cff; --vq-on-color: #200d3f; }
+.var-studio {
+  --vq-accent: var(--vq-color);
+  --vq-on-accent: var(--vq-on-color, #fff);
+  --vq-switch-on: var(--vq-accent);
+  --vq-wash: color-mix(in srgb,var(--vq-accent) 18%,var(--vq-surface));
+}
+:root:not([data-theme=dark],[data-contrast=true]) .var-studio[data-hue=orange] .vq-variant[data-style=plain] .vq-primary {
+  color: #9a4200;
+}
+.var-settings, .var-tints, .var-enable, .var-labels .vq-select, .var-actions, .var-zoom, .var-item, .var-example h2 {
+  display: flex;
+  align-items: center;
+}
+.var-settings {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  column-gap: clamp(16px,2.4vw,38px);
+  padding: 2px 0 18px;
+  border-bottom: 1px solid var(--var-rule);
+  font-size: var(--vq-subhead);
+}
+.var-material { flex: 0 1 225px; min-width: 0; }
+.var-material .vq-adjust-segments { font-size: var(--vq-subhead); }
+.var-material .vq-adjust-slot { flex: 1; padding-inline: 4px; }
+.var-tints { gap: 2px; --vq-on-color: #fff; }
+.var-labels { width: min(9.1em,100%); margin-inline-start: auto; }
+.var-labels .vq-select { gap: .75em; padding-inline: 13px 10px; font-weight: 500; }
+.var-enable { flex: none; white-space: nowrap; }
+.var-enable .vq-adjust-switch { font-size: inherit; gap: 9px; }
+.var-example { min-width: 0; }
+.var-example h2 {
+  font-size: 1.0625rem;
+  gap: .65em;
+  flex-wrap: wrap;
+  line-height: var(--vq-tight);
+  padding-top: 8px;
+  min-height: 58px;
+}
+.var-example h2 small { font-weight: 400; font-size: var(--vq-caption); color: var(--vq-muted); }
+.var-ruler { display: none; }
+.var-row,.var-ruler { color: var(--vq-muted); font-size: var(--vq-subhead); }
+.var-cell {
+  display: grid;
+  grid-template-columns: minmax(0,5em) minmax(0,1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 61px;
+  overflow-wrap: anywhere;
+}
+.var-cell:nth-child(2) { display: block; min-height: 0; padding-block: 3px 6px; }
+.var-cell:nth-child(2) .var-row { display: none; }
+.var-cell:nth-child(2) .var-item { display: block; }
+.var-item, .var-cell { min-width: 0; }
+.var-item { justify-content: flex-start; padding: 5px 0; }
+.var-actions { gap: 10px; flex-wrap: wrap; }
+.var-actions .vq-btn { max-width: 100%; }
+.var-matrix { margin-inline: auto; }
+.var-photo, .var-frame { position: relative; }
+.var-photo {
+  border-radius: 11px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.var-frame { overflow: hidden; border-radius: inherit; aspect-ratio: 1.8; }
+.var-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+:is(.var-frame img,[data-photo-glass])[data-tone="1"] { filter: saturate(1.65) contrast(1.07); }
+:is(.var-frame img,[data-photo-glass])[data-tone="2"] { filter: grayscale(1); }
+.var-caption {
+  margin-top: 7px;
+  font-weight: 500;
+  line-height: 1.4;
+  min-height: 2.1rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.var-photo .vq-tools {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 10px;
+  justify-content: center;
+}
+.var-photo .vq-tools[data-style=inset] .vq-toolgroup { background: var(--tool-tint); }
+.var-studio .vq-variant .vq-checks label:has(input:checked) { color: var(--vq-ink); }
+.var-photo .vq-tools[data-style=glass] [aria-pressed=true] svg { color: #ce194c; }
+.var-photo .vq-tools[data-style=plain] [aria-pressed=true] svg { color: #fff; }
+[data-theme=dark] .var-photo .vq-tools[data-style=glass] [aria-pressed=true] svg { color: #ff8ca3; }
+.var-photo .vq-tools[data-style=plain] .vq-toolgroup {
+  color: #fff;
+  text-shadow: 0 1px 3px #000a;
+  border-radius: 8px;
+  box-shadow: none;
+  background: #151617a8;
+}
+/* Keep the photo's own colours and use one highlight across all four tools.
+   The buttons stay native DOM targets above the two non-interactive layers. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  .var-photo .vq-tools[data-style=glass] > .vq-toolgroup[data-refracting] {
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  background: transparent;
+  --tool-selected: #ffffff29;
+  box-shadow: 0 0 0 .6px #0b0c1b52, 0 2px 5px #02061729, 0 6px 15px #07091924;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.var-photo [data-photo-glass], .var-photo [data-refracting]::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -2;
+}
+.var-photo [data-refracting]::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(165deg,#fcffff22,#ffffff08 56%,#ebf3ff17),
+    rgb(6 7 19 / calc(.07 + var(--vq-glass-tint,.5) * .24));
+  box-shadow: inset 0 .85px .75px #ffffff9e, inset .8px 0 1px #ffffff24,
+    inset -.65px -.65px .8px #ffffff55, inset 0 -2px 3px #05032325;
+}
+.var-photo [data-refracting] button svg { filter: drop-shadow(0 .6px 1px #04062683); }
+.var-photo .vq-tools[data-style=glass] [data-refracting] button[aria-pressed=true] svg { color: #ff94af; }
+.var-zoom {
+  width: min(100%,calc(var(--vq-control-height) * 7 + 8px));
+  gap: 12px;
+  font-size: var(--vq-control-type);
+  font-variant-numeric: tabular-nums;
+}
+.var-zoom > span { min-width: 4.7ch; text-align: end; }
+.var-zoom .vq-adjust-range { max-width: none; }
+.var-preview {
+  margin: auto;
+  inset: 0;
+  background: var(--vq-surface);
+  color: var(--vq-ink);
+  width: min(670px,calc(100vw - 32px),calc(100dvh - 112px));
+  border: 0;
+  border-radius: 20px;
+  padding: 0;
+  box-shadow: 0 22px 72px #0005;
+}
+.var-preview .var-frame { aspect-ratio: 1; border-radius: 0; }
+.var-preview .var-caption { margin: 16px 20px; white-space: normal; overflow-wrap: anywhere; }
+.var-preview::backdrop { background: #09090c87; }
+.var-preview .vq-inline-icon {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: radial-gradient(closest-side,#10162875,transparent);
+}
+.var-preview .vq-inline-icon svg { opacity: 1; filter: drop-shadow(0 1px 2px #1014239c); }
+.var-example[inert] { opacity: .53; }
+.var-hint {
+  border-top: 1px solid var(--var-rule);
+  color: var(--vq-muted);
+  font-size: var(--vq-subhead);
+  line-height: 1.55;
+  padding-top: 16px;
+  margin-top: 12px;
+}
+@supports (grid-template-rows:subgrid) {
+  @container samples (min-width: 47rem) {
+    .var-studio[data-view=all] .var-matrix {
+      display: grid;
+      grid-template-columns: 5.2em repeat(3,minmax(0,1fr));
+      column-gap: clamp(18px,2.1vw,40px);
+    }
+    .var-studio[data-view=all] :is(.var-example,.var-ruler) {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: 1 / span 9;
+    }
+    .var-ruler > span { display: flex; align-items: center; }
+    .var-ruler > span:nth-child(2) { align-items: flex-start; padding-top: 20px; }
+    .var-ruler > span:first-child { padding-top: 8px; font-weight: 500; }
+    .var-studio[data-view=all] .var-row { display: none; }
+    .var-studio[data-view=all] .var-cell { grid-template-columns: minmax(0,1fr); }
+    .var-studio[data-view=all] .var-item { justify-content: center; }
+    .var-studio[data-view=all] :is(.var-actions,.var-example h2) { justify-content: center; }
+    .var-studio[data-view=all] .var-example h2 { gap: .45em; }
+  }
+}
+@container samples (max-width: 46.99rem) {
+  .var-settings { column-gap: 16px; }
+  .var-example + .var-example { border-top: 1px solid var(--var-rule); margin-top: 12px; }
+}
+@container samples (max-width: 35rem) {
+  .var-material { flex: 1 0 100%; }
+  .var-material .vq-adjust-segments { max-width: none; }
+  .var-tints { gap: 0; }
+  .var-labels { width: min(8.8em,100%); }
+  .var-labels .vq-select { padding-inline: 8px; gap: 5px; }
+}
+@container samples (max-width: 25rem) {
+  .var-settings { justify-content: space-between; column-gap: 9px; }
+  .var-cell { grid-template-columns: minmax(0,4em) minmax(0,1fr); column-gap: 8px; }
+  .var-actions { gap: 7px; }
+  .var-actions .vq-btn { padding-inline: 9px; }
+  .var-zoom { gap: 4px; }
+}
+@container samples (max-width: 28rem) {
+  .var-tints { flex: 1 0 100%; justify-content: space-between; }
+  .var-labels { margin-inline-start: 0; flex: 1; }
+  .var-labels .vq-select { width: 100%; }
+}
+@container samples (max-width: 19rem) {
+  .var-cell { display: block; padding-bottom: 12px; }
+  .var-cell .var-row { display: block; margin: 0 0 5px; }
+}
+.var-studio:not([data-view=all]) .var-example { max-width: 510px; margin-inline: auto; }
+@media (any-pointer:coarse), (max-width:620px) {
+  .var-enable, .var-labels .vq-select { min-height: 44px; }
+  .var-photo .vq-tools button { min-width: 44px; min-height: 44px; padding-inline: 0; }
+  .var-material .vq-adjust-slot { min-height: 44px; }
+  .var-example h2 small { display: none; }
+  .var-example h2 { min-height: 54px; }
+  .var-settings { padding-block: 0 12px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .var-example {
+    transition: opacity .16s ease;
+  }
+}
+:root:is([data-solid=true],[data-contrast=true]) .var-photo .vq-tools .vq-toolgroup,
+:root:is([data-solid=true],[data-contrast=true]) .var-preview button {
+  color: var(--vq-ink);
+  background: var(--vq-surface);
+  box-shadow: 0 0 0 1px var(--vq-ink);
+}

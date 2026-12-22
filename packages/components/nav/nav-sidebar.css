@@ -1,0 +1,262 @@
+/* One navigation tree, either the leading column or the compact list page. */
+.vq-nav-split {
+  --vq-folder-page: #fdfdfd;
+  --vq-folder-rule: #e6e6e7;
+  --vq-folder-face: linear-gradient(#fdfdfd,#f7f7f7 18%,hsl(240 2% calc(100% - 3.2% * var(--vq-glass-tint,.5))) 42%);
+  --vq-folder-rim: linear-gradient(#e1e1e2,#aeaeaf 47%,#dfdfe0);
+  --vq-folder-shadow: inset 0 1px 1px #fff, 0 7px 12px #00000007;
+  --vq-folder-label: #404042;
+  --vq-folder-offset: 0px;
+  display: flex;
+  width: min(100%, 660px);
+  overflow-wrap: anywhere;
+}
+[data-theme=dark] .vq-nav-split {
+  --vq-folder-page: #050505;
+  --vq-folder-rule: #343436;
+  --vq-folder-face: linear-gradient(#27272a,#222224 18%,hsl(240 3% calc(13.5% + 6% * var(--vq-glass-tint,.5))) 42%);
+  --vq-folder-rim: linear-gradient(#69696c,#47474a 47%,#59595d);
+  --vq-folder-shadow: inset 0 1px 1px #ffffff1a, inset 0 -1px 1px #ffffff0e, 0 7px 13px #0003;
+  --vq-folder-label: var(--vq-ink);
+}
+.vq-nav-split [data-dock] {
+  flex: 0 0 40%;
+  min-width: 0;
+  padding: 8px;
+  background: var(--vq-soft);
+  border-inline-end: 1px solid var(--vq-folder-rule);
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  box-shadow: inset calc(-1px * var(--vq-sign)) 0 var(--vq-edge);
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-nav-split [data-dock] {
+  background: color-mix(in srgb, var(--vq-soft) calc(58% + 42% * var(--vq-glass-tint,.5)), var(--vq-surface));
+}
+.vq-nav-split [data-dock] h4 { margin: 8px 12px 10px; font-size: var(--vq-title); }
+.vq-nav-split nav button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  min-height: 44px;
+  text-align: start;
+  gap: 9px;
+}
+.vq-nav-split [data-dock] nav button { border-radius: 23px; padding: 6px 11px; }
+.vq-nav-split [data-dock] nav svg { color: var(--vq-accent); }
+.vq-nav-split [data-dock] nav [aria-current] {
+  color: var(--vq-accent);
+  background: var(--vq-wash);
+  font-weight: var(--vq-semibold);
+}
+.vq-nav-split nav button:not([aria-current]):active { background: var(--vq-press-fill); }
+@media (hover: hover) and (pointer: fine) {
+  .vq-nav-split nav button:not([aria-current]):hover:not(:active) { background: var(--vq-hover-fill); }
+}
+.vq-nav-file {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  align-self: center;
+}
+.vq-nav-file > span { display: block; margin-top: 8px; }
+@media (min-width: 701px) {
+  .vq-nav-split {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--vq-folder-rule);
+    border-radius: 22px;
+    display: grid;
+    grid-template-columns: 40% 1fr;
+  }
+  .vq-nav-split [data-dock] { grid-area: 1 / 1; }
+  .vq-nav-file { grid-area: 1 / 2; padding: 44px 12px 30px; }
+  .vq-nav-split[data-folded] .vq-nav-file { grid-column: 1 / -1; }
+  .vq-nav-split[data-folded] [data-dock] { transform: translateX(calc(-100% * var(--vq-sign))); visibility: hidden; }
+  .vq-nav-split button[data-fold-rail] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 5px;
+    --vq-icon-inset: 5px;
+    color: var(--vq-accent);
+  }
+  .vq-nav-split button[data-fold-rail] svg { width: 18px; height: 18px; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split [data-dock] {
+    transition: transform 285ms cubic-bezier(.22,.73,.22,1), visibility 285ms;
+  }
+  .vq-nav-split [data-dock] nav button {
+    border-radius: 9px;
+    font-size: var(--vq-body);
+    transition: background-color var(--vq-fade) ease;
+  }
+  .vq-nav-split [data-dock] nav svg { flex: none; }
+  .vq-nav-split [data-dock] nav [aria-current] { background: var(--vq-depth); color: var(--vq-ink); }
+}
+
+/* Compact navigation follows the moving detail edge. Only the two small
+   controls get raised glass. The list surface must obscure the gallery. */
+.vq-nav-side {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: #111;
+  color: var(--vq-ink);
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  font-size: var(--vq-title);
+}
+.vq-nav-side::backdrop { background: transparent; }
+.vq-nav-side[data-returning] { pointer-events: none; box-shadow: 8px 0 28px #0002; }
+.vq-nav-side[data-returning] :is([data-depart],[data-arrow]) { display: none !important; }
+.vq-nav-side[data-returning] [data-index] { animation: none !important; }
+.vq-nav-side [data-index] {
+  height: 100%;
+  padding: max(env(safe-area-inset-top),min(62px,7.1vh)) max(16px,env(safe-area-inset-right))
+    max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--vq-folder-page);
+}
+.vq-nav-side form { margin-bottom: 10px; }
+.vq-nav-side h3, .vq-nav-file strong, .vq-nav-side [data-depart]::before {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-size: var(--vq-title);
+  font-weight: var(--vq-semibold);
+  margin: 0;
+}
+.vq-nav-side [data-safe] { min-height: 44px; min-width: 44px; border-radius: 24px; }
+.vq-nav-side [data-safe]:active { background: var(--vq-press-fill); }
+.vq-nav-side nav { margin-inline-start: 4px; border-top: 1px solid var(--vq-folder-rule); }
+.vq-nav-side nav button {
+  min-height: 52px;
+  padding-block: 6px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--vq-folder-rule);
+}
+.vq-liquid .vq-nav-side nav .vq-action::after { inset-block: 3px; border-radius: 10px; }
+.vq-nav-side nav svg { display: none; }
+.vq-nav-side :is([data-depart],[data-arrow]) { display: none; }
+@media (max-width: 700px) {
+  .vq-nav-split { --vq-folder-gap: min(137px, 20vh); }
+  .vq-nav-file { padding-bottom: 24px; }
+  .vq-nav-file > span { display: none; }
+  .vq-nav-file strong, .vq-nav-side [data-depart]::before { padding-inline: 44px; }
+  .vq-nav-file button:not(.vq-nav-icon), .vq-nav-side [data-depart]::after, .vq-nav-side [data-arrow] {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: .5px solid transparent;
+    background: var(--vq-folder-face) padding-box, var(--vq-folder-rim) border-box;
+    box-shadow: var(--vq-folder-shadow), var(--vq-folder-glint,0 0 transparent);
+    border-radius: 99px;
+  }
+  .vq-nav-file [aria-haspopup], .vq-nav-side [data-depart]::after {
+    min-height: 54px;
+    width: 140px;
+    max-width: 100%;
+    margin: var(--vq-folder-gap) auto 0;
+    font-size: var(--vq-title);
+    font-weight: 400;
+    color: var(--vq-folder-label);
+  }
+  .vq-nav-file [aria-haspopup]:active, .vq-nav-side:not([data-from-back]) [data-depart]::after {
+    background: linear-gradient(var(--vq-folder-page),var(--vq-folder-page)) padding-box, var(--vq-folder-rim) border-box;
+  }
+  .vq-nav-file button[data-back], .vq-nav-side [data-arrow] {
+    position: absolute;
+    top: 0;
+    inset-inline-start: var(--vq-folder-offset);
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .vq-nav-split :is([data-back],[data-arrow]):not(.vq-nav-icon) > svg { transform: scaleX(var(--vq-sign)); }
+  .vq-nav-side [data-depart], .vq-nav-side [data-arrow] { display: none; }
+  .vq-nav-side [data-arrow] { pointer-events: none; }
+}
+[data-contrast=true] .vq-nav-split { --vq-folder-rule: var(--vq-ink); }
+[data-contrast=true] .vq-nav-split :is([aria-current],.vq-nav-file button) { outline: 2px solid; outline-offset: -2px; }
+[data-tier=L2] .vq-nav-split { --vq-folder-glint: inset 0 -1px 1px var(--vq-edge); }
+:root:is([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-nav-file button:not(.vq-nav-icon) {
+  background: var(--vq-soft);
+  box-shadow: none;
+}
+:root[data-tier=L0] .vq-nav-file button:not(.vq-nav-icon):active { background: var(--vq-press-fill); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split {
+    --vq-folder-press: 128ms cubic-bezier(.33,0,.58,.94);
+  }
+  .vq-nav-split [data-dock] nav:focus-within [aria-current] svg {
+    animation: vq-folder-mark var(--vq-folder-press,0s);
+  }
+  :is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon) {
+    transition: transform var(--vq-folder-press);
+  }
+  :is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon):active {
+    transform: scale(.975);
+  }
+  @media (max-width: 700px) {
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-side[open] {
+      --vq-folder-turn: 400ms cubic-bezier(.226,.97,.371,1) var(--vq-side-delay,0s) backwards;
+      --vq-depart: block;
+      --vq-arrow: grid;
+    }
+    .vq-nav-side[open] [data-index] { animation: vq-folder-enter var(--vq-folder-turn,0s); }
+    .vq-nav-side[open] [data-depart] {
+      display: var(--vq-depart,none);
+      position: absolute;
+      inset: 0;
+      /* A second tap on the departing surface must not activate an obscured row. */
+      user-select: none;
+      background: var(--vq-folder-page);
+      box-shadow: 0 0 26px #0000000a;
+      visibility: hidden;
+      transform: translateX(calc(100% * var(--vq-sign)));
+      animation: vq-folder-depart var(--vq-folder-turn);
+    }
+    .vq-nav-side [data-depart]::before {
+      content: attr(data-file);
+      box-sizing: border-box;
+      margin: var(--vq-file-top) auto 0;
+      width: var(--vq-file-width);
+    }
+    .vq-nav-side [data-depart]::after { content: attr(data-label); }
+    .vq-nav-side:not([data-from-back]) [data-depart]::after {
+      transform: scale(1.1);
+      animation: vq-folder-lift var(--vq-side-delay,0s) ease-out;
+    }
+    .vq-nav-side[open] [data-arrow] {
+      display: var(--vq-arrow,none);
+      inset-inline-start: calc((100% - var(--vq-file-width)) / 2 + var(--vq-folder-offset));
+      top: var(--vq-file-top);
+      opacity: 0;
+      animation: vq-folder-dismiss 168ms linear var(--vq-side-delay,0s) backwards;
+    }
+    .vq-nav-side[open] [data-arrow] svg {
+      animation: vq-folder-defocus 168ms linear var(--vq-side-delay,0s) backwards;
+    }
+  }
+}
+@keyframes vq-folder-enter {
+  from { transform: translateX(calc(-30% * var(--vq-sign))); opacity: .89; }
+}
+@keyframes vq-folder-depart {
+  from { transform: none; visibility: visible; }
+}
+@keyframes vq-folder-lift { from { transform: scale(var(--vq-file-lift,1)); } }
+@keyframes vq-folder-dismiss { 0%, 20% { opacity: 1; } 50% { opacity: .66; } }
+@keyframes vq-folder-defocus {
+  0%, 18% { filter: none; }
+  40% { filter: blur(2px); }
+  to { filter: blur(5.5px); }
+}
+@keyframes vq-folder-mark { from { transform: scale(.85); } 65% { transform: scale(1.065); } }

@@ -1,0 +1,11 @@
+{
+  "owner": "ViquardUI / tools",
+  "registry": "https://registry.npmjs.org/",
+  "runtime": {},
+  "development": {
+    "typescript": ["6.0.3", "Apache-2.0", "严格编译、生成声明和边界检查。无运行时代价，升级须回放拒绝样例。"],
+    "playwright": ["1.58.2", "Apache-2.0", "本机跨引擎回放，浏览器另装，可手工复查。禁止打入网页。"],
+    "esbuild": ["0.27.4", "MIT", "本机构建时合并模块以便 file:// 离线打开，带平台可执行文件。HTTP 模式可直接用 tsc 产物。"],
+    "axe-core": ["4.11.1", "MPL-2.0", "只在测试页注入自动扫描，读屏人工复核独立执行。"]
+  }
+}

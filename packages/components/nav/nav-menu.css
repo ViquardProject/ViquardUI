@@ -1,0 +1,229 @@
+/* The first row can replace its glass source. The trigger retains its space. */
+.vq-nav .vq-glass-source {
+  min-width: 140px;
+  max-width: 100%;
+  white-space: normal;
+  min-height: 54px;
+  font: inherit;
+  font-size: var(--vq-title);
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+.vq-nav .vq-glass-source::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+  box-shadow: var(--vq-pane-shadow);
+}
+.vq-nav .vq-menu-source[aria-expanded="true"]:not([data-vq-context],[data-fine]) { opacity: 0; }
+.vq-float.vq-nav-menu {
+  width: max(251px, 14.9rem);
+  padding: 7px 6px;
+  font-size: var(--vq-title);
+  line-height: 1.28;
+  animation: none;
+}
+.vq-menu-outline {
+  position: fixed;
+  z-index: 12;
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+}
+.vq-nav-menu > .vq-menu-outline { z-index: -1; }
+.vq-nav-menu.vq-float[data-flow] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.vq-nav-menu :is(button,.vq-fade-row) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 21px;
+  border-radius: 24px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: inherit;
+}
+.vq-nav-menu :is(button,.vq-fade-row) > svg:first-child { width: 21px; height: 21px; flex: none; }
+.vq-nav-menu :is(button,.vq-fade-row) > svg:nth-child(2) { margin-inline-start: auto; flex: none; }
+.vq-nav-menu button[data-location]:not([aria-current]) svg { visibility: hidden; }
+.vq-nav-menu [data-no-icon] svg:first-child { display: none; }
+.vq-nav-menu button[data-back] { font-weight: var(--vq-semibold); }
+.vq-nav-menu button[data-back] svg, .vq-nav-menu button[data-branch] svg:nth-child(2) {
+  transform: scaleX(var(--vq-sign, 1));
+  stroke-width: 2.6;
+}
+.vq-nav-menu [data-section] { position: relative; margin-block-start: 11px; }
+.vq-nav-menu [data-section]::before {
+  content: '';
+  position: absolute;
+  inset: -6px 16px auto;
+  height: 1px;
+  background: var(--vq-menu-rule,var(--vq-line));
+}
+.vq-nav-menu button:focus-visible { background: var(--vq-wash); color: var(--vq-accent); }
+.vq-nav-menu button:enabled:active { background: var(--vq-press-fill); }
+@media (hover:hover) and (pointer:fine) {
+  .vq-nav-menu[data-hover] button:hover:where(:enabled) { background: var(--vq-hover-fill); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-tier="L1"],[data-tier="L2"]):not([data-motion="reduce"],[data-solid="true"],[data-contrast="true"])
+    .vq-glass-source:active::before {
+    transform: scale(1.115);
+    transition: transform var(--vq-lift,120ms) ease-out;
+  }
+  [data-tier="L0"] .vq-float.vq-nav-menu { animation: vq-nav-fade var(--vq-fade,100ms) linear; }
+  .vq-nav-menu[data-flow] > button { animation: vq-menu-ink var(--vq-select,160ms) ease-out; }
+  .vq-nav-menu[data-flow="open"] button { animation-duration: var(--vq-present,220ms); }
+  .vq-nav-menu[data-contract] button { animation-duration: 195ms; animation-delay: 30ms; animation-fill-mode: backwards; }
+  /* Cross-fade two cached radii as the round bead widens into the panel. */
+  .vq-nav-menu[data-contract] > .vq-menu-outline {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .vq-nav-menu[data-contract] > .vq-menu-outline::before,
+  .vq-nav-menu[data-contract] > .vq-menu-outline::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+    border-radius: 48%;
+    box-shadow: var(--vq-pane-shadow);
+    animation: vq-menu-round 140ms 55ms ease-in-out both;
+  }
+  .vq-nav-menu[data-contract] > .vq-menu-outline::after {
+    animation-direction: reverse;
+    border-radius: 34px;
+  }
+}
+@keyframes vq-menu-round { from { opacity: 1; } to { opacity: 0; } }
+@keyframes vq-menu-ink {
+  0%, 30% { opacity: 0; }
+}
+
+
+/* Adjacent menus use one checkmark gutter only on pages with a current selection. */
+.vq-nav-menu[data-fine] {
+  width: max-content;
+  min-width: min(max(130px,8.125rem),100vw - 16px);
+  border-width: 0;
+  padding: 5px;
+  border-radius: var(--vq-panel-radius);
+  font-size: .8125rem;
+  font-weight: 500;
+  letter-spacing: -.007em;
+}
+.vq-nav-menu[data-fine] :is(button,.vq-fade-row) {
+  padding: 3px 11px;
+  gap: 6px;
+  min-height: max(24px,1.845em);
+  border-radius: calc(var(--vq-panel-radius) - 5px);
+  letter-spacing: inherit;
+}
+.vq-nav-menu[data-fine] :is(button,.vq-fade-row) > svg { width: 13px; height: 13px; stroke-width: 2.3; }
+.vq-nav-menu[data-fine] :is(button,.vq-fade-row):not([data-location],[data-back],[data-return]) > svg:first-child { display: none; }
+.vq-nav-menu[data-fine] [data-section]::before { inset-inline: 11px; }
+.vq-nav-menu[data-fine] :is([data-branch],[data-chevron]):not([data-back],[data-return]) > svg:nth-child(2) {
+  width: 11px;
+  opacity: .7;
+}
+.vq-nav-menu[data-fine] :is([data-lit],button:enabled:active,button:focus-visible):not([aria-disabled=true],[aria-expanded=true]),
+.vq-nav-menu[data-fine][data-hover] button:enabled:hover:not([aria-disabled=true],[aria-expanded=true]) {
+  background: var(--vq-menu-highlight);
+  color: white;
+  outline-color: transparent;
+}
+.vq-nav-menu[data-fine] :is(button[aria-expanded=true],[data-parent]):not(:active) {
+  background: color-mix(in srgb,currentColor 12%,transparent);
+  color: inherit;
+}
+.vq-nav-menu.vq-menu-after {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  box-sizing: border-box;
+  line-height: 1.28;
+  font-size: var(--vq-title);
+}
+.vq-menu-after.vq-nav-menu[data-fine] { font-size: .8125rem; font-weight: 500; }
+.vq-menu-after[data-depart=inline] { z-index: 0; }
+.vq-nav-menu .vq-menu-ink > .vq-fade-row { position: absolute; inset-inline: 6px; width: auto; margin: 0; }
+.vq-menu-after[data-fine] .vq-fade-row { inset-inline: 5px; }
+.vq-menu-after[data-depart=touch] [data-lit] { background: var(--vq-wash); color: var(--vq-accent); }
+.vq-menu-after[dir=rtl] { --vq-sign: -1; }
+
+
+/* Only one sheet samples the page. The parent and separator are static paint. */
+.vq-nav-menu[data-stack] .vq-parent-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: clamp(38px,calc(100vh - 245px),268px);
+  pointer-events: none;
+  overflow: hidden;
+  margin-inline: -6px;
+  padding-inline: 6px;
+  transform: translateY(-4px);
+}
+.vq-parent-page { flex: none; }
+.vq-parent-page + .vq-parent-page {
+  margin-inline: -6px;
+  padding: 10px 6px;
+  border-radius: 32px 32px 0 0;
+  box-shadow: inset 0 1px var(--vq-glint);
+  background: linear-gradient(rgb(var(--vq-pane-rgb) / .6), transparent);
+}
+.vq-nav-menu .vq-parent-page .vq-fade-row { opacity: .5; min-height: 41px; }
+.vq-nav-menu [data-back] svg:nth-child(2), .vq-nav-menu [data-return] svg:nth-child(2) {
+  margin-inline-start: 0;
+  stroke-width: 2;
+}
+
+.vq-nav-menu[data-stack]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: var(--vq-stack-height) 0 0;
+  border-radius: 32px;
+  background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+  box-shadow: var(--vq-pane-shadow);
+}
+.vq-nav-menu[data-stack][data-flow]::after,
+.vq-nav-menu[data-stack][data-flow] > .vq-parent-preview { animation: vq-menu-ink .16s ease-out; }
+.vq-nav-menu[data-stack] :is([data-back],[data-return]) { position: relative; font-weight: var(--vq-semibold); margin-bottom: 17px; }
+.vq-nav-menu[data-stack] :is([data-back],[data-return]) svg:first-child {
+  margin-inline-start: auto;
+  order: 1;
+  transform: rotate(-90deg);
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+}
+.vq-nav-menu[data-stack] :is([data-back],[data-return])::after {
+  content: '';
+  position: absolute;
+  inset: auto 15px -6px;
+  height: 1px;
+  background: var(--vq-menu-rule,var(--vq-line));
+}
+.vq-nav-menu[data-stack] .vq-menu-ink .vq-parent-preview { inset: 7px 6px auto; position: absolute; }
+@media (max-height: 385px), (forced-colors: active) {
+  .vq-nav-menu[data-stack] .vq-parent-preview, .vq-nav-menu[data-stack]::after { display: none; }
+}

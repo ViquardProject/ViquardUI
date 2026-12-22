@@ -1,0 +1,61 @@
+/* One moving piece of glass sits above its neighbours. Light is local to
+   the contact. The pressed icon inside a bar has no second rim at rest. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-liquid {
+    --vq-contact-wash: color-mix(in srgb,var(--vq-soft) calc(17% + 35% * var(--vq-glass-tint,.5)),transparent);
+    --vq-contact-face: radial-gradient(ellipse at var(--vq-light-at,40% 12%),var(--vq-key),transparent 65%),
+      var(--vq-graze,none),var(--vq-contact-wash);
+  }
+  .vq-liquid [data-vq-flex] { z-index: 5; }
+  :where(.vq-liquid [data-vq-elastic]) { position: relative; }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid [data-vq-elastic][data-vq-flex=group] {
+    background: var(--vq-contact-face);
+    box-shadow: var(--vq-glass-shadow);
+    transform: var(--vq-pull);
+    transition: none;
+  }
+  .vq-liquid [data-vq-elastic=inline][data-vq-flex=group] { border-radius: 999px; }
+  .vq-liquid [data-vq-elastic=row][data-vq-flex=group] { border-radius: 15px; }
+  .vq-liquid :is(.vq-action,.vq-btn,.vq-checks label)[data-vq-flex=group]::after,
+  .vq-liquid :is(.vq-checks label,.vq-data-list label)[data-vq-flex=group]::before { opacity: 0; }
+
+  /* The opening, pressed and recovery styles normally use CSS easing.
+     During a drag the spring supplies the complete matrix directly. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+    .vq-liquid .vq-nav .vq-glass-source[data-vq-flex=""]::before {
+    transform: var(--vq-pull);
+    transition: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-btn[data-vq-flex=group]::before {
+    transform: none;
+    transition: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-btn.vq-primary[data-vq-flex]::before {
+    background: var(--vq-graze,none),color-mix(in srgb,var(--vq-accent) 84%,transparent);
+    box-shadow: var(--vq-glass-shadow);
+  }
+  .vq-liquid .vq-btn[data-vq-flex]:not(.vq-primary,.vq-nav-icon,.vq-glass-source,[data-vq-elastic],[aria-pressed=true])::before,
+  .vq-liquid .vq-step[data-vq-flex]::before {
+    background: var(--vq-contact-face);
+  }
+  /* The local filter flag is computed once per gesture using the device
+     pixel area, and is cleared when the spring stops, including on cancel. */
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid
+    :is([data-vq-elastic],[data-vq-flex=group].vq-toolgroup,.vq-format)[data-vq-local],
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid
+    :is(.vq-btn:not(.vq-nav-icon,[data-vq-elastic]),.vq-step)[data-vq-local]::before {
+    -webkit-backdrop-filter: saturate(1.35) blur(1.5px);
+    backdrop-filter: saturate(1.35) blur(1.5px) var(--vq-bend,);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-liquid :is([data-vq-elastic],.vq-choices,.vq-callout,.vq-btn:not(.vq-nav-list *,[disabled])) {
+    touch-action: pan-y pinch-zoom;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-liquid :is([data-vq-elastic=inline],.vq-nav-icon,.vq-actions .vq-btn,.vq-glass-source) {
+    touch-action: pinch-zoom;
+  }
+}

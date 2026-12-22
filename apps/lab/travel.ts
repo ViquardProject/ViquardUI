@@ -1,0 +1,128 @@
+import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
+import { dragStrain } from '../../packages/dom/strain.js'
+import { bindTranslation } from '../../packages/dom/point.js'
+import type { Snapshot } from './bridge.js'
+import { reader } from './reader.js'
+import { lensPull } from './lens-pull.js'
+
+type Draw = (x: number, y: number) => void
+
+function flight(scene: Snapshot, update: () => void, signal: AbortSignal) {
+  const { host, image } = scene
+  const hero = image.parentElement!
+  const home = document.getElementById('lab-home')!
+  let lens: ReturnType<typeof reader> | undefined
+  let x = 0, y = 0, pending = 0
+  function paint() {
+    pending = 0
+    lens?.draw(x, y, scene.diameter)
+  }
+  function schedule() {
+    if (!pending && lens && !document.hidden) pending = requestFrame(paint)
+  }
+  function place(left: number, top: number) {
+    if (!lens) {
+      lens = reader(scene.skin, schedule)
+      scene.detached = true
+      hero.toggleAttribute('data-floating', true)
+      host.toggleAttribute('data-free', true)
+      home.hidden = false
+      update()
+    }
+    x = Math.max(0, Math.min(innerWidth - scene.diameter, left))
+    y = Math.max(0, Math.min(innerHeight - scene.diameter, top))
+    host.style.transform = `translate3d(${x}px,${y}px,0)`
+    const side = x + scene.diameter < innerWidth - 14 ? x + scene.diameter - 26 : x - 4
+    home.style.transform = `translate3d(${side}px,${y + 1}px,0)`
+    cancelFrame(pending)
+    paint()
+  }
+  function stop() {
+    if (!lens) return
+    cancelFrame(pending)
+    pending = 0
+    lens.release()
+    lens = undefined
+    scene.detached = false
+    home.hidden = true
+    hero.removeAttribute('data-floating')
+    host.removeAttribute('data-free')
+  }
+  document.addEventListener('scroll', schedule, { capture: true, passive: true, signal })
+  window.addEventListener('resize', () => { if (lens) place(x, y) }, { signal })
+  signal.addEventListener('abort', stop, { once: true })
+  return { place, stop, home, schedule }
+}
+
+export function travel(scene: Snapshot, draw: Draw, update: () => void, park: () => void, signal: AbortSignal) {
+  const { host, image } = scene
+  const glass = flight(scene, update, signal)
+  const strain = dragStrain(host,signal)
+  const pull = lensPull(scene,draw,park,signal)
+  const free = document.getElementById('lab-free')!
+  const hero = image.parentElement!
+  let box = hero.getBoundingClientRect()
+  const stop = pointer(host,free,pull,read,(x,y)=>{ strain.move(x,y); move(x,y) },signal)
+  function read() {
+    box = hero.getBoundingClientRect()
+    const {left:x,top:y} = host.getBoundingClientRect()
+    strain.start(x,y)
+    return {x,y}
+  }
+  function move(x: number, y: number) {
+    const cx = x + scene.diameter / 2, cy = y + scene.diameter / 2
+    const { solid, contrast } = document.documentElement.dataset
+    if (solid !== 'true' && contrast !== 'true' &&
+        (cx < box.left || cx > box.right || cy < box.top || cy > box.bottom)) {
+      return glass.place(x, y)
+    }
+    glass.stop()
+    draw(x - box.left, y - box.top)
+  }
+  function reset() {
+    stop()
+    strain.clear()
+    glass.stop()
+    draw(.694 * scene.width - scene.diameter / 2, .387 * scene.height - scene.diameter / 2)
+  }
+  free.addEventListener('click', () => {
+    stop()
+    const on = free.getAttribute('aria-pressed') !== 'true'
+    free.setAttribute('aria-pressed', String(on))
+    document.getElementById('lab-gesture')!.textContent = on ? '拖过页面文字，双击收回' : '拉动镜片，松手回弹'
+    host.setAttribute('aria-label',(on ? '自由移动镜片' : '拉动玻璃镜片，松手回弹')+'，方向键微调，回车居中')
+    if (!on) reset()
+  },{signal})
+  glass.home.addEventListener('click', () => { reset(); host.focus() }, { signal })
+  host.addEventListener('dblclick', reset, { signal })
+  host.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !e.defaultPrevented && scene.detached) reset()
+  }, { signal })
+  const state = new MutationObserver(() => {
+    const { solid, contrast } = document.documentElement.dataset
+    if (scene.detached && (hero.hidden || solid === 'true' || contrast === 'true')) reset()
+    else glass.schedule()
+  })
+  state.observe(hero, { attributes: true, attributeFilter: ['hidden'] })
+  state.observe(document.documentElement, { attributes: true, attributeFilter: ['data-solid', 'data-contrast', 'data-theme'] })
+  signal.addEventListener('abort', () => state.disconnect(), { once: true })
+  return {
+    step(dx: number, dy: number) { stop(); const start = read(); move(start.x + dx, start.y + dy) },
+    center() { stop(); glass.stop(); draw((scene.width-scene.diameter)/2, (scene.height-scene.diameter)/2) }
+  }
+}
+
+function pointer(host: HTMLElement, free: HTMLElement, pull: ReturnType<typeof lensPull>,
+  read: () => {x:number,y:number}, move: Draw, signal: AbortSignal) {
+  let hold: ReturnType<typeof pull.start> | undefined
+  function start() {
+    if (free.getAttribute('aria-pressed') === 'true' || host.hasAttribute('data-free')) return read()
+    hold = pull.start()
+    return {x:0,y:0}
+  }
+  const cancel = bindTranslation(host,start,(x,y) => {
+    if (hold) hold.move(x,y)
+    else move(x,y)
+  },signal, cancelled => { hold?.end(cancelled); hold = undefined })
+  return () => { cancel(); pull.reset() }
+}

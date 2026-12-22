@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+  <defs>
+    <linearGradient id="sunset" x2=".45" y2="1">
+      <stop stop-color="#fff4ca"/><stop offset=".3" stop-color="#ffad96"/>
+      <stop offset=".68" stop-color="#f21f48"/><stop offset="1" stop-color="#9c0046"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="480" fill="url(#sunset)"/>
+  <circle cx="344" cy="140" r="67" fill="#ffecc4"/>
+  <path fill="#ff2b2d" d="M0 207h480v273H0z"/>
+  <path fill="#d50943" d="M0 243h480v237H0z"/>
+  <path fill="#970944" d="M0 306h480v174H0z"/>
+  <path fill="#5c133d" d="M0 395h480v85H0z"/>
+  <g font-family="Helvetica,Arial,sans-serif" font-weight="700" fill="#fff1d3">
+    <text x="15" y="369" font-size="147" letter-spacing="-11">4 PM</text>
+    <text x="29" y="442" font-size="23" letter-spacing="6">ORIEL</text>
+  </g>
+</svg>

@@ -1,0 +1,82 @@
+import { listen } from './data/data-events.js'
+import { layoutMotion } from '../dom/transitions.js'
+
+export { listen } from './data/data-events.js'
+export { bindAutoSize, bindFileSelection, bindLocalRange, bindPassword, bindSuggestions } from './data/data-fields.js'
+export { bindDivider, bindReorder } from './data/data-drag.js'
+export { bindSort, bindToolbar } from './data/data-navigation.js'
+export { bindPager } from './data/data-pager.js'
+export { bindSelect } from './data/data-picker.js'
+export { bindSelectField } from './data/data-select.js'
+export { bindCalendar } from './data/data-calendar.js'
+
+/** 同一时间只允许一个任务。操作取消时先使旧回调失效，再通知宿主释放任务。 */
+export function bindTask(
+  region: HTMLElement, trigger: HTMLButtonElement, signal: AbortSignal,
+  start: (signal: AbortSignal, done: () => void) => void,
+): () => void {
+  let active: AbortController | undefined
+  function stop(): void {
+    const task = active
+    if (!task) return
+    active = undefined
+    region.setAttribute('aria-busy', 'false')
+    trigger.setAttribute('aria-disabled', 'false')
+    task.abort()
+  }
+  listen(signal, trigger, 'click', () => {
+    if (active || trigger.disabled || trigger.getAttribute('aria-disabled') === 'true') return
+    const task = new AbortController()
+    active = task
+    region.setAttribute('aria-busy', 'true')
+    trigger.setAttribute('aria-disabled', 'true')
+    try {
+      start(task.signal, () => { if (active === task) stop() })
+    } catch (error) {
+      if (active === task) stop()
+      throw error
+    }
+  })
+  signal.addEventListener('abort', stop, { once: true })
+  return stop
+}
+
+export function bindUndo(
+  button: HTMLButtonElement, undo: HTMLButtonElement, status: HTMLElement,
+  signal: AbortSignal, apply: (applied: boolean) => string,
+): void {
+  let applied = false
+  const notice = status.closest<HTMLElement>('.vq-notice')
+  const layout = notice && layoutMotion(notice, signal)
+  function set(next: boolean): void {
+    if (next === applied) return
+    applied = next
+    button.setAttribute('aria-disabled', String(next))
+    undo.setAttribute('aria-disabled', String(!next))
+    if (!next && document.activeElement === undo) button.focus({ preventScroll: true })
+    const change = () => {
+      status.textContent = apply(next)
+      status.setAttribute('data-applied', String(next))
+      if (notice) undo.hidden = !next
+    }
+    if (layout) layout(change)
+    else change()
+  }
+  listen(signal, button, 'click', () => set(true))
+  listen(signal, undo, 'click', () => set(false))
+  undo.setAttribute('aria-disabled', 'true')
+  if (notice) undo.hidden = true
+}
+
+/** 适用于相同高度的静态列表。选区装饰不持有值，键盘次序由原生单选项决定。 */
+export function bindRowMarker(list: HTMLElement, marker: HTMLElement, signal: AbortSignal): void {
+  const radios = Array.from(list.querySelectorAll<HTMLInputElement>('input[type=radio]'))
+  marker.style.height = radios.length ? 100 / radios.length + '%' : '0'
+  function update(): void {
+    const index = radios.findIndex(radio => radio.checked)
+    marker.hidden = index < 0
+    marker.style.transform = 'translateY(' + index * 100 + '%)'
+  }
+  listen(signal, list, 'change', update)
+  update()
+}

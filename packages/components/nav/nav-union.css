@@ -1,0 +1,228 @@
+/* The group occupies the joined width. Opening the gap only moves the
+   leading button. Neither the trailing anchor nor its neighbours reflow. */
+.vq-union {
+  --vq-union-size: 36px;
+  --vq-union-width: calc(var(--vq-union-size) * 73 / 36);
+  --vq-union-gap: calc(var(--vq-union-size) * 2 / 9);
+  --union-gap: max(2px,var(--vq-union-gap));
+  --union-open: calc(2 * var(--vq-union-size) + var(--union-gap));
+  --union-rgb: 252 252 254;
+  --union-shade: #14172420;
+  --union-edge: #ffffffeb;
+  --union-base: #ffffff94;
+  --union-side: #ffffff54;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+  z-index: 0;
+  width: max(var(--vq-union-width), calc(2 * var(--vq-union-size)));
+  height: var(--vq-union-size);
+  column-gap: var(--union-gap);
+  color: var(--vq-ink);
+}
+:root[data-theme=dark] .vq-union {
+  --union-rgb: 74 75 78;
+  --union-shade: #0004;
+  --union-edge: #ffffff43;
+  --union-base: #ffffff26;
+  --union-side: #ffffff18;
+}
+@media (max-width:700px), (pointer:coarse) {
+  .vq-union {
+    --vq-union-size: 40px;
+    --vq-union-width: calc(var(--vq-union-size) * 91 / 40);
+    --vq-union-gap: calc(var(--vq-union-size) * .4);
+  }
+  :root[data-theme=dark] .vq-union {
+    --union-rgb: 49 49 51;
+    --union-edge: #ffffff2d;
+    --union-base: #ffffff23;
+    --union-side: #ffffff12;
+  }
+}
+
+.vq-union > :is(.vq-union-film,.vq-union-edge) {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  pointer-events: none;
+}
+.vq-union > .vq-union-film {
+  width: 100%;
+  border-radius: 999px;
+  background-color: rgb(var(--union-rgb));
+  background-image: var(--union-material,none);
+  box-shadow: var(--union-shadow,inset 0 0 0 .6px var(--union-shade));
+}
+.vq-union > .vq-union-edge, .vq-union > .vq-union-film[data-union-end] { display: none; }
+.vq-union:is([data-split],[data-union-free]) > .vq-union-film { display: block; width: var(--vq-union-size); }
+.vq-union[data-split]:not([data-union-free],[data-union-blend]) > .vq-union-film:not([data-union-end]) {
+  inset-inline-end: calc(var(--vq-union-size) + var(--union-gap));
+}
+.vq-union[data-union-blend] > .vq-union-film[data-union-end] { display: none; }
+.vq-union[data-union-blend] > :is(.vq-union-film:not([data-union-end]),.vq-union-edge) {
+  display: block;
+  inset-inline-end: 0;
+  width: max(100%,var(--union-open));
+  border-radius: 0;
+  box-shadow: none;
+}
+.vq-union > :is(.vq-union-film,.vq-union-edge) { transform-origin: 0 0; }
+.vq-union-film { overflow: hidden; }
+.vq-union-film canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: calc(.995 - .18 * var(--vq-glass-tint,.5));
+}
+.vq-union:dir(rtl):not([data-union-blend],[data-union-free]) .vq-union-film canvas,
+.vq-union:dir(rtl) .vq-union-film[data-union-end] canvas { transform: scaleX(-1); }
+.vq-union > .vq-union-film:has(canvas) {
+  --union-frost: none;
+  --union-bend: ;
+  --union-opacity: 1;
+  box-shadow: none;
+}
+.vq-union[data-union-hold] .vq-union-film:not([data-union-end]) canvas {
+  opacity: calc(1 - .08 * var(--vq-glass-tint,.5));
+}
+.vq-union > .vq-union-film:has(canvas)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--union-material,none);
+  border-radius: inherit;
+}
+/* Keep the same rim on the shared path and on both free caps. The
+   detached surface no longer gains a second shadow at the handoff. */
+@supports (mask-composite:exclude) {
+  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: inherit;
+    padding: .85px;
+    background: var(--union-rim);
+    mask: linear-gradient(white,white) content-box,linear-gradient(white,white);
+    mask-composite: exclude;
+  }
+}
+@supports not (mask-composite:exclude) {
+  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::after { box-shadow: var(--union-shadow,none); }
+}
+.vq-union > .vq-union-edge { background: var(--union-rim,var(--union-shade)); }
+
+.vq-union > button:is([data-primary],[aria-haspopup=menu]) {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: var(--vq-union-size);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  touch-action: manipulation;
+}
+.vq-union > button[data-primary] { inset-inline-end: auto; inset-inline-start: 0; }
+.vq-union[data-split]:not([data-union-blend],[data-union-free]) > button[data-primary] {
+  inset-inline-start: calc(100% - var(--union-open));
+}
+.vq-union:is([data-union-blend],[data-union-free]) > button[data-primary] {
+  transform: translate3d(var(--vq-union-travel,0px,0px),0);
+}
+.vq-union > button[data-primary] {
+  cursor: grab;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.vq-union[data-union-hold] > button[data-primary] { cursor: grabbing; }
+.vq-union > button::before { content: ''; position: absolute; inset: 0; }
+@media (max-width:700px), (pointer:coarse) {
+  /* Extend compact targets away from one another when there isn't room for
+     two centred 44-point squares. Hit areas never cover the facing button. */
+  .vq-union > button::before {
+    --hit: min(0px,calc(50% - 22px));
+    --space: clamp(0px,calc(var(--vq-union-width) - 2 * var(--vq-union-size)),var(--union-gap));
+    --near: max(var(--hit),calc(-.5 * var(--space)));
+    --far: calc(2 * var(--hit) - var(--near));
+    inset-block: var(--hit);
+    inset-inline: var(--near) var(--far);
+  }
+  .vq-union > button[data-primary]::before { inset-inline: var(--far) var(--near); }
+}
+.vq-union > button:is(:disabled,[aria-disabled=true]) { opacity: .38; cursor: default; }
+.vq-union > button > svg { display: block; }
+/* The two native targets share a single surface. Fade the contact light
+   before it reaches the invisible boundary between them. */
+@media (hover:hover) and (pointer:fine) {
+  .vq-union > button:not(:disabled,[aria-disabled=true]):hover {
+    background: radial-gradient(closest-side,var(--vq-hover-fill) 25%,transparent);
+  }
+}
+.vq-union > button:not(:disabled,[aria-disabled=true]):is(:active,[data-vq-pulse]) {
+  background: radial-gradient(closest-side,var(--vq-press-fill) 25%,transparent);
+}
+:root[data-tier] .vq-union > button.vq-action:is([data-vq-lit],[data-vq-pulse],:focus-visible)::after {
+  box-shadow: none;
+  background: radial-gradient(closest-side at 50% 38%,var(--vq-key,transparent),transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (forced-colors:none) and (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-union {
+    --union-material: linear-gradient(165deg,#ffffff12,transparent 30%,transparent 73%,#ffffff0b);
+    --union-rim: linear-gradient(175deg,var(--union-edge),var(--union-side) 43%,var(--union-side) 67%,var(--union-base));
+    --union-shadow: inset 0 .85px .8px var(--union-edge), inset 0 -.7px .8px var(--union-base),
+      inset 0 0 0 .5px var(--union-side), 0 0 0 .6px var(--union-shade), 0 3px 9px -3px var(--union-shade);
+    --union-frost: blur(3px) saturate(1.28);
+    --union-opacity: calc(.23 + .48 * var(--vq-glass-tint,.5));
+    --union-contact: transform 240ms cubic-bezier(.18,.9,.25,1.25);
+  }
+  :root[data-tier=L2]:not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-union {
+    --union-bend: var(--vq-bend,);
+  }
+  /* WebKit and Gecko can accept CSS blur but leave legible text behind
+     a clipped surface. Hold more of the base colour in that path. */
+  @supports (-webkit-backdrop-filter:blur(1px)) or (-moz-appearance:none) {
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-union {
+      --union-opacity: calc(.52 + .40 * var(--vq-glass-tint,.5));
+    }
+    :root[data-theme=dark] .vq-union { --union-rgb: 61 62 65; }
+    @media (max-width:700px), (pointer:coarse) {
+      :root[data-theme=dark] .vq-union { --union-rgb: 38 38 40; }
+    }
+  }
+}
+.vq-union > button svg { transition: var(--union-contact,none); transform: var(--union-press,none); }
+.vq-union > button:enabled:is([data-vq-pulse],:active) { --union-press: scale(.93); }
+.vq-union[data-union-free] > button[data-primary] svg {
+  transform: var(--vq-union-deform,none);
+  transition: none;
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  .vq-union[data-union-live] > .vq-union-film {
+    background-color: rgb(var(--union-rgb) / var(--union-opacity,1));
+    -webkit-backdrop-filter: var(--union-frost,none);
+    backdrop-filter: var(--union-frost,none) var(--union-bend,);
+  }
+}
+:root[data-contrast=true] .vq-union:not([data-union-blend]) > .vq-union-film { outline: 1px solid currentColor; }
+:root[data-contrast=true] .vq-union > .vq-union-edge { background: currentColor; }
+@media (forced-colors:active) {
+  .vq-union:not([data-union-blend]) > .vq-union-film { outline: 1px solid ButtonText; }
+  .vq-union > .vq-union-edge { background: ButtonText; forced-color-adjust: none; }
+}

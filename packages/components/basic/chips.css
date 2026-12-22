@@ -1,0 +1,40 @@
+.vq-liquid .vq-chip { --vq-chip-glass: 1; }
+/* Only the lifted capsule changes. Keep its shadow, refraction and hit
+   area local, so each neighbouring chip keeps a distinct silhouette. */
+.vq-liquid .vq-chip[data-vq-flex] { z-index: 5; }
+.vq-liquid .vq-chip[data-vq-flex]::before {
+  background: var(--vq-contact-face);
+  box-shadow: var(--vq-rim-shadow), 0 0 0 .5px var(--vq-shade), 0 5px 13px -4px var(--vq-depth);
+}
+.vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true])::before {
+  background: var(--vq-graze),color-mix(in srgb,var(--vq-tint) 52%,transparent);
+}
+/* Some WebKit and Gecko compositors leave moving backdrops sharp.
+   Diffuse the central caption area, keeping colour visible at the lip. */
+@supports (-webkit-backdrop-filter: blur(1px)) or (-moz-appearance: none) {
+  .vq-liquid .vq-chip[data-vq-flex] { --vq-chip-face: var(--vq-soft); }
+  .vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true]) { --vq-chip-face: var(--vq-tint); }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-chip[data-vq-flex]::before {
+    background: var(--vq-graze),radial-gradient(ellipse 55% 60%,
+      color-mix(in srgb,var(--vq-chip-face) 88%,transparent) 50%,
+      color-mix(in srgb,var(--vq-chip-face) 80%,transparent) 78%,
+      color-mix(in srgb,var(--vq-chip-face) 56%,transparent));
+  }
+}
+.vq-liquid .vq-chip[data-vq-flex] > button { position: relative; }
+.vq-liquid .vq-chip[data-vq-flex] > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: var(--vq-offset);
+  border-radius: inherit;
+}
+.vq-liquid .vq-chip[data-vq-flex] > button[data-remove] { background-color: transparent; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-liquid .vq-chip:not([hidden]) button { touch-action: pan-y pinch-zoom; }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-chip[data-vq-local][data-vq-flex]::before {
+    -webkit-backdrop-filter: saturate(1.34) blur(1.9px);
+    backdrop-filter: saturate(1.34) blur(1.9px) var(--vq-bend,var(--vq-icon-bend,));
+  }
+}

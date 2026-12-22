@@ -1,0 +1,158 @@
+import { sliderMarkup } from '../../packages/components/adjust.js'
+import { palette } from './palette.js'
+import { scenes } from './studio-parts.js'
+import { glyph, icon } from './icons.js'
+import type { Demo } from './types.js'
+
+export const groups = [
+  { title: '操作与调节', icon: 'sliders', ids: [1, 3, 4, 8, 2, 5, 6, 7] },
+  { title: '导航与布局', icon: 'navigation', ids: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 37] },
+  { title: '浮层与提示', icon: 'layers', ids: [19, 20, 21, 22, 23] },
+  { title: '表单与输入', icon: 'edit', ids: [24, 25, 26, 27] },
+  { title: '状态与反馈', icon: 'popup', ids: [28, 29, 30] },
+  { title: '数据与编辑', icon: 'table', ids: [31, 32, 33, 34, 35, 36] }
+]
+
+const brand = `<svg aria-hidden="true" width="27" height="27" viewBox="0 0 40 40">
+  <path fill="currentColor" d="M1 5h9q5 0 7 5l3 7 4-9q1-3 5-3h10L25 32q-5 9-10 0Z"/>
+</svg>`
+
+function category(id: number, title: string, glyph: string, count: number, children = '') {
+  return `<div class="lab-category">
+    <button class="lab-nav vq-action" data-group="${id}" aria-pressed="${id === -1}">
+      <i aria-hidden="true"></i>${icon(glyph, 19)}${title}<span>${count}</span>
+    </button>
+    ${children ? `<button class="lab-disclose vq-action" aria-label="${title}目录" aria-expanded="false"
+      aria-controls="lab-directory-${id}">${icon('chevron-right', 15)}</button>` : ''}
+  </div>${children ? `<div class="lab-directory" id="lab-directory-${id}" hidden>${children}</div>` : ''}`
+}
+
+function sidebar(lookup: Map<number, Demo>) {
+  const directory = groups.map((g, i) => category(i, g.title, g.icon, g.ids.length,
+    g.ids.map(key => {
+      const item = lookup.get(key)!
+      return `<a href="#${item.id}">${item.title}<small>${item.id}</small></a>`
+    }).join(''))).join('')
+  return `<aside id="lab-sidebar" aria-label="组件分类与画质">
+    <div class="lab-side-panel">
+    <div class="lab-brand">${brand}Viquard UI
+      <button id="lab-close" class="lab-icon mobile vq-action vq-inline-icon" aria-label="关闭导航">${icon('x',18)}</button>
+    </div>
+    <nav aria-label="组件分类">
+      <p class="lab-label">应用场景</p>
+      ${scenes.map(([id,title,symbol]) => `<div class="lab-category">
+        <button type="button" class="lab-nav vq-action" data-scene="${id}" aria-pressed="false">
+          <i aria-hidden="true"></i>${glyph(symbol,19)}${title}</button></div>`).join('')}
+      <div id="lab-pins" hidden><p class="lab-label lab-library">常用</p></div>
+      <p class="lab-label lab-library">组件库</p>
+      ${category(-1, '全部组件', 'grid', lookup.size)}
+      ${directory}
+    </nav>
+    <div class="lab-quality vq-nav">
+      <p class="lab-label" id="lab-quality-label">渲染质量</p>
+      <div id="lab-tiers" class="vq-nav-rail" role="group" aria-labelledby="lab-quality-label">
+        ${['基础', '动效', '光学'].map((name, i) => `<button data-grade="L${i}" aria-pressed="${!i}"><span data-vq-sample>${name}</span></button>`).join('')}
+      </div>
+      <p id="lab-state" role="status">L0 · 低负载模式</p>
+    </div></div>
+  </aside><button id="lab-backdrop" aria-label="收起侧栏" tabindex="-1"></button>`
+}
+
+function header() {
+  return `<header class="lab-toolbar">
+    <button class="lab-icon mobile vq-action" data-vq-elastic="inline" aria-label="打开导航" id="lab-open" aria-controls="lab-sidebar" aria-expanded="false">
+      ${icon('menu')}</button>
+    <button type="button" class="lab-rail-toggle vq-action" data-vq-elastic="inline" aria-label="收起画廊侧栏" title="收起画廊侧栏"
+      id="lab-rail" aria-controls="lab-sidebar" aria-expanded="true">${glyph('sidebar',21)}</button>
+    <h1 id="lab-title">组件画廊</h1>
+    <div id="lab-scene-tools" hidden></div><div class="lab-actions">
+      <div class="lab-search vq-search-field">${icon('search', 18)}
+        <input type="search" id="lab-search" placeholder="搜索组件" aria-label="搜索组件" autocomplete="off" aria-keyshortcuts="/">
+        <button type="button" class="vq-action" data-clear id="lab-erase" aria-label="清除搜索" hidden>${icon('x', 15)}</button>
+        <kbd>/</kbd>
+      </div>
+      <button type="button" id="lab-cancel-search" class="vq-action" aria-label="取消搜索">取消</button>
+      <div class="lab-display" role="group" aria-label="外观">
+        <button id="lab-theme" class="lab-icon vq-action" data-vq-elastic="inline" aria-label="切换深色模式" aria-pressed="false">
+          ${icon('moon')}${icon('sun')}</button>
+        <button id="lab-options" class="lab-icon vq-action" data-vq-elastic="inline" aria-label="显示设置" aria-expanded="false" aria-controls="lab-settings">
+          ${icon('sliders')}</button>
+      </div>
+    </div>
+    <div hidden id="lab-settings" aria-label="显示设置" role="group">
+      <div class="lab-setting-body"><strong>显示设置</strong>
+      <button class="vq-action" type="button" id="lab-appearance">切换外观</button>
+      <label for="lab-tint">玻璃浓度<output id="lab-tint-value" for="lab-tint">50%</output></label>
+      ${sliderMarkup({ label: '玻璃浓度', value: 50, unit: '%', compact: true, trackAction: 'seek' })
+        .replace('type="range"', 'type="range" id="lab-tint" aria-describedby="lab-material"')}
+      <p id="lab-material"></p>${palette('lab-settings-color')}<div class="lab-setting-choices">
+      <label>减少动态效果<input class="vq-choice" type="checkbox" id="lab-reduce"></label>
+      <label>降低透明度<input class="vq-choice" type="checkbox" id="lab-solid"></label>
+      <label>增强对比度<input class="vq-choice" type="checkbox" id="lab-contrast"></label>
+      <label>彩色衬底<input class="vq-choice" type="checkbox" id="lab-scenery" aria-controls="lab-main"></label>
+      <label>文字折射测试<input class="vq-choice" type="checkbox" id="lab-specimen" aria-controls="lab-hero"></label>
+      </div><div class="lab-setting-links"><button class="vq-action" type="button" id="lab-system">跟随系统</button>
+        <a class="vq-action" href="compare.html" id="lab-compare">原生与网页逐帧对照</a></div></div>
+    </div>
+  </header>`
+}
+
+function hero() {
+  return `<section id="lab-hero" aria-label="文字折射测试" hidden>
+    <img alt="" draggable="false" id="lab-art">
+    <h2 class="lab-type" dir="auto">Liquid Glass</h2>
+    <button id="lab-lens" aria-label="拉动玻璃镜片，松手回弹，方向键微调，回车居中" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight">
+      <span class="lab-lens-skin" aria-hidden="true">
+        <span class="lab-zoom">
+          <span class="lab-field">
+            <img alt="" draggable="false"><span class="lab-type" dir="auto"></span>
+          </span>
+        </span>
+        <span class="lab-return"><span class="lab-type" dir="auto"></span></span>
+      </span>
+    </button>
+    <button class="vq-action" id="lab-home" hidden aria-label="收回页面镜片" title="收回页面镜片">${icon('home', 16)}</button>
+    <div class="lab-tools">
+      <button class="vq-action" id="lab-change" data-vq-elastic="inline" aria-label="切换背景">${icon('image', 17)}<span>切换背景</span></button>
+      <button class="vq-action" id="lab-edit" data-vq-elastic="inline" aria-label="更改文字">${icon('edit', 17)}<span>更改文字</span></button>
+      <button class="vq-action" id="lab-free" data-vq-elastic="inline" aria-label="自由移动" title="自由移动" aria-pressed="false">${icon('move', 17)}<span>自由移动</span></button>
+      <button class="vq-action" id="lab-optics" data-vq-elastic="inline" aria-label="增强光学" aria-pressed="false">${icon('layers', 17)}<span>增强光学</span></button>
+      <p id="lab-gesture">拉动镜片，松手回弹</p>
+    </div>
+    <form hidden id="lab-copy">
+      <input type="text" class="vq-field" aria-label="玻璃下的文字" maxlength="32" autocomplete="off" spellcheck="false">
+      <button class="vq-action" type="button" aria-label="取消更改">${icon('x', 18)}</button>
+      <button class="vq-action" type="submit" aria-label="完成更改">${icon('check', 18)}</button>
+    </form>
+  </section>`
+}
+
+function card(demo: Demo) {
+  return `<article id="${demo.id}" tabindex="-1" aria-labelledby="title-${demo.id}" class="lab-card${demo.wide ? ' lab-wide' : ''}">
+    <div class="lab-heading">
+      <h3 id="title-${demo.id}">${demo.title} <span lang="en">${demo.name}</span></h3>
+      <div class="lab-card-actions">
+        <button class="lab-reset vq-action" data-vq-elastic="inline" aria-label="重置${demo.title}" title="重置">${icon('rotate', 16)}</button>
+        <button class="lab-more vq-action" data-vq-elastic="inline" aria-label="${demo.title}的操作" title="更多操作" aria-keyshortcuts="Shift+F10">${glyph('dots-three',20)}</button>
+      </div>
+    </div>
+    <div class="lab-stage" tabindex="-1">${demo.html}</div>
+  </article>`
+}
+
+export function gallery(demos: Demo[]) {
+  const lookup = new Map(demos.map(d => [Number(d.id.slice(1)), d]))
+  const ids = groups.flatMap(g => g.ids)
+  if (lookup.size !== ids.length || ids.some(id => !lookup.has(id)) || new Set(ids).size !== demos.length) throw new Error('Incomplete component index')
+  const body = groups.map((g, index) => `<section class="lab-section" data-set="${index}">
+    <h2>${g.title}<small>${g.ids.length}</small></h2>${index ? '' : palette('lab-color')}
+    <div class="lab-grid">${g.ids.map(id => card(lookup.get(id)!)).join('')}</div>
+  </section>`)
+  return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至组件</a>
+    ${sidebar(lookup)}<main id="lab-main">
+      ${header()}<section id="lab-studio" aria-labelledby="lab-title" hidden></section>${hero()}
+      <p id="lab-results" role="status" hidden></p>
+      ${body.join('')}
+      <div id="lab-empty" hidden>没有匹配的组件<button id="lab-clear" class="vq-btn">清除搜索</button></div>
+    </main>`
+}

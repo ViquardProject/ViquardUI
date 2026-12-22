@@ -1,0 +1,171 @@
+name: ViquardUI
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+permissions:
+  contents: read
+concurrency:
+  group: viquard-ui-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      matrix: ${{ steps.hosts.outputs.matrix }}
+      count: ${{ steps.hosts.outputs.count }}
+      local: ${{ steps.hosts.outputs.local }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - name: Plan from the protected base
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git show "$BASE:.github/ci/plan.mjs" > "$RUNNER_TEMP/base-plan.mjs"
+          node "$RUNNER_TEMP/base-plan.mjs"
+      - name: Assign each case to one host
+        id: hosts
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE:.github/ci/distribute.mjs" 2>/dev/null; then
+            git show "$BASE:.github/ci/distribute.mjs" > "$RUNNER_TEMP/hosts.mjs"
+          else
+            test "$BASE" = a2f3757ee62976162484c4696d9a8cf692ab759f
+            cp .github/ci/distribute.mjs "$RUNNER_TEMP/hosts.mjs"
+          fi
+          node "$RUNNER_TEMP/hosts.mjs"
+      - name: Check documentation and rejection examples
+        if: steps.plan.outputs.scope == 'docs'
+        run: node --test tools/check-plan.test.mjs
+      - name: Install toolchain and locked dependencies
+        if: steps.plan.outputs.scope != 'docs'
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.34.5
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Compile once and check source, gallery and contracts
+        if: steps.plan.outputs.scope != 'docs'
+        run: |
+          node tools/boundaries.mjs
+          pnpm build
+          git diff --exit-code --stat HEAD -- index.html
+          pnpm test
+      - name: Install and verify the consumer package offline
+        if: steps.plan.outputs.count != '0'
+        run: |
+          pnpm test:consumer
+          tar -cf "$RUNNER_TEMP/ui.tar" dist node_modules index.html
+      - run: git diff --exit-code --stat HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.hosts.outputs.count != '0'
+        with:
+          name: ui-${{ github.sha }}
+          path: ${{ runner.temp }}/ui.tar
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  replay:
+    needs: prepare
+    if: needs.prepare.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    name: ${{ matrix.engine }} · ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - name: Restore exact build
+        run: |
+          tar -xf "$RUNNER_TEMP/ui.tar"
+          git diff --exit-code --stat HEAD
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ matrix.engine }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Prepare browser and fonts
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          browser="$ENGINE"
+          if [ "$browser" = webkit ]; then
+            node_modules/.bin/playwright install-deps webkit
+          fi
+          if ! fc-list :lang=zh | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y fonts-noto-cjk
+          fi
+          node_modules/.bin/playwright install "$browser"
+      - name: Run assigned checks in isolation
+        env:
+          VQ_WORKER: ${{ toJSON(matrix) }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MOZ_WEBRENDER: '1'
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+        run: |
+          xvfb-run -a node tools/browser.mjs
+          git diff --exit-code --stat HEAD
+
+  rendering:
+    needs: prepare
+    name: ${{ needs.prepare.outputs.local == '0' && 'ViquardUI rendering' || 'Rendering instructions' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Report rendering requirements
+        env:
+          LOCAL: ${{ needs.prepare.outputs.local }}
+        run: |
+          if [[ "$LOCAL" == 0 ]]; then
+            echo "No graphics-host cases selected."
+          else
+            [[ "$LOCAL" =~ ^[1-9][0-9]*$ ]]
+            echo "::notice::Run pnpm verify:pr on the reviewed branch for the required ViquardUI rendering status."
+          fi
+
+  gate:
+    name: ViquardUI gate
+    if: always() && !github.event.pull_request.draft
+    needs: [prepare, replay]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require every planned check
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          COUNT: ${{ needs.prepare.outputs.count }}
+          REPLAY: ${{ needs.replay.result }}
+        run: |
+          test "$PREPARE" = success
+          if [[ "$COUNT" == 0 ]]; then
+            test "$REPLAY" = skipped
+          else
+            [[ "$COUNT" =~ ^[1-9][0-9]*$ ]]
+            test "$REPLAY" = success
+          fi

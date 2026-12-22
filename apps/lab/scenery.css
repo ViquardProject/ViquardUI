@@ -1,0 +1,9 @@
+/* A continuous colour field on the cards, with alternate crops of the same source. */
+:root[data-scenery]:not([data-solid=true],[data-contrast=true]) .lab-card {
+  background-image: var(--lab-paper);
+  background-size: 135% 100%;
+  background-position: 52% 0;
+}
+:root[data-scenery] .lab-card:nth-child(3n+1) { background-position: left top; }
+:root[data-scenery] .lab-card:nth-child(3n) { background-position: right top; }
+:root[data-scenery] .lab-card :is(.vq-muted,.lab-heading small) { color: var(--vq-ink); }

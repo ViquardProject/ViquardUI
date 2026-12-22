@@ -1,0 +1,294 @@
+@import './basic/typography.css';
+
+.vq-row, .vq-btn, .vq-step, .vq-chip, .vq-chip button, .vq-checks label, .vq-step button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vq-stack { display: grid; gap: 12px; width: min(100%, 320px); min-width: 0; }
+.vq-row { gap: 10px; flex-wrap: wrap; }
+.vq-muted { color: var(--vq-muted); }
+.vq-field {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 13px;
+  font: inherit;
+  border: 1px solid var(--vq-line);
+  border-radius: var(--vq-field-radius);
+  background: var(--vq-surface);
+  color: var(--vq-ink);
+}
+.vq-btn, .vq-chip, .vq-step {
+  background: var(--vq-soft);
+  border: 1px solid transparent;
+  border-radius: 100px;
+  color: var(--vq-ink);
+  font-weight: 500;
+}
+.vq-btn {
+  cursor: pointer;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 18px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.vq-actions .vq-btn[aria-pressed] { padding: 0 10px; }
+.vq-actions .vq-btn[aria-pressed="true"] svg { fill: currentColor; }
+.vq-actions .vq-btn[aria-pressed="true"] { color: #e02a58; }
+.vq-primary {
+  font-weight: var(--vq-semibold);
+  color: var(--vq-on-accent);
+  background: var(--vq-accent);
+}
+.vq-actions { position: relative; column-gap: 26px; }
+.vq-actions output {
+  position: absolute;
+  top: calc(100% + 9px);
+  font-size: var(--vq-caption);
+  color: var(--vq-muted);
+}
+.vq-btn[aria-busy="true"] svg { transform: rotate(45deg); }
+@media (hover:hover) and (pointer:fine) {
+  :where(.vq-btn,.vq-chip button,.vq-step button):hover:not(:disabled,[aria-disabled=true],[aria-busy=true]) {
+    box-shadow: inset 0 0 0 30px var(--vq-hover-fill);
+  }
+}
+:where(.vq-btn,.vq-chip button,.vq-step button):active:not(:disabled,[aria-disabled=true],[aria-busy=true]) {
+  box-shadow: inset 0 0 0 30px var(--vq-press-fill);
+}
+.vq-chip { border: 0; }
+.vq-chip button, .vq-step button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  min-width: 26px;
+  min-height: 38px;
+  border-radius: 50px;
+  padding: 0;
+}
+.vq-chip button:first-child { padding: 0 0 0 12px; gap: 4px; }
+.vq-chip button[aria-pressed="false"] svg { display: none; }
+.vq-chip:has([aria-pressed="true"]) { color: var(--vq-accent); background: var(--vq-wash); }
+.vq-chip button[aria-pressed="true"] { color: var(--vq-accent); }
+.vq-step input {
+  background: transparent;
+  text-align: center;
+  border: none;
+  width: 3.3em;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.vq-step button { width: 44px; height: 42px; color: var(--vq-accent); }
+.vq-step button[aria-disabled="true"] { color: var(--vq-muted); cursor: default; }
+.vq-step input::-webkit-inner-spin-button, .vq-step input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.vq-checks label { gap: 6px; min-height: 32px; padding: 0 3px; cursor: pointer; }
+.vq-checks input { height: 19px; width: 19px; margin: 0; accent-color: var(--vq-accent); }
+[data-solid="true"] :is(.vq-btn, .vq-step):not(.vq-primary) { background: var(--vq-soft); }
+[data-contrast="true"] :is(.vq-btn, .vq-chip, .vq-step) { outline: 1px solid var(--vq-ink); }
+
+/* Resting controls have a neutral fill. Light follows an actual contact. */
+.vq-liquid {
+  --vq-key: #ffffff2e;
+  -webkit-tap-highlight-color: transparent;
+  --vq-rim: #ffffff38;
+  --vq-fill: var(--vq-rest);
+  --vq-bounce: var(--vq-depth);
+  --vq-recess: #23232b38;
+  --vq-tint: var(--vq-wash);
+
+  --vq-glass-shadow: inset 0 0 0 1px var(--vq-contour), 0 2px 4px -2px var(--vq-depth);
+  --vq-ease: cubic-bezier(.2, 0, .2, 1);
+  --vq-compress: scale(.98);
+  --vq-icon-press: scale(.94);
+  --vq-release: var(--vq-lift) var(--vq-ease);
+}
+[data-theme=dark] .vq-liquid {
+  --vq-key: #ffffff10;
+  --vq-rim: #ffffff0a;
+  --vq-recess: #ffffff4d;
+}
+.vq-liquid :is(.vq-field, .vq-step input) { caret-color: var(--vq-accent); }
+.vq-liquid :is(.vq-btn, .vq-chip, .vq-step, .vq-field, .vq-checks label) {
+  --vq-shell: var(--vq-fill);
+}
+:root:not([data-tier=L0]) .vq-liquid [data-vq-lit] {
+
+  --vq-shell: radial-gradient(ellipse 48% 85% at var(--vq-light-at, 50% 15%), var(--vq-key), transparent),
+    var(--vq-graze,none), var(--vq-fill);
+}
+.vq-liquid :is(.vq-btn, .vq-step, .vq-chip, .vq-checks label) {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.vq-liquid :is(.vq-btn, .vq-step, .vq-chip, .vq-checks label)::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  z-index: -1;
+  background: var(--vq-shell);
+  box-shadow: var(--vq-glass-shadow);
+}
+.vq-liquid .vq-btn.vq-primary::before {
+  background: var(--vq-accent);
+  box-shadow: none;
+}
+.vq-liquid .vq-primary[data-vq-lit]::before {
+  background: radial-gradient(ellipse 48% 85% at var(--vq-light-at, 50% 30%), #ffffff11, transparent), var(--vq-accent);
+}
+:root[data-tier=L2] .vq-liquid .vq-btn.vq-primary[data-vq-pulse]::before {
+  box-shadow: inset 0 1px 0 var(--vq-rim), 0 4px 10px -3px #10101c38;
+}
+.vq-liquid .vq-btn:is(:hover,:active):not(:disabled) { box-shadow: none; }
+.vq-liquid .vq-btn[aria-busy=true] { cursor: progress; }
+.vq-liquid .vq-btn[aria-busy=true] svg { transform: rotate(90deg); }
+.vq-liquid .vq-actions .vq-btn[aria-pressed=true]::before {
+  background: #ed37551a;
+}
+[data-theme=dark] .vq-actions .vq-btn[aria-pressed=true] { color: #ff87ad; }
+
+.vq-liquid .vq-chip button[aria-pressed=false] svg {
+  display: block;
+  transform: scale(.62);
+  opacity: 0;
+}
+.vq-liquid .vq-chip button:first-child {
+  min-width: calc(2em + 23px);
+  padding-inline-start: 6px;
+  gap: 2px;
+}
+.vq-liquid .vq-chip:has([aria-pressed=true])::before {
+  background: var(--vq-tint);
+}
+.vq-liquid :is(.vq-chip,.vq-step) button { box-shadow: none; }
+.vq-liquid .vq-chip button[data-remove] { color: var(--vq-muted); }
+.vq-liquid .vq-step button {
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  isolation: isolate;
+}
+.vq-liquid .vq-step button:not([aria-disabled=true]) { color: var(--vq-ink); }
+.vq-liquid .vq-step button::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: -3px;
+  z-index: -1;
+  background: var(--vq-press-fill);
+  opacity: 0;
+}
+.vq-step button:first-child::before { border-start-start-radius: 22px; border-end-start-radius: 22px; }
+.vq-step button:last-child::before { border-start-end-radius: 22px; border-end-end-radius: 22px; }
+.vq-liquid .vq-chip button[data-remove]:active { background-color: var(--vq-press-fill); }
+.vq-liquid .vq-step button:not([aria-disabled=true]):is(:focus-visible, :active, [data-vq-pulse])::before {
+  opacity: 1;
+}
+.vq-liquid .vq-step input { border-radius: 8px; }
+.vq-liquid .vq-step input:focus { background: var(--vq-rim); }
+.vq-liquid .vq-field {
+  border-color: var(--vq-contour);
+  background: var(--vq-fill);
+  box-shadow: none;
+}
+.vq-liquid .vq-field:focus {
+  border-color: var(--vq-accent);
+  box-shadow: 0 0 0 2px var(--vq-tint);
+}
+.vq-liquid .vq-checks label { border-radius: 18px; }
+.vq-liquid .vq-checks label:has(input:checked) { color: var(--vq-accent); }
+.vq-liquid .vq-checks label::before {
+  inset: -1px -3px;
+  opacity: 0;
+  background: var(--vq-press-fill);
+  box-shadow: none;
+}
+.vq-liquid .vq-checks label:not(:has(input:disabled)):is(:active,[data-vq-pulse],:has(:focus-visible))::before {
+  opacity: 1;
+}
+@media (hover:hover) and (pointer:fine) {
+  .vq-liquid .vq-chip button[data-remove]:hover:not(:active) { background-color: var(--vq-hover-fill); }
+  .vq-liquid .vq-checks label:hover:not(:active,[data-vq-pulse],:has(input:disabled))::before,
+  .vq-liquid .vq-step button:hover:not(:active,[data-vq-pulse],[aria-disabled=true])::before {
+    opacity: 1;
+    background: var(--vq-hover-fill);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Native boxes stay put during a press. A new press redirects the current
+     CSS transition. During pulls the gesture owns the glass and ink. */
+  :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid {
+    --vq-compress: scale(.952, .915);
+    --vq-icon-press: scale(.86);
+    --vq-release: var(--vq-morph) cubic-bezier(.18, 1.55, .33, 1);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid :is(.vq-primary,.vq-btn:active) {
+    --vq-compress: scale(1.15);
+    --vq-icon-press: scale(1.1);
+    --vq-press: 145ms;
+    --vq-ease: cubic-bezier(.15,.63,.39,1.12);
+    --vq-release: 310ms cubic-bezier(.28,.1,.25,1.12);
+  }
+  @supports (transition-timing-function: linear(0, 1)) {
+    /* Unit step at t = i/16, damping .5, final sample fixed at rest. */
+    :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid {
+      --vq-release: var(--vq-morph) linear(0, .155, .476, .795, 1.023, 1.139, 1.162, 1.129,
+        1.075, 1.025, .991, .976, .974, .981, .99, .997, 1);
+    }
+  }
+  :root:not([data-motion=reduce]) .vq-liquid :is(.vq-btn, .vq-step, .vq-chip, .vq-checks label):not([data-vq-flex],[data-vq-reset])::before,
+  :root:not([data-motion=reduce]) .vq-liquid :is(.vq-step button svg, .vq-chip svg, .vq-btn svg, .vq-checks input) {
+    transition: transform var(--vq-contact-time,var(--vq-release)), opacity var(--vq-fade) linear;
+  }
+  :root:not([data-motion=reduce]) .vq-liquid :is(.vq-btn, .vq-chip, .vq-checks label):is(:active:hover,[data-vq-pulse]):not(:disabled, [aria-disabled=true], [aria-busy=true], [data-vq-flex], [data-vq-reset])::before {
+    transform: var(--vq-compress);
+    transition: transform var(--vq-press) var(--vq-ease), opacity var(--vq-press) linear;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :is(.vq-btn,.vq-chip,.vq-step)[data-vq-flex=""]:not(:disabled)::before {
+    transform: var(--vq-pull);
+    transition: none;
+  }
+  .vq-liquid [data-vq-flex=""] > :is(svg,span,input),
+  .vq-liquid [data-vq-flex=""] > button > :is(svg,span),
+  .vq-step[data-vq-flex] button::before { translate: var(--vq-offset); }
+  /* :active also matches every ancestor of the hit. Keep the changing
+     selector on the control so a press cannot invalidate every SVG/input. */
+  :root:not([data-motion=reduce]) .vq-liquid :is(.vq-btn,.vq-step button,.vq-checks label):not(:disabled,[aria-disabled=true],[aria-busy=true]):is(:active:hover,[data-vq-pulse]) {
+    --vq-contact-icon: var(--vq-icon-press);
+    --vq-contact-time: var(--vq-press) var(--vq-ease);
+  }
+  .vq-liquid :is(.vq-btn:not([aria-busy=true]) svg,.vq-step button svg,.vq-checks input:not(:disabled,:focus-visible)) {
+    transform: var(--vq-contact-icon,none);
+  }
+}
+:root:is([data-solid=true], [data-contrast=true]) .vq-liquid
+:is(.vq-btn, .vq-step, .vq-chip, .vq-checks label)::before {
+  background: var(--vq-rest);
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+}
+:root:is([data-solid=true], [data-contrast=true]) .vq-liquid .vq-btn.vq-primary::before {
+  background: var(--vq-accent);
+}
+:root:is([data-solid=true], [data-contrast=true]) .vq-liquid .vq-field { background: var(--vq-surface); }
+:root:is([data-solid=true], [data-contrast=true]) .vq-liquid .vq-step button::before {
+  background: var(--vq-wash);
+  box-shadow: none;
+}
+@media (any-pointer: coarse), (max-width: 460px) {
+  .vq-btn, .vq-chip button, .vq-step button, .vq-checks label {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
