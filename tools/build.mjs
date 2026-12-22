@@ -36,7 +36,13 @@ async function styles(name, inputs, limit) {
   }
   const css = inputs.map(path => `@import "./${path}.css";`).join('\n')
   const result = await build({ ...base, stdin: { contents: css, loader: 'css', resolveDir: process.cwd() } })
-  const text = ':root{' + declarations.join(';') + '}' + result.outputFiles[0].text
+  const content = result.outputFiles[0].text
+  // The minimal consumer only needs motion and geometry defaults it actually reads.
+  const used = new Set(content.match(/--vq-[\w-]+/g))
+  const defaults = name === 'base.css'
+    ? declarations.filter(value => used.has(value.split(':')[0]))
+    : declarations
+  const text = ':root{' + defaults.join(';') + '}' + content
   measure(name, text, limit)
   return text
 }
