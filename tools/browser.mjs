@@ -8,12 +8,13 @@ import { browserBatches, browserPlan } from './browser-plan.mjs'
 const url = new URL('../index.html', import.meta.url).href
 const { cases, suites } = browserPlan()
 const engines = { chromium, webkit, firefox }
+const batchPlan = process.env.VQ_REPLAY && JSON.parse(process.env.VQ_REPLAY)
 const worker = process.env.VQ_WORKER && JSON.parse(process.env.VQ_WORKER)
 const requested = process.argv.slice(2)
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
 const consumer = ['continuity', 'consumer']
-if (!worker && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js'].some(name =>
+if (!worker && !batchPlan && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js'].some(name =>
   !(statSync('dist/' + name, { throwIfNoEntry: false })?.mtimeMs >=
     Math.max(...['dist/package.json','tests/fixtures/consumer.mjs','tools/consumer.mjs'].map(path => statSync(path).mtimeMs))))) {
   execFileSync(process.execPath, ['tools/consumer.mjs'], { stdio: 'inherit' })
@@ -146,13 +147,19 @@ async function runBatch(plans) {
 
 const explicit = requested.filter(arg=>!arg.startsWith('-'))
 let plans = suites.filter(plan=>!explicit.length || explicit.includes(plan.name))
-if (worker) {
-  assert(!requested.length && Array.isArray(worker.cases) && worker.cases.length)
+if (worker || batchPlan) {
+  assert(!requested.length && !(worker && batchPlan))
+  const assignments = worker ? [worker] : batchPlan
+  assert(assignments.length && new Set(assignments.map(a => a.engine)).size === assignments.length)
+  plans = assignments.map(assignment => assignedSuite(assignment))
+}
+function assignedSuite(worker) {
+  assert(Array.isArray(worker.cases) && worker.cases.length)
   const suite = suites.find(s => s.name === worker.engine)
   assert(suite && Number.isInteger(worker.shard) && worker.shard > 0)
   const files = suite.files.filter(file => worker.cases.includes(file.slice(0, -'.browser.mjs'.length)))
   assert.equal(files.length, worker.cases.length, 'Unknown or duplicate test assignment')
-  plans = [{ ...suite, files, widths: worker.shard === 1 ? suite.widths : [] }]
+  return { ...suite, files, widths: worker.shard === 1 ? suite.widths : [] }
 }
 const capacity = screenshots || selected || process.env.VQ_CAPTURE ? 1 : availableParallelism()
 for (const batch of browserBatches(plans, capacity)) await runBatch(batch)

@@ -13,6 +13,14 @@ const scenes = {
   variants: ['var-glass', 'var-view', 'variants']
 }
 const sharedSceneChecks = ['studio-reuse', 'studio-gallery', 'gallery-nav', 'mobile', 'accessibility']
+// Explicit leaf modules only. Shared styles, entry points and new files stay full.
+const leaves = [
+  [/^data\/data-calendar(-grid|-motion)?$/, 'calendar contact continuity data-interactions data'],
+  [/^data\/data-pager$/, 'basic data feedback lettering pager'],
+  [/^data\/data-drag$/, 'contact data field-motion scroll-refraction data-interactions'],
+  [/^basic\/stepper$/, 'base-rendering basic pull studio-document studio-reuse studio-variants'],
+  [/^nav\/nav-union(-glass|-surface)?$/, 'base-rendering feedback fusion menu-pull union-actions union']
+]
 
 export function plan(paths, groups) {
   assert(paths.length && groups.length, 'Empty diff or browser inventory')
@@ -35,8 +43,21 @@ export function plan(paths, groups) {
     if (scene) {
       product = true
       for (const name of [...sharedSceneChecks, 'studio-' + scene]) cases.add(name)
-      if (scene === 'variants') cases.add('studio-var-glass')
-      if (scene === 'music') cases.add('volume')
+      if (scene === 'variants') {
+        cases.add('studio-var-glass')
+        cases.add('studio-music')
+      }
+      if (scene === 'music') {
+        cases.add('scroll-glass')
+        cases.add('studio-document')
+      }
+      continue
+    }
+    const component = /^packages\/components\/([a-z-]+\/[a-z-]+)\.ts$/.exec(file)?.[1]
+    const leaf = component && leaves.find(([pattern]) => pattern.test(component))
+    if (leaf) {
+      product = true
+      for (const name of ['accessibility', 'mobile', ...leaf[1].split(' ')]) cases.add(name)
       continue
     }
     full = true
@@ -56,7 +77,7 @@ export function plan(paths, groups) {
   }
   if (full) workers.push({ engine: 'pressure', shard: 1, cases: [] })
   if (full || cases.size) assert(workers.length > 0, 'Empty browser selection')
-  return { scope: full ? 'full' : product ? 'scene' : cases.size ? 'browser' : build ? 'unit' : 'docs', workers }
+  return { scope: full ? 'full' : product ? 'affected' : cases.size ? 'browser' : build ? 'unit' : 'docs', workers }
 }
 
 function git(...args) {

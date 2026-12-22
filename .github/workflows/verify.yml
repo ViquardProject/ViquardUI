@@ -15,8 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      count: ${{ steps.plan.outputs.count }}
+      matrix: ${{ steps.hosts.outputs.matrix }}
+      count: ${{ steps.hosts.outputs.count }}
+      local: ${{ steps.hosts.outputs.local }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +35,19 @@ jobs:
         run: |
           git show "$BASE:.github/ci/plan.mjs" > "$RUNNER_TEMP/base-plan.mjs"
           node "$RUNNER_TEMP/base-plan.mjs"
+      - name: Assign each case to one host
+        id: hosts
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE:.github/ci/distribute.mjs" 2>/dev/null; then
+            git show "$BASE:.github/ci/distribute.mjs" > "$RUNNER_TEMP/hosts.mjs"
+          else
+            test "$BASE" = a2f3757ee62976162484c4696d9a8cf692ab759f
+            cp .github/ci/distribute.mjs "$RUNNER_TEMP/hosts.mjs"
+          fi
+          node "$RUNNER_TEMP/hosts.mjs"
       - name: Check documentation and rejection examples
         if: steps.plan.outputs.scope == 'docs'
         run: node --test tools/check-plan.test.mjs
@@ -56,7 +70,7 @@ jobs:
           tar -cf "$RUNNER_TEMP/ui.tar" dist node_modules index.html
       - run: git diff --exit-code --stat HEAD
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.plan.outputs.count != '0'
+        if: steps.hosts.outputs.count != '0'
         with:
           name: ui-${{ github.sha }}
           path: ${{ runner.temp }}/ui.tar
@@ -97,7 +111,7 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          browser="${ENGINE/pressure/chromium}"
+          browser="$ENGINE"
           if [ "$browser" = webkit ]; then
             node_modules/.bin/playwright install-deps webkit
           fi
@@ -113,19 +127,26 @@ jobs:
           MOZ_WEBRENDER: '1'
           WEBKIT_DISABLE_DMABUF_RENDERER: '1'
         run: |
-          if [[ "${{ matrix.engine }}" == pressure ]]; then
-            node tools/performance.mjs
-          else
-            xvfb-run -a node tools/browser.mjs
-          fi
+          xvfb-run -a node tools/browser.mjs
           git diff --exit-code --stat HEAD
-      - if: always() && matrix.engine == 'pressure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pressure-${{ github.run_attempt }}
-          path: artifacts/pressure.json
-          retention-days: 7
-          if-no-files-found: error
+
+  rendering:
+    needs: prepare
+    name: ${{ needs.prepare.outputs.local == '0' && 'ViquardUI rendering' || 'Rendering instructions' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Report rendering requirements
+        env:
+          LOCAL: ${{ needs.prepare.outputs.local }}
+        run: |
+          if [[ "$LOCAL" == 0 ]]; then
+            echo "No graphics-host cases selected."
+          else
+            [[ "$LOCAL" =~ ^[1-9][0-9]*$ ]]
+            echo "::notice::Run pnpm verify:pr on the reviewed branch for the required ViquardUI rendering status."
+          fi
 
   gate:
     name: ViquardUI gate

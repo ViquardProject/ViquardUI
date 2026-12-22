@@ -16,6 +16,7 @@
     "test:consumer": "node tools/consumer.mjs",
     "bench:local": "node tools/performance.mjs",
     "lab": "node tools/serve.mjs",
+    "verify:pr": "node .github/ci/render.mjs",
     "verify": "node tools/verify.mjs"
   },
   "devDependencies": {

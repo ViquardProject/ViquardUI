@@ -20,7 +20,9 @@ function digest() {
   return hash.digest('hex')
 }
 
-// Until a repository baseline exists, every candidate receives the full set.
+// Explicit full verification never inherits a worker selection.
+delete process.env.VQ_WORKER
+delete process.env.VQ_REPLAY
 // Do not rerun dependent builds or tests after failure.
 const browsers = browserPlan()
 const sequence = [
@@ -32,7 +34,7 @@ const sequence = [
 ]
 const before = digest()
 const tasks = {}
-console.log('Full local verification, no previous baseline', before)
+console.log('Full local verification', before)
 console.log('Browser checks including viewport layouts', browsers.count)
 console.table(sequence.map(([task, dependencies, timeout]) => ({ task, dependencies, timeout })))
 for (const [task, dependencies, timeout] of sequence) {

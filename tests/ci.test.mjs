@@ -26,7 +26,7 @@ test('targeted checks combine, deduplicate and respect engine support', () => {
   const a11y = select('tests/accessibility.browser.mjs')
   assert.deepEqual(a11y.workers.map(w => w.engine), ['chromium'])
   const scene = select('apps/lab/studio-doc-model.ts','index.html','tests/volume.browser.mjs')
-  assert.equal(scene.scope, 'scene')
+  assert.equal(scene.scope, 'affected')
   assert.equal(scene.workers.length, 3)
   for (const worker of scene.workers) {
     for (const name of ['studio-document','studio-gallery','volume','mobile']) assert(worker.cases.includes(name))
@@ -45,5 +45,38 @@ test('deletions, shared inputs, policy and unknown changes expand to the whole m
       assert.equal(shards.filter(w => w.shard === 1).length, 1)
       assert.deepEqual(shards.flatMap(w => w.cases).sort(), suite.files.map(f => f.split('.')[0]).sort())
     }
+  }
+})
+
+test('scenes and component leaves cover their cross-consumers', () => {
+  for (const [path, expected] of [
+    ['apps/lab/studio-music.ts', ['studio-music', 'studio-document', 'scroll-glass']],
+    ['apps/lab/studio-var-view.ts', ['studio-music', 'studio-var-glass']],
+    ['packages/components/basic/stepper.ts', ['basic', 'studio-document', 'studio-variants']],
+    ['packages/components/data/data-calendar-grid.ts', ['calendar', 'continuity', 'data']],
+    ['packages/components/data/data-pager.ts', ['pager', 'lettering', 'feedback']],
+    ['packages/components/data/data-drag.ts', ['data', 'scroll-refraction']],
+    ['packages/components/nav/nav-union-surface.ts', ['fusion', 'union', 'union-actions']]
+  ]) {
+    const { scope, workers } = select(path, 'index.html')
+    assert.equal(scope, 'affected')
+    assert.equal(workers.length, 3)
+    for (const worker of workers) {
+      for (const name of [...expected, 'mobile']) assert(worker.cases.includes(name), path + ': ' + name)
+    }
+  }
+})
+
+import { distribute } from '../.github/ci/distribute.mjs'
+
+test('cloud and graphics host partition the entire plan without gaps or duplicate layouts', () => {
+  for (const file of ['README.md', 'tools/build.mjs', 'tests/volume.browser.mjs',
+    'tests/accessibility.browser.mjs', 'apps/lab/studio-music.ts']) {
+    const { workers } = select(file)
+    const { cloud, local } = distribute(workers)
+    const inventory = list => list.flatMap(({engine, cases, shard}) =>
+      [...(shard === 1 ? ['layout'] : []), ...cases].map(name => engine + '/' + name)).sort()
+    assert.deepEqual(inventory([...cloud, ...local]), inventory(workers))
+    assert(!cloud.some(w => w.engine === 'pressure' || w.cases.includes('timing')))
   }
 })
