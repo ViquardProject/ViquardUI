@@ -49,15 +49,18 @@
 
 ## 实现范围
 
+工作包归属以[交付清单](delivery.md)为准。现有装配能否用于下一轮任务，参见[能力清单](design/capabilities.md)和[原生字段独立接入示例](engineering/component-playbook.md)。下表的源码路径用于定位实现，对外可用的模块见[导出表](../tools/package.mjs)。
+
 | 操作和验收映射 | 可复用入口与演示装配 | 主要反例和验证位置 |
 | --- | --- | --- |
-| C01、C02、C06、C07 · WP01、WP03 | `components/basic` 的按钮、筛选片、步进器和复选组，`apps/lab/basic.ts` | 忙时双击、删除后还焦、数值越界、半选和方向键，`tests/basic.browser.mjs` |
-| C03–C05、C08 · WP01–WP04 | `components/adjust` 的标记生成器与 `bindAdjust`，`core/adjust-motion` 解析弹簧 | 反向、终点、取消、数字输入、RTL、拖后按键。`tests/adjust.test.mjs`、`tests/adjust.browser.mjs`、`tests/interrupt.browser.mjs` |
-| C09–C18 · WP05、WP06 | `components/nav` 的标签、搜索、滚动和抽屉绑定，`apps/lab/nav*.ts` 的片段路由和播放器 | 组字被截断、滚动反复收缩、返回失焦，`tests/nav.test.mjs`、`tests/nav.browser.mjs` |
-| C19–C23 · WP01、WP05、WP06 | `components/nav` 的锚点、菜单、提示、对话框和面板，`apps/lab/nav-layers.ts` | 展开时中断、旧滚动事件关闭新菜单、键盘逃生，`tests/nav.browser.mjs`、`tests/interrupt.browser.mjs` |
-| C24–C36 · WP07 | `components/data`、`core/data`，`apps/lab/data*.ts` 的输入、选择、反馈、表格和编辑浮条 | 过期进度、翻页、重排、文件边界和编辑命令。`tests/data.test.mjs`、`tests/data.browser.mjs` |
+| 基础控件 C01 属 WP01，C02、C06、C07 属 WP06 | `components/basic` 的按钮、筛选片、步进器和复选组，`apps/lab/basic.ts` | 忙时双击、删除后还焦、数值越界、半选和方向键，`tests/basic.browser.mjs` |
+| C03–C05、C08 · WP02、WP05，C03、C04、C08 另见 WP01 | `components/adjust` 的标记生成器与 `bindAdjust`，`core/adjust-motion` 解析弹簧 | 反向、终点、取消、数字输入、RTL、拖后按键。`tests/adjust.test.mjs`、`tests/adjust.browser.mjs`、`tests/interrupt.browser.mjs` |
+| C09–C11、C13–C18 · WP03 | `components/nav` 的标签、搜索、滚动和抽屉绑定，`apps/lab/nav*.ts` 的片段路由和播放器 | 组字被截断、滚动反复收缩、返回失焦，`tests/nav.test.mjs`、`tests/nav.browser.mjs` |
+| 工具栏 C12 · WP04、WP05 | `components/nav` 的 `toolbar` 处理优先级与溢出。[工具栏](../packages/components/nav/nav-tools.ts)与[分组示例](../apps/lab/studio-parts.ts) | [窄屏更多菜单](../tests/studio-music.browser.mjs)验证命令结果。还需显式断言命令只触发一次，焦点不留在隐藏组 |
+| C19–C23 · WP04，C19 另见 WP01 | `components/nav` 的锚点、菜单、提示、对话框和面板，`apps/lab/nav-layers.ts` | 展开时中断、旧滚动事件关闭新菜单、键盘逃生，`tests/nav.browser.mjs`、`tests/interrupt.browser.mjs` |
+| C24–C30 属 WP06，C31–C36 属 WP07 | `components/data`、`core/data`，`apps/lab/data*.ts` 的输入、选择、反馈、表格和编辑浮条 | 过期进度、翻页、重排、文件边界和编辑命令。`tests/data.test.mjs`、`tests/data.browser.mjs` |
 | 对话工具 C37 · WP04 | `core/fusion`、`components/nav` 的 `glassUnion`、`unionMenu`，`apps/lab/pair.ts` | 二维拖动、折射、方向切换、中断、焦点及八项命令。见 `tests/fusion.browser.mjs`、`tests/mobile.browser.mjs`、`tests/union.browser.mjs` 和 `tests/union-actions.browser.mjs` |
-| 材质与调度 · WP02、WP04、WP08 | `core/quality`、`glass`、`apps/lab/optical.ts` | 黑白标尺、复用单个画布、上下文丢失、主动降档。`tests/quality.test.mjs`、`tests/optics.browser.mjs` |
+| 材质与调度 · WP02、WP04、WP05、WP08 | `core/quality`、`glass`、`apps/lab/optical.ts` | 黑白标尺、复用单个画布、上下文丢失、主动降档。`tests/quality.test.mjs`、`tests/optics.browser.mjs` |
 | 交付与验证 · WP00、WP09–WP11 | `tools/build.mjs`、`tools/consumer.mjs`、`tools/verify.mjs` | 依赖反例、独立离线安装、无 GPU 操作、窄屏字号与无障碍，`tests/contracts.test.mjs`、`tests/mobile.browser.mjs`、`tests/accessibility.browser.mjs`、`tools/performance.mjs` |
 
 **完成度按上表的操作理解。** 37 组都有可操作的页面实例。包内复用的是标记生成器、样式、行为和核心规则。部分组合的业务数据和状态仍属于实验场，例如分组路由、8 秒合成音频、文件上传和重试模拟、编辑器示例段落。示例不发送文件，不接真实服务，也不对外部编辑器正文取样。没有对兄弟项目执行迁移。

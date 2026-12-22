@@ -1,6 +1,6 @@
 # 组件、状态与跨组件转场
 
-[总览](../../README.md) · [材质表](materials.md) · [运动与手势](motion.md) · [场景验收](../verification.md)
+[总览](../../README.md) · [材质表](materials.md) · [运动与手势](motion.md) · [场景验收](../verification.md) · [能力清单](capabilities.md) · [玻璃开发与验收](glass-recipes.md)
 
 这是首轮 Web 控件的完整设计范围。每行是一组行为相同、可复用验收夹具的组件。页面可组合这些组件。引入新类别时先补行、定义降档和故障样例，再写实现。编号只属于 ViquardUI。
 
