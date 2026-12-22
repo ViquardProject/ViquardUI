@@ -72,6 +72,15 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal) {
   input.addEventListener('input', sync, { signal })
   input.addEventListener('change', commit, { signal })
   input.addEventListener('blur', commit, { signal })
+  // Form ownership can change after mounting. Reset fires before the native
+  // default action and does not dispatch input or change when it succeeds.
+  input.getRootNode().addEventListener('reset', event => {
+    if (event.target !== input.form) return
+    const form = input.form
+    setTimeout(() => {
+      if (!event.defaultPrevented && !signal.aborted && input.form === form) commit()
+    }, 0)
+  }, { capture: true, signal })
   sync()
 }
 
