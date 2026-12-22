@@ -33,6 +33,12 @@
 
 **本地开发预览 · 2026-12-20。** 画廊默认使用 L1，显式启用 L2 才创建 WebGL 上下文。基础宿主仍可独立运行 L0。参见[原生交互对照](docs/research/interaction-evidence.md)和[实现范围、接入与实测方法](docs/implementation.md)。尚无 2016 年电脑或低端手机实机验收成绩。
 
+### 提交改动
+
+[GitHub 协作与合并](docs/engineering/github.md) · [检查记录](https://github.com/ViquardProject/ViquardUI/actions/workflows/verify.yml)
+
+从 `main` 创建任务分支，例如 `fix/slider-focus`。开发中保留草稿，准备好后再请求检查。转为可审查状态后，GitHub 按整个 PR 的差异选测。若摘要列出本机渲染任务，在已审阅、已推送的分支执行 `pnpm verify:pr`。纯文档改动由 GitHub 自动检查。两项检查通过且讨论解决后使用 Squash 合入。
+
 ### 修改后重新预览
 
 ```sh
@@ -41,7 +47,7 @@ pnpm build
 pnpm lab
 ```
 
-使用 Node 24.18 和 pnpm 10.34.5。本地服务默认只监听 `127.0.0.1:4173`，每次请求读取根目录最新的 `index.html`。构建后刷新浏览器即可。网页用户无需安装开发环境。单独操作全屏底栏可访问 `/dock.html`，与 C10 使用相同的组件和输入逻辑。本地逐帧对照入口是 `/compare.html`。原生侧沿用存档，网页侧按相同时间点采集本次场景版。36 个组件共 89 组动作，含 [Mac 与 iPhone 录屏、字体和材质规范](docs/design/platform-type.md)及[六组收回动作与浮层材质说明](docs/design/selection-motion.md)。设置中可调玻璃浓度，按需进入逐帧对照，支持同时查看早期基线。用 `/compare.html?component=mac-menu` 查看 AppKit，`/compare.html?component=ios-close` 查看手机三级收回，`/compare.html?component=C33` 比较分页，`/compare.html?component=C23` 比较手机选择器。桌面选择器在按钮旁打开。用 `/fast-switch.html` 查看快速开关，用 `/controls-replay.html` 查看滑块、分段与底栏。深色对照在 `/dark-replay.html`，音量点击与长按在 `/volume-replay.html`。可用方向键逐帧走，或切换到四分之一倍速。画廊不会预载这些文件。完整脚本见 [package.json](package.json)。
+使用 Node 24.18 和 pnpm 10.34.5。本地服务默认只监听 `127.0.0.1:4173`，每次请求读取根目录最新的 `index.html`。构建后刷新浏览器即可。网页用户无需安装开发环境。单独操作全屏底栏可访问 `/dock.html`，与 C10 使用相同的组件和输入逻辑。本地逐帧对照入口是 `/compare.html`。逐帧对照依赖本地 `artifacts/` 录屏存档，新克隆只包含独立画廊和最小验证夹具。原生侧沿用存档，网页侧按相同时间点采集本次场景版。36 个组件共 89 组动作，含 [Mac 与 iPhone 录屏、字体和材质规范](docs/design/platform-type.md)及[六组收回动作与浮层材质说明](docs/design/selection-motion.md)。设置中可调玻璃浓度，按需进入逐帧对照，支持同时查看早期基线。用 `/compare.html?component=mac-menu` 查看 AppKit，`/compare.html?component=ios-close` 查看手机三级收回，`/compare.html?component=C33` 比较分页，`/compare.html?component=C23` 比较手机选择器。桌面选择器在按钮旁打开。用 `/fast-switch.html` 查看快速开关，用 `/controls-replay.html` 查看滑块、分段与底栏。深色对照在 `/dark-replay.html`，音量点击与长按在 `/volume-replay.html`。可用方向键逐帧走，或切换到四分之一倍速。画廊不会预载这些文件。完整脚本见 [package.json](package.json)。
 
 ## 先看三个决定
 
