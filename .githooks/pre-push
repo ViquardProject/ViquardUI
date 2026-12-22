@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main) echo 'main 只接受通过检查的 PR。' >&2; exit 1 ;;
+    refs/heads/*) node --input-type=module -e '
+      import { branch } from "./.github/ci/plan.mjs"
+      if (!branch.test(process.argv[1])) {
+        console.error("请使用 type/task-name，例如 fix/slider-focus")
+        process.exit(1)
+      }' -- "${remote_ref#refs/heads/}" ;;
+  esac
+done

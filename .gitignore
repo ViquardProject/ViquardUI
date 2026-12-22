@@ -1,0 +1,15 @@
+node_modules/
+dist/
+artifacts/
+.DS_Store
+.pnpm-store/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/
+/design-qa.md
