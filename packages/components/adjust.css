@@ -247,8 +247,8 @@
 }
 [data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after { transition: opacity var(--vq-select, 160ms) ease-out; }
 .vq-adjust-switch .vq-adjust-slide { z-index: 1; }
-/* Prepare lateral motion during lift. Release the layer when the canvas leaves. */
-[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-slide,.vq-adjust-thumb):has(canvas) { will-change: transform; }
+/* Isolate the L2 rail. Keep the moving layers only while they carry the lens. */
+[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-axis,.vq-adjust-slide:has(canvas),.vq-adjust-thumb:has(canvas)) { isolation: isolate; will-change: transform; }
 .vq-adjust-switch .vq-adjust-thumb { top: 2px; }
 .vq-adjust-segments {
   background: transparent;

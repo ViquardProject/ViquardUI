@@ -122,7 +122,10 @@ export function openLens(limits: Limits, onLoss: () => void) {
 
 export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss: () => void) {
   canvas.setAttribute('aria-hidden', 'true')
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none'
+  // The host sizes the lens. Keep its WebGL surface local while the
+  // shell moves and changes transmission, including a mid-return handoff.
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;' +
+    'contain:strict;will-change:transform,opacity'
   const gl = canvas.getContext('webgl2', {
     // Every fragment writes alpha 1. Let WebGL use its native RGBA surface
     // without having to emulate an alpha-less drawing buffer.
