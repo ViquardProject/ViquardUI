@@ -125,6 +125,16 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
     const { program, triangle } = createProgram(gl)
     const map = bindTexture(gl, limits)
     const params = uniforms(gl, program)
+    // Linking can leave the first draw to compile the platform pipeline.
+    // Submit one pixel while enabling optics, before the first pointer
+    // grabs the detached canvas. Keep the same backing for either control.
+    const first: Geometry = { width:36, height:24, mode:2, lift:1, direction:1, fill:0,
+      left:-18, right:41, light:-.58 }
+    resize(canvas,first,limits)
+    params.update(first,{ u:0, v:0, du:1, dv:1 })
+    gl.viewport(0,0,1,1)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.flush()
     let released = false
     canvas.addEventListener('webglcontextlost', onLoss, { once: true })
     function draw(frame: Geometry, source: Source) {

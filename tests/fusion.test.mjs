@@ -43,3 +43,56 @@ test('a free disc has a neutral centre and directional stretch preserves area', 
 test('the field stays independent of browser and DOM APIs', () => {
   inspectSource('core/fusion.ts',readFileSync('packages/core/fusion.ts','utf8'))
 })
+
+test('a cover can only publish after its own decode while the projection is still live', async t => {
+  const { unionGlass } = await import('../dist/packages/components/nav/nav-union-glass.js')
+  const controller = new AbortController()
+  const dataset = { tier: 'L1' }
+  const decodes = []
+  let scheduled = 0, cancelled = 0
+  const image = Object.assign(new EventTarget(), {
+    complete:true, naturalWidth:600,
+    decode:() => new Promise((resolve,reject) => decodes.push({resolve,reject}))
+  })
+  const replacements = {
+    document:Object.assign(new EventTarget(),{ documentElement:{dataset} }),
+    window:new EventTarget(),
+    matchMedia:() => Object.assign(new EventTarget(),{matches:false}),
+    MutationObserver:class { observe() {} disconnect() {} },
+    requestAnimationFrame:() => ++scheduled,
+    cancelAnimationFrame:() => cancelled++
+  }
+  for (const [key,value] of Object.entries(replacements)) {
+    const original = globalThis[key]
+    globalThis[key] = value
+    t.after(() => {
+      if (original === undefined) delete globalThis[key]
+      else globalThis[key] = original
+    })
+  }
+  t.after(() => controller.abort())
+  const texture = unionGlass({}, {}, {}, image, controller.signal)
+  image.dispatchEvent(new Event('load'))
+  assert.equal(scheduled,0, 'Load does not guarantee readable pixels')
+  decodes[0].resolve()
+  await Promise.resolve()
+  assert.equal(scheduled,0, 'A replaced cover must not schedule a draw')
+  decodes[1].resolve()
+  await Promise.resolve()
+  assert.equal(scheduled,1)
+  const broken = texture.invalidate()
+  assert.equal(cancelled,1)
+  decodes[2].reject(new Error('Bad image'))
+  await broken
+  const pending = texture.invalidate()
+  dataset.tier = 'L0'
+  await texture.invalidate()
+  decodes[3].resolve()
+  await pending
+  dataset.tier = 'L1'
+  const last = texture.invalidate()
+  controller.abort()
+  decodes[4].resolve()
+  await last
+  assert.equal(scheduled,1, 'A failed, downgraded or disposed surface must not resume')
+})

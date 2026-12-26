@@ -162,7 +162,7 @@ function output(plate: HTMLElement) {
 export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElement,
   image: HTMLImageElement, signal: AbortSignal) {
   const main = output(film), cap = output(other)
-  let source: Texture | undefined, pending = 0
+  let source: Texture | undefined, pending = 0, revision = 0
   let visible = typeof IntersectionObserver === 'undefined'
   let current: Projection | undefined, end: Projection | undefined
   function show(first?: Projection, second?: Projection) {
@@ -173,15 +173,21 @@ export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElem
     if (second) cap.draw(source,second,true)
   }
   function clear() {
+    revision++
     cancelFrame(pending)
     source = undefined
     pending = 0
     main.clear()
     cap.clear()
   }
-  function invalidate() {
+  async function invalidate() {
     clear()
-    if (!visible || signal.aborted || !glassAllowed()) return
+    if (!visible || signal.aborted || !glassAllowed() || !image.complete || !image.naturalWidth) return
+    // A loaded image can still draw transparent pixels in WebKit. Do not
+    // cache that frame or publish a decode superseded by a new cover.
+    const request = revision
+    try { await image.decode() } catch { return }
+    if (request !== revision) return
     pending = requestFrame(() => {
       pending = 0
       source = texture(pair,image)

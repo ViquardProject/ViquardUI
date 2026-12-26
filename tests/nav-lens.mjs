@@ -142,11 +142,15 @@ export async function lens(page, card, selectors) {
     return [getComputedStyle(el).color, ...(path ? [getComputedStyle(path).stroke] : [])]
   })
   const clear = Array(card === '#C10' ? 2 : 1).fill('rgba(0, 0, 0, 0)')
-  assert((await ink()).every(color => color !== clear[0]))
+  const reference = await ink()
+  assert(reference.every(color => color !== clear[0]))
   if (card === '#C10') assert.equal(await original.evaluate(el => getComputedStyle(el).opacity), '0')
-  const held = await paintedFrame(page, { clip })
-  let masked
+  let held, masked
   try {
+    // Make both captures change only the source color on the same layer.
+    await original.evaluate((el,color) => { el.style.color = color }, reference[0])
+    held = await paintedFrame(page, { clip })
+    assert.deepEqual(await ink(),reference)
     await original.evaluate(el => { el.style.color = 'transparent' })
     masked = await paintedFrame(page, { clip })
     assert.deepEqual(await ink(), clear)
@@ -157,6 +161,8 @@ export async function lens(page, card, selectors) {
     // Preserve both original 30×24 fixture crops. A later screenshot may
     // no longer contain the failing composited frame.
     console.error('Lifted ink', card, held.toString('base64'), masked.toString('base64'))
+    const restored = await paintedFrame(page, { clip })
+    console.error('Restored ink matches', {held:held.equals(restored), masked:masked.equals(restored)})
     assert.fail(card + ' source ink leaked through the lifted face')
   }
   await facePixels(page, card, glass, false)

@@ -171,6 +171,9 @@ async function split(page) {
   assert.ok(await page.locator('#C33 nav output').isVisible())
   await page.setViewportSize(size)
   await divider.waitFor()
+  // Finish the mobile-to-desktop resize before a different example is
+  // scrolled into view. Keep the tier observer active across both paints.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   assert.equal(await divider.getAttribute('aria-valuenow'),'70')
 }
 

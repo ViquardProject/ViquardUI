@@ -80,6 +80,9 @@
   border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));
 }
+/* Keep the filtered SVG on the same surface across source repaints.
+   Release the compositing hint when the lifted face has landed. */
+.vq-nav-dock .vq-nav-glass[data-prism] > .vq-nav-face { will-change: transform; }
 .vq-nav-dock .vq-nav-glass::before {
   background: var(--vq-dock-selection);
   background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-dock-clear) calc(100% * var(--clarity)));

@@ -94,13 +94,24 @@ async function exits(page) {
   for (const [id,selector] of [['C20','section'],['C22','dialog'],['C23','dialog']]) {
     const trigger = page.locator('#'+id+' [aria-expanded]').first()
     const layer = page.locator('#'+id+' '+selector)
-    if (id==='C20') await pressDuringScroll(page,trigger,0)
+    if (id==='C20') {
+      // Leave sufficient room on both sides for the real 10px anchor
+      // travel. A viewport-clamped panel cannot follow its trigger.
+      await trigger.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await pressDuringScroll(page,trigger,0)
+    }
     else await trigger.click()
     await layer.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
     if(id==='C20'){
       const start = await layer.boundingBox()
       assert(start?.width && start.height,'C20 must open when the viewport did not move during the press')
-      await page.evaluate(()=>scrollBy(0,10))
+      const moved = await trigger.evaluate(async el=>{
+        const y = el.getBoundingClientRect().y
+        scrollBy({top:10,behavior:'instant'})
+        await new Promise(requestAnimationFrame)
+        return y - el.getBoundingClientRect().y
+      })
+      assert(Math.abs(moved-10)<1, 'Anchor did not move by 10px')
       await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
     }
     const retreat = await layer.evaluate(el=>{
