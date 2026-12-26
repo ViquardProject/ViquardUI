@@ -34,7 +34,7 @@ export async function landingInk(page, rail) {
   } finally {
     await rail.evaluate(el => el.style.setProperty('--vq-lifted','0'))
   }
-  const shifts = await page.evaluate(async ({ icons, resting, landing }) => {
+  const { shifts, ink } = await page.evaluate(async ({ icons, resting, landing }) => {
     async function centers(data) {
       const img = new Image()
       img.src = 'data:image/png;base64,' + data
@@ -54,12 +54,18 @@ export async function landingInk(page, rail) {
           sy += Math.floor(i/30)*weight
           mass += weight
         }
-        return [sx/mass,sy/mass]
+        return [sx/mass,sy/mass,mass]
       })
     }
     const a = await centers(resting), b = await centers(landing)
-    return a.map(([x,y],i) => Math.hypot(b[i][0]-x,b[i][1]-y))
+    return { shifts:a.map(([x,y],i) => Math.hypot(b[i][0]-x,b[i][1]-y)), ink:a.map((item,i) => [item[2],b[i][2]]) }
   },{icons,resting,landing})
+  if (!shifts.every(px => px < .4)) {
+    console.error('Dock ink geometry', JSON.stringify({icons,clip,ink,shifts}))
+    console.error('Dock resting PNG', resting)
+    console.error('Dock landing PNG', landing)
+  }
+  assert(ink.every(([a,b]) => a > 0 && b > 0), 'Missing dock ink on landing ' + JSON.stringify(ink))
   assert(shifts.every(px => px < .4), 'Dock icon jumped on landing ' + JSON.stringify(shifts))
 }
 

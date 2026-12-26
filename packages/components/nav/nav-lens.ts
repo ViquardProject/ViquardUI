@@ -81,10 +81,8 @@ function passing({ x, lift, stretch }: Pose, state: State, point: number) {
 function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
   const project = labelProjection(bar, signal)
   const edge = edgePull()
-  let pitch = 1
+  let pitch = 1, last = 0, frame = 0
   let painted = lensPose(state, edge, pitch, 0)
-  let last = 0
-  let frame = 0
   function advance(now: number) {
     const again = step(state, Math.max(0, now - last))
     last = Math.max(last, now)
@@ -100,16 +98,17 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     bar.style.setProperty('--vq-lifted', String(lift))
     bar.style.setProperty('--vq-stretch', String(stretch))
     if (again || edge.busy()) frame = requestFrame(draw)
+    else if (state.dock) bar.removeAttribute('data-vq-moving')
   }
   const stop = () => {
     cancelFrame(frame)
     edge.tick(0, true)
     project?.(0)
+    bar.removeAttribute('data-vq-moving')
     frame = 0
     state.down = false
     state.x = state.destination = state.goal
-    state.sweep = 0
-    state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
+    state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
     painted = lensPose(state, edge, pitch, 0)
     for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch']) bar.style.removeProperty(key)
   }
@@ -123,6 +122,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     if (frame) advance(now)
     else {
       last = now
+      if (state.dock) bar.toggleAttribute('data-vq-moving', true)
       painted = lensPose(state, edge, pitch, now)
       bar.style.setProperty('--vq-position', String(painted.x))
       frame = requestFrame(draw)
@@ -163,7 +163,7 @@ function initialState(bar: HTMLElement, lastSlot: number): State {
 }
 
 function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): Lens {
-  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'subtract, add, add') && mountLens(bar, items, signal)
+  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect, intersect, add') && mountLens(bar, items, signal)
   let approved = sync && sync()
   let selected: number | undefined
   let tracking: number | undefined

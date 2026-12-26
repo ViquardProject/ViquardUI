@@ -62,11 +62,12 @@
   --r: calc(var(--cap) * var(--sy) / (1 + var(--spread)));
   --l: calc(var(--vq-center) - var(--half) + var(--r));
   --end: calc(var(--vq-center) + var(--half) - var(--r));
-  mask-image: linear-gradient(black,black),
-    linear-gradient(90deg,transparent var(--l),black var(--l) var(--end),transparent var(--end)),
-    radial-gradient(circle var(--r) at var(--l) 50%,black 98%,transparent),
-    radial-gradient(circle var(--r) at var(--end) 50%,black 98%,transparent);
-  mask-composite: subtract,add,add;
+  /* Intersect the three complements. No opaque backing layer or
+     subtraction from an empty off-slot gradient is necessary. */
+  mask-image: linear-gradient(90deg,black var(--l),transparent var(--l) var(--end),black var(--end)),
+    radial-gradient(circle var(--r) at var(--l) 50%,transparent 98%,black),
+    radial-gradient(circle var(--r) at var(--end) 50%,transparent 98%,black);
+  mask-composite: intersect,intersect,add;
 }
 .vq-nav-rail[data-vq-liquid] > .vq-nav-glass {
   position: absolute;

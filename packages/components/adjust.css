@@ -248,7 +248,7 @@
 [data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after { transition: opacity var(--vq-select, 160ms) ease-out; }
 .vq-adjust-switch .vq-adjust-slide { z-index: 1; }
 /* Prepare lateral motion during lift. Release the layer when the canvas leaves. */
-.vq-adjust-switch .vq-adjust-slide:has(> .vq-adjust-thumb > canvas) { will-change: transform; }
+[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-slide,.vq-adjust-thumb):has(canvas) { will-change: transform; }
 .vq-adjust-switch .vq-adjust-thumb { top: 2px; }
 .vq-adjust-segments {
   background: transparent;

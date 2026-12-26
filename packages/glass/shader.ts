@@ -44,6 +44,9 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   vec3 ink = rail*(.992-haze) + surface*haze;
   float shade = .036 + (1.-smoothstep(0.,11.,depth))*max(0.,-n.y)*.12;
   vec3 rgb = mix(surface*(1.-shade*focus),ink,through);
+  // As in the CPU projection, all three rim bands are exactly zero
+  // inside this depth, including their full chromatic displacement.
+  if (depth >= 3.5) return rgb;
   float xy = n.x*n.y;
   float incidence = -.85*n.y + .42*n.x - 3.5*max(n.x,0.)*max(-n.y,0.);
   float bounce = -abs(n.y) + .36*n.x + 2.8*min(0.,xy)*sign(n.x);

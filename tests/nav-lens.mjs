@@ -84,7 +84,11 @@ export async function tabGestures(page) {
 
 async function atOrigin(page, card, lift = '0') {
   await page.waitForFunction(({ id, lift }) => {
-    const style = document.querySelector(id + ' .vq-nav-rail').style
+    // Lift is clamped at one during overshoot. Wait for the physical
+    // spring and its edge pull to finish before comparing two stills.
+    const rail = document.querySelector(id + ' .vq-nav-rail')
+    if (rail.hasAttribute('data-vq-moving')) return false
+    const style = rail.style
     return style.getPropertyValue('--vq-position') === '0' && style.getPropertyValue('--vq-stretch') === '0' &&
       style.getPropertyValue('--vq-lifted') === lift
   }, { id: card, lift })

@@ -134,8 +134,10 @@ async function runBatch(plans) {
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
       if (name === 'firefox' && hostedMac && batchPlan) {
-        options.firefoxUserPrefs = { 'gfx.webrender.software':true }
-        console.log('Firefox on hosted macOS: software WebRender, WebGL2 required')
+        // Use the WindowServer-backed widget and the system compositor.
+        // Headless Gecko repeatedly stalled on the first optical drag.
+        options.headless = false
+        console.log('Firefox on hosted macOS: foreground window, WebGL2 required')
       }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
@@ -151,6 +153,18 @@ async function runBatch(plans) {
             reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
             reducedTransparency: matchMedia('(prefers-reduced-transparency: reduce)').matches,
             webgl2: !!document.createElement('canvas').getContext('webgl2')
+          }))
+          if (name === 'firefox') console.log('Graphics environment', await probe.evaluate(() => {
+            const gl = document.createElement('canvas').getContext('webgl2', {
+              alpha:true, antialias:false, depth:false, stencil:false,
+              powerPreference:'low-power'
+            })
+            return {
+              screen:[screen.width, screen.height], dpr:window.devicePixelRatio,
+              renderer:gl?.getParameter(gl.RENDERER),
+              version:gl?.getParameter(gl.VERSION),
+              attributes:gl?.getContextAttributes()
+            }
           }))
           const intervals = await probe.evaluate(async () => {
             const tick = () => new Promise(requestAnimationFrame)
@@ -189,6 +203,15 @@ async function runBatch(plans) {
     const done = await Promise.allSettled(opened.map(item=>checkFiles(item,item.concurrent)))
     for (const result of done) if (result.status === 'rejected') throw result.reason
     for (const item of opened) await checkFiles(item,item.serial)
+    // A failed suite stays failed. On a separate blank page, distinguish
+    // dispatch delays from WebGL submission and visible layer composition.
+    if (process.exitCode && hostedMac && batchPlan) {
+      const firefox = opened.find(item => item.name === 'firefox')
+      if (firefox) {
+        const { graphicsProbe } = await import('./graphics-probe.mjs')
+        await graphicsProbe(firefox.browser)
+      }
+    }
   } finally {
     await Promise.all(opened.map(async ({name,browser,start})=>{
       await browser.close()
