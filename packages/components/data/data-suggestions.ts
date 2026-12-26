@@ -37,7 +37,7 @@ export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
   let items: HTMLElement[] = [], selected = -1, queued = 0
   let request: AbortController | undefined
   let term: string | undefined
-  let composing = false, presented = false
+  let composing = false
   const blocked = () => signal.aborted || composing || input.matches(':disabled') || input.readOnly
   function close(refresh = false) {
     const pending = request
@@ -48,7 +48,6 @@ export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
     selected = -1
     queued = 0
     if (!refresh || config.pending) panel.close()
-    if (!refresh) presented = false
     if (retry) retry.hidden = true
     input.removeAttribute('aria-activedescendant')
     input.removeAttribute('aria-busy')
@@ -69,8 +68,7 @@ export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
       if (task !== request) return
       if (blocked() || term !== input.value || !input.matches(':focus')) return close()
       request = undefined
-      items = present(config, names, presented, panel)
-      presented = !!items.length
+      items = present(config, names, panel)
       if (queued) selected = move(config, items, selected, queued)
     })
   }
@@ -99,7 +97,7 @@ function lookup(config: Suggestions, term: string, signal: AbortSignal, accept: 
 }
 
 function present({ input, list, status, empty, failed, retry }: Suggestions,
-  names: readonly string[] | undefined, presented: boolean, panel: ReturnType<typeof choicePanel>) {
+  names: readonly string[] | undefined, panel: ReturnType<typeof choicePanel>) {
   input.removeAttribute('aria-busy')
   if (!names?.length) {
     panel.close()
@@ -109,7 +107,9 @@ function present({ input, list, status, empty, failed, retry }: Suggestions,
   }
   status.textContent = ''
   const items = fillOptions(list, names)
-  list.toggleAttribute('data-enter', !presented)
+  // An IME commit may reverse a close while the list is still on screen.
+  // Only a fully hidden list needs a fresh entrance.
+  list.toggleAttribute('data-enter', !!list.hidden)
   panel.open()
   list.scrollTop = 0
   return items

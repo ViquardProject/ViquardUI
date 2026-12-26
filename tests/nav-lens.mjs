@@ -22,6 +22,9 @@ export async function tabGestures(page) {
     })
     await page.mouse.move(x + .43 * pitch, y)
     await page.mouse.down()
+    // Safari can move focus to the surrounding stage before pointermove.
+    await rail.evaluate(el => el.closest('.lab-stage').focus({ preventScroll: true }))
+    assert(await rail.evaluate(el => el.hasAttribute('data-vq-touch')))
     await page.mouse.move(x + .53 * pitch, y)
     const drag = await rail.evaluate(el => Number(el.style.getPropertyValue('--vq-index')))
     assert(drag > .04 && drag < .22, dir + ' off-center grab jumped to ' + drag)

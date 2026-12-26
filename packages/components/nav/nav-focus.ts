@@ -14,7 +14,7 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
     for (const item of buttons()) item.tabIndex = item === target ? 0 : -1
   }
   const initial = items()
-  set(initial.find(button => button.matches('[aria-selected=true]')) ?? initial[0])
+  set(initial.find(button => button.matches('[aria-selected=true]')) || initial[0])
   group.addEventListener('focusin', event => {
     if (event.target instanceof HTMLButtonElement && !event.target.matches(unavailable)) set(event.target)
   }, { signal })
@@ -23,17 +23,16 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
     const list = items()
     const index = list.findIndex(item => item === event.target)
     if (index < 0) return
-    const rtl = !vertical && getComputedStyle(group).direction === 'rtl'
+    const step = !vertical && getComputedStyle(group).direction === 'rtl' ? -1 : 1
+    const key = event.key
     let next: number
-    switch (event.key) {
-      case 'Home': next = 0; break
-      case 'End': next = list.length - 1; break
-      case vertical ? 'ArrowDown' : 'ArrowRight': next = index + (rtl ? -1 : 1); break
-      case vertical ? 'ArrowUp' : 'ArrowLeft': next = index + (rtl ? 1 : -1); break
-      default: return
-    }
+    if (key === 'Home') next = 0
+    else if (key === 'End') next = list.length - 1
+    else if (key === (vertical ? 'ArrowDown' : 'ArrowRight')) next = index + step
+    else if (key === (vertical ? 'ArrowUp' : 'ArrowLeft')) next = index - step
+    else return
     event.preventDefault()
-    list[(next + list.length) % list.length]?.focus()
+    list[(next + list.length) % list.length]!.focus()
   }, { signal })
 }
 
@@ -75,7 +74,7 @@ function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navi
   })
   bar.addEventListener('focusout', event => {
     if (event.relatedTarget instanceof Node && bar.contains(event.relatedTarget)) return
-    for (const item of choices) item.tabIndex = item.getAttribute('aria-selected') === 'true' ? 0 : -1
+    for (const item of choices) item.tabIndex = item.matches('[aria-selected=true]') ? 0 : -1
   }, { signal })
 }
 

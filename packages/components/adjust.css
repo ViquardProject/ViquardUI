@@ -188,6 +188,7 @@
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::before,
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::after { width: 66px; height: 29px; }
 .vq-adjust-switch :is(.vq-adjust-bend,.vq-adjust-arc)::after { box-shadow: 0 0 1px var(--vq-switch-on); }
+.vq-adjust-bend > canvas { display: none; }
 .vq-adjust-switch .vq-adjust-bend[data-projected] > canvas {
   display: block; width: 100%; height: 100%;
 }

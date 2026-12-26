@@ -60,11 +60,13 @@ function pageHistory(root: HTMLElement, prefix: string, initial: number) {
     const hash = location.hash
     return hash.startsWith('#'+prefix) ? Number(hash.slice(prefix.length + 1)) : initial
   }
-  function append(page: number) {
-    if (current() === page) return
+  function origin() {
     const source = document.activeElement
-    const key = source instanceof HTMLElement && root.contains(source) ?
+    return source instanceof HTMLElement && root.contains(source) ?
       source.dataset.origin ?? source.dataset.page : undefined
+  }
+  function append(page: number, key: string | undefined) {
+    if (current() === page) return
     const hash = '#' + prefix + page
     try {
       history.replaceState({...history.state, vqPage:{prefix,key}},'')
@@ -90,17 +92,17 @@ function pageHistory(root: HTMLElement, prefix: string, initial: number) {
     if (location.hash.startsWith('#'+prefix) || history.state?.vqPage?.prefix === prefix) return current()
     return 0
   }
-  return {current, append, restore, target}
+  return {current, origin, append, restore, target}
 }
 
-function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: number) => void,
+function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: number, back?: boolean, key?: string) => void,
   error: (message: string) => void, total: number, signal: AbortSignal) {
   listen(signal,root,'click',e => {
     if (e.button || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
     const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[data-page]')
     if (!link || !link.hasAttribute('href')) return
     e.preventDefault()
-    go(Number(link.dataset.page))
+    go(Number(link.dataset.page), false, link.dataset.origin ?? link.dataset.page)
   })
   listen(signal,root,'submit',event => {
     event.preventDefault()
@@ -113,20 +115,26 @@ function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: numb
   })
 }
 
-/** Only a successful, current response changes the visible page and browser
- * history. The host owns data. No business content goes into history.state. */
-export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config: PageWindow<T>) {
-  const {total,initial,prefix,load,show} = config
+function validWindow<T>(config: PageWindow<T>) {
+  const {total, initial} = config
   if (!Number.isSafeInteger(total) || !Number.isSafeInteger(initial) || initial < 1 || initial > total) {
     throw new RangeError('Invalid page window')
   }
+  return config
+}
+
+/** Only a successful, current response changes the visible page and browser
+ * history. The host owns data. No business content goes into history.state. */
+export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config: PageWindow<T>) {
+  const {total,initial,prefix,load,show} = validWindow(config)
   const pages = pageView(root,signal,prefix,total)
   const history = pageHistory(root,prefix,initial)
   const input = root.querySelector('input[data-jump]') as HTMLInputElement
   const status = root.querySelector<HTMLElement>('[role=status]')!
   const retry = root.querySelector<HTMLButtonElement>('[data-retry]')!
   const content = root.querySelector<HTMLElement>('[data-results]')!
-  let current = 0, failed = 0, edits = 0, restoring = false
+  let current = 0, edits = 0, restoring = false
+  let retryRequest: (() => void) | undefined
   let active: AbortController | undefined
   const cancel = () => {
     active?.abort()
@@ -136,10 +144,13 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
   const error = (message:string) => {
     cancel()
     status.textContent = message
+    retryRequest = undefined
     if (document.activeElement === retry) input.focus({preventScroll:true})
     retry.hidden = true
   }
-  async function go(page: number, back = false) {
+  // Capture the initiating control before the asynchronous load. WebKit
+  // can clear focus when a pointer activates a retry button.
+  async function go(page: number, back = false, key = history.origin()) {
     if (signal.aborted || !Number.isSafeInteger(page) || page < 1 || page > total) return
     input.removeAttribute('aria-invalid')
     error('')
@@ -154,13 +165,13 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     catch {
       if (task.signal.aborted) return
       error('未能读取第 ' + page + ' 页，当前内容已保留')
-      failed = page
+      retryRequest = () => void go(page, back, key)
       retry.hidden = false
       return
     }
     if (task.signal.aborted || signal.aborted) return
     active = undefined
-    if (!back) history.append(page)
+    if (!back) history.append(page,key)
     show(page,data)
     pages(page,current ? page-current : 0)
     current = page
@@ -168,26 +179,26 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     error('')
     if (back) history.restore()
   }
-  wirePages(root,signal,{input,retry,total,go,error,cancel,failed:()=>failed,current:history.target,
+  wirePages(root,signal,{input,retry,total,go,error,cancel,repeat:()=>retryRequest?.(),current:history.target,
     edit() { edits++; if (!active || !restoring) error('') }})
   const start = history.current()
   void go(Number.isSafeInteger(start) && start > 0 && start <= total ? start : initial,true)
-  return { go, current: () => current }
+  return { go: (page: number, back = false) => go(page,back), current: () => current }
 }
 
 interface PageActions {
   input: HTMLInputElement
   retry: HTMLButtonElement
   total: number
-  go: (page:number, back?:boolean)=>Promise<void>
+  go: (page:number, back?:boolean, key?:string)=>Promise<void>
   error: (message:string)=>void
   edit: ()=>void
   cancel: ()=>void
-  failed: ()=>number
+  repeat: ()=>void
   current: ()=>number
 }
 function wirePages(root: HTMLElement, signal:AbortSignal, actions: PageActions) {
-  const {input,retry,total,go,error,cancel,failed,current} = actions
+  const {input,retry,total,go,error,cancel,repeat,current} = actions
   pageEvents(root,input,go,error,total,signal)
   // Editing supersedes an outstanding jump before the next Enter. A history
   // restore still owns the results, but must leave the new draft untouched.
@@ -195,7 +206,7 @@ function wirePages(root: HTMLElement, signal:AbortSignal, actions: PageActions) 
     input.removeAttribute('aria-invalid')
     actions.edit()
   })
-  listen(signal,retry,'click',()=>void go(failed()))
+  listen(signal,retry,'click',repeat)
   listen(signal,window,'popstate',()=>void go(current(),true))
   listen(signal,root,'keydown',e=>{
     if (!e.isComposing && e.key === 'Escape') {

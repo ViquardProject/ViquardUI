@@ -54,9 +54,15 @@ function afterReset(inputs: HTMLInputElement[], signal: AbortSignal, sync: () =>
   inputs[0]?.getRootNode().addEventListener('reset', event => {
     const owns = () => inputs.some(input => input.form === event.target)
     if (!owns()) return
-    setTimeout(() => {
+    const restore = () => {
       if (!event.defaultPrevented && !signal.aborted && owns()) sync()
-    }, 0)
+    }
+    // A scripted reset finishes before the next microtask. A native reset
+    // button can run that checkpoint while the reset is still dispatching.
+    queueMicrotask(() => {
+      if (event.eventPhase === Event.NONE) restore()
+      else setTimeout(restore, 0)
+    })
   }, { capture: true, signal })
 }
 

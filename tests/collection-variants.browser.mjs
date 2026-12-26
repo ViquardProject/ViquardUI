@@ -92,6 +92,9 @@ async function pages(page) {
   await stage.locator('[data-offline]').check()
   await jump(28)
   await stage.locator('[data-retry]').click()
+  // Moving focus while the retry loads must not replace the original
+  // jump field in the previous entry's history.
+  await stage.locator('[data-offline]').focus()
   assert.equal(await current.textContent(),'26')
   assert.match(page.url(),/#C33-notes-26$/)
   await stage.locator('[data-page="28"][aria-current]').waitFor({state:'attached'})

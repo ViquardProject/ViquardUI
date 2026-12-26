@@ -53,14 +53,19 @@ function capture(touch: Touch, event: PointerEvent): boolean {
 }
 
 function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => void) {
-  const lost = (e: PointerEvent) => { if (input.id === e.pointerId) cancel() }
+  const { owner, id } = input
+  const lost = (e: PointerEvent) => { if (id === e.pointerId) cancel() }
   window.addEventListener('pointercancel', lost, options)
-  input.owner.addEventListener('lostpointercapture', lost, options)
-  input.owner.addEventListener('blur', () => { if (input.moved) cancel() }, options)
+  owner.addEventListener('lostpointercapture', lost, options)
+  owner.addEventListener('blur', () => { if (input.moved) cancel() }, options)
   window.addEventListener('blur', cancel, options)
   window.addEventListener('resize', cancel, options)
   document.addEventListener('visibilitychange', cancel, options)
-  document.addEventListener('focusin', e => { if (e.target !== input.owner) cancel() }, options)
+  document.addEventListener('focusin', e => {
+    // WebKit can focus the nearest focusable container on mousedown.
+    // Once the drag is locked, moving focus must still cancel it.
+    if (e.target !== owner && (input.moved || !(e.target instanceof Node && e.target.contains(owner)))) cancel()
+  }, options)
   document.addEventListener('keydown', cancel, { signal: options.signal, capture: true })
 }
 
@@ -114,11 +119,12 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
   }, { signal, capture: true })
   function move(event: PointerEvent) {
     if (!touch || event.pointerId !== touch.id) return
-    if (!touch.moved && !capture(touch, event)) return cancel()
-    if (touch.moved) {
-      if (!bar.hasAttribute('data-vq-track')) bar.setAttribute('data-vq-track', '')
-      track(touch, event.clientX, items.length, lens)
+    if (!touch.moved) {
+      if (!capture(touch, event)) return cancel()
+      if (!touch.moved) return
+      bar.setAttribute('data-vq-track', '')
     }
+    track(touch, event.clientX, items.length, lens)
   }
   function up(event: PointerEvent) {
     if (!touch || event.pointerId !== touch.id) return

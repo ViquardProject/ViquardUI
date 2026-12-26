@@ -33,6 +33,15 @@ async function suggestions(page) {
   await list.waitFor({ state: 'visible' })
   assert.equal(await list.getAttribute('data-enter'), null)
   assert.deepEqual(await list.locator('li').allTextContents(), ['杭州', '苏州'])
+  await city.evaluate(input => {
+    input.dispatchEvent(new Event('compositionstart'))
+    input.value = '苏'
+    input.dispatchEvent(new Event('compositionend'))
+    input.dispatchEvent(new Event('input'))
+  })
+  assert.equal(await city.getAttribute('aria-expanded'), 'true')
+  assert.equal(await list.getAttribute('data-enter'), null)
+  assert.deepEqual(await list.locator('li').allTextContents(), ['苏州'])
   await city.press('Escape')
   assert.equal(await city.getAttribute('aria-expanded'), 'false')
   await list.waitFor({ state: 'hidden' })

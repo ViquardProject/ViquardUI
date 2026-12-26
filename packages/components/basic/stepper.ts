@@ -54,7 +54,10 @@ export function repeatButton(button: HTMLButtonElement, signal: AbortSignal, ste
       },
     }
   }, signal)
-  button.addEventListener('blur', cancel, { signal })
+  button.addEventListener('blur', event => {
+    const next = event.relatedTarget
+    if (!(next instanceof HTMLElement && next.tabIndex < 0 && next.contains(button))) cancel()
+  }, { signal })
   button.addEventListener('click', event => {
     if (!repeated || !event.detail && !(event instanceof PointerEvent && event.pointerType)) return
     repeated = false

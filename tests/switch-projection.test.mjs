@@ -27,7 +27,11 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
     backgroundColor: pseudo === '::after' ? 'rgb(36,192,96)' : pseudo ? 'rgb(181,181,184)' : 'rgb(255,255,255)'
   })
   globalThis.matchMedia = () => ({matches:false})
-  globalThis.MutationObserver = class { disconnect() {} }
+  let paletteChanged
+  globalThis.MutationObserver = class {
+    constructor(callback) { paletteChanged = callback }
+    disconnect() {}
+  }
   const abort = new AbortController()
   t.after(() => {
     abort.abort()
@@ -58,6 +62,22 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   tick(0)
   assert.equal(images.length,2)
   assert.deepEqual(images[0],images[1], 'a reversed slice must match an uninterrupted raster')
+  // A palette-only update can yield without discarding the current canvas.
+  // During that interval only the CSS rail may be shown.
+  cost = 3
+  globalThis.getComputedStyle = () => ({backgroundColor:'rgb(128,38,47)'})
+  paletteChanged()
+  requested = false
+  paint(true,0,1.59,1.54,0,1)
+  assert(requested && !projected)
+  assert.equal(images.length,2)
+  assert.equal(canvas.parentNode,bend)
+  cost = 0
+  tick(0)
+  assert(projected)
+  assert.equal(images.length,3)
+  assert.notDeepEqual(images[1],images[2])
   abort.abort()
   assert(!projected)
+  assert.equal(canvas.parentNode,null)
 })

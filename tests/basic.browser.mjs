@@ -130,6 +130,17 @@ async function fields(page) {
   await value.press('Tab')
   assert.equal(await value.inputValue(), '3')
   assert(await up.isEnabled())
+  // An edit in the first microtask after reset must use the new baseline,
+  // even if no timer has had a chance to run yet.
+  assert.equal(await value.evaluate(async input => {
+    input.value = '17'
+    input.dispatchEvent(new Event('change'))
+    input.form.reset()
+    await Promise.resolve()
+    input.value = ''
+    input.dispatchEvent(new Event('change'))
+    return input.value
+  }), '3')
   await value.evaluate(input => {
     input.form.remove()
     input.removeAttribute('form')

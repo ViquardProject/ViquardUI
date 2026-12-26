@@ -139,11 +139,12 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
   return true;
 }
 
-function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean) {
-  if (ready === !!canvas.parentNode) return;
+// Keep the same canvas during a multi-frame palette update. The CSS
+// rail stays visible until the new frame is complete.
+function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean, moved = true) {
   bend.toggleAttribute('data-projected', ready);
-  if (ready) bend.append(canvas);
-  else canvas.remove();
+  if (ready && !canvas.parentNode) bend.append(canvas);
+  if (!ready && moved) canvas.remove();
 }
 
 export function switchProjection(thumb: HTMLElement, signal: AbortSignal, request: () => void) {
@@ -171,7 +172,7 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     if (skipped) return;
     if (!p) {
       const density = window.devicePixelRatio > 2 ? 3 : 2;
-      if (lookup?.w !== 58 * density) lookup = field(density);
+      if (!lookup || lookup.w !== 58 * density) lookup = field(density);
       if (lookup.row < lookup.h) { prepare(lookup); return request(); }
       if (focus <= 0) return;
       p = create(bend, lookup);
@@ -189,18 +190,18 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
       if (!colors) return release();
       Object.assign(p, colors);
     }
-    if (dirty || Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
+    const moved = Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
-      || Math.abs(focus - lastFocus) >= .003) {
+      || Math.abs(focus - lastFocus) >= .003;
+    if (dirty || moved) {
       p.cursor = 0;
       dirty = false;
-      lastX = x;
-      lastW = width; lastH = height;
+      lastX = x; lastW = width; lastH = height;
       lastFill = fill;
       lastFocus = focus;
     } else if (!p.cursor && p.canvas.parentNode) return true;
     const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
-    present(bend, p.canvas, ready);
+    present(bend, p.canvas, ready, moved);
     if (!ready) request();
     return ready;
   };
