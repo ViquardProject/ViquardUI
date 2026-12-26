@@ -66,6 +66,7 @@ async function run(browser, width, name, execute, extra = {}) {
       const state = await instance.evaluate(() => ({
         tier: document.documentElement.dataset.tier,
         status: document.querySelector('#lab-state')?.textContent,
+        reason: document.querySelector('#lab-state')?.title,
         scroll: [scrollX,scrollY],
         active: document.activeElement?.closest('.lab-card')?.id,
         focus: document.activeElement?.tagName,
@@ -132,6 +133,9 @@ async function runBatch(plans) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
+      // Use the window server for the display clock and compositing on the
+      // dedicated Mac. Keep Playwright's viewport, DPR and input unchanged.
+      if (hostedMac && batchPlan && name !== 'chromium') options.headless = false
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
@@ -147,7 +151,18 @@ async function runBatch(plans) {
             reducedTransparency: matchMedia('(prefers-reduced-transparency: reduce)').matches,
             webgl2: !!document.createElement('canvas').getContext('webgl2')
           }))
-          console.log('Rendering environment', name, settings)
+          const intervals = await probe.evaluate(async () => {
+            const tick = () => new Promise(requestAnimationFrame)
+            let previous = await tick()
+            const gaps = []
+            for (let i = 0; i < 12; i++) {
+              const now = await tick()
+              gaps.push(Math.round((now - previous) * 10) / 10)
+              previous = now
+            }
+            return gaps
+          })
+          console.log('Rendering environment', name, settings, 'idle rAF ms', intervals)
           assert.deepEqual(settings, { reducedMotion:false, reducedTransparency:false, webgl2:true })
         } finally {
           await probe.close()

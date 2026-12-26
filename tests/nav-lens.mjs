@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { dockIcons, facePixels, landingInk } from './nav-optics.mjs'
+import { dockIcons, facePixels, landingInk, paintedFrame } from './nav-optics.mjs'
 
 // Use the unsprung track to see which slot the gesture requested before a
 // focus transfer can flush styles. The spring has its own frame-level checks.
@@ -82,11 +82,12 @@ export async function tabGestures(page) {
   await page.locator('[data-grade=L1]').evaluate(el => el.click())
 }
 
-async function atRest(page, card) {
-  await page.waitForFunction(id => {
+async function atOrigin(page, card, lift = '0') {
+  await page.waitForFunction(({ id, lift }) => {
     const style = document.querySelector(id + ' .vq-nav-rail').style
-    return ['position', 'stretch', 'lifted'].every(key => style.getPropertyValue('--vq-' + key) === '0')
-  }, card)
+    return style.getPropertyValue('--vq-position') === '0' && style.getPropertyValue('--vq-stretch') === '0' &&
+      style.getPropertyValue('--vq-lifted') === lift
+  }, { id: card, lift })
 }
 
 async function pullEndpoint(page, card, x, y, pitch) {
@@ -102,7 +103,7 @@ async function pullEndpoint(page, card, x, y, pitch) {
   assert.equal(await rail.evaluate(el => +el.style.getPropertyValue('--vq-index')), 0)
   if (card === '#C10') await page.keyboard.press('Escape')
   await page.mouse.up()
-  await atRest(page, card)
+  await atOrigin(page, card)
   assert.equal(await rail.evaluate(el => +el.style.getPropertyValue('--vq-index')), 0)
 }
 
@@ -129,19 +130,20 @@ export async function lens(page, card, selectors) {
   await pullEndpoint(page, card, x, y, step)
   await page.mouse.move(x, y)
   const clip = { x: x - 15, y: y - 12, width: 30, height: 24 }
-  const resting = await page.screenshot({ clip })
+  const resting = await paintedFrame(page, { clip })
   await page.mouse.down()
-  await page.waitForFunction(id => {
-    const rail = document.querySelector(id + ' .vq-nav-rail')
-    return rail.style.getPropertyValue('--vq-lifted') === '1'
-  }, card)
+  await atOrigin(page, card, '1')
   // A lifted lens must fully replace the underlying ink, even at low tint.
   // Hiding the source at its center must have no visible effect.
   const original = items.first().locator('[data-vq-sample]')
-  const held = await page.screenshot({ clip })
-  await original.evaluate(el => { el.style.visibility = 'hidden' })
-  const masked = await page.screenshot({ clip })
-  await original.evaluate(el => el.style.removeProperty('visibility'))
+  const held = await paintedFrame(page, { clip })
+  let masked
+  try {
+    await original.evaluate(el => { el.style.visibility = 'hidden' })
+    masked = await paintedFrame(page, { clip })
+  } finally {
+    await original.evaluate(el => el.style.removeProperty('visibility'))
+  }
   assert(held.equals(masked), card + ' source ink leaked through the lifted face')
   await facePixels(page, card, glass, false)
   await page.mouse.move(x + .5 * step, y, { steps: 4 })
@@ -189,10 +191,14 @@ export async function lens(page, card, selectors) {
     })
   })
   assert(highlight.every(alpha => alpha > 0 && alpha < 100), card + ' overhang alpha ' + highlight)
-  const crossing = await page.screenshot({ clip: center })
-  await rim.evaluate(node => { node.style.visibility = 'hidden' })
-  const flat = await page.screenshot({ clip: center })
-  await rim.evaluate(node => node.style.removeProperty('visibility'))
+  const crossing = await paintedFrame(page, { clip: center })
+  let flat
+  try {
+    await rim.evaluate(node => { node.style.visibility = 'hidden' })
+    flat = await paintedFrame(page, { clip: center })
+  } finally {
+    await rim.evaluate(node => node.style.removeProperty('visibility'))
+  }
   assert(!crossing.equals(flat), card + ' 选区经过图文时，弧边应改变实际像素')
   await facePixels(page, card, glass, true)
   if (card === '#C10') await dockIcons(glass.locator('.vq-nav-face'), false)
@@ -202,10 +208,10 @@ export async function lens(page, card, selectors) {
   assert.equal(await items.first().getAttribute(card === '#C10' ? 'aria-current' : 'aria-selected'),
     card === '#C10' ? 'page' : 'true')
   await page.mouse.move(x, y)
-  await atRest(page, card)
+  await atOrigin(page, card)
   assert.equal(await glass.locator('.vq-nav-face').evaluate(el => getComputedStyle(el).filter), 'none')
   assert.equal(await rim.locator('canvas').count(), 0)
-  assert(resting.equals(await page.screenshot({ clip })), card + ' resting ink did not recover after cancel')
+  assert(resting.equals(await paintedFrame(page, { clip })), card + ' resting ink did not recover after cancel')
   if (card === '#C10') await landingInk(page,rail)
   await page.mouse.down()
   await page.mouse.move(x + step, y, { steps: 5 })

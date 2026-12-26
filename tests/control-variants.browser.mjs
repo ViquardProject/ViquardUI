@@ -155,7 +155,9 @@ async function combo(page) {
   await offline.check()
   await input.fill('北京')
   await retry.waitFor()
-  await input.press('Tab')
+  // As in feedback, use macOS WebKit's all-controls navigation for buttons.
+  const webkit = page.context().browser().browserType().name() === 'webkit'
+  await input.press(webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
   assert(await retry.evaluate(el => el === document.activeElement))
   await retry.press('Enter')
   await input.press('ArrowDown')

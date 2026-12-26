@@ -1,5 +1,19 @@
 import assert from 'node:assert/strict'
 
+// A spring can write its terminal pose in the very frame in which a
+// waitForFunction resolves. Give WebKit a paint between that write (or a
+// layer mutation) and the screenshot. Never retry a pixel comparison.
+async function afterPaint(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
+
+export async function paintedFrame(page, options) {
+  await afterPaint(page)
+  // There are no editors in the clips. Preserve page styles instead of
+  // overriding and restoring caret-color on every input for every shot.
+  return page.screenshot({ ...options, caret: 'initial' })
+}
+
 // At the last fraction of lift the lens is already optically flat. Compare
 // the painted strokes on both sides of the identity transform. A DOMRect
 // alone misses the one-pixel rounding jump of composited SVGs in Chromium.
@@ -11,7 +25,7 @@ export async function landingInk(page, rail) {
       return [box.x + box.width/2 - rect.x,box.y + box.height/2 - rect.y]
     }),clip)
   assert.equal(icons.length,4)
-  const snapshot = async () => (await page.screenshot({clip,scale:'css'})).toString('base64')
+  const snapshot = async () => (await paintedFrame(page, { clip, scale: 'css' })).toString('base64')
   const resting = await snapshot()
   let landing
   try {
@@ -54,7 +68,7 @@ export async function landingInk(page, rail) {
 // grazing blur. Removing the filter separately gives us the original ink.
 async function frames(page, face) {
   const clip = await face.boundingBox()
-  const snap = async () => (await page.screenshot({ clip, scale: 'css' })).toString('base64')
+  const snap = async () => (await paintedFrame(page, { clip, scale: 'css' })).toString('base64')
   const filter = await face.evaluate(el => el.style.filter)
   const id = filter.match(/#([\w-]+)/)?.[1]
   assert(id, 'The lifted face needs its local refraction filter')
@@ -75,6 +89,8 @@ async function frames(page, face) {
       el.style.filter = value
       el.style.removeProperty('visibility')
     }, filter)
+    // Commit the restored filter before sending the next drag sample.
+    await afterPaint(page)
   }
 }
 
@@ -92,6 +108,9 @@ async function measure(shots) {
   }))
   const { width: w, height: h, data: background } = images.pop()
   const core = images.map(() => ({ mass: 0, x: 0, y: 0, energy: 0 }))
+  // Reuse the three samples. Allocating arrays per pixel just before a
+  // drag can make the browser collect the screenshot analysis mid-gesture.
+  const ink = [0, 0, 0]
   let gain = 0, loss = 0, left = 0, right = 0, changed = 0
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dx = x + .5 - w / 2, dy = y + .5 - h / 2
@@ -100,18 +119,24 @@ async function measure(shots) {
     if (depth < 2) continue
     const i = (y * w + x) * 4
     // Subtract the bare glass. The highlight never contributes to ink.
-    const ink = images.map(({ data }) => Math.max(...[0, 1, 2].map(c => Math.abs(data[i+c] - background[i+c]))))
-    const [bent, neutral, flat] = ink
-    if (arc > 0 && depth <= 13) {
+    const edge = arc > 0 && depth <= 13
+    if (!edge && (Math.abs(dx) > 17 || Math.abs(dy) > 9)) continue
+    for (let n = 0; n < images.length; n++) {
+      const { data } = images[n]
+      ink[n] = Math.max(Math.abs(data[i] - background[i]), Math.abs(data[i+1] - background[i+1]),
+        Math.abs(data[i+2] - background[i+2]))
+    }
+    if (edge) {
+      const [bent, neutral, flat] = ink
       if (Math.abs(bent - flat) > 32) changed++
       if (Math.abs(bent - neutral) <= 32) continue
       if (bent > neutral) gain++
       else loss++
       if (dx < 0) left++
       else right++
-    } else if (Math.abs(dx) <= 17 && Math.abs(dy) <= 9) {
-      for (const [n, sample] of core.entries()) {
-        const weight = ink[n]
+    } else {
+      for (let n = 0; n < core.length; n++) {
+        const sample = core[n], weight = ink[n]
         sample.mass += weight
         sample.energy += weight * weight
         sample.x += dx * weight
