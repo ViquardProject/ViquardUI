@@ -1,16 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { replayRounds, checkRun, checkPages, checkPressure, pressureNotice, pressureBytes } from '../.github/ci/lanes.mjs'
+import { replayRounds, checkRun, checkPages, checkPressure, pressureNotices, pressureBytes } from '../.github/ci/lanes.mjs'
 
 test('Checks transfers the full pressure file once and rejects a damaged or missing report', () => {
   const bytes = Buffer.from(JSON.stringify({ name:'滑动', gaps:[16.7,33.3] }) + '\n')
-  const note = { ...pressureNotice(bytes), annotation_level:'notice' }
+  const note = { ...pressureNotices(bytes)[0], annotation_level:'notice' }
   assert.deepEqual(pressureBytes([{title:'other'},note]),bytes)
   for (const notes of [[],[note,note],[{...note,annotation_level:'warning'}],
     [{...note,message:note.message.slice(0,-8)}],[{...note,message:note.message+'!'}]]) {
     assert.throws(() => pressureBytes(notes))
   }
+})
+
+test('long reports survive out-of-order Checks delivery but never truncation or splicing', () => {
+  const report = Array.from({length:240},(_,i)=>createHash('sha256').update('sample'+i).digest('hex'))
+  const bytes = Buffer.from(JSON.stringify(report))
+  const notes = pressureNotices(bytes).map(note => ({ ...note, annotation_level:'notice' }))
+  assert(notes.length > 2)
+  assert(notes.every(note=>note.message.length < 4096))
+  assert.deepEqual(pressureBytes([ ...notes ].reverse()), bytes)
+  const [a,b,...rest] = notes
+  const wrong = note => ({...note,title:note.title.replace(/[a-f0-9]{64}$/, '0'.repeat(64))})
+  for (const altered of [
+    [a,...rest], [a,a,...rest], [...notes,a], [a,wrong(b),...rest], notes.map(wrong),
+    [{...a,title:a.title.replace('1/','0/')},b,...rest],
+    [{...a,message:a.message.slice(0,-4)},b,...rest],
+    [b,{...a,message:b.message},...rest], [...notes.slice(0,-1),{...notes.at(-1),message:'AAAA'}],
+  ]) assert.throws(()=>pressureBytes(altered))
+  assert.throws(()=>pressureNotices(Buffer.from(JSON.stringify(Array.from({length:1200},
+    (_,i)=>createHash('sha256').update('event'+i).digest('hex'))))),/annotation budget/)
 })
 
 const repo = 'ViquardProject/ViquardUI', head = 'a'.repeat(40), base = 'b'.repeat(40)

@@ -108,14 +108,23 @@ async function layout(page, label) {
   }
 }
 
-async function checkFiles({browser,name},files) {
+async function checkFiles({browser,name,options},files) {
   for (const file of files) {
     if (selected && file !== selected + '.browser.mjs') continue
     const { check } = await import('../tests/' + file)
     const touch = file === 'mobile.browser.mjs' && name !== 'firefox'
-    await run(browser, 1360, name + ' ' + file, check, {
-      hasTouch: touch, deviceScaleFactor: file === 'timing.browser.mjs' ? 2 : 1
-    })
+    const timing = file === 'timing.browser.mjs'
+    // The Gecko process shares a compositor across contexts. Exercise
+    // the only DPR 2 suite from a cold launch with identical preferences,
+    // including startup and shutdown in the same replay deadline.
+    const cold = timing && name === 'firefox' && hostedMac && batchPlan
+      ? await firefox.launch(options) : null
+    try {
+      if (cold) console.log('Cold Firefox timing process', cold.version())
+      await run(cold ?? browser, 1360, name + ' ' + file, check, {
+        hasTouch: touch, deviceScaleFactor: timing ? 2 : 1
+      })
+    } finally { await cold?.close() }
   }
 }
 
@@ -135,17 +144,17 @@ async function runBatch(plans) {
       }
       if (name === 'firefox' && hostedMac && batchPlan) {
         // The virtual CGL driver can stall for two display ticks when
-        // presenting a tiny live WebGL surface. Submit directly and flush
-        // from Gecko's command queue, keeping WebRender and WebGL2 active.
-        options.firefoxUserPrefs = { 'webgl.cgl.multithreaded':false, 'webgl.auto-flush.gl':true }
-        console.log('Firefox on hosted macOS: single-threaded CGL with GL auto-flush, WebGL2 required')
+        // presenting a tiny live WebGL surface. Keep the application's
+        // explicit flush and WebRender without a second driver queue.
+        options.firefoxUserPrefs = { 'webgl.cgl.multithreaded':false }
+        console.log('Firefox on hosted macOS: single-threaded CGL, WebGL2 required')
       }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
       }
       const browser = await engines[name].launch(options)
-      opened.push({...plan,browser,start})
+      opened.push({...plan,browser,start,options})
       console.log(name, browser.version())
       if (hostedMac && batchPlan) {
         const probe = await browser.newPage()

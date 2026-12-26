@@ -43,21 +43,49 @@ export function checkPressure(report, gallery) {
 // The runner publishes the exact report through the Checks API as well as
 // the retained archive. This keeps verification on api.github.com even
 // when an external storage redirect is unavailable to the reviewer.
-const reportTitle = 'ViquardUI pressure v1'
-export function pressureNotice(bytes) {
-  const payload = gzipSync(bytes).toString('base64')
-  assert(payload.length < 60000, 'Pressure report exceeds the Checks message size')
-  return { title: reportTitle, message: payload }
+// The runner silently truncates each annotation at 4096 characters.
+// Stay below that limit and the ten annotations available per step.
+// GitHub may return them out of order. Authenticate the reconstructed
+// bytes against the digest from this exact job before reading the JSON.
+const reportTitle = 'ViquardUI pressure v2 '
+const chunkSize = 3600
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+export function pressureNotices(bytes) {
+  const encoded = gzipSync(bytes).toString('base64')
+  const count = Math.ceil(encoded.length / chunkSize)
+  assert(count <= 10, 'Pressure report exceeds the Checks annotation budget')
+  const hash = digest(bytes)
+  return Array.from({ length:count }, (_,i) => ({
+    title: reportTitle + (i + 1) + '/' + count + ' ' + hash,
+    message: encoded.slice(i * chunkSize,(i + 1) * chunkSize)
+  }))
 }
 
 export function pressureBytes(annotations) {
-  const notes = annotations.filter(row => row.title === reportTitle)
-  assert.equal(notes.length, 1, 'Missing or duplicate pressure report')
-  const [note] = notes
-  assert.equal(note.annotation_level, 'notice')
-  const compressed = Buffer.from(note.message, 'base64')
-  assert.equal(compressed.toString('base64'), note.message, 'Malformed report encoding')
-  return gunzipSync(compressed, { maxOutputLength: 1024 * 1024 })
+  const notes = annotations.filter(row => row.title?.startsWith(reportTitle))
+  assert(notes.length >= 1 && notes.length <= 10, 'Missing or oversized pressure report')
+  const parts = new Map()
+  let hash
+  for (const note of notes) {
+    assert.equal(note.annotation_level, 'notice')
+    const match = /^([1-9]|10)\/([1-9]|10) ([a-f0-9]{64})$/.exec(note.title.slice(reportTitle.length))
+    assert(match, 'Malformed pressure report header')
+    const [,sequence,total,checksum] = match
+    const index = Number(sequence)
+    assert.equal(Number(total),notes.length,'Missing or duplicate pressure report part')
+    assert(index <= notes.length && !parts.has(index), 'Invalid pressure report sequence')
+    hash ??= checksum
+    assert.equal(checksum,hash,'Mixed pressure reports')
+    assert(typeof note.message === 'string' && note.message.length > 0 && note.message.length <= chunkSize)
+    if (index < notes.length) assert.equal(note.message.length,chunkSize,'Truncated pressure report part')
+    parts.set(index,note.message)
+  }
+  const encoded = notes.map((_,i)=>parts.get(i+1)).join('')
+  const compressed = Buffer.from(encoded, 'base64')
+  assert.equal(compressed.toString('base64'), encoded, 'Malformed report encoding')
+  const bytes = gunzipSync(compressed, { maxOutputLength: 1024 * 1024 })
+  assert.equal(digest(bytes),hash,'Pressure report digest mismatch')
+  return bytes
 }
 
 // Actions usually reports whole seconds. A finish stamped 12:00:00Z
@@ -155,7 +183,8 @@ if (import.meta.main) {
     execFileSync(process.execPath, ['tools/performance.mjs'], { env, stdio: 'inherit', timeout: pressureLimit })
     const bytes = readFileSync('artifacts/pressure.json')
     checkPressure(JSON.parse(bytes), readFileSync('index.html'))
-    const { title, message } = pressureNotice(bytes)
-    console.log(`::notice title=${title}::${message}`)
+    for (const { title, message } of pressureNotices(bytes)) {
+      console.log(`::notice title=${title}::${message}`)
+    }
   } else replay(assignment,env)
 }
