@@ -1,0 +1,106 @@
+// Reviewed full replays only. No status token is available to these runners.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+
+export const browserLimit = 660000
+export const pressureLimit = 220000
+export const engines = ['chromium', 'firefox', 'webkit', 'pressure']
+export const workflow = '.github/workflows/reviewed-render.yml'
+
+export function checkPages({ engine, cases, shard }, log) {
+  const expected = cases.map(name => engine + ' ' + name + '.browser.mjs')
+  if (shard === 1) for (const width of [1440, 390, 320, 960]) expected.push(engine + '-' + width)
+  const passed = log.split('\n').filter(line => line.startsWith('PASS ')).map(line => {
+    const match = /^PASS (.+) \d+ ms$/.exec(line)
+    assert(match, 'Malformed result ' + line)
+    return match[1]
+  })
+  assert(expected.length && !/^FAIL /m.test(log))
+  assert.deepEqual(passed.sort(), expected.sort(), 'Missing, duplicate or unexpected page')
+}
+
+export function checkPressure(report, gallery) {
+  assert.equal(report.webgl, false)
+  assert.equal(report.cpuSlowdown, 4)
+  assert.deepEqual(report.cases.map(c => c.path), ['dist/native.html','dist/base.html','index.html','index.html'])
+  const digest = createHash('sha256').update(gallery).digest('hex')
+  for (const c of report.cases.slice(2)) assert.equal(c.sha256, digest)
+  assert.equal(report.idle.callbacks, 0)
+  assert.equal(report.idle.canvasDraws, 0)
+  for (const key of ['segments','toggle','dock','toggle3x','segments3x','dock3x']) {
+    assert(Array.isArray(report[key].gaps))
+  }
+}
+
+// Trust only GitHub's record of the reviewed workflow at this exact commit.
+// Use the steps' outer bounds so setup is excluded but launch, shutdown and
+// staggered starts all consume the same wall-clock allowance as local replay.
+export function checkRun(run, jobs, { repo, head, base, number }) {
+  assert(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
+  assert.equal(run.repository.full_name, repo)
+  assert.equal(run.head_repository.full_name, repo)
+  assert.equal(run.path, workflow)
+  assert.equal(run.event, 'push')
+  assert.equal(run.head_sha, head)
+  assert.equal(run.head_branch, 'ci/render-reviewed-' + number + '-' + base)
+  assert.equal(run.conclusion, 'success')
+  assert.deepEqual(jobs.map(job => job.name).sort(), engines.map(e => 'Replay ' + e).sort())
+  const starts = [], finishes = []
+  for (const job of jobs) {
+    assert.equal(job.run_id, run.id)
+    assert.equal(job.run_attempt, run.run_attempt)
+    assert.equal(job.head_sha, head)
+    assert.equal(job.conclusion, 'success')
+    const steps = job.steps.filter(step => step.name === 'Run assigned checks')
+    assert.equal(steps.length, 1)
+    const [step] = steps
+    assert.equal(step.conclusion, 'success')
+    const start = Date.parse(step.started_at), end = Date.parse(step.completed_at)
+    assert(end > start && start >= Date.parse(job.started_at) && end <= Date.parse(job.completed_at))
+    if (job.name === 'Replay pressure') {
+      assert(end - start <= pressureLimit)
+    } else {
+      starts.push(start)
+      finishes.push(end)
+    }
+  }
+  const elapsed = Math.max(...finishes) - Math.min(...starts)
+  assert(elapsed <= browserLimit, 'Combined browser replay exceeded 660 seconds: ' + elapsed + ' ms')
+  return elapsed
+}
+
+if (import.meta.main) {
+  const { ENGINE, GITHUB_REF_NAME, GITHUB_SHA, GITHUB_EVENT_NAME } = process.env
+  assert(engines.includes(ENGINE) && !process.env.VQ_REPLAY && !process.env.VQ_WORKER)
+  assert.equal(GITHUB_EVENT_NAME, 'push')
+  const [, base] = /^ci\/render-reviewed-[1-9]\d*-([a-f0-9]{40})$/.exec(GITHUB_REF_NAME) || []
+  assert(base)
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+  assert.equal(git('rev-parse', 'HEAD'), GITHUB_SHA)
+  assert.equal(git('merge-base', base, GITHUB_SHA), base)
+  const { reviewedPlan } = await import('./reviewed-plan.mjs')
+  const local = await reviewedPlan(base, GITHUB_SHA)
+  assert.deepEqual(local.map(w => w.engine).sort(), [...engines].sort())
+  const assignment = local.find(w => w.engine === ENGINE)
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|npm_config_|NODE_AUTH_TOKEN|NPM_TOKEN)/i.test(key)) delete env[key]
+  if (ENGINE === 'pressure') {
+    execFileSync(process.execPath, ['tools/performance.mjs'], { env, stdio: 'inherit', timeout: pressureLimit })
+    checkPressure(JSON.parse(readFileSync('artifacts/pressure.json')), readFileSync('index.html'))
+  } else {
+    env.VQ_REPLAY = JSON.stringify([assignment])
+    let log
+    try {
+      log = execFileSync(process.execPath, ['tools/browser.mjs'], {
+        env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: browserLimit
+      })
+    } catch (error) {
+      if (error.stdout) process.stdout.write(error.stdout)
+      throw error
+    }
+    process.stdout.write(log)
+    checkPages(assignment, log)
+  }
+}

@@ -1,0 +1,63 @@
+name: Reviewed full rendering
+on:
+  push:
+    branches: ['ci/render-reviewed-*']
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  replay:
+    if: github.event.created && !github.event.deleted && github.repository == 'ViquardProject/ViquardUI'
+    name: Replay ${{ matrix.engine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit, pressure]
+    runs-on: ${{ matrix.engine == 'pressure' && 'ubuntu-24.04' || 'macos-26' }}
+    timeout-minutes: 18
+    env:
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - name: Require a reviewed PR at this commit and base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^ci/render-reviewed-([1-9][0-9]*)-([a-f0-9]{40})$ ]]
+          number="${BASH_REMATCH[1]}"
+          base="${BASH_REMATCH[2]}"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$number" | jq -e \
+            --arg sha "$GITHUB_SHA" --arg base "$base" --arg repo "$GITHUB_REPOSITORY" \
+            '.state == "open" and .draft == false and .head.repo.full_name == $repo and
+             .head.sha == $sha and .base.ref == "main" and .base.sha == $base'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - name: Rebuild the committed candidate and offline consumer
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.34.5
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build
+          pnpm test:consumer
+          git diff --exit-code --stat HEAD
+          if [[ "$ENGINE" == pressure ]]; then
+            pnpm exec playwright install chromium
+          else
+            defaults write com.apple.universalaccess reduceTransparency -bool false
+            pnpm exec playwright install "$ENGINE"
+          fi
+      - name: Run assigned checks
+        run: node .github/ci/lanes.mjs
+      - run: git diff --exit-code --stat HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.engine == 'pressure'
+        with:
+          name: pressure-${{ github.run_attempt }}
+          path: artifacts/pressure.json
+          retention-days: 7
+          if-no-files-found: error

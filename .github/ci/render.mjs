@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { reviewedPlan } from './reviewed-plan.mjs'
+import { browserLimit, pressureLimit, checkRun, checkPressure, engines } from './lanes.mjs'
 
 const repo = 'ViquardProject/ViquardUI'
 const output = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000 }).trim()
@@ -22,7 +23,7 @@ function current() {
   assert.equal(pr.head.repo.full_name, repo)
   assert(!pr.draft, 'Mark the PR ready for review first')
   assert.equal(output('git','merge-base',head,pr.base.sha),pr.base.sha,'Update from main first')
-  return pr.base.sha
+  return { base: pr.base.sha, number: pr.number }
 }
 
 function status(state, description) {
@@ -38,19 +39,29 @@ function run(cmd, args, timeout, env = {}) {
   execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', timeout, env: child })
 }
 
+function evidence(id, pr) {
+  const api = 'repos/' + repo + '/actions/runs/' + id
+  const record = JSON.parse(output('gh','api',api))
+  assert.equal(String(record.id), id)
+  const { jobs, total_count } = JSON.parse(output('gh','api',api + '/attempts/' + record.run_attempt + '/jobs'))
+  assert.equal(jobs.length, total_count)
+  const elapsed = checkRun(record, jobs, { repo, head, ...pr })
+  return { id, attempt: record.run_attempt, elapsed }
+}
+
 async function verify() {
   assert.match(process.version, /^v24\./)
   assert(!process.env.VQ_WORKER && !process.env.VQ_REPLAY)
   assert.equal(output('git','status','--porcelain'), '', 'Commit the reviewed changes before verification')
-  const base = current()
-  const policy = join(dir, 'base-plan.mjs')
-  writeFileSync(policy, output('git','show',base + ':.github/ci/plan.mjs'))
-  const { workers } = JSON.parse(output(process.execPath, policy, base))
-  const assignment = join(dir, 'hosts.mjs')
-  const revision = base === 'a2f3757ee62976162484c4696d9a8cf692ab759f' ? head : base
-  writeFileSync(assignment, output('git','show',revision + ':.github/ci/distribute.mjs'))
-  const { distribute } = await import(pathToFileURL(assignment).href)
-  const { local } = distribute(workers)
+  const [option, ...extra] = process.argv.slice(2)
+  assert(!extra.length && (option === undefined || /^--run=[1-9]\d*$/.test(option)))
+  const { base, number } = current()
+  const local = await reviewedPlan(base, head)
+  let hosted
+  if (option) {
+    assert.deepEqual(local.map(w => w.engine).sort(), [...engines].sort(), 'Expected a full replay')
+    hosted = evidence(option.slice(6), { base, number })
+  }
   if (!local.length) return console.log('No local rendering tasks for this PR.')
   console.log({ base, head, local, logs })
   mkdirSync(logs, { recursive: true })
@@ -66,17 +77,24 @@ async function verify() {
     const browsers = local.filter(w => w.engine !== 'pressure')
     if (browsers.some(w => w.cases.some(c => ['consumer','continuity'].includes(c))) ||
         local.some(w => w.engine === 'pressure')) run('node',['tools/consumer.mjs'],45000)
-    if (browsers.length) run('node',['tools/browser.mjs'],660000, { VQ_REPLAY: JSON.stringify(browsers) })
+    if (hosted) {
+      output('gh','run','download',hosted.id,'-R',repo,'-n','pressure-' + hosted.attempt,'-D',join(dir,'artifacts'))
+      checkPressure(JSON.parse(readFileSync(join(dir,'artifacts/pressure.json'))), gallery)
+    } else {
+      if (browsers.length) run('node',['tools/browser.mjs'],browserLimit, { VQ_REPLAY: JSON.stringify(browsers) })
+      if (local.some(w => w.engine === 'pressure')) run('node',['tools/performance.mjs'],pressureLimit)
+    }
     if (local.some(w => w.engine === 'pressure')) {
-      run('node',['tools/performance.mjs'],220000)
       writeFileSync(join(logs,'pressure.json'), readFileSync(join(dir,'artifacts/pressure.json')))
     }
-    assert.equal(current(), base, 'PR base changed')
+    if (hosted) assert.deepEqual(evidence(hosted.id, { base, number }), hosted, 'Rendering run changed')
+    assert.deepEqual(current(), { base, number }, 'PR or base changed')
     const seconds = Math.round((Date.now() - started) / 1000)
     const checks = browsers.reduce((sum,w) => sum + w.cases.length + (w.shard === 1 ? 4 : 0), 0)
-    const summary = { base, head, local, seconds, checks, node: process.version, platform: process.platform }
+    const platform = hosted ? 'Actions #' + hosted.id : process.platform
+    const summary = { base, head, local, seconds, checks, node: process.version, platform, hosted }
     writeFileSync(join(logs,'rendering.json'), JSON.stringify(summary, null, 2) + '\n')
-    status('success', `${checks} pages${local.length > browsers.length ? ' + pressure' : ''} · ${process.platform} · ${seconds}s · base ${base.slice(0,8)}`)
+    status('success', `${checks} pages${local.length > browsers.length ? ' + pressure' : ''} · ${platform} · ${hosted ? hosted.elapsed / 1000 : seconds}s · base ${base.slice(0,8)}`)
     console.log('Rendering verified', head)
   } catch (error) {
     status('failure','Rendering check failed or candidate changed')

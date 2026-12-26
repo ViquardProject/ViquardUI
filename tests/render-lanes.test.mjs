@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { checkRun, checkPages, checkPressure } from '../.github/ci/lanes.mjs'
+
+const repo = 'ViquardProject/ViquardUI', head = 'a'.repeat(40), base = 'b'.repeat(40)
+const pr = { repo, head, base, number: 4 }
+const ok = 'success'
+const run = {
+  id: 101, run_attempt: 2, repository: { full_name: repo }, head_repository: { full_name: repo },
+  path: '.github/workflows/reviewed-render.yml', event: 'push', head_sha: head,
+  head_branch: 'ci/render-reviewed-4-' + base, conclusion: ok
+}
+const iso = ms => new Date(1700000000000 + ms).toISOString()
+function job(engine, start, duration) {
+  const step = { name: 'Run assigned checks', conclusion: ok,
+    started_at: iso(start), completed_at: iso(start + duration) }
+  return { name: 'Replay ' + engine, run_id: run.id, run_attempt: 2, head_sha: head,
+    conclusion: ok, started_at: iso(0), completed_at: iso(1200000), steps: [step] }
+}
+const jobs = [job('chromium',0,291602), job('firefox',20000,307539),
+  job('webkit',10000,460358), job('pressure',100000,217000)]
+test('browser hosts share one 660s wall clock including skew; pressure keeps its 220s limit', () => {
+  assert.equal(checkRun(run,jobs,pr),470358)
+  const changed = j => jobs.map(other => other.name === j.name ? j : other)
+  assert.equal(checkRun(run,changed(job('webkit',200000,460000)),pr),660000)
+  for (const j of [job('webkit',200001,460000), job('pressure',0,220001),
+    job('webkit',599141,460358), job('chromium',40,-1)]) {
+    assert.throws(() => checkRun(run,changed(j),pr))
+  }
+})
+test('only the complete reviewed run for this repository, PR, candidate, base and attempt qualifies', () => {
+  for (const delta of [{event:'pull_request'}, {path:'other.yml'}, {head_branch:'ci/render-reviewed-4-' + head},
+    {head_sha:base}, {conclusion:'cancelled'}, {head_repository:{full_name:'other'}}, {run_attempt:3}]) {
+    assert.throws(() => checkRun({...run,...delta},jobs,pr))
+  }
+  assert.throws(() => checkRun(run,jobs.slice(0,3),pr))
+  assert.throws(() => checkRun(run,[...jobs,jobs[0]],pr))
+  const [first, ...rest] = jobs
+  for (const delta of [{run_id:27},{run_attempt:1},{conclusion:'skipped'},{head_sha:base},{steps:[]},
+    {steps:[{...first.steps[0],conclusion:'failure'}]}, {steps:[{...first.steps[0],completed_at:null}]}]) {
+    assert.throws(() => checkRun(run,[{...first,...delta},...rest],pr))
+  }
+})
+test('replay counts every assigned page exactly once', () => {
+  const lane = { engine:'firefox', cases:['timing','platform'], shard:2 }
+  const timing = 'PASS firefox timing.browser.mjs 3310 ms\n'
+  const platform = 'PASS firefox platform.browser.mjs 3210 ms\n'
+  const log = timing + platform
+  checkPages(lane,log)
+  for (const bad of [timing, timing + timing, log + platform, log + 'FAIL extra',
+    log.replace('firefox','webkit'), log + 'PASS firefox-390 423 ms']) {
+    assert.throws(() => checkPages(lane,bad))
+  }
+  assert.throws(() => checkPages({...lane,shard:1},log))
+  checkPages({...lane,shard:1},log + [320,390,960,1440].map(w=>'PASS firefox-' + w + ' 21 ms').join('\n'))
+})
+test('pressure evidence must include this exact build, both widths and the idle check', () => {
+  const sha256 = createHash('sha256').update('gallery').digest('hex')
+  const report = { webgl:false, cpuSlowdown:4, idle:{ callbacks:0,canvasDraws:0 },
+    cases:['dist/native.html','dist/base.html','index.html','index.html'].map(path=>({ path,sha256 })) }
+  for (const key of ['segments','toggle','dock','toggle3x','segments3x','dock3x']) report[key] = { gaps:[16] }
+  checkPressure(report,'gallery')
+  assert.throws(() => checkPressure(report,'different'))
+  assert.throws(() => checkPressure({...report,idle:{callbacks:1,canvasDraws:0}},'gallery'))
+  assert.throws(() => checkPressure({...report,dock3x:null},'gallery'))
+})

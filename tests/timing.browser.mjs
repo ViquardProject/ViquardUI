@@ -139,23 +139,31 @@ async function toggle(page) {
   assert.equal(await ink(), '1')
 }
 
+export function greyRailReady({ node, tier, start }) {
+  const actual = node.ownerDocument.documentElement.dataset.tier
+  if (!node.isConnected || actual !== tier) throw Error('C03 grey rail lost its ' + tier + ' hold (tier ' + actual + ')')
+  if (performance.now() - start < 420) return false
+  const w = node.getBoundingClientRect().width
+  return Math.abs(w - 57.24) < .05 && node.style.getPropertyValue('--vq-lens-glow') === '1'
+}
+
 // Compare the actual composited pixels, including the CSS mask and the
 // selected optical layer. The grey rail isolates dispersion from its tint.
-async function greyRail(page) {
+async function greyRail(page, tier) {
   const axis = page.locator('#C03 .vq-adjust-axis').nth(1)
   const thumb = axis.locator('.vq-adjust-thumb')
   const r = await thumb.boundingBox()
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
   await page.mouse.down()
   await thumb.locator('canvas').waitFor({ state: 'attached' })
-  await thumb.evaluate(n => new Promise(resolve => {
-    function settled() {
-      const w = n.getBoundingClientRect().width
-      if (Math.abs(w - 57.24) < .05 && n.style.getPropertyValue('--vq-lens-glow') === '1') resolve()
-      else requestAnimationFrame(settled)
-    }
-    setTimeout(settled, 420)
-  }))
+  // A fallback removes the projected rail. Never spin on an impossible
+  // hold geometry until the aggregate replay watchdog kills the next engine.
+  const hold = await thumb.evaluateHandle((node, tier) => ({node,tier,start:performance.now()}),tier)
+  try {
+    await page.waitForFunction(greyRailReady,hold)
+  } finally {
+    await hold.dispose()
+  }
   const png = await thumb.screenshot()
   const pixels = await page.evaluate(async src => {
     const image = new Image()
@@ -195,7 +203,7 @@ async function run(page) {
   assert.equal(await page.locator('html').getAttribute('data-tier'), 'L1')
   await slider(page,'L1')
   await toggle(page)
-  await greyRail(page)
+  await greyRail(page,'L1')
   const target = page.locator('#C08 .vq-adjust-slot').nth(2)
   const selection = page.locator('#C08 .vq-adjust-slide')
   await target.scrollIntoViewIfNeeded()
@@ -216,7 +224,7 @@ async function run(page) {
   await page.locator('#C04 .lab-reset').click()
   await slider(page,'L2')
   await toggle(page)
-  await greyRail(page)
+  await greyRail(page,'L2')
   await page.locator('#C03 canvas').waitFor({ state: 'detached' })
   // A fallback rail can meet the same screenshot bounds as the WebGL rail.
   assert.equal(await page.locator('html').getAttribute('data-tier'), 'L2', 'The optical pass must finish in L2')

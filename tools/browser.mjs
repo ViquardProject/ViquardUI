@@ -12,6 +12,7 @@ const batchPlan = process.env.VQ_REPLAY && JSON.parse(process.env.VQ_REPLAY)
 const worker = process.env.VQ_WORKER && JSON.parse(process.env.VQ_WORKER)
 const requested = process.argv.slice(2)
 const pressure = requested.includes('--pressure')
+const hostedMac = process.platform === 'darwin' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
 if (pressure) assert(!selected && !requested.includes('--visual'), 'Run real-time pressure checks separately')
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
@@ -127,7 +128,7 @@ async function runBatch(plans) {
       // On hosted macOS the virtual GPU composites an idle page at only
       // a few frames per second. Rasterize layers on the CPU while keeping
       // WebGL2, the normal optical renderer and real frame sampling enabled.
-      if (name === 'chromium' && process.platform === 'darwin' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+      if (name === 'chromium' && hostedMac) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
@@ -138,6 +139,20 @@ async function runBatch(plans) {
       const browser = await engines[name].launch(options)
       opened.push({...plan,browser,start})
       console.log(name, browser.version())
+      if (hostedMac && batchPlan) {
+        const probe = await browser.newPage()
+        try {
+          const settings = await probe.evaluate(() => ({
+            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            reducedTransparency: matchMedia('(prefers-reduced-transparency: reduce)').matches,
+            webgl2: !!document.createElement('canvas').getContext('webgl2')
+          }))
+          console.log('Rendering environment', name, settings)
+          assert.deepEqual(settings, { reducedMotion:false, reducedTransparency:false, webgl2:true })
+        } finally {
+          await probe.close()
+        }
+      }
       if (pressure) {
         // Start each gesture on a fresh page. A previous fallback must
         // never turn the rest of a run into a low-tier functional test.
