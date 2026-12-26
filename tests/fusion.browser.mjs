@@ -180,21 +180,39 @@ async function optics(page) {
   const transmission = () => page.locator(handle+' canvas').evaluate(el=>Number(getComputedStyle(el).opacity))
   const resting = await transmission()
   assert(resting >= .88, 'The photograph must remain visible at rest')
-  // A linear red ramp makes vertical source positions measurable.
-  await page.locator('.lab-pair-water').evaluate(async img=>{
-    const source=document.createElement('canvas')
-    source.width=600
-    source.height=158
-    const ctx=source.getContext('2d')
-    for (let y=0;y<158;y++) {
-      ctx.fillStyle='rgb('+y+',0,0)'
-      ctx.fillRect(0,y,600,1)
-    }
-    img.src=source.toDataURL()
-    await img.decode()
-  })
-  await next(page)
-  await page.locator(handle+' canvas').waitFor()
+  async function cover(ramp) {
+    await page.locator('.lab-pair-water').evaluate(async (img,ramp) => {
+      let url = document.getElementById('art-coast').textContent
+      if (ramp) {
+        // A linear red ramp makes vertical source positions measurable.
+        const source=document.createElement('canvas')
+        source.width=600
+        source.height=158
+        const ctx=source.getContext('2d')
+        for (let y=0;y<158;y++) {
+          ctx.fillStyle='rgb('+y+',0,0)'
+          ctx.fillRect(0,y,600,1)
+        }
+        url=source.toDataURL()
+      }
+      // Decoding and dispatching load are separate steps. The latter
+      // invalidates the projection and schedules a new surface.
+      const stop = new AbortController()
+      try {
+        const loaded = new Promise((resolve, reject) => {
+          img.addEventListener('load', resolve, { signal:stop.signal })
+          img.addEventListener('error', () => reject(new Error('Projection image failed')), { signal:stop.signal })
+        })
+        img.src=url
+        await Promise.all([loaded,img.decode()])
+      } finally {
+        stop.abort()
+      }
+    },ramp)
+    await next(page)
+    await page.locator(handle+' canvas').waitFor()
+  }
+  await cover(true)
   const result = await page.locator(handle+' canvas').evaluate(el=>{
     const ctx = el.getContext('2d')
     const x = Math.round(el.width*.25)
@@ -223,8 +241,7 @@ async function optics(page) {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await settled(page)
-  await page.locator('.lab-pair-water').evaluate(img=>{img.src=document.getElementById('art-coast').textContent})
-  await page.locator(handle+' canvas').waitFor()
+  await cover(false)
 }
 
 export async function check(page) {

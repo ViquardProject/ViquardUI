@@ -111,7 +111,7 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
   const crumbs = bar.querySelector<HTMLElement>('.vq-nav-crumbs')
   // The strip and the controls share one frame. Optical invalidations alone
   // must not update the direction or focus lock of the scroll gesture.
-  let scheduled = 0, controls = false, scrolling = false
+  let scheduled = 0, controls = false, directInput = false
   const schedule = () => { if (!scheduled) scheduled = requestFrame(refresh) }
   const drawReflection = reflection(scroller, bar, signal, schedule)
   function refresh() {
@@ -120,8 +120,8 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     const top = scroller.scrollTop
     const max = scroller.scrollHeight - scroller.clientHeight
     const y = Math.max(0, Math.min(top, max))
-    const direct = scrolling
-    controls = scrolling = false
+    const direct = directInput
+    controls = directInput = false
     const locked = Boolean(bar.querySelector(':focus-visible, :active, [aria-expanded="true"]'))
     const compact = density.update(top, max, locked, reduced())
     if (crumbs) foldTitle(scroller, crumbs, y)
@@ -146,11 +146,13 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
   scroller.addEventListener('vq-expand', () => {
     density.reset(scroller.scrollTop, false)
     cancelFrame(scheduled)
-    controls = true
+    // The user just activated this dock. The intersection notification
+    // following a scroll into view can arrive after the first FLIP frame.
+    controls = directInput = true
     refresh()
   }, { signal })
   wide?.addEventListener('change', draw, { signal })
-  scroller.addEventListener('scroll', () => { scrolling = true; draw() }, { signal, passive: true })
+  scroller.addEventListener('scroll', () => { directInput = true; draw() }, { signal, passive: true })
   if (crumbs) {
     bar.addEventListener('focusout', draw, { signal })
     window.addEventListener('resize', draw, { signal })

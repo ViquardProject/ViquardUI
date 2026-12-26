@@ -307,6 +307,7 @@ test('a moving dock reuses one bounded strip across panels, without stretching i
 test('retaining only visible row reflections follows both the list and its moving dock', t => {
   const list = {}, bar = {matches:() => true}, changes = []
   const controller = new AbortController()
+  let following = false
   let notify, mutation
   class View {
     constructor(callback) { notify = callback }
@@ -324,7 +325,7 @@ test('retaining only visible row reflections follows both the list and its movin
     globalThis[key] = value
   }
   const visible = observeRows(list,bar,controller.signal,() => changes.push('measure'),() => changes.push('move'),
-    { release:() => changes.push('release'), aboveRows:() => false })
+    { release:() => changes.push('release'), aboveRows:() => false, following:() => following })
   const enter = target => ({target,isIntersecting:true})
   const leave = target => ({target,isIntersecting:false})
   notify([leave(bar),enter(list)])
@@ -338,5 +339,13 @@ test('retaining only visible row reflections follows both the list and its movin
   notify([leave(list)])
   assert.equal(visible(),false)
   assert.deepEqual(changes,['measure','move','measure','release'])
+  changes.length = 0
+  following = true
+  notify([enter(list),enter(bar)])
+  assert.equal(visible(),true)
+  assert.deepEqual(changes,['move'], 'A late visibility event discarded an active expansion')
+  mutation([{target:list,attributeName:'aria-current'}])
+  notify([leave(list)])
+  assert.deepEqual(changes,['move','measure','release'], 'Changes to the rows must still invalidate an expansion')
   controller.abort()
 })

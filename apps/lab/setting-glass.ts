@@ -12,7 +12,9 @@ type Brush = CanvasRenderingContext2D
 type Layer = 'setting' | 'player' | 'tool' | 'pane'
 interface Shape extends Rect { radius: number }
 const root = document.documentElement
-const tint = () => Number(root.style.getPropertyValue('--vq-glass-tint') || '.5')
+// The input owns the new value before the root's inherited tint is
+// committed. Both projections and CSS read the same value in this frame.
+const tint = () => (document.getElementById('lab-tint') as HTMLInputElement).valueAsNumber / 100
 
 function brush() {
   return document.createElement('canvas').getContext('2d')

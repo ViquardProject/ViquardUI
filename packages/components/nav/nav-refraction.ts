@@ -317,7 +317,9 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
     // The synchronous layout swap already measured these animated boxes.
     // Ignore its delayed attribute/size echoes. Source and viewport changes
     // must still invalidate the sampled rows even during an active swap.
-    if (!dirty && paint.following()) return
+    // Visibility can arrive after the queued continuation has already
+    // exited. Resume the same strip without remeasuring the animation.
+    if (!dirty && paint.following()) return schedule()
     changed = true
     if (permitted()) schedule()
     else paint.release()

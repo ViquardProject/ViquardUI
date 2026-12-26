@@ -134,15 +134,24 @@ export async function lens(page, card, selectors) {
   await page.mouse.down()
   await atOrigin(page, card, '1')
   // A lifted lens must fully replace the underlying ink, even at low tint.
-  // Hiding the source at its center must have no visible effect.
+  // Change only the original ink. Removing a masked layer with
+  // visibility:hidden can change the compositing of the lens above it.
   const original = items.first().locator('[data-vq-sample]')
+  const ink = () => original.evaluate(el => {
+    const path = el.querySelector('svg path:not([data-vq-filled])')
+    return [getComputedStyle(el).color, ...(path ? [getComputedStyle(path).stroke] : [])]
+  })
+  const clear = Array(card === '#C10' ? 2 : 1).fill('rgba(0, 0, 0, 0)')
+  assert((await ink()).every(color => color !== clear[0]))
+  if (card === '#C10') assert.equal(await original.evaluate(el => getComputedStyle(el).opacity), '0')
   const held = await paintedFrame(page, { clip })
   let masked
   try {
-    await original.evaluate(el => { el.style.visibility = 'hidden' })
+    await original.evaluate(el => { el.style.color = 'transparent' })
     masked = await paintedFrame(page, { clip })
+    assert.deepEqual(await ink(), clear)
   } finally {
-    await original.evaluate(el => el.style.removeProperty('visibility'))
+    await original.evaluate(el => el.style.removeProperty('color'))
   }
   if (!held.equals(masked)) {
     // Preserve both original 30×24 fixture crops. A later screenshot may

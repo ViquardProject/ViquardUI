@@ -186,8 +186,9 @@ export function indexRows(list: HTMLElement, viewport: DOMRect, scroll: number, 
 
 // A visible bar retains only its bounded optical strip. Invalidate cached ink
 // when the source changes, and release it when the bar leaves the viewport.
+// Re-entry preserves a strip just measured by a direct expansion.
 export function observeRows(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, update: () => void, geometry: () => void,
-  paint: { release(): void, aboveRows(): boolean }) {
+  paint: { release(): void, aboveRows(): boolean, following(): boolean }) {
   const stop = paint.release
   const source = new MutationObserver(entries => {
     if (paint.aboveRows() && entries.every(entry => entry.type === 'childList' && entry.target === list)) return
@@ -229,8 +230,9 @@ export function observeRows(list: HTMLElement, bar: HTMLElement, signal: AbortSi
     const next = portVisible && barVisible
     if (visible === next) return
     visible = next
-    if (visible) update()
-    else stop()
+    if (!visible) stop()
+    else if (paint.following()) geometry()
+    else update()
   })
   view?.observe(list)
   if (dock) view?.observe(bar)

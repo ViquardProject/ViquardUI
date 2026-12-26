@@ -122,7 +122,9 @@ export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Sched
   main.addEventListener('load',e => {
     if (e.target instanceof HTMLImageElement && e.target.matches('[data-cover],[data-art]')) invalidate()
   },{signal,capture:true})
-  document.getElementById('lab-tint')?.addEventListener('input',() => schedule(),{signal})
+  // Queue geometry reads before the bubbling handler writes a custom
+  // property inherited by every card. Avoid forcing a full style flush.
+  document.getElementById('lab-tint')?.addEventListener('input',() => schedule(),{signal,capture:true})
   main.addEventListener('change', event => {
     if (stages && event.target instanceof Element && event.target.closest('.lab-stage[data-private]')) return
     const control = event.target instanceof Element && event.target.closest('[data-adjust]')
