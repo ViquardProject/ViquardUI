@@ -124,6 +124,13 @@ async function runBatch(plans) {
       const {name,widths} = plan
       const start = performance.now()
       const options = name === 'chromium' ? { channel: 'chromium' } : {}
+      // On hosted macOS the virtual GPU composites an idle page at only
+      // a few frames per second. Rasterize layers on the CPU while keeping
+      // WebGL2, the normal optical renderer and real frame sampling enabled.
+      if (name === 'chromium' && process.platform === 'darwin' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+        options.args = ['--disable-gpu-compositing']
+        console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
+      }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
