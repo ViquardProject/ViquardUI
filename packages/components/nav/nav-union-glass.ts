@@ -65,44 +65,74 @@ function sample(t: Texture, dest: Uint8ClampedArray, i: number, x: number, y: nu
   dest[i+3] = 255
 }
 
+// Values are device-independent. Only reuse a column under the exact same
+// projection of the same source, including tilt and RTL orientation.
+function samePlane(a: Projection, b: Projection) {
+  return a.width === b.width && a.field.radius === b.field.radius &&
+    a.x === b.x && a.y === b.y && a.xx === b.xx && a.xy === b.xy && a.yx === b.yx && a.yy === b.yy
+}
+
+function keyLight(edge: number, cosine: number) {
+  const c2 = cosine*cosine
+  return edge * (edge * (18 + 79*c2*c2*c2) - 20)
+}
+
 // The wall, its normal and the reflected key light all use the same field.
 // The fold is confined to the rim. A zero gradient at pinch has no ray offset.
-function refract(t: Texture, image: ImageData, view: Projection) {
+function refract(t: Texture, image: ImageData, view: Projection, previous?: Projection) {
   const { width:w, height:h, data } = image
   const { field, width, xx,xy,yx,yy } = view
   const { radius:r, a } = field
+  const before = previous && samePlane(view,previous) ? previous.field : undefined
   const ox = t.x + view.x, oy = t.y + view.y
+  const lx = .55*xx + .835*yx, ly = .55*xy + .835*yy
+  // At one or two pixels per CSS pixel the opposite row has exactly -y.
+  // Fractional scales can round asymmetrically, so evaluate those rows directly.
+  const paired = h === 2*r || h === 4*r
+  const rows = paired ? Math.ceil(h/2) : h
+  let first = w, last = -1
   for (let j=0; j<w; j++) {
     const x = (j+.5)*width/w - width + r
     const { value,normal:nx } = column(field,x+a)
     if (value > r*2) continue
-    for (let row=0; row<h; row++) {
+    if (before) {
+      const old = column(before,x+before.a)
+      if (old.value === value && old.normal === nx) continue
+    }
+    if (j < first) first = j
+    last = j
+    for (let row=0; row<rows; row++) {
       const y = (row+.5)*2*r/h - r
       const d = value + y*y
       if (d > r*2) continue
       const edge = clamp(1 + d / (.74*r*r))
-      const inv = 1 / Math.sqrt(nx*nx+y*y+.08)
+      const inv = edge ? 1 / Math.sqrt(nx*nx+y*y+.08) : 0
       // A shallow convex centre, then a stronger, narrow return at the rim.
-      // The central displacement vanishes at the optical axis.
       const offset = .048 + inv * edge*edge*.71 * r
       const dx = x - nx*offset, dy = y - y*offset
-      const cosine = ((.55*xx + .835*yx)*nx + (.55*xy + .835*yy)*y)*inv
-      const c2 = cosine*cosine
-      const light = edge * (edge * (18 + 79*c2*c2*c2) - 20)
-      sample(t,data,4*(row*w+j),ox+xx*dx+xy*dy,oy+yx*dx+yy*dy,light)
+      const u = ox+xx*dx, v = oy+yx*dx
+      const light = keyLight(edge,(lx*nx + ly*y)*inv)
+      sample(t,data,4*(row*w+j),u+xy*dy,v+yy*dy,light)
+      const other = h-1-row
+      if (paired && other !== row) {
+        const reflected = keyLight(edge,(lx*nx - ly*y)*inv)
+        sample(t,data,4*(other*w+j),u-xy*dy,v-yy*dy,reflected)
+      }
     }
   }
+  return {first,last}
 }
 
 // One output per visible surface. During a merge there is just one, even
 // when the outline has already pinched. A distant stationary cap is cached.
 function output(plate: HTMLElement) {
   let buffer: ImageData | undefined, ctx: CanvasRenderingContext2D | null = null
+  let previous: Projection | undefined
   let fixed = false
   function clear() {
     ctx?.canvas.remove()
     ctx = null
-    buffer = undefined
+    buffer = previous = undefined
     fixed = false
   }
   function draw(t: Texture, view: Projection, stationary: boolean) {
@@ -116,12 +146,14 @@ function output(plate: HTMLElement) {
       plate.append(canvas)
     }
     if (!buffer || w !== buffer.width || h !== buffer.height) {
-      ctx.canvas.width = w
-      ctx.canvas.height = h
+      if (ctx.canvas.width !== w) ctx.canvas.width = w
+      if (ctx.canvas.height !== h) ctx.canvas.height = h
+      previous = undefined
       buffer = ctx.createImageData(w,h)
     }
-    refract(t,buffer,view)
-    ctx.putImageData(buffer,0,0)
+    const {first,last} = refract(t,buffer,view,previous)
+    if (last >= first) ctx.putImageData(buffer,0,0,first,0,last-first+1,h)
+    previous = view
     fixed = stationary
   }
   return { draw,clear }

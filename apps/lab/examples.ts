@@ -66,52 +66,6 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal) {
   signal.addEventListener('abort', () => session.abort(), { once: true })
 }
 
-// Keep distant groups out of the paint walk during local gestures. Measure
-// the real grid first, including its responsive column count and text scale.
-function deferDistantGrids(signal: AbortSignal) {
-  if (typeof IntersectionObserver !== 'function' ||
-      !CSS.supports('content-visibility','auto') || !CSS.supports('contain-intrinsic-block-size','auto 1px')) return
-  const grids = document.querySelectorAll<HTMLElement>('.lab-grid')
-  function clear(grid: HTMLElement) {
-    grid.removeAttribute('data-distant')
-    grid.style.removeProperty('contain-intrinsic-block-size')
-  }
-  const distance = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const grid = entry.target as HTMLElement
-      const { height,bottom } = entry.boundingClientRect
-      if (entry.isIntersecting || !height || bottom >= 0) clear(grid)
-      else {
-        grid.style.setProperty('contain-intrinsic-block-size','auto ' + height + 'px')
-        grid.setAttribute('data-distant','')
-      }
-    }
-  },{rootMargin:'320px 0px'})
-  function reset() {
-    distance.disconnect()
-    for (const grid of grids) {
-      clear(grid)
-      distance.observe(grid)
-    }
-  }
-  reset()
-  window.addEventListener('resize',reset,{signal})
-  document.fonts?.addEventListener('loadingdone', reset, {signal})
-  const root = document.documentElement
-  let scale = root.style.fontSize
-  const rail = new MutationObserver(entries => {
-    if (root.style.fontSize === scale && entries.every(entry => entry.attributeName === 'style')) return
-    scale = root.style.fontSize
-    reset()
-  })
-  rail.observe(root,{attributeFilter:['data-collapsed','data-tier','style']})
-  signal.addEventListener('abort',() => {
-    rail.disconnect()
-    distance.disconnect()
-    grids.forEach(clear)
-  },{once:true})
-}
-
 export function mountGallery(demos: Demo[], search: HTMLInputElement, signal: AbortSignal) {
   const initial = new URLSearchParams(location.search).get('example') ?? document.documentElement.dataset.initialExample ?? null
   for (const demo of demos) mountDemo(demo, initial, signal)
@@ -120,5 +74,4 @@ export function mountGallery(demos: Demo[], search: HTMLInputElement, signal: Ab
     search.value = initial
     search.dispatchEvent(new Event('input'))
   }
-  deferDistantGrids(signal)
 }

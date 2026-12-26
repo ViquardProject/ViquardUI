@@ -57,11 +57,3 @@
   [data-examples] .lab-section #C17, [data-examples] .lab-section #C36 { grid-column: 1 / -1; }
 }
 [data-examples] .lab-section .lab-card .lab-stage[data-example] { max-width: 100%; }
-/* Keep focused groups, filtered results and top-layer anchors fully laid out. */
-@media screen {
-  /* Keep offsetParent stable when a group gains layout containment. */
-  .lab-grid { position: relative; }
-  .lab-grid[data-distant]:not(:focus-within):not(:has(> .lab-card[hidden],dialog[open],:popover-open)) {
-    content-visibility: auto;
-  }
-}
