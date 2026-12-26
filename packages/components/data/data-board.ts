@@ -41,7 +41,13 @@ function followSelection(bar: HTMLElement, signal: AbortSignal) {
   signal.addEventListener('abort',()=>moving?.cancel(),{once:true})
   return (state: BoardState) => {
     if (state.writing) {
-      if (!frozen) moving?.pause()
+      // pause() alone can advance to the next compositor sample. Hold
+      // the exact position seen at pen-down, including a pending start.
+      if (!frozen && moving && moving.currentTime !== null) {
+        const time = moving.currentTime
+        moving.pause()
+        moving.currentTime = time
+      }
       frozen = true
       return
     }

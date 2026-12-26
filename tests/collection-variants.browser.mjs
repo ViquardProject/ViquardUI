@@ -349,11 +349,23 @@ async function board(page) {
   assert.ok(await paper.evaluate(el=>el === document.activeElement))
   const box = await paper.boundingBox()
   await page.mouse.move(box.x+15,box.y+14)
+  const held = await bar.evaluateHandle(el => {
+    const position = () => {
+      const {x,y} = el.getBoundingClientRect()
+      return [x,y]
+    }
+    let down
+    window.addEventListener('pointerdown', () => { down = position() }, {capture:true,once:true})
+    return () => [down,position()]
+  })
   await page.mouse.down()
   await stage.locator('[data-writing]').waitFor()
   const before = await bar.boundingBox()
   await page.mouse.move(box.x+25,box.y+box.height*.96,{steps:6})
   assert.deepEqual(await bar.boundingBox(),before)
+  const [atDown,writing] = await held.evaluate(read => read())
+  await held.dispose()
+  assert.deepEqual(writing,atDown,'pen-down must freeze the visible toolbar immediately')
   await page.mouse.up()
   assert.equal(await paper.locator('path').count(),3)
   assert.equal(await bar.getAttribute('data-placement'),'fixed')
