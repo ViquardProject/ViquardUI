@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import limits from '../../spec/budgets.json' with { type: 'json' }
 
 export const browserLimit = 660000
 export const pressureLimit = 220000
@@ -27,11 +28,22 @@ export function checkPressure(report, gallery) {
   assert.deepEqual(report.cases.map(c => c.path), ['dist/native.html','dist/base.html','index.html','index.html'])
   const digest = createHash('sha256').update(gallery).digest('hex')
   for (const c of report.cases.slice(2)) assert.equal(c.sha256, digest)
+  assert.equal(report.idle.seconds, limits.sampling.idleSeconds)
   assert.equal(report.idle.callbacks, 0)
   assert.equal(report.idle.canvasDraws, 0)
-  for (const key of ['segments','toggle','dock','toggle3x','segments3x','dock3x']) {
-    assert(Array.isArray(report[key].gaps))
+  const keys = ['segments','toggle','dock','toggle3x','segments3x','dock3x']
+  for (const { samples, gaps } of [...report.cases, ...keys.map(key => report[key])]) {
+    assert(Array.isArray(gaps) && gaps.length > 0)
+    assert.equal(samples, gaps.length)
+    assert(gaps.every(ms => Number.isFinite(ms) && ms >= 0))
   }
+}
+
+// Actions usually reports whole seconds. A finish stamped 12:00:00Z
+// can be as late as 12:00:00.999Z at the millisecond resolution of our limits.
+function latestFinish(stamp) {
+  const digits = /\.(\d+)Z$/.exec(stamp)?.[1].length ?? 0
+  return Date.parse(stamp) + 10 ** Math.max(0, 3 - digits) - 1
 }
 
 // Trust only GitHub's record of the reviewed workflow at this exact commit.
@@ -60,10 +72,10 @@ export function checkRun(run, jobs, { repo, head, base, number }) {
     const start = Date.parse(step.started_at), end = Date.parse(step.completed_at)
     assert(end > start && start >= Date.parse(job.started_at) && end <= Date.parse(job.completed_at))
     if (job.name === 'Replay pressure') {
-      assert(end - start <= pressureLimit)
+      assert(latestFinish(step.completed_at) - start <= pressureLimit)
     } else {
       starts.push(start)
-      finishes.push(end)
+      finishes.push(latestFinish(step.completed_at))
     }
   }
   const elapsed = Math.max(...finishes) - Math.min(...starts)

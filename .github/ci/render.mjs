@@ -57,16 +57,17 @@ async function verify() {
   assert(!extra.length && (option === undefined || /^--run=[1-9]\d*$/.test(option)))
   const { base, number } = current()
   const local = await reviewedPlan(base, head)
-  let hosted
-  if (option) {
-    assert.deepEqual(local.map(w => w.engine).sort(), [...engines].sort(), 'Expected a full replay')
-    hosted = evidence(option.slice(6), { base, number })
-  }
   if (!local.length) return console.log('No local rendering tasks for this PR.')
   console.log({ base, head, local, logs })
-  mkdirSync(logs, { recursive: true })
+  // Invalidate any earlier result on this head before checking the new attempt.
   status('pending', 'Running selected browser and rendering checks')
   try {
+    let hosted
+    if (option) {
+      assert.deepEqual(local.map(w => w.engine).sort(), [...engines].sort(), 'Expected a full replay')
+      hosted = evidence(option.slice(6), { base, number })
+    }
+    mkdirSync(logs, { recursive: true })
     const archive = join(dir, 'candidate.tar')
     output('git','archive','--format=tar','-o',archive,head)
     run('tar',['-xf',archive],30000)
@@ -79,13 +80,14 @@ async function verify() {
         local.some(w => w.engine === 'pressure')) run('node',['tools/consumer.mjs'],45000)
     if (hosted) {
       output('gh','run','download',hosted.id,'-R',repo,'-n','pressure-' + hosted.attempt,'-D',join(dir,'artifacts'))
-      checkPressure(JSON.parse(readFileSync(join(dir,'artifacts/pressure.json'))), gallery)
     } else {
       if (browsers.length) run('node',['tools/browser.mjs'],browserLimit, { VQ_REPLAY: JSON.stringify(browsers) })
       if (local.some(w => w.engine === 'pressure')) run('node',['tools/performance.mjs'],pressureLimit)
     }
     if (local.some(w => w.engine === 'pressure')) {
-      writeFileSync(join(logs,'pressure.json'), readFileSync(join(dir,'artifacts/pressure.json')))
+      const pressure = readFileSync(join(dir,'artifacts/pressure.json'))
+      checkPressure(JSON.parse(pressure), gallery)
+      writeFileSync(join(logs,'pressure.json'), pressure)
     }
     if (hosted) assert.deepEqual(evidence(hosted.id, { base, number }), hosted, 'Rendering run changed')
     assert.deepEqual(current(), { base, number }, 'PR or base changed')

@@ -29,6 +29,19 @@ test('browser hosts share one 660s wall clock including skew; pressure keeps its
     assert.throws(() => checkRun(run,changed(j),pr))
   }
 })
+test('whole-second Actions timestamps cannot prove a run at the deadline finished in time', () => {
+  function rounded(engine, duration) {
+    const j = job(engine, 0, duration)
+    for (const key of ['started_at', 'completed_at']) {
+      j.steps[0][key] = j.steps[0][key].replace(/\.\d+Z$/, 'Z')
+    }
+    return jobs.map(other => other.name === j.name ? j : other)
+  }
+  assert.equal(checkRun(run,rounded('webkit',659999),pr),659999)
+  assert.throws(() => checkRun(run,rounded('webkit',660800),pr))
+  assert.throws(() => checkRun(run,rounded('pressure',220001),pr))
+  assert.doesNotThrow(() => checkRun(run,rounded('pressure',219999),pr))
+})
 test('only the complete reviewed run for this repository, PR, candidate, base and attempt qualifies', () => {
   for (const delta of [{event:'pull_request'}, {path:'other.yml'}, {head_branch:'ci/render-reviewed-4-' + head},
     {head_sha:base}, {conclusion:'cancelled'}, {head_repository:{full_name:'other'}}, {run_attempt:3}]) {
@@ -57,11 +70,19 @@ test('replay counts every assigned page exactly once', () => {
 })
 test('pressure evidence must include this exact build, both widths and the idle check', () => {
   const sha256 = createHash('sha256').update('gallery').digest('hex')
-  const report = { webgl:false, cpuSlowdown:4, idle:{ callbacks:0,canvasDraws:0 },
-    cases:['dist/native.html','dist/base.html','index.html','index.html'].map(path=>({ path,sha256 })) }
-  for (const key of ['segments','toggle','dock','toggle3x','segments3x','dock3x']) report[key] = { gaps:[16] }
+  const sample = { samples:1, gaps:[16] }
+  const report = { webgl:false, cpuSlowdown:4, idle:{ seconds:60,callbacks:0,canvasDraws:0 },
+    cases:['dist/native.html','dist/base.html','index.html','index.html'].map(path=>({ path,sha256,...sample })) }
+  for (const key of ['segments','toggle','dock','toggle3x','segments3x','dock3x']) report[key] = sample
   checkPressure(report,'gallery')
   assert.throws(() => checkPressure(report,'different'))
-  assert.throws(() => checkPressure({...report,idle:{callbacks:1,canvasDraws:0}},'gallery'))
+  for (const delta of [{callbacks:1},{canvasDraws:1},{seconds:0},{seconds:59}]) {
+    assert.throws(() => checkPressure({...report,idle:{...report.idle,...delta}},'gallery'))
+  }
+  for (const bad of [{samples:0,gaps:[]},{samples:2,gaps:[16]},{samples:1,gaps:[null]},{samples:1,gaps:[-1]}]) {
+    assert.throws(() => checkPressure({...report,segments:bad},'gallery'))
+    const cases = report.cases.map(row => ({...row,...bad}))
+    assert.throws(() => checkPressure({...report,cases},'gallery'))
+  }
   assert.throws(() => checkPressure({...report,dock3x:null},'gallery'))
 })
