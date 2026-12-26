@@ -33,7 +33,7 @@ export function diffuse(ctx: CanvasRenderingContext2D, color: string) {
 // A stationary list can feed every refracted band from one transparent
 // strip. The lens only magnifies, so ink outside the panel stays outside.
 // Keep native glyph rendering for headings whose opacity changes on scroll.
-function stripPattern(rows: Row[], fine: boolean, available: number) {
+function stripPattern(rows: Row[], fine: boolean, available: number, last?: HTMLCanvasElement) {
   if (!rows.length || rows.some(row => row.heading)) return
   const left = Math.floor(Math.min(...rows.map(row => row.left)))
   const top = Math.floor(Math.min(...rows.map(row => row.top)))
@@ -42,13 +42,16 @@ function stripPattern(rows: Row[], fine: boolean, available: number) {
   if (!(w > 0 && h > 0)) return
   const scale = Math.min(fine ? 2 : 1.5,Math.sqrt(available/(w*h)))
   if (!(scale >= Math.min(devicePixelRatio,fine ? 1.75 : 1))) return
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.floor(w*scale)
-  canvas.height = Math.floor(h*scale)
+  const width = Math.floor(w*scale), height = Math.floor(h*scale)
+  const reused = last && last.width === width && last.height === height
+  const canvas = reused ? last : document.createElement('canvas')
+  if (!reused) { canvas.width = width; canvas.height = height }
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  const sx = canvas.width/w, sy = canvas.height/h
-  ctx.scale(sx,sy)
+  // A new playlist owns the entire bitmap, including now-empty cells.
+  if (reused) { ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,width,height) }
+  const sx = width/w, sy = height/h
+  ctx.setTransform(sx,0,0,sy,0,0)
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
   for (const row of rows) {
@@ -63,7 +66,7 @@ function stripPattern(rows: Row[], fine: boolean, available: number) {
   }
   const pattern = ctx.createPattern(canvas,'no-repeat')
   if (!pattern) return
-  return { pixels:canvas.width*canvas.height, fill(target: CanvasRenderingContext2D, x: number, y: number) {
+  return { canvas, pixels:width*height, fill(target: CanvasRenderingContext2D, x: number, y: number) {
     target.translate(left-x,top-y)
     target.scale(1/sx,1/sy)
     target.fillStyle = pattern
@@ -74,7 +77,12 @@ function stripPattern(rows: Row[], fine: boolean, available: number) {
 // The type and colour stay fixed while the panel changes shape. Only the
 // current strip's approved rows enter the cache. One small falloff texture
 // per colour avoids rasterizing gradients inside animated clips on Gecko.
-export function stripInk(rows: Row[], fine: boolean) {
+interface Storage {
+  canvas: HTMLCanvasElement | undefined
+  colors: Map<string, HTMLCanvasElement>
+}
+
+export function stripInk(rows: Row[], fine: boolean, previous?: Storage) {
   let available: number = localPixels.glyph
   const colors = new Map<string, HTMLCanvasElement>()
   const inks = new Map<Row,Row>()
@@ -83,6 +91,12 @@ export function stripInk(rows: Row[], fine: boolean) {
     if (shared) return shared
     const size = fine ? 64 : 48
     if (available < size * size) return
+    const old = previous?.colors.get(color)
+    if (old?.width === size) {
+      available -= size * size
+      colors.set(color,old)
+      return old
+    }
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
     const ctx = canvas.getContext('2d')
@@ -117,10 +131,11 @@ export function stripInk(rows: Row[], fine: boolean) {
     } }
   }
   const reserve = new Set(rows.map(row => row.ink)).size * (fine ? 64 : 48) ** 2
-  const sheet = stripPattern(rows,fine,available-reserve)
+  const sheet = stripPattern(rows,fine,available-reserve,previous?.canvas)
   if (sheet) available -= sheet.pixels
   for (const row of rows) inks.set(row,sheet ? { ...row, sheet:sheet.fill, halo:halo(row.ink) } : raster(row))
   return {
+    storage: {canvas:sheet?.canvas,colors},
     covers: (source: Row[], detail: boolean) => fine === detail && source.every(row => inks.has(row)),
     get: (row: Row) => inks.get(row) ?? row
   }

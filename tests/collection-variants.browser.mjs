@@ -7,8 +7,12 @@ async function example(page, id) {
   if (!await stage.count()) await card.locator('.lab-example').click()
   await stage.waitFor()
   await stage.evaluate(async el => {
-    el.scrollIntoView({block:'center', behavior:'instant'})
+    // Switching to a wide example can move it to the next grid row. The
+    // gallery compensates that shift to preserve the button under the
+    // pointer. Finish the switch before the test requests a second scroll.
     await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    el.scrollIntoView({block:'center', behavior:'instant'})
+    await new Promise(requestAnimationFrame)
   })
   return stage
 }
@@ -436,11 +440,31 @@ export async function check(page) {
   // A fallback during a previous scroll would otherwise only surface as
   // a missing toolbar animation. C36 explicitly toggles Reduce Motion.
   await checkTiers(page,['L1'],async () => {
-    await collection(page)
-    await pages(page)
-    await split(page)
-    await reorder(page)
-    await reorderFromEnd(page)
+    const timeline = await page.evaluateHandle(() => {
+      const events = []
+      const log = event => {
+        const target = event.target
+        if (event.type === 'scroll' && target !== document) return
+        const card = target.closest?.('.lab-card')?.id
+        events.push([Math.round(performance.now()),event.type,card ?? (event.type === 'resize' ? innerWidth : scrollY)])
+      }
+      const types = ['pointerdown','scroll','resize']
+      for (const type of types) window.addEventListener(type,log,true)
+      return () => {
+        for (const type of types) window.removeEventListener(type,log,true)
+        return events
+      }
+    })
+    try {
+      await collection(page)
+      await pages(page)
+      await split(page)
+      await reorder(page)
+      await reorderFromEnd(page)
+    } finally {
+      console.log('Collection timeline', JSON.stringify(await timeline.evaluate(read => read())))
+      await timeline.dispose()
+    }
   })
   await board(page)
 }

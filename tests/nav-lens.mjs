@@ -145,23 +145,39 @@ export async function lens(page, card, selectors) {
   const reference = await ink()
   assert(reference.every(color => color !== clear[0]))
   if (card === '#C10') assert.equal(await original.evaluate(el => getComputedStyle(el).opacity), '0')
+  let inkClip = clip, bounds
+  if (card === '#C10') {
+    // WebKit paints the requested snapshot rectangle. Capture the entire
+    // filtered face on pixel boundaries, including the original 30×24 area.
+    bounds = await glass.locator('.vq-nav-face').boundingBox()
+    assert(bounds)
+    const left = Math.floor(Math.min(bounds.x, clip.x))
+    const top = Math.floor(Math.min(bounds.y, clip.y))
+    const right = Math.ceil(Math.max(bounds.x + bounds.width, clip.x + clip.width))
+    const bottom = Math.ceil(Math.max(bounds.y + bounds.height, clip.y + clip.height))
+    const viewport = await page.evaluate(() => ({width:innerWidth, height:innerHeight}))
+    assert(left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height,
+      'Held dock face must fit inside the screenshot')
+    inkClip = { x: left, y: top, width: right - left, height: bottom - top }
+  }
   let held, masked
   try {
     // Make both captures change only the source color on the same layer.
     await original.evaluate((el,color) => { el.style.color = color }, reference[0])
-    held = await paintedFrame(page, { clip })
+    held = await paintedFrame(page, { clip: inkClip })
     assert.deepEqual(await ink(),reference)
     await original.evaluate(el => { el.style.color = 'transparent' })
-    masked = await paintedFrame(page, { clip })
+    masked = await paintedFrame(page, { clip: inkClip })
     assert.deepEqual(await ink(), clear)
+    if (bounds) assert.deepEqual(await glass.locator('.vq-nav-face').boundingBox(), bounds,
+      'Held dock face moved during source comparison')
   } finally {
     await original.evaluate(el => el.style.removeProperty('color'))
   }
   if (!held.equals(masked)) {
-    // Preserve both original 30×24 fixture crops. A later screenshot may
-    // no longer contain the failing composited frame.
+    // Preserve the exact composited frames from the failed comparison.
     console.error('Lifted ink', card, held.toString('base64'), masked.toString('base64'))
-    const restored = await paintedFrame(page, { clip })
+    const restored = await paintedFrame(page, { clip: inkClip })
     console.error('Restored ink matches', {held:held.equals(restored), masked:masked.equals(restored)})
     assert.fail(card + ' source ink leaked through the lifted face')
   }

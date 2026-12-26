@@ -94,7 +94,8 @@ function shade(light: Light, lift: number, strain: number, speed: number, decora
 
   property(element, 'lens-base', 1 - blend);
   property(element, 'lens-glow', blend);
-  property(element, 'lens-ray', (20 + 48 * value + 11 * clamp(speed / 1200, -1, 1)) + '%');
+  // The switch's glint is baked into its projection and the cap uses only a shadow.
+  if (!toggle) property(element, 'lens-ray', (20 + 48 * value + 11 * clamp(speed / 1200, -1, 1)) + '%');
   if (decorate) decorate(blend, width, height, settled);
   return blend;
 }

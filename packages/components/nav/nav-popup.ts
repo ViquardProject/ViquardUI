@@ -61,8 +61,7 @@ function hidePanel(panel: HTMLElement) {
 export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
   const hint = panel.getAttribute('role') === 'tooltip'
-  let scope: AbortController | undefined
-  let point: MenuPoint | undefined
+  let scope: AbortController | undefined, point: MenuPoint | undefined
   const contains = (e: Event) => e.target instanceof Node && (trigger.contains(e.target) || panel.contains(e.target))
   const place = align ?? (() => placement(trigger, panel, point))
   const hide = () => hidePanel(panel)
@@ -90,10 +89,7 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     scope = new AbortController()
     if (panel.matches('.vq-nav-menu,.vq-union-menu,.vq-callout')) menuFlex(panel,scope.signal)
     const options = { signal: scope.signal, capture: true }
-    if (panel.hidden) {
-      panel.hidden = false
-      panel.showPopover?.()
-    }
+    if (panel.hidden) { panel.hidden = false; panel.showPopover?.() }
     panel.inert = false
     if (!hint) trigger.setAttribute('aria-expanded', 'true')
     place()
@@ -112,7 +108,11 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
       motion?.columns.layout()
     }
     window.addEventListener('resize', resize, options)
-    window.visualViewport?.addEventListener('resize', resize, options)
+    const view = window.visualViewport
+    if (view) {
+      view.addEventListener('resize', resize, options)
+      view.addEventListener('scroll', resize, options)
+    }
   }
   panel.setAttribute('popover', 'manual')
   signal.addEventListener('abort', () => { close(); stopSurface(panel); hide() }, { once: true })

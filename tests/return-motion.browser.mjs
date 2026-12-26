@@ -28,6 +28,9 @@ async function toggleList(page) {
   await folder.locator('button').first().waitFor({ state:'hidden' })
   await folder.locator('summary').press('Enter')
   await folder.locator('button').last().waitFor()
+  // The revealed row is already visible while the grid above C20 is
+  // still expanding. Wait for the height animation to finish.
+  await folder.locator('.vq-nav-list').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
 }
 
 async function settings(page) {
@@ -103,16 +106,28 @@ async function exits(page) {
     else await trigger.click()
     await layer.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
     if(id==='C20'){
-      const start = await layer.boundingBox()
-      assert(start?.width && start.height,'C20 must open when the viewport did not move during the press')
-      const moved = await trigger.evaluate(async el=>{
-        const y = el.getBoundingClientRect().y
-        scrollBy({top:10,behavior:'instant'})
-        await new Promise(requestAnimationFrame)
-        return y - el.getBoundingClientRect().y
-      })
+      // Keep both readings in the same viewport and coordinate system.
+      const geometry = () => {
+        const a = document.querySelector('#C20 [aria-expanded]').getBoundingClientRect()
+        const panel = document.querySelector('#C20 section')
+        const p = panel.getBoundingClientRect()
+        const gap = panel.dataset.side === 'above' ? a.y - p.bottom : p.y - a.bottom
+        return { y:p.y, width:p.width, height:p.height, anchor:a.y, gap, top:panel.style.top, scrollY }
+      }
+      const start = await page.evaluate(geometry)
+      assert(start.width && start.height,'C20 must open when the viewport did not move during the press')
+      assert(Math.abs(start.gap-14)<1.5,JSON.stringify(start))
+      await page.evaluate(()=>scrollBy({top:10,behavior:'instant'}))
+      try {
+        await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
+      } catch (error) {
+        console.error('C20 anchor follow',start,await page.evaluate(geometry))
+        throw error
+      }
+      const end = await page.evaluate(geometry)
+      const moved = start.anchor-end.anchor
       assert(Math.abs(moved-10)<1, 'Anchor did not move by 10px')
-      await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
+      assert(Math.abs(end.y-start.y+moved)<1.5 && Math.abs(end.gap-14)<1.5,JSON.stringify(end))
     }
     const retreat = await layer.evaluate(el=>{
       el.querySelector('[data-safe],[data-close]').click()

@@ -72,12 +72,17 @@ function uniforms(gl: WebGL2RenderingContext, program: WebGLProgram) {
   }
   function update(f: Geometry, source: Source) {
     gl.uniform2f(size, f.width * (f.scaleX ?? 1), f.height * (f.scaleY ?? 1))
-    gl.uniform2f(extent, f.left, f.right)
-    gl.uniform2f(tip, f.tip ?? 0, f.thin ?? 1)
     gl.uniform4f(control, f.mode, f.lift, f.direction, f.fill)
-    gl.uniform1f(light, f.light)
-    gl.uniform1f(focus, f.focus ?? 1)
-    gl.uniform4f(region, source.u, source.v, source.du, source.dv)
+    // Each shader branch supplies every uniform it reads, even on the
+    // first frame after a handoff. Only the image lens samples a texture.
+    if (f.mode === 0) {
+      gl.uniform1f(light, f.light)
+      gl.uniform4f(region, source.u, source.v, source.du, source.dv)
+    } else {
+      gl.uniform2f(extent, f.left, f.right)
+      if (f.mode === 1) gl.uniform2f(tip, f.tip ?? 0, f.thin ?? 1)
+      gl.uniform1f(focus, f.focus ?? 1)
+    }
   }
   return { colors, update }
 }
@@ -94,8 +99,10 @@ function resize(canvas: HTMLCanvasElement, f: Geometry, limits: Limits) {
   if (!(w >= 1 && h >= 1 && w * h <= limits.opticalPx && bytes <= limits.managedMiB * 1048576)) {
     throw new RangeError('Lens budget')
   }
+  if (canvas.width === w && canvas.height === h) return false
   if (canvas.width !== w) canvas.width = w
   if (canvas.height !== h) canvas.height = h
+  return true
 }
 
 export function openLens(limits: Limits, onLoss: () => void) {
@@ -117,7 +124,9 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
   canvas.setAttribute('aria-hidden', 'true')
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none'
   const gl = canvas.getContext('webgl2', {
-    alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
+    // Every fragment writes alpha 1. Let WebGL use its native RGBA surface
+    // without having to emulate an alpha-less drawing buffer.
+    alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
   })
   if (!gl) throw new Error('WebGL2 unavailable')
   const loss = gl.getExtension('WEBGL_lose_context')
@@ -135,14 +144,16 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
     gl.viewport(0,0,1,1)
     gl.drawArrays(gl.TRIANGLES,0,3)
     gl.flush()
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    let transmission = ''
     let released = false
     canvas.addEventListener('webglcontextlost', onLoss, { once: true })
     function draw(frame: Geometry, source: Source) {
       if (released || !gl || gl.isContextLost()) return
-      resize(canvas, frame, limits)
+      if (resize(canvas, frame, limits)) gl.viewport(0, 0, canvas.width, canvas.height)
       // Track and switch use the same transmission as their CSS projection.
-      canvas.style.opacity = frame.mode === 0 ? '1' : 'var(--vq-rail-alpha,' + frame.lift + ')'
-      gl.viewport(0, 0, canvas.width, canvas.height)
+      const opacity = frame.mode === 0 ? '1' : 'var(--vq-rail-alpha,' + frame.lift + ')'
+      if (transmission !== opacity) canvas.style.opacity = transmission = opacity
       params.update(frame, source)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }

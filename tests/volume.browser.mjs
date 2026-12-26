@@ -64,9 +64,16 @@ export async function check(page) {
   for (const tier of ['L0', 'L1', 'L2']) await volume(page, tier)
   const player = page.locator('#C16')
   await player.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  // An instant scroll can be reported between pointerdown and pointerup.
+  // Dispatch after the axis starts its gesture, without changing its x bounds.
+  await player.evaluate(el => el.addEventListener('pointerdown', () => {
+    el.dataset.tapActive = String(!!el.querySelector('.vq-adjust-axis[data-holding]'))
+    document.dispatchEvent(new Event('scroll'))
+  }, { once: true }))
   const track = await player.locator('.vq-adjust-path').boundingBox()
   await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2)
   assert.equal(await player.locator('input[type=range]').inputValue(), '4')
   assert.equal(await player.locator('output').textContent(), '0:04 / 0:08')
+  assert.equal(await player.getAttribute('data-tap-active'), 'true')
   await quickTap(page)
 }

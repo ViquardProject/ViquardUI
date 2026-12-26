@@ -259,7 +259,7 @@ test('a dock flick keeps its tall profile through reversal and release without a
   }
 })
 test('a moving dock reuses one bounded strip across panels, without stretching its row coordinates', t => {
-  const canvases = [], labels = [], fills = []
+  const canvases = [], labels = [], fills = [], cleared = []
   const original = globalThis.document
   const dpr = globalThis.devicePixelRatio
   t.after(() => {
@@ -274,6 +274,7 @@ test('a moving dock reuses one bounded strip across panels, without stretching i
       assert.equal(name,'canvas')
       const canvas = { getContext: () => ({
         scale() {}, setTransform() {}, fillRect() {},
+        clearRect(...rect) { cleared.push(rect) },
         fillText(...args) { labels.push(args) },
         createPattern(source,repeat) { assert.equal(repeat,'no-repeat'); return source },
         createRadialGradient: () => ({ addColorStop() {} })
@@ -300,6 +301,14 @@ test('a moving dock reuses one bounded strip across panels, without stretching i
   assert.deepEqual(fills,[[-136,-15],[-121,-75]])
   assert.equal(labels.length,3)
   assert(canvases.reduce((sum,canvas) => sum+canvas.width*canvas.height,0) <= localPixels.glyph)
+  const count = canvases.length
+  const changed = rows.map(row => ({...row,value:row === rows[0] ? 'new' : ''}))
+  const next = stripInk(changed,false,cache.storage)
+  assert.equal(canvases.length,count,'A playlist swap should reuse the strip and halo')
+  assert.deepEqual(cleared,[[0,0,canvases[0].width,canvases[0].height]])
+  assert.deepEqual(labels.slice(3),[['new',10,25,40]])
+  assert(!next.covers(rows,false),'Old row metrics may not survive a swap')
+  assert(next.covers(changed,false))
   const heading = { ...rows[0], heading:{} }
   assert.equal(stripInk([heading],false).get(heading).sheet,undefined)
 })

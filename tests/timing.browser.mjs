@@ -56,10 +56,26 @@ async function returningSwitch(page) {
   const r = await thumb.boundingBox()
   const x = r.x + r.width/2, y = r.y + r.height/2
   await page.mouse.move(x,y)
+  // Correlate a compositor stall with dispatch of the original four
+  // samples. Don't force style/layout or introduce an extra rAF loop.
+  await thumb.evaluate(el => {
+    const samples = []
+    const log = e => samples.push([e.type, performance.now(), document.timeline.currentTime,
+      e.clientX, el.style.getPropertyValue('--vq-lens-glow')])
+    document.addEventListener('pointerdown', log, {once:true, capture:true})
+    document.addEventListener('pointermove', log, true)
+    el.endTrace = () => {
+      document.removeEventListener('pointermove', log, true)
+      delete el.endTrace
+      return samples
+    }
+  })
   await page.mouse.down()
   await until(page,'C03',true)
   await page.mouse.move(x-15,y,{steps:4})
-  assert.equal(await page.locator('html').getAttribute('data-tier'),'L2','C03 lost L2 before canvas transfer')
+  const tier = await page.locator('html').getAttribute('data-tier')
+  console.log('C03 transfer',JSON.stringify(await thumb.evaluate(el => el.endTrace())))
+  assert.equal(tier,'L2','C03 lost L2 before canvas transfer')
   const record = await thumb.locator('canvas').evaluateHandle(canvas => {
     const owners = []
     const observer = new MutationObserver(changes => {

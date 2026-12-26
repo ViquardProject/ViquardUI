@@ -253,7 +253,6 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
       if (aboveRows) return false
     }
     if (!visible || dirty) {
-      ink = undefined
       visible = indexRows(list, port, y, table)
     }
     const tracks = panels.map(panel => movingPanel(panel,watches.get(panel.node)!))
@@ -262,7 +261,7 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
     if (!source.length) return false
     let rows = source
     if (dock || moving) {
-      if (!ink?.covers(source,fine)) ink = stripInk(source,fine)
+      if (dirty || !ink?.covers(source,fine)) ink = stripInk(source,fine,ink?.storage)
       rows = source.map(ink.get)
     }
     if (moving) advance = () => {
