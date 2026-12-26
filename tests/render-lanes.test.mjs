@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { checkRun, checkPages, checkPressure } from '../.github/ci/lanes.mjs'
+import { checkRun, checkPages, checkPressure, pressureNotice, pressureBytes } from '../.github/ci/lanes.mjs'
+
+test('Checks transfers the full pressure file once and rejects a damaged or missing report', () => {
+  const bytes = Buffer.from(JSON.stringify({ name:'滑动', gaps:[16.7,33.3] }) + '\n')
+  const note = { ...pressureNotice(bytes), annotation_level:'notice' }
+  assert.deepEqual(pressureBytes([{title:'other'},note]),bytes)
+  for (const notes of [[],[note,note],[{...note,annotation_level:'warning'}],
+    [{...note,message:note.message.slice(0,-8)}],[{...note,message:note.message+'!'}]]) {
+    assert.throws(() => pressureBytes(notes))
+  }
+})
 
 const repo = 'ViquardProject/ViquardUI', head = 'a'.repeat(40), base = 'b'.repeat(40)
 const pr = { repo, head, base, number: 4 }

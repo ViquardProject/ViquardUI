@@ -5,7 +5,7 @@ import { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { reviewedPlan } from './reviewed-plan.mjs'
-import { browserLimit, pressureLimit, checkRun, checkPressure, engines } from './lanes.mjs'
+import { browserLimit, pressureLimit, checkRun, checkPressure, pressureBytes, engines } from './lanes.mjs'
 
 const repo = 'ViquardProject/ViquardUI'
 const output = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000 }).trim()
@@ -46,7 +46,19 @@ function evidence(id, pr) {
   const { jobs, total_count } = JSON.parse(output('gh','api',api + '/attempts/' + record.run_attempt + '/jobs'))
   assert.equal(jobs.length, total_count)
   const elapsed = checkRun(record, jobs, { repo, head, ...pr })
-  return { id, attempt: record.run_attempt, elapsed }
+  const pressure = jobs.find(job => job.name === 'Replay pressure')
+  const check = 'repos/' + repo + '/check-runs/' + pressure.id
+  assert.equal(pressure.check_run_url, 'https://api.github.com/' + check)
+  const name = 'pressure-' + record.run_attempt
+  const archive = JSON.parse(output('gh','api',api + '/artifacts?name=' + name))
+  assert.equal(archive.total_count, 1)
+  const [item] = archive.artifacts
+  assert.equal(item.name, name)
+  assert.equal(item.expired, false)
+  assert.equal(item.workflow_run.id, record.id)
+  assert.equal(item.workflow_run.head_sha, head)
+  assert.match(item.digest, /^sha256:[a-f0-9]{64}$/)
+  return { id, attempt: record.run_attempt, elapsed, check, artifact: item.id, digest: item.digest }
 }
 
 async function verify() {
@@ -79,7 +91,9 @@ async function verify() {
     if (browsers.some(w => w.cases.some(c => ['consumer','continuity'].includes(c))) ||
         local.some(w => w.engine === 'pressure')) run('node',['tools/consumer.mjs'],45000)
     if (hosted) {
-      output('gh','run','download',hosted.id,'-R',repo,'-n','pressure-' + hosted.attempt,'-D',join(dir,'artifacts'))
+      const notes = JSON.parse(output('gh','api',hosted.check + '/annotations?per_page=100'))
+      mkdirSync(join(dir,'artifacts'), { recursive:true })
+      writeFileSync(join(dir,'artifacts/pressure.json'),pressureBytes(notes))
     } else {
       if (browsers.length) run('node',['tools/browser.mjs'],browserLimit, { VQ_REPLAY: JSON.stringify(browsers) })
       if (local.some(w => w.engine === 'pressure')) run('node',['tools/performance.mjs'],pressureLimit)

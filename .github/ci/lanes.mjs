@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import limits from '../../spec/budgets.json' with { type: 'json' }
 
 export const browserLimit = 660000
@@ -37,6 +38,26 @@ export function checkPressure(report, gallery) {
     assert.equal(samples, gaps.length)
     assert(gaps.every(ms => Number.isFinite(ms) && ms >= 0))
   }
+}
+
+// The runner publishes the exact report through the Checks API as well as
+// the retained archive. This keeps verification on api.github.com even
+// when an external storage redirect is unavailable to the reviewer.
+const reportTitle = 'ViquardUI pressure v1'
+export function pressureNotice(bytes) {
+  const payload = gzipSync(bytes).toString('base64')
+  assert(payload.length < 60000, 'Pressure report exceeds the Checks message size')
+  return { title: reportTitle, message: payload }
+}
+
+export function pressureBytes(annotations) {
+  const notes = annotations.filter(row => row.title === reportTitle)
+  assert.equal(notes.length, 1, 'Missing or duplicate pressure report')
+  const [note] = notes
+  assert.equal(note.annotation_level, 'notice')
+  const compressed = Buffer.from(note.message, 'base64')
+  assert.equal(compressed.toString('base64'), note.message, 'Malformed report encoding')
+  return gunzipSync(compressed, { maxOutputLength: 1024 * 1024 })
 }
 
 // Actions usually reports whole seconds. A finish stamped 12:00:00Z
@@ -100,7 +121,10 @@ if (import.meta.main) {
   for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|npm_config_|NODE_AUTH_TOKEN|NPM_TOKEN)/i.test(key)) delete env[key]
   if (ENGINE === 'pressure') {
     execFileSync(process.execPath, ['tools/performance.mjs'], { env, stdio: 'inherit', timeout: pressureLimit })
-    checkPressure(JSON.parse(readFileSync('artifacts/pressure.json')), readFileSync('index.html'))
+    const bytes = readFileSync('artifacts/pressure.json')
+    checkPressure(JSON.parse(bytes), readFileSync('index.html'))
+    const { title, message } = pressureNotice(bytes)
+    console.log(`::notice title=${title}::${message}`)
   } else {
     env.VQ_REPLAY = JSON.stringify([assignment])
     let log
