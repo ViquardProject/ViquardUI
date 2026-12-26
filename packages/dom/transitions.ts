@@ -22,8 +22,21 @@ function group(signal: AbortSignal) {
       active.delete(item)
       if (!active.size) watcher.disconnect()
     }
+    return item
   }
   return { stop, play, progress: () => active.values().next().value?.effect?.getComputedTiming().progress ?? 1 }
+}
+
+/** A tab changes its panel in place. A quick reversal should not dim
+ * the new page as much as a fresh selection. */
+export function tabMotion(signal: AbortSignal) {
+  const run = group(signal)
+  return (panel: HTMLElement) => {
+    const progress = run.progress()
+    run.stop()
+    if (signal.aborted || !panel.animate || !enabled()) return
+    run.play(panel, { opacity: .9 - .18 * progress }, { opacity: 1 })
+  }
 }
 
 export function contentMotion(signal: AbortSignal) {
@@ -49,13 +62,24 @@ function snapshot(items: HTMLElement[]) {
 
 // Cancel the parent's scale throughout a large collapse. A linear interpolation
 // between two reciprocal scales would enlarge a 26px icon to over 60px halfway.
+const intervals = 12
 function compensate(sx: number, sy: number, dx: number, dy: number, visible: boolean) {
-  return Array.from({ length: 13 }, (_, i) => {
-    const p = i / 12
+  return Array.from({ length: intervals + 1 }, (_, i) => {
+    const p = i / intervals
     const x = 1 + (sx - 1) * (1 - p), y = 1 + (sy - 1) * (1 - p)
     const tx = dx * (1 - p) * sx / x, ty = dy * (1 - p) * sy / y
     return { transform: `translate(${tx}px,${ty}px) scale(${1/x},${1/y})`, opacity: visible ? 1 : p }
   })
+}
+
+// The compositor interpolates adjacent keyframes. Taking an exact inverse
+// at an intermediate time would put a projected edge ahead of its control.
+function childTransform(scale: number, p: number, compensated: boolean) {
+  if (!compensated) return { scale:1 + (1 / scale - 1) * (1-p), shift:1-p }
+  const i = Math.min(intervals - 1, Math.floor(p * intervals)), t = p * intervals - i
+  const a = 1 - i / intervals, b = 1 - (i+1) / intervals
+  const from = (1-t) / (1 + (scale-1)*a), to = t / (1 + (scale-1)*b)
+  return { scale:from + to, shift:scale * (from*a + to*b) }
 }
 
 /** Swap a search field and its resting face. Share the leading edge, keep
@@ -80,6 +104,26 @@ export function fieldMotion(signal: AbortSignal) {
   }
 }
 
+// A sibling optical surface can follow the same animation clock. Reuse
+// the measured end boxes instead of forcing layout on every animation tick.
+type Position = { x: number, y: number, w: number, h: number }
+type Projection = { animation: Animation, at: (progress: number) => Position }
+let projections: WeakMap<HTMLElement, Projection | null> | undefined
+export function followLayout(element: HTMLElement, signal: AbortSignal) {
+  const map = projections ??= new WeakMap()
+  map.set(element,null)
+  signal.addEventListener('abort', () => map.delete(element), { once:true })
+  return () => map.get(element)
+}
+
+function project(element: HTMLElement, animation: Animation, at: Projection['at']) {
+  const map = projections
+  if (!map?.has(element)) return
+  map.set(element,{ animation, at })
+  const clear = () => { if (map.get(element)?.animation === animation) map.set(element,null) }
+  void animation.finished.then(clear,clear)
+}
+
 // Only measure before and after a discrete layout change. The new buttons
 // remain live. Compensate for the container scale so type never stretches.
 export function layoutMotion(bar: HTMLElement, signal: AbortSignal) {
@@ -95,8 +139,15 @@ export function layoutMotion(bar: HTMLElement, signal: AbortSignal) {
     if (!first.w || !first.h || !last.w || !last.h) return
     const sx = first.w / last.w, sy = first.h / last.h
     const dx = first.x - last.x, dy = first.y - last.y
-    if (sx !== 1 || sy !== 1 || dx || dy) run.play(bar,
-      { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }, { transform: 'none' })
+    const parent = (p: number) => ({
+      x:last.x + dx * (1-p), y:last.y + dy * (1-p),
+      w:last.w + (first.w-last.w) * (1-p), h:last.h + (first.h-last.h) * (1-p)
+    })
+    if (sx !== 1 || sy !== 1 || dx || dy) {
+      const animation = run.play(bar,
+        { transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})` }, { transform: 'none' })
+      project(bar, animation, parent)
+    }
     for (let i = 1; i < after.length; i++) {
       const a = before[i]!, b = after[i]!
       if (!b.w || !b.h) continue
@@ -105,7 +156,16 @@ export function layoutMotion(bar: HTMLElement, signal: AbortSignal) {
       const from = `translate(${x}px,${y}px) scale(${1 / sx},${1 / sy})`
       const frames = Math.min(sx,sy) < .6 || Math.max(sx,sy) > 1.65
         ? compensate(sx, sy, x, y, !!a.w) : undefined
-      run.play(b.item, { transform: from, opacity: a.w ? .78 : 0 }, { transform: 'none', opacity: 1 }, frames)
+      const animation = run.play(b.item, { transform: from, opacity: a.w ? .78 : 0 }, { transform: 'none', opacity: 1 }, frames)
+      if (projections?.has(b.item)) project(b.item, animation, p => {
+        const box = parent(p), kx = box.w / last.w, ky = box.h / last.h
+        const rx = childTransform(sx,p,!!frames), ry = childTransform(sy,p,!!frames)
+        return {
+          x:box.x + (b.x - last.x + x * rx.shift) * kx,
+          y:box.y + (b.y - last.y + y * ry.shift) * ky,
+          w:b.w * kx * rx.scale, h:b.h * ky * ry.scale
+        }
+      })
     }
   }
 }

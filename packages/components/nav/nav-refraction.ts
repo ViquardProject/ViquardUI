@@ -1,23 +1,11 @@
 import { localPixels } from '../../tokens/budget.js'
-import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
-interface Row {
-  top: number
-  bottom: number
-  left: number
-  width: number
-  x: number
-  y: number
-  advance: number
-  value: string
-  font: string
-  ink: string
-  rule: string
-  line: number
-  heading?: HTMLElement
-}
+import { followLayout } from '../../dom/transitions.js'
+import { diffuse, indexRows, intersects, stripInk, observeRows, type Row } from './nav-rows.js'
 
 interface Surface {
+  node: HTMLElement
+  radius: number
   left: number
   top: number
   w: number
@@ -26,41 +14,6 @@ interface Surface {
   header: boolean
   icon?: boolean
   pull?: DOMMatrixReadOnly
-}
-
-/** Only explicitly marked, short, plain-text lists participate. Rows retain
- * their own typeface, physical text origin, cell width and separator side. */
-function measure(list: HTMLElement, viewport: DOMRect, y: number, table: boolean): Row[] {
-  const rows = table ? list.querySelectorAll('tbody th,tbody td') : list.children
-  if (rows.length > 32) return []
-  const range = document.createRange()
-  const result: Row[] = []
-  for (const row of rows) {
-    if (!(row instanceof HTMLElement) || row.childElementCount ||
-      row.closest('[data-private],[contenteditable],[hidden],textarea,select,input,output')) continue
-    const value = row.textContent?.trim() ?? ''
-    if (value.length > 96) continue
-    const bounds = row.getBoundingClientRect()
-    if (!bounds.width || !bounds.height) continue
-    range.selectNodeContents(row)
-    const label = range.getBoundingClientRect()
-    const css = getComputedStyle(row)
-    if (css.visibility !== 'visible' || css.opacity === '0' && !row.hasAttribute('data-vq-heading')) continue
-    const top = parseFloat(css.borderTopWidth)
-    const bottom = parseFloat(css.borderBottomWidth)
-    const item: Row = {
-      top: bounds.top - viewport.top + y, bottom: bounds.bottom - viewport.top + y,
-      left: bounds.left - viewport.left, width: bounds.width,
-      x: label.left - viewport.left, y: label.top + label.height / 2 - viewport.top + y,
-      advance: Math.min(label.width,bounds.width), value,
-      font: css.fontStyle + ' ' + css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily,
-      ink: css.color, rule: top ? css.borderTopColor : css.borderBottomColor,
-      line: top || -bottom
-    }
-    if (row.hasAttribute('data-vq-heading')) item.heading = row
-    result.push(item)
-  }
-  return result
 }
 
 function surfaces(nodes: HTMLElement[], port: DOMRect, table: boolean): Surface[] {
@@ -84,9 +37,9 @@ function surfaces(nodes: HTMLElement[], port: DOMRect, table: boolean): Surface[
       if (matrix && node.dataset.vqFlex === '') {
         const pull = new DOMMatrixReadOnly(matrix)
         const width = w * Math.hypot(pull.a,pull.c), height = h * Math.hypot(pull.b,pull.d)
-        result.push({left: left + (w-width)/2 + pull.e, top: top + (h-height)/2 + pull.f,
+        result.push({node, radius, left: left + (w-width)/2 + pull.e, top: top + (h-height)/2 + pull.f,
           w: width, h: height, r, header: table, icon, pull})
-      } else result.push({ left, top, w, h, r, header: table, icon })
+      } else result.push({ node, radius, left, top, w, h, r, header: table, icon })
     }
   }
   return result
@@ -104,6 +57,7 @@ function contour(ctx: CanvasRenderingContext2D, panel: Surface, inset: number) {
     ctx.restore()
     return
   }
+  if (ctx.roundRect) { ctx.roundRect(-x,-y,2*x,2*y,r); return }
   ctx.moveTo(-x + r, -y)
   ctx.arcTo(x, -y, x, y, r)
   ctx.arcTo(x, y, -x, y, r)
@@ -119,11 +73,14 @@ function drawRows(ctx: CanvasRenderingContext2D, rows: Row[], x: number, y: numb
       ctx.fillRect(row.left - x, (row.line > 0 ? row.top : row.bottom) - y, row.width, row.line)
     }
     if (!row.value) continue
-    ctx.font = row.font
-    ctx.fillStyle = row.ink
     const alpha = ctx.globalAlpha
     if (row.heading) ctx.globalAlpha *= Number(row.heading.style.getPropertyValue('--vq-heading-opacity') || 1)
-    ctx.fillText(row.value, row.x - x, row.y - y, row.advance)
+    if (row.glyph) row.glyph(ctx,row.x - x,row.y - y)
+    else {
+      ctx.font = row.font
+      ctx.fillStyle = row.ink
+      ctx.fillText(row.value, row.x - x, row.y - y, row.advance)
+    }
     ctx.globalAlpha = alpha
   }
 }
@@ -135,25 +92,25 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
   ctx.beginPath()
   if (panel.header) ctx.rect(-panel.w/2,-panel.h/2,panel.w,panel.h)
   else contour(ctx,panel,0)
-  ctx.clip()
+  const fill = rows[0]?.sheet
+  if (!fill) ctx.clip()
   if (!panel.header) {
     ctx.save()
     ctx.globalAlpha = panel.icon ? .42 : .235
     ctx.scale(1.019,1.045)
-    drawRows(ctx,rows,x,y)
+    if (fill) fill(ctx,x,y)
+    else drawRows(ctx,rows,x,y)
     ctx.restore()
   }
+  if (fill) ctx.clip()
   for (const row of rows) {
     if (!row.value || !row.advance) continue
     ctx.save()
     ctx.translate(row.x + row.advance/2 - x,row.y - y)
     ctx.scale(row.advance * .68 + 9,17)
-    const ink = ctx.createRadialGradient(0,0,0,0,0,1)
-    ink.addColorStop(0,row.ink)
-    ink.addColorStop(1,'transparent')
-    ctx.fillStyle = ink
     ctx.globalAlpha = .14 * Number(row.heading?.style.getPropertyValue('--vq-heading-opacity') || 1)
-    ctx.fillRect(-1,-1,2,2)
+    if (row.halo) ctx.drawImage(row.halo,-1,-1,2,2)
+    else diffuse(ctx,row.ink)
     ctx.restore()
   }
   ctx.restore()
@@ -163,9 +120,7 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
  * No copy of the screen or readback of page pixels is involved. */
 function bend(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], scroll: number, fine: boolean) {
   const { left, top, w, h, header } = panel
-  const start = scroll + top
-  const active = rows.filter(row => row.top < start + h && row.bottom > start &&
-    row.left < left + w && row.left + row.width > left)
+  const active = rows.filter(row => intersects(row,panel,scroll))
   if (!active.length) return
   const depth = Math.min(header ? 7 : 11, h / 3, w / 3)
   const steps = fine ? 7 : 4
@@ -184,45 +139,37 @@ function bend(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], scroll
       contour(ctx, panel, a)
       contour(ctx, panel, b)
     }
-    ctx.clip('evenodd')
+    const fill = active[0]?.sheet
+    if (!fill) ctx.clip('evenodd')
     ctx.scale(header ? 1 : 1 + displacement * 2 / w, 1 + displacement * 2 / h)
     ctx.globalAlpha = weight * (header ? .58 : .86)
-    drawRows(ctx, active, x, scroll + y)
+    if (fill) fill(ctx,x,scroll+y)
+    else drawRows(ctx, active, x, scroll + y)
     ctx.restore()
   }
   ctx.restore()
 }
 
-function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
-  const table = bar.tagName === 'THEAD'
-  const targets = Array.from(bar.querySelectorAll<HTMLElement>(table ? 'th' : '.vq-nav-crumbs > .vq-btn,.vq-playing,.vq-track-tabs'))
-  if (!targets.length) targets.push(bar)
-  let rows: Row[] | undefined
+function bitmap(holder: HTMLElement) {
   let canvas: HTMLCanvasElement | undefined
-  let height = 0
+  let height = 0, lastTop = NaN
   const release = () => {
     if (canvas) {
       canvas.remove()
       canvas.width = canvas.height = 0
+      canvas = undefined
     }
-    rows = canvas = undefined
     height = 0
+    lastTop = NaN
   }
-  const draw = (y: number, fine: boolean, dirty: boolean) => {
-    const port = list.getBoundingClientRect()
-    if (!port.width || !port.height || port.bottom < 0 || port.top > innerHeight) return false
-    const panels = surfaces(targets, port, table)
-    if (!panels.length) return false
-    if (!rows || dirty) rows = measure(list, port, y, table)
-    const ink = rows
-    if (!panels.some(p => ink.some(row => row.top < y + p.top + p.h && row.bottom > y + p.top &&
-      row.left < p.left + p.w && row.left + row.width > p.left))) return false
+  const draw = (port: DOMRect, panels: Surface[], rows: Row[], y: number, fine: boolean, dirty: boolean, reserve = 0) => {
     const top = Math.floor(Math.min(...panels.map(panel => panel.top)))
     const bottom = Math.max(...panels.map(panel => panel.top + panel.h))
-    if (dirty || !canvas || bottom - top > height) {
-      // A bucket grows only when necessary during one gesture. Never allocate
-      // the whole scrolling viewport or resize the backing store each frame.
-      height = Math.ceil((bottom - top) / 16) * 16
+    const needed = Math.max(bottom - top, reserve)
+    if (dirty || !canvas || needed > height) {
+      // Reserve the final strip once when a compact dock opens. Growing
+      // through each intermediate bucket clears the backing store mid-flight.
+      height = Math.ceil(needed / 16) * 16
       if (!canvas) canvas = document.createElement('canvas')
       const budget = fine ? localPixels.fineScroll : localPixels.scroll
       const density = Math.min(devicePixelRatio, fine ? 1.75 : 1, Math.sqrt(budget / (port.width * height)))
@@ -234,7 +181,8 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
     }
     const ctx = canvas.getContext('2d')
     if (!ctx) return false
-    canvas.style.transform = 'translateY(' + top + 'px)'
+    if (top !== lastTop) canvas.style.transform = 'translateY(' + top + 'px)'
+    lastTop = top
     ctx.setTransform(canvas.width / port.width, 0, 0, canvas.height / height, 0, -top * canvas.height / height)
     ctx.clearRect(0, top, port.width, height)
     ctx.textBaseline = 'middle'
@@ -242,50 +190,100 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
     for (const panel of panels) bend(ctx, panel, rows, y, fine)
     return true
   }
-  const moving = () => (targets[0] === bar ? targets : [bar,...targets]).some(el => el.getAnimations?.().some(animation =>
-    animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity))
-  return { draw, release, moving }
+  return { draw, release }
 }
 
-// A visible bar retains only its bounded optical strip. Invalidate cached ink
-// when the source changes, and release it when the bar leaves the viewport.
-function observe(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, update: () => void, stop: () => void) {
-  const source = new MutationObserver(entries => {
-    // The heading fade and the pointer light do not change the cached row ink.
-    if (entries.every(entry => entry.attributeName === 'style' && entry.target instanceof HTMLElement &&
-      (entry.target === bar || entry.target.matches('[data-vq-heading],thead *') ||
-        entry.target.matches('[data-track]') && entry.target.hasAttribute('data-vq-lit')))) return
-    if (entries.some(entry => entry.attributeName === 'data-private' || entry.attributeName === 'contenteditable')) stop()
-    update()
-  })
-  source.observe(list, { childList: true, subtree: true, characterData: true,
-    attributeFilter:['hidden','data-vq-reflect','data-private','contenteditable','dir','class','aria-current','style'] })
-  source.observe(bar, { attributeFilter: ['data-compact','data-seeking'] })
-  for (let parent = list.parentElement; parent; parent = parent.parentElement) {
-    source.observe(parent,{ attributeFilter: parent === document.documentElement ?
-      ['data-theme','data-accent','data-private','contenteditable','dir'] :
-      ['hidden','data-private','contenteditable','dir'] })
+// During expansion the scrollport stays put. Follow each finite transform
+// using the same WAAPI progress, including a nested player's counter-scale.
+// Anchor at the observed position in case the document itself has scrolled.
+function movingPanel(panel: Surface, follow: ReturnType<typeof followLayout>) {
+  const track = follow()
+  if (!track || track.animation.playState !== 'running') return
+  const { animation, at } = track
+  const progress = () => animation.effect?.getComputedTiming().progress
+  const start = at(progress() ?? 0)
+  const x = panel.left + panel.w / 2 - start.x, y = panel.top + panel.h / 2 - start.y
+  const shape = (p: number) => {
+    const box = at(p)
+    return { ...panel, left:x + box.x - box.w/2, top:y + box.y - box.h/2,
+      w:box.w, h:box.h, r:Math.min(panel.radius, box.w/2, box.h/2) }
   }
-  const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
-  size?.observe(list)
-  size?.observe(bar)
-  const view = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
-    if (entries[entries.length - 1]?.isIntersecting) update()
-    else stop()
-  })
-  view?.observe(list)
-  window.addEventListener('resize',update,{signal})
-  document.fonts?.addEventListener?.('loadingdone',update,{signal})
-  if (!view) window.addEventListener('scroll',update,{signal,passive:true})
-  signal.addEventListener('abort', () => {
-    source.disconnect()
-    size?.disconnect()
-    view?.disconnect()
-    stop()
-  }, { once:true })
+  const end = shape(1)
+  return { end, sample() {
+    const current = follow()
+    if (current && current !== track) return
+    // finished clears the projection before rAF. The measured destination
+    // is still valid on landing, but never after a cancellation or retarget.
+    if (animation.playState === 'finished') return end
+    if (!current || animation.playState !== 'running') return
+    const p = progress()
+    return p == null ? undefined : shape(p)
+  } }
 }
 
-export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSignal) {
+// The wide dock can fit entirely in the list's top padding at rest.
+// Route swaps must not force layout until a scroll or resize closes the gap.
+function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, signal: AbortSignal) {
+  const table = bar.tagName === 'THEAD'
+  const targets = Array.from(bar.querySelectorAll<HTMLElement>(table ? 'th' : '.vq-nav-crumbs > .vq-btn,.vq-playing,.vq-track-tabs'))
+  if (!targets.length) targets.push(bar)
+  const watches = new Map(targets.map(node => [node, followLayout(node,signal)]))
+  const strip = bitmap(holder)
+  let visible: ReturnType<typeof indexRows> | undefined
+  const dock = bar.matches('[data-adaptive],.vq-nav-player')
+  let ink: ReturnType<typeof stripInk> | undefined
+  let onScreen = false, aboveRows = false, compact = false, seeking = false, advance: (() => boolean) | undefined
+  function release() {
+    visible = advance = ink = undefined
+    strip.release()
+  }
+  function draw(y: number, fine: boolean, dirty: boolean) {
+    aboveRows = false
+    compact = bar.hasAttribute('data-compact')
+    seeking = bar.hasAttribute('data-seeking')
+    advance = undefined
+    const port = list.getBoundingClientRect()
+    onScreen = port.width > 0 && port.height > 0 && port.bottom > 0 && port.top < innerHeight
+    if (!onScreen) return false
+    const panels = surfaces(targets, port, table)
+    if (!panels.length) return false
+    if (!y && dock) {
+      const padding = parseFloat(getComputedStyle(list).paddingTop)
+      aboveRows = panels.every(panel => panel.top + panel.h <= padding)
+      if (aboveRows) return false
+    }
+    if (!visible || dirty) {
+      visible = indexRows(list, port, y, table)
+    }
+    const tracks = panels.map(panel => movingPanel(panel,watches.get(panel.node)!))
+    const moving = tracks.some(Boolean)
+    const source = visible(moving ? panels.concat(tracks.map((track,i) => track?.end ?? panels[i]!)) : panels,port,y)
+    if (!source.length) return false
+    let rows = source
+    if (dock || moving) {
+      if (dirty || !ink?.covers(source,fine)) ink = stripInk(source,fine,ink?.storage)
+      rows = source.map(ink.get)
+    }
+    if (moving) advance = () => {
+      const next = tracks.map((track,i) => track ? track.sample() : panels[i])
+      if (!next.every((panel): panel is Surface => !!panel)) return false
+      if (tracks.every((track,i) => !track || next[i] === track.end)) {
+        advance = undefined
+        if (!next.some(panel => rows.some(row => intersects(row,panel,y)))) { release(); return true }
+      }
+      return strip.draw(port,next,rows,y,fine,false)
+    }
+    const end = tracks.length === 1 ? tracks[0]?.end : undefined
+    const reserve = end ? end.top + end.h - Math.floor(end.top) : 0
+    return strip.draw(port,panels,rows,y,fine,dirty,reserve)
+  }
+  const moving = () => onScreen && (!!advance || (targets[0] === bar ? targets : [bar,...targets]).some(el => el.getAnimations?.().some(animation =>
+    animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity)))
+  const following = () => !!advance && compact === bar.hasAttribute('data-compact') && seeking === bar.hasAttribute('data-seeking')
+  return { draw, release, moving, following, advance: () => advance?.(), aboveRows: () => aboveRows }
+}
+
+export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, schedule: () => void) {
   if (!list.hasAttribute('data-vq-reflect') || !list.parentElement) return () => undefined
   const layer = document.createElement('span')
   const holder = document.createElement('span')
@@ -293,36 +291,40 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
   layer.setAttribute('aria-hidden', 'true')
   layer.append(holder)
   list.parentElement.append(layer)
-  const paint = renderer(list,bar,holder)
-  let left = list.scrollLeft, frame = 0, dirty = true
-  const stop = () => {
-    cancelFrame(frame)
-    frame = 0
-    paint.release()
-  }
-  function permitted() {
-    return !signal.aborted && glassAllowed() &&
+  const paint = renderer(list,bar,holder,signal)
+  let left = 0, dirty = true, changed = true, offset = NaN
+  function permitted(direct = false) {
+    return !signal.aborted && (direct || visible()) && glassAllowed() &&
       list.hasAttribute('data-vq-reflect') && !list.closest('[data-private],[contenteditable],[hidden]')
   }
-  function draw(y: number) {
-    cancelFrame(frame)
-    frame = 0
-    holder.style.setProperty('--vq-scroll-y', -y + 'px')
-    if (!permitted()) return stop()
-    if (!paint.draw(y,document.documentElement.dataset.tier === 'L2',dirty || left !== list.scrollLeft)) paint.release()
-    dirty = false
-    left = list.scrollLeft
-    if (paint.moving()) frame = requestFrame(follow)
+  function draw(position?: number, direct = false) {
+    const allowed = permitted(direct)
+    if (!allowed && position === undefined) return
+    if (allowed && !changed && position === undefined && paint.advance()) return paint.following() ? schedule() : undefined
+    const y = position ?? Math.max(0, Math.min(list.scrollTop, list.scrollHeight - list.clientHeight))
+    if (allowed) {
+      const x = list.scrollLeft
+      if (!paint.draw(y,document.documentElement.dataset.tier === 'L2',dirty || left !== x)) paint.release()
+      if (paint.moving()) schedule()
+      dirty = changed = false
+      left = x
+    }
+    if (offset !== y) holder.style.setProperty('--vq-scroll-y', -y + 'px')
+    offset = y
   }
-  function follow() {
-    draw(Math.max(0,Math.min(list.scrollTop,list.scrollHeight - list.clientHeight)))
+  function geometry() {
+    // The synchronous layout swap already measured these animated boxes.
+    // Ignore its delayed attribute/size echoes. Source and viewport changes
+    // must still invalidate the sampled rows even during an active swap.
+    // Visibility can arrive after the queued continuation has already
+    // exited. Resume the same strip without remeasuring the animation.
+    if (!dirty && paint.following()) return schedule()
+    changed = true
+    if (permitted()) schedule()
+    else paint.release()
   }
-  function update() {
-    dirty = true
-    if (!permitted()) return stop()
-    if (!frame) frame = requestFrame(follow)
-  }
-  observe(list,bar,signal,update,stop)
+  function update() { dirty = true; geometry() }
+  const visible = observeRows(list,bar,signal,update,geometry,paint)
   // Read the gesture matrix without invalidating the list's cached text metrics.
   // Light changes also touch style, but only a pull changes the projection.
   for (const icon of bar.querySelectorAll<HTMLElement>('.vq-nav-icon')) {
@@ -331,13 +333,13 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
       const next = icon.style.getPropertyValue('--vq-pull')
       if (last === next) return
       last = next
-      if (!frame && permitted()) frame = requestFrame(follow)
+      if (permitted()) schedule()
     })
     skin.observe(icon,{attributeFilter:['style']})
     signal.addEventListener('abort',() => skin.disconnect(),{once:true})
   }
   watchPreferences(update,signal)
   signal.addEventListener('abort',() => layer.remove(),{once:true})
-  if (typeof IntersectionObserver === 'undefined') update()
+  if (visible()) update()
   return draw
 }

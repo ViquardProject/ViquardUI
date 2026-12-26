@@ -1,6 +1,7 @@
 import { folder as msFor } from '../../tokens/timing.js'
 import { interruption } from '../../dom/preferences.js'
 import { noMotion } from '../../dom/presence.js'
+import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 
 /** While closing, the real detail stays visible underneath the sliding edge.
  * Keep drawer geometry separate from the slower parallax of the category list.
@@ -104,8 +105,46 @@ export function foldRail(slot: HTMLElement, trigger: HTMLElement, signal: AbortS
     collapsed = !collapsed
     travel([detail], () => show(collapsed))
   }, { signal })
-  return (compact: boolean) => {
+  return (compact: boolean) => travel([], () => {
+    // A container resize must also cancel a fold that is still translating the detail.
     trigger.hidden = compact
     show(!compact && collapsed)
+  })
+}
+
+/** The 40/60 columns need room for the icon, padding and five body ems
+ * on the leading side, and ten title ems inside the detail padding. */
+export function watchRail(split: HTMLElement, signal: AbortSignal, change: (compact: boolean) => void) {
+  const mobile = matchMedia('(max-width: 700px)')
+  // Neither reading changes when the list moves or the user folds it.
+  const type = document.createElement('i')
+  type.className = 'vq-folder-size'
+  type.setAttribute('aria-hidden', 'true')
+  split.append(type)
+  let compact: boolean | undefined, frame = 0
+  function fit() {
+    frame = 0
+    const width = split.offsetWidth
+    if (!width && !mobile.matches) return
+    const font = getComputedStyle(type)
+    const rail = (67 + 5 * parseFloat(font.width)) / .4
+    const detail = (24 + 10 * parseFloat(font.height)) / .6
+    const minimum = Math.ceil(2 + Math.max(rail, detail))
+    const next = mobile.matches || width < minimum + (compact ? 16 : 0)
+    if (next === compact) return
+    compact = next
+    change(next)
   }
+  function schedule() { if (!frame) frame = requestFrame(fit) }
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
+  observer?.observe(split, { box: 'border-box' })
+  observer?.observe(type)
+  if (!observer) window.addEventListener('resize', schedule, { signal })
+  mobile.addEventListener('change', schedule, { signal })
+  signal.addEventListener('abort', () => {
+    observer?.disconnect()
+    cancelFrame(frame)
+    type.remove()
+  }, { once: true })
+  fit()
 }

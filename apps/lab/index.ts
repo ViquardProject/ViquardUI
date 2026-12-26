@@ -9,27 +9,12 @@ import { installLens } from './lens.js'
 import { settingGlass } from './setting-glass.js'
 import { preferences } from './preferences.js'
 import { contentMotion, folderMotion, railMotion } from '../../packages/components/nav.js'
-import type { Demo } from './types.js'
+import { exampleKeywords, mountGallery } from './examples.js'
 
 const get = (id: string) => document.getElementById('lab-' + id)!
 const search = get('search') as HTMLInputElement
 const lifetime = new AbortController()
 const { signal } = lifetime
-
-function mountDemo(demo: Demo) {
-  const card = document.getElementById(demo.id)!
-  const stage = card.querySelector<HTMLElement>('.lab-stage')!
-  let session = new AbortController()
-  demo.mount?.(stage, session.signal)
-  card.querySelector('button.lab-reset')!.addEventListener('click', () => {
-    session.abort()
-    if (location.hash.startsWith('#' + demo.id + '-')) history.replaceState(null, '', '#' + demo.id)
-    session = new AbortController()
-    stage.innerHTML = demo.html
-    demo.mount?.(stage, session.signal)
-  }, { signal })
-  signal.addEventListener('abort', () => session.abort(), { once: true })
-}
 
 function drawer() {
   const side = get('sidebar')
@@ -187,21 +172,40 @@ function searchLabels(items: HTMLElement[]) {
   const aliases: Record<string, string> = { C10: '底部导航 顶部导航', C37: '胶囊 融合 分离 更多 玻璃 toolbar liquid glass menu',
     C23: '底部面板 弹出选择器 sheet popover' }
   return items.map(item => (item.id + ' ' + item.querySelector('h3')!.textContent + ' ' +
-    (aliases[item.id] ?? '')).toLowerCase())
+    (aliases[item.id] ?? '') + exampleKeywords(item.id)).toLowerCase())
+}
+
+function applyFilter(items: HTMLElement[], labels: string[], query: string, active: number) {
+  const sections = document.querySelectorAll<HTMLElement>('.lab-section')
+  const together = active === -2 || query === '变体与联动'
+  get('main').toggleAttribute('data-examples', together)
+  const group = groups[active]
+  let count = 0
+  items.forEach((el, i) => {
+    const matches = together ? !!exampleKeywords(el.id) : labels[i]!.includes(query)
+    el.hidden = !matches || (!!group && !group.ids.includes(Number(el.id.slice(1))))
+    if (together && matches) el.dispatchEvent(new Event('lab-example'))
+    if (!el.hidden) count++
+  })
+  sections.forEach(el => {
+    const visible = el.querySelectorAll('.lab-card:not([hidden])').length
+    el.hidden = !visible
+    el.querySelector('h2 small')!.textContent = String(visible)
+  })
+  return count
 }
 
 function filter() {
   const items = Array.from(document.querySelectorAll<HTMLElement>('.lab-card'))
   const labels = searchLabels(items)
   const categories = document.querySelectorAll<HTMLElement>('#lab-sidebar [data-group]')
-  const sections = document.querySelectorAll<HTMLElement>('.lab-section')
   const specimen = get('specimen') as HTMLInputElement
   let active = -1
   function showSpecimen() {
-    get('hero').hidden = !specimen.checked || active >= 0 || !!search.value.trim()
+    get('hero').hidden = !specimen.checked || active !== -1 || !!search.value.trim()
   }
   specimen.addEventListener('change', () => {
-    if (specimen.checked && (get('main').dataset.scene || active >= 0 || search.value.trim())) {
+    if (specimen.checked && (get('main').dataset.scene || active !== -1 || search.value.trim())) {
       search.value = ''
       active = -1
       apply()
@@ -216,14 +220,9 @@ function filter() {
     leaveScene()
     const query = search.value.trim().toLowerCase()
     const group = groups[active]
-    let count = 0
-    items.forEach((el, i) => {
-      el.hidden = !labels[i]!.includes(query) || (!!group && !group.ids.includes(Number(el.id.slice(1))))
-      if (!el.hidden) count++
-    })
-    sections.forEach(el => { el.hidden = !el.querySelector('.lab-card:not([hidden])') })
+    const count = applyFilter(items, labels, query, active)
     categories.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.group) === active)))
-    get('title').textContent = group?.title ?? '组件画廊'
+    get('title').textContent = active === -2 ? '变体与联动' : group?.title ?? '组件画廊'
     showSpecimen()
     search.parentElement!.classList.toggle('has-query', !!query)
     get('erase').hidden = !search.value
@@ -297,6 +296,6 @@ if (new URLSearchParams(location.search).get('specimen') === 'pull') get('specim
 const tiers = get('tiers')
 tiers.addEventListener('click', () => tiers.toggleAttribute('data-interactive', true),
   { signal, capture: true, once: true })
-for (const demo of demos) mountDemo(demo)
+mountGallery(demos, search, signal)
 window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort() }, { signal })
 document.documentElement.dataset.ready = 'true'

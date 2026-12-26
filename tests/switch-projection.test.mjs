@@ -1,0 +1,160 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { switchProjection } from '../dist/packages/components/adjust/adjust-optics.js'
+import { lens, switchLens } from '../dist/packages/components/adjust/adjust-lens.js'
+
+test('a cold switch publishes complete frames only and can redirect a pending raster', t => {
+  let clock = 0, cost = 3, requested = false, projected = false
+  const images = []
+  const ctx = {
+    createImageData: (w,h) => ({ data: new Uint8ClampedArray(w*h*4) }),
+    putImageData: pixels => images.push(pixels.data.slice())
+  }
+  const canvas = Object.assign(new EventTarget(), {
+    setAttribute() {}, getContext: () => ctx,
+    remove() { this.parentNode = null },
+  })
+  const bend = {
+    append(child) { child.parentNode = this },
+    toggleAttribute(name, ready) {
+      assert.equal(name, 'data-projected')
+      projected = ready
+    },
+  }
+  const thumb = { querySelector: () => bend, closest: () => null }
+  globalThis.window = { devicePixelRatio: 2 }
+  globalThis.document = {documentElement:{dataset:{tier:'L1'}},createElement: () => canvas}
+  globalThis.getComputedStyle = (_, pseudo) => ({
+    backgroundColor: pseudo === '::after' ? 'rgb(36,192,96)' : pseudo ? 'rgb(181,181,184)' : 'rgb(255,255,255)'
+  })
+  globalThis.matchMedia = () => ({matches:false})
+  let paletteChanged
+  globalThis.MutationObserver = class {
+    constructor(callback) { paletteChanged = callback }
+    disconnect() {}
+  }
+  const abort = new AbortController()
+  t.after(() => {
+    abort.abort()
+    for (const key of ['window','document','getComputedStyle','matchMedia','MutationObserver']) delete globalThis[key]
+  })
+  t.mock.method(performance,'now', () => clock += cost)
+  const prepare = switchProjection(thumb,abort.signal,() => { requested = true })
+  // As in switchLens, read the palette before writing the shell transform,
+  // then project the sampled shape into the retained canvas.
+  function paint(active,x,width,height,fill,focus) {
+    const project = prepare(active,focus)
+    return project?.(x,width,height,fill,focus)
+  }
+  function tick(x) {
+    requested = false
+    paint(true,x,1.59,1.54,x,1)
+    assert.equal(projected, canvas.parentNode === bend)
+    assert.notEqual(requested, projected)
+  }
+  // Full focus on the very first sample, then reverse during a partial draw.
+  for (let i=0;i<9;i++) tick(1)
+  assert.equal(images.length,0)
+  for (let i=0;i<40 && !projected;i++) tick(0)
+  assert.equal(images.length,1)
+  tick(0)
+  assert.equal(images.length,1, 'a held projection must not repaint')
+  tick(1)
+  assert(!projected)
+  paint(false,1,1,1,1,0)
+  assert.equal(canvas.width,0)
+  cost = 0
+  tick(0)
+  assert(!projected)
+  tick(0)
+  assert.equal(images.length,2)
+  assert.deepEqual(images[0],images[1], 'a reversed slice must match an uninterrupted raster')
+  // A palette-only update can yield without discarding the current canvas.
+  // During that interval only the CSS rail may be shown.
+  cost = 3
+  globalThis.getComputedStyle = () => ({backgroundColor:'rgb(128,38,47)'})
+  paletteChanged()
+  requested = false
+  paint(true,0,1.59,1.54,0,1)
+  assert(requested && !projected)
+  assert.equal(images.length,2)
+  assert.equal(canvas.parentNode,bend)
+  cost = 0
+  tick(0)
+  assert(projected)
+  assert.equal(images.length,3)
+  assert.notDeepEqual(images[1],images[2])
+  paletteChanged()
+  tick(0)
+  assert.equal(images.length,3, 'unrelated inherited attributes preserve the same frame')
+  // Ancestor changes can continue throughout an expensive update.
+  // With identical computed colors they must not restart each slice.
+  globalThis.getComputedStyle = () => ({backgroundColor:'rgb(16,28,39)'})
+  cost = 3
+  for (let i=0; i<40 && images.length===3; i++) {
+    paletteChanged()
+    paint(true,0,1.59,1.54,0,1)
+    assert.equal(canvas.parentNode,bend)
+  }
+  assert(projected)
+  assert.equal(images.length,4)
+  assert.notDeepEqual(images[2],images[3])
+  // At 3x, seven rows already use the entire pixel budget. If the
+  // time check is unreachable, a cold map finishes in 17 slices.
+  paint(false,0,1,1,0,0)
+  globalThis.window.devicePixelRatio = 3
+  const before = clock
+  for (let i=0; i<18; i++) tick(0)
+  assert(clock - before >= 2 * 18 * cost, 'each slow 3x slice must check its deadline')
+  assert.equal(canvas.width,0)
+  cost = 0
+  for (let i=0; i<12 && !projected; i++) tick(0)
+  assert(projected)
+  assert.equal(canvas.width,174)
+  assert.equal(images.length,5)
+  abort.abort()
+  assert(!projected)
+  assert.equal(canvas.parentNode,null)
+})
+
+test('L2 can hand off the canvas to another thumb without losing CSS projection geometry', t => {
+  const controller = new AbortController()
+  const signal = controller.signal
+  let step
+  globalThis.document = Object.assign(new EventTarget(), {documentElement: {dataset: {tier:'L2'}}})
+  globalThis.requestAnimationFrame = callback => { step = callback; return 1 }
+  globalThis.cancelAnimationFrame = () => {}
+  globalThis.matchMedia = () => Object.assign(new EventTarget(), {matches:false})
+  globalThis.MutationObserver = class { observe() {} disconnect() {} }
+  t.after(() => {
+    controller.abort()
+    for (const key of ['document','requestAnimationFrame','cancelAnimationFrame','matchMedia','MutationObserver']) delete globalThis[key]
+  })
+  function node(parentElement) {
+    const style = {
+      setProperty(k,v) { this[k]=v },
+      removeProperty(k) { delete this[k] },
+      getPropertyValue(k) { return this[k] || '' }
+    }
+    return Object.assign(new EventTarget(), {parentElement, style, dataset:{}, childElementCount:2, querySelector:()=>({})})
+  }
+  const path = node(), shell = node(path), thumb = node(shell)
+  const slider = node(node(node()))
+  const toggle = switchLens(path,shell,thumb,signal)
+  toggle('sync',1,true,false)
+  toggle('press',1,true,false)
+  const drag = lens(slider,signal,'slider')
+  drag.bounds(60,40)
+  drag(true,60,performance.now(),.6)
+  const now = performance.now()
+  for (const ms of [120,700]) {
+    step(now + ms)
+    // Removing a canvas has no associated pointer event or motion tick.
+    // The CSS projection must already match the current physical scale.
+    const width = el => Number(el.style.transform.match(/scale\(([^,]+)/)[1])
+    const projection = thumb.style['--vq-projection']
+    assert.match(projection,/translateX\(-11\.5px\)/)
+    assert(Math.abs(width(thumb) * Number(projection.match(/scale\(([^,]+)/)[1]) - 1) < 1e-9)
+    assert(Math.abs(width(slider) * parseFloat(slider.style['--vq-ink-span']) - 54) < 1e-9)
+  }
+})

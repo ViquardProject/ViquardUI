@@ -2,7 +2,9 @@
 
 **[打开组件画廊](index.html)**　直接用浏览器打开本地文件，37 组示例、四个应用场景、图标、背景与可选光学引擎都在这个文件内。桌面和手机可以离线使用。可点击卡片右上方的圆箭头重置单个示例。
 
-[试用级联菜单](index.html?theme=dark#C19)　打开「操作 → 移动到 → 归档」，再按 Esc 逐级返回。在[彩色背景](index.html?theme=dark&glass=1#C19)下观察菜单里的光影。[城市选择器](index.html?theme=dark#C23)在桌面直接列出选项，点外部或按 Esc 保留原值。手机可以下拉收起面板。参见[菜单的视觉依据与键盘行为](docs/design/menus.md)。
+**[试用 12 个变体和 6 组联动](index.html?example=all)**　也可以从侧栏「变体与联动」进入。点卡片上的「基础」可退回原例。先试[异步搜索](index.html?example=C15)、[保留草稿的编辑面板](index.html?example=C23)和[千行多选](index.html?example=C31)。请求与权限在本地模拟，选择文件不会上传。详见[操作步骤与验收](docs/design/component-variants.md)。
+
+[试用级联菜单](index.html?theme=dark#C19)　打开「操作 → 移动到 → 归档」，再按 Esc 逐级返回。在[彩色背景](index.html?theme=dark&glass=1#C19)下观察菜单里的光影。[城市选择器](index.html?theme=dark#C23)在桌面直接列出选项，点外部或按 Esc 保留原值。窄屏触控下，拖把从全高下拉回到半高。用关闭按钮或点外部退出。参见[菜单的视觉依据与键盘行为](docs/design/menus.md)。
 
 [拉动玻璃镜片](index.html?theme=dark&specimen=pull)　按住镜片拉过船尾的水纹，停住再松手。镜片会弹回按下时的位置。打开「自由移动」可以把镜片留在卡片上。也可以拉动[收藏按钮](index.html?theme=dark#C01)、[工具栏](index.html?theme=dark#C12)和[菜单](index.html?theme=dark#C19)。参见[拉拽和回弹的逐帧观察](docs/research/elastic-pull.md)。
 
@@ -49,6 +51,10 @@ pnpm lab
 
 使用 Node 24.18 和 pnpm 10.34.5。本地服务默认只监听 `127.0.0.1:4173`，每次请求读取根目录最新的 `index.html`。构建后刷新浏览器即可。网页用户无需安装开发环境。单独操作全屏底栏可访问 `/dock.html`，与 C10 使用相同的组件和输入逻辑。本地逐帧对照入口是 `/compare.html`。逐帧对照依赖本地 `artifacts/` 录屏存档，新克隆只包含独立画廊和最小验证夹具。原生侧沿用存档，网页侧按相同时间点采集本次场景版。36 个组件共 89 组动作，含 [Mac 与 iPhone 录屏、字体和材质规范](docs/design/platform-type.md)及[六组收回动作与浮层材质说明](docs/design/selection-motion.md)。设置中可调玻璃浓度，按需进入逐帧对照，支持同时查看早期基线。用 `/compare.html?component=mac-menu` 查看 AppKit，`/compare.html?component=ios-close` 查看手机三级收回，`/compare.html?component=C33` 比较分页，`/compare.html?component=C23` 比较手机选择器。桌面选择器在按钮旁打开。用 `/fast-switch.html` 查看快速开关，用 `/controls-replay.html` 查看滑块、分段与底栏。深色对照在 `/dark-replay.html`，音量点击与长按在 `/volume-replay.html`。可用方向键逐帧走，或切换到四分之一倍速。画廊不会预载这些文件。完整脚本见 [package.json](package.json)。
 
+### 验证连续输入时的画质
+
+构建完成且已安装 Playwright 对应浏览器时，运行 `pnpm test:pressure`。也可以用 `pnpm test:pressure chromium` 单测一种引擎。每个引擎依次跑四轮 C35、C17、C23、C31，每项使用新页面并保留默认保护。日志中 `Gesture complete` 表示操作断言结束，`PASS` 还要求没有降档、简化或画质警告。[检查步骤和录屏出处](docs/design/gesture-pressure.md)
+
 ## 先看三个决定
 
 1. **先让 2016 年前后的 4 GB 核显电脑和低端手机能完整操作。** 用户按下即有反馈，拖动不等加载，键盘可以接手，取消与保存由真实控件负责。无硬件加速也必须有完整路径。第一批就拿旧硬件验证，不把兼容性留到发布前。
@@ -68,6 +74,10 @@ pnpm lab
 
 | 要解决的问题 | 文档 |
 | --- | --- |
+| 每组已做什么、还缺什么、由谁跟进 | [逐项清单与测试入口](docs/implementation.md#coverage) · [优先次序](docs/delivery.md#follow-up) |
+| 怎样复测长列表、树、异步确认等变体及联动 | [变体分镜与失败条件](docs/design/component-variants.md) |
+| 颜色选择、编辑检查器和三个模拟宿主 | [跨组件设计与职责](docs/design/compositions.md) · [试用三份交互提案](docs/design/fixtures/hosts.html) |
+| 播放顺序、音量、待播队列与紧凑控制 | [音乐资料库](docs/design/studio-music.md) |
 | 文稿模板、排版和右侧检查器 | [文稿编辑](docs/design/studio-document.md) |
 | 文件、标签与预览 | [项目导航](docs/design/studio-project.md) |
 | 并排调整控件样式与大小 | [尺寸与样式](docs/design/studio-variants.md) |

@@ -243,10 +243,16 @@ async function fixedPopover(page) {
   assert.equal(await page.locator('html').getAttribute('data-tier'),'L1','Volume projection lost its active tier')
   const initial = await image()
   assert.match(initial,/data:image\/png/)
-  await page.evaluate(() => scrollBy(0,135))
-  await wait(page,2)
+  // Read the transient layer in the frame we are testing. A second
+  // browser round trip can outlive the entire 125 ms hand-off to PNG.
+  const liveLayers = await panel.evaluate(async el => {
+    scrollBy(0,135)
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    return el.querySelectorAll('[data-pane-glass]').length
+  })
   const layer = panel.locator('[data-pane-glass]')
-  assert.equal(await layer.count(),1,'The stationary popover needs fresh pixels while its background moves')
+  assert.equal(liveLayers,1,'The stationary popover needs fresh pixels while its background moves')
   await layer.waitFor({state:'detached'})
   assert.notEqual(await image(),initial)
   await page.locator('#lab-solid').evaluate(el => el.click())

@@ -16,8 +16,8 @@ const sharedSceneChecks = ['studio-reuse', 'studio-gallery', 'gallery-nav', 'mob
 const leaves = [
   [/^data\/data-calendar(-grid|-motion)?$/, 'calendar contact continuity data-interactions data'],
   [/^data\/data-pager$/, 'basic data feedback lettering pager'],
-  [/^data\/data-drag$/, 'contact data field-motion scroll-refraction data-interactions'],
-  [/^basic\/stepper$/, 'base-rendering basic pull studio-document studio-reuse studio-variants'],
+  [/^data\/data-drag$/, 'contact data field-motion scroll-refraction data-interactions collection-variants'],
+  [/^basic\/stepper$/, 'base-rendering basic pull studio-document studio-reuse studio-variants control-variants'],
   [/^nav\/nav-union(-glass|-surface)?$/, 'base-rendering feedback fusion menu-pull union-actions union']
 ]
 

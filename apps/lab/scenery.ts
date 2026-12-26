@@ -124,6 +124,14 @@ export function intersects(a: Rect, b: Rect) {
   return a.w > 0 && a.h > 0 && a.y < b.y + b.h && a.y + a.h > b.y && a.x < b.x + b.w && a.x + a.w > b.x
 }
 
+// The projected backdrop uses a 16 px sampling margin around the panel.
+export function overlaps(port: Element | Rect, area?: Rect) {
+  if (!area) return true
+  return intersects(port instanceof Element ? position(port.getBoundingClientRect()) : port, {
+    x:area.x - 16, y:area.y - 16, w:area.w + 32, h:area.h + 32
+  })
+}
+
 function geometry(el: HTMLElement, css: CSSStyleDeclaration, rect: Rect): Sample | undefined {
   if (el instanceof HTMLImageElement) {
     if (!el.complete || !el.naturalWidth || !/^data:image\/(?:webp|svg\+xml);base64,/.test(el.src)) return
@@ -166,12 +174,13 @@ function geometry(el: HTMLElement, css: CSSStyleDeclaration, rect: Rect): Sample
 
 // Public scroll ports clip their own children. Cache only a strip near the
 // panel, in document coordinates, so ordinary page scroll needs no reflow.
-export function measure(area: Rect) {
+export function measure(area: Rect, cards: WeakMap<Element,Rect>) {
   const rows: Sample[] = []
   const clips = new Map<Element, Rect>()
   function sample(el: HTMLElement) {
+    if (el.closest(excluded)) return
     const rect = position(el.getBoundingClientRect())
-    if (!intersects(rect,area) || el.closest(excluded)) return
+    if (!intersects(rect,area)) return
     const css = getComputedStyle(el)
     if (css.visibility !== 'visible' || css.opacity === '0') return
     const port = el.closest(ports)
@@ -197,16 +206,20 @@ export function measure(area: Rect) {
   }
   const scene = document.getElementById('lab-studio')
   if (scene && !scene.hidden) scene.querySelectorAll<HTMLElement>(studio).forEach(sample)
-  else {
-    for (const item of document.querySelectorAll<HTMLElement>('.lab-section > h2,.lab-card')) {
+  else for (const group of document.querySelectorAll<HTMLElement>('.lab-section')) {
+    if (!intersects(position(group.getBoundingClientRect()),area)) continue
+    for (const item of group.querySelectorAll<HTMLElement>(':scope > h2,.lab-card')) {
       if (!item.classList.contains('lab-card')) { sample(item); continue }
       const rect = position(item.getBoundingClientRect())
       if (!intersects(rect,area) || item.closest(excluded)) continue
+      cards.set(item,rect)
       const css = getComputedStyle(item)
       if (css.visibility !== 'visible') continue
       rows.push({ ...rect, ink:css.backgroundColor, radius:parseFloat(css.borderRadius) || 0,
         crop:parseFloat(css.backgroundPositionX) / 100 || 0 })
-      item.querySelectorAll<HTMLElement>(labels).forEach(sample)
+      const source = item.querySelector(':scope > .lab-stage[data-private]')
+        ? item.querySelector(':scope > .lab-heading') : item
+      source?.querySelectorAll<HTMLElement>(labels).forEach(sample)
     }
   }
   return rows

@@ -138,6 +138,77 @@ async function reverse(page,panel,trigger,closer = trigger) {
   assert.deepEqual(state.flags,[true,true,'true',true,true,true],panel + ' interrupted motion ' + JSON.stringify(state))
 }
 
+async function paletteFits(panel) {
+  const layout = await panel.evaluate(async node => {
+    await Promise.allSettled(node.getAnimations({ subtree:true }).map(a => a.finished))
+    const frame = node.getBoundingClientRect()
+    const controls = [...node.querySelectorAll('input')]
+    const clipped = controls.filter(input => {
+      const r = input.getBoundingClientRect()
+      const target = document.elementFromPoint(r.x + r.width/2,r.y + r.height/2)
+      return !r.width || r.left < frame.left || r.right > frame.right || r.top < frame.top ||
+        r.bottom > frame.bottom || !input.closest('label').contains(target)
+    })
+    const body = node.firstElementChild
+    const hex = node.querySelector('input[type=text]')
+    return { colors: controls.filter(c => c.type === 'radio').length, clipped:clipped.map(c => c.value),
+      overflow: [body,hex].some(el => el.scrollWidth > el.clientWidth + 1) }
+  })
+  assert.deepEqual(layout,{ colors:12, clipped:[], overflow:false })
+}
+
+async function enlargedPalette(page,button,panel) {
+  const viewport = page.viewportSize()
+  const saved = await page.evaluate(() => document.documentElement.style.fontSize)
+  await page.setViewportSize({width:320,height:720})
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  await button.click()
+  await paletteFits(panel)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  await page.evaluate(value => { document.documentElement.style.fontSize = value },saved)
+  await page.setViewportSize(viewport)
+}
+
+async function colorForm(panel) {
+  const result = await panel.evaluate(node => {
+    const group = node.closest('.vq-color-field')
+    const field = group.querySelector('input[type=color]')
+    const name = field.name
+    const form = document.createElement('form')
+    group.before(form)
+    form.append(group)
+    field.name = 'accent'
+    const events = []
+    for (const type of ['input','change']) {
+      form.addEventListener(type,e => events.push(type + ' ' + e.target.type))
+    }
+    const trigger = group.querySelector('.vq-color')
+    trigger.click()
+    node.querySelector('input[value="#6250d3"]').click()
+    const preset = [...new FormData(form)]
+    const hex = node.querySelector('input[type=text]')
+    hex.focus()
+    hex.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}))
+    hex.value = '#112233'
+    hex.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}))
+    const pending = field.value
+    hex.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}))
+    const committed = field.value
+    hex.dispatchEvent(new InputEvent('input',{bubbles:true}))
+    hex.dispatchEvent(new Event('change',{bubbles:true}))
+    trigger.click()
+    field.disabled = true
+    const disabled = [...new FormData(form)]
+    field.disabled = false
+    field.name = name
+    form.replaceWith(group)
+    return { preset, pending, committed, disabled, events }
+  })
+  assert.deepEqual(result,{preset:[['accent','#6250d3']], pending:'#6250d3', committed:'#112233',
+    disabled:[], events:['input color','change color','input color','change color']})
+}
+
 async function documentControls(page) {
   const pane = await scene(page,'document')
   const menu = pane.locator('[aria-controls=doc-choice-face]')
@@ -156,6 +227,8 @@ async function documentControls(page) {
   await pane.locator('#doc-tab-style').click()
   const color = pane.locator('[aria-controls=doc-choice-color]')
   await color.click()
+  const palette = pane.locator('#doc-choice-color')
+  await paletteFits(palette)
   await pane.locator('#doc-choice-color input[value="#ce2251"]').check()
   assert.equal(await pane.locator('[data-setting=color]').inputValue(),'#ce2251')
   await shot(page,'document-palette')
@@ -167,6 +240,7 @@ async function documentControls(page) {
   await pane.locator('#doc-inspector').waitFor({state:'hidden'})
   await page.locator('#doc-toolbar [data-tool=style]').click()
   await reverse(page,'#doc-inspector','#doc-toolbar [data-tool=style]')
+  await enlargedPalette(page,color,palette)
   await pane.locator('#doc-close').click()
   await pane.locator('#doc-inspector').waitFor({state:'hidden'})
   assert(await page.locator('#doc-toolbar [data-tool=style]').evaluate(node => node === document.activeElement))
@@ -188,6 +262,7 @@ async function project(page) {
   }
   await trigger.click()
   const picker = pane.locator('#pjt-palette')
+  await paletteFits(picker)
   const hex = picker.locator('.vq-field')
   await hex.fill('#d31')
   assert.equal(JSON.parse(await editor.inputValue()).accent,'#000000')
@@ -195,6 +270,8 @@ async function project(page) {
   await hex.press('Enter')
   assert.equal(JSON.parse(await editor.inputValue()).accent,'#D3159D')
   await verifyColors(sample,'rgb(211, 21, 157)')
+  await picker.waitFor({state:'hidden'})
+  await colorForm(picker)
   const filter = pane.getByRole('searchbox')
   await filter.fill('Noct')
   await pane.locator('.vq-search-field [data-clear]').click()
@@ -207,6 +284,7 @@ async function project(page) {
   const open = pane.locator('[data-tool=showPreview]')
   await open.click()
   await reverse(page,'#pjt-canvas','#pjt [data-tool=showPreview]','#pjt [data-tool=hideCanvas]')
+  await enlargedPalette(page,trigger,picker)
   await trigger.click()
   await shot(page,'phone-palette')
   await page.keyboard.press('Escape')

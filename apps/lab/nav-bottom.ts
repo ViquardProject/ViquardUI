@@ -1,4 +1,5 @@
-import { contentMotion, navigationLens, scrollBar } from '../../packages/components/nav.js'
+import { navigationLens, scrollBar } from '../../packages/components/nav.js'
+import { tabMotion } from '../../packages/dom/transitions.js'
 import { albumIcon } from './icons.js'
 import { part, routeLinks } from './nav-parts.js'
 import type { Demo } from './types.js'
@@ -22,7 +23,7 @@ export const bottomBar: Demo = {
     const scroll = part(root, '.vq-nav-scroll')
     const links = Array.from(rail.querySelectorAll('a'))
     const move = navigationLens(rail, links, signal)
-    const enter = contentMotion(signal)
+    const enter = tabMotion(signal)
     let previous: number | undefined
     if (root.closest('.lab-card')) rail.setAttribute('data-adaptive', '')
     scrollBar(scroll, rail, signal)
@@ -33,6 +34,9 @@ export const bottomBar: Demo = {
     }, { signal })
     routeLinks(rail, signal, 'C10-', (key, focus) => {
       const index = Math.max(0, places.findIndex(p => p.key === key))
+      // Reset a departing route before invalidating its rows. Opening a
+      // compact dock or reselecting the current tab keeps the reader's offset.
+      if (previous !== undefined && previous !== index && scroll.scrollTop) scroll.scrollTop = 0
       links.forEach((link, i) => {
         if (i === index) link.setAttribute('aria-current', 'page')
         else link.removeAttribute('aria-current')
@@ -40,14 +44,18 @@ export const bottomBar: Demo = {
       move(index)
       const place = places[index]
       if (!place) return
+      // Reselecting the active route must not replace the rows under the reader.
+      if (previous === index) {
+        if (focus) links[index]?.focus({ preventScroll: true })
+        return
+      }
       const more = ['沙丘', '湖畔', '绿洲', '山谷', '白桦林', '远山', '雪原', '风车', '海岛']
       scroll.replaceChildren(...place.rows.concat(more).map((title, i) => {
         const row = document.createElement(i ? 'div' : 'strong')
         row.textContent = title
         return row
       }))
-      scroll.scrollTop = 0
-      if (previous !== undefined && previous !== index) enter(scroll, index - previous, 8)
+      if (previous !== undefined) enter(scroll)
       previous = index
       rail.removeAttribute('data-compact')
       scroll.parentElement?.removeAttribute('data-compact')

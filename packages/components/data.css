@@ -1,4 +1,6 @@
 @import './data/data-picker.css';
+@import './data/data-collections.css';
+@import './data/data-progress.css';
 @import './data/data-light.css';
 @import './data/data-pager.css';
 @import './data/data-calendar.css';

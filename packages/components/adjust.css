@@ -188,6 +188,7 @@
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::before,
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::after { width: 66px; height: 29px; }
 .vq-adjust-switch :is(.vq-adjust-bend,.vq-adjust-arc)::after { box-shadow: 0 0 1px var(--vq-switch-on); }
+.vq-adjust-bend > canvas { display: none; }
 .vq-adjust-switch .vq-adjust-bend[data-projected] > canvas {
   display: block; width: 100%; height: 100%;
 }
@@ -244,10 +245,10 @@
   background: var(--vq-switch-on);
   opacity: var(--vq-switch-fill, var(--vq-committed, 0));
 }
-[data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after {
-  transition: opacity var(--vq-select, 160ms) ease-out;
-}
+[data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after { transition: opacity var(--vq-select, 160ms) ease-out; }
 .vq-adjust-switch .vq-adjust-slide { z-index: 1; }
+/* Isolate the L2 rail. Keep the moving layers only while they carry the lens. */
+[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-axis,.vq-adjust-slide:has(canvas),.vq-adjust-thumb:has(canvas)) { isolation: isolate; will-change: transform; }
 .vq-adjust-switch .vq-adjust-thumb { top: 2px; }
 .vq-adjust-segments {
   background: transparent;

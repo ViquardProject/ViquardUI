@@ -42,6 +42,25 @@ async function pullMenu(page, send) {
   await page.keyboard.press('Escape')
 }
 
+async function dragTabs(page, send) {
+  const tabs = page.locator('#C09 [role=tab]')
+  await tabs.first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const box = await tabs.first().boundingBox()
+  const at = slot => [{ x: box.x + box.width * (.5 + slot), y: box.y + box.height / 2 }]
+  for (const terminal of ['touchCancel', 'touchEnd']) {
+    await send('touchStart', at(0))
+    await send('touchMove', at(.3))
+    await send('touchMove', at(1.8))
+    await page.waitForSelector('#C09 [data-vq-track]')
+    assert.equal(await tabs.first().getAttribute('aria-selected'), 'true')
+    await send(terminal, [])
+    await page.waitForSelector('#C09 [data-vq-touch]', { state: 'detached' })
+    const selected = terminal === 'touchCancel' ? tabs.first() : tabs.last()
+    assert.equal(await selected.getAttribute('aria-selected'), 'true')
+    assert.equal(await page.locator('#C09 [role=tabpanel]:visible').count(), 1)
+  }
+}
+
 async function touchControls(page) {
   const thumb = page.locator('#C04 .vq-adjust-thumb')
   await thumb.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -95,6 +114,7 @@ async function touchControls(page) {
     assert(await input.isChecked())
     await pullButton(page,send)
     await pullMenu(page,send)
+    await dragTabs(page, send)
   } finally {
     await session.detach()
   }

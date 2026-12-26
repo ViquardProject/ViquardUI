@@ -218,6 +218,8 @@ async function segments(page) {
   assert.ok(clear.pixels > 0 && Math.abs(held.height - clear.height) <= 1);
   assert.equal(held.ghost + clear.ghost + held.chroma + clear.chroma, 0);
   assert.ok(crossing.chroma > 5 && crossing.height > held.height, 'Only the curved rim splits the glyph');
+  assert.ok(crossing.height <= held.height * 1.3 + 1 && crossing.chroma < held.pixels / 2,
+    'The rim must not pull the whole letter into a tall coloured streak');
   await page.mouse.up();
   assert.deepEqual(await checked(page, 'C08'), ['月']);
   assert.equal(await page.evaluate(() => document.activeElement.value), '月');
@@ -225,6 +227,32 @@ async function segments(page) {
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(await checked(page, 'C08'), ['周']);
   assert.equal(await page.evaluate(() => document.activeElement.value), '周');
+}
+
+async function retargetSegments(page) {
+  const control = page.locator('#C08 .vq-adjust-segments');
+  assert.deepEqual(await checked(page, 'C08'), ['日']);
+  // Interrupt a long trip with a nearer goal still ahead of the lens.
+  // Both changes happen in one task, before the next presentation frame.
+  const fraction = await control.evaluate(host => {
+    const slots = host.querySelectorAll('input');
+    const slide = host.querySelector('.vq-adjust-slide');
+    const midpoint = node => {
+      const box = node.getBoundingClientRect();
+      return box.left + box.width / 2;
+    };
+    const origin = midpoint(slide);
+    slots[3].click();
+    slots[2].click();
+    return (midpoint(slide) - origin) / (midpoint(slots[2]) - origin);
+  });
+  assert.ok(Math.abs(fraction) < .65, 'Reversing the target must not teleport the lens');
+  assert.deepEqual(await checked(page, 'C08'), ['月']);
+  await page.waitForFunction(() => {
+    const slide = document.querySelector('#C08 .vq-adjust-slide').getBoundingClientRect();
+    const target = document.querySelector('#C08 input:checked').getBoundingClientRect();
+    return Math.abs(slide.x - target.x) < .2 && !document.querySelector('#C08 canvas');
+  });
 }
 
 async function rebindRtl(page) {
@@ -285,6 +313,7 @@ export async function check(page) {
   await segments(page);
   await releaseInk(page);
   await pullSegments(page);
+  await retargetSegments(page);
   await pullRange(page);
   await rebindRtl(page);
 }

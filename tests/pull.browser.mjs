@@ -130,14 +130,29 @@ async function lens(page) {
   await page.locator('#lab-free').click()
   await page.mouse.move(x,y)
   await page.mouse.down()
-  await page.mouse.move(x-118,y+26,{steps:4})
-  const strain = await glass.evaluate(async el=>{
-    await new Promise(requestAnimationFrame)
-    return {matrix:getComputedStyle(el.querySelector('.lab-lens-skin')).transform,
-      width:el.getBoundingClientRect().width}
+  // Sample the actual paints of this drag. A slow remote mouse command
+  // may return after the free lens has already sprung back to rest.
+  await glass.evaluate(el=>{
+    const frames = []
+    const skin = el.querySelector('.lab-lens-skin')
+    const sample = () => requestAnimationFrame(() => {
+      const { x,width } = el.getBoundingClientRect()
+      frames.push({ x,width,matrix:getComputedStyle(skin).transform })
+    })
+    el.addEventListener('pointermove',sample)
+    el.readDrag = () => {
+      el.removeEventListener('pointermove',sample)
+      delete el.readDrag
+      return frames
+    }
   })
-  assert.match(strain.matrix,/^matrix\(/)
-  assert(Math.abs(strain.width-box.width)<.5)
+  await page.mouse.move(x-118,y+26,{steps:4})
+  await waitPaint(page)
+  const frames = await glass.evaluate(el=>el.readDrag())
+  const moved = frames.filter(frame=>Math.abs(frame.x-box.x)>20)
+  assert(moved.length > 0, JSON.stringify(frames))
+  assert.match(moved.at(-1).matrix,/^matrix\(/)
+  assert(moved.every(frame=>Math.abs(frame.width-box.width)<.5))
   await page.waitForFunction(()=>!document.getElementById('lab-lens').style.getPropertyValue('--vq-strain'))
   const floating = await glass.boundingBox()
   assert(Math.abs(floating.x-box.x+118)<1.5 && Math.abs(floating.width-box.width)<1)

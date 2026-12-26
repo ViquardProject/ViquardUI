@@ -26,13 +26,40 @@ async function contact(page) {
 async function suggestions(page) {
   const city = page.locator('#C25 input')
   const list = page.locator('#C25 [role=listbox]')
+  // Capture the entrance when the list opens. Its animation can finish
+  // between Playwright's visibility check and a subsequent attribute read.
+  const opening = await list.evaluateHandle(el => {
+    let first
+    const observer = new MutationObserver(() => {
+      if (el.hidden) return
+      observer.disconnect()
+      const playing = el.getAnimations().some(animation => {
+        const frames = animation.effect.getKeyframes()
+        return animation.playState === 'running' && Number(frames[0].opacity) === 0 &&
+          Number(frames.at(-1).opacity) === 1 && frames[0].transform !== frames.at(-1).transform
+      })
+      first = { marker: el.getAttribute('data-enter'), playing }
+    })
+    observer.observe(el, { attributeFilter: ['hidden'] })
+    return () => first
+  })
   await city.focus()
   await list.waitFor({ state: 'visible' })
-  assert.equal(await list.getAttribute('data-enter'), '')
+  assert.deepEqual(await opening.evaluate(read => read()), { marker: '', playing: true })
+  await opening.dispose()
   await city.fill('州')
   await list.waitFor({ state: 'visible' })
   assert.equal(await list.getAttribute('data-enter'), null)
   assert.deepEqual(await list.locator('li').allTextContents(), ['杭州', '苏州'])
+  await city.evaluate(input => {
+    input.dispatchEvent(new Event('compositionstart'))
+    input.value = '苏'
+    input.dispatchEvent(new Event('compositionend'))
+    input.dispatchEvent(new Event('input'))
+  })
+  assert.equal(await city.getAttribute('aria-expanded'), 'true')
+  assert.equal(await list.getAttribute('data-enter'), null)
+  assert.deepEqual(await list.locator('li').allTextContents(), ['苏州'])
   await city.press('Escape')
   assert.equal(await city.getAttribute('aria-expanded'), 'false')
   await list.waitFor({ state: 'hidden' })

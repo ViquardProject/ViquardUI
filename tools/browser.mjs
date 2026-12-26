@@ -11,10 +11,13 @@ const engines = { chromium, webkit, firefox }
 const batchPlan = process.env.VQ_REPLAY && JSON.parse(process.env.VQ_REPLAY)
 const worker = process.env.VQ_WORKER && JSON.parse(process.env.VQ_WORKER)
 const requested = process.argv.slice(2)
+const pressure = requested.includes('--pressure')
+const hosted = process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
+if (pressure) assert(!selected && !requested.includes('--visual'), 'Run real-time pressure checks separately')
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
 const consumer = ['continuity', 'consumer']
-if (!worker && !batchPlan && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js'].some(name =>
+if (!worker && !batchPlan && !pressure && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js'].some(name =>
   !(statSync('dist/' + name, { throwIfNoEntry: false })?.mtimeMs >=
     Math.max(...['dist/package.json','tests/fixtures/consumer.mjs','tools/consumer.mjs'].map(path => statSync(path).mtimeMs))))) {
   execFileSync(process.execPath, ['tools/consumer.mjs'], { stdio: 'inherit' })
@@ -24,7 +27,7 @@ for (const group of [...consumer, 'accessibility', 'adjust', 'base-rendering', '
   assert(cases.includes(group + '.browser.mjs'), 'Missing browser group ' + group)
 }
 for (const arg of requested) {
-  assert(['--visual', ...suites.map(s=>s.name), '--case=' + selected].includes(arg), 'Unknown option ' + arg)
+  assert(['--visual','--pressure', ...suites.map(s=>s.name), '--case=' + selected].includes(arg), 'Unknown option ' + arg)
 }
 const screenshots = requested.includes('--visual')
 if (screenshots) mkdirSync('artifacts', { recursive: true })
@@ -63,6 +66,7 @@ async function run(browser, width, name, execute, extra = {}) {
       const state = await instance.evaluate(() => ({
         tier: document.documentElement.dataset.tier,
         status: document.querySelector('#lab-state')?.textContent,
+        reason: document.querySelector('#lab-state')?.title,
         scroll: [scrollX,scrollY],
         active: document.activeElement?.closest('.lab-card')?.id,
         focus: document.activeElement?.tagName,
@@ -122,21 +126,88 @@ async function runBatch(plans) {
       const {name,widths} = plan
       const start = performance.now()
       const options = name === 'chromium' ? { channel: 'chromium' } : {}
-      if (worker && process.platform === 'linux' && name === 'firefox') {
+      // On hosted macOS the virtual GPU composites an idle page at only
+      // a few frames per second. Rasterize layers on the CPU while keeping
+      // WebGL2, the normal optical renderer and real frame sampling enabled.
+      if (name === 'chromium' && hosted && process.platform === 'darwin') {
+        options.args = ['--disable-gpu-compositing']
+        console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
+      }
+      // Match the PR worker's X11 display. Do not override the system's
+      // WebRender backend. Each replay checks WebGL2 before loading pages.
+      if ((worker || hosted && batchPlan) && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
       }
       const browser = await engines[name].launch(options)
       opened.push({...plan,browser,start})
       console.log(name, browser.version())
+      if (hosted && batchPlan) {
+        const probe = await browser.newPage()
+        try {
+          const settings = await probe.evaluate(() => ({
+            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+            reducedTransparency: matchMedia('(prefers-reduced-transparency: reduce)').matches,
+            webgl2: !!document.createElement('canvas').getContext('webgl2')
+          }))
+          if (name === 'firefox') console.log('Graphics environment', await probe.evaluate(() => {
+            const gl = document.createElement('canvas').getContext('webgl2', {
+              alpha:true, antialias:false, depth:false, stencil:false,
+              powerPreference:'low-power'
+            })
+            return {
+              screen:[screen.width, screen.height], dpr:window.devicePixelRatio,
+              renderer:gl?.getParameter(gl.RENDERER),
+              version:gl?.getParameter(gl.VERSION),
+              attributes:gl?.getContextAttributes()
+            }
+          }))
+          const intervals = await probe.evaluate(async () => {
+            const tick = () => new Promise(requestAnimationFrame)
+            let previous = await tick()
+            const gaps = []
+            for (let i = 0; i < 12; i++) {
+              const now = await tick()
+              gaps.push(Math.round((now - previous) * 10) / 10)
+              previous = now
+            }
+            return gaps
+          })
+          console.log('Rendering environment', name, settings, 'idle rAF ms', intervals)
+          assert.deepEqual(settings, { reducedMotion:false, reducedTransparency:false, webgl2:true })
+        } finally {
+          await probe.close()
+        }
+      }
+      if (pressure) {
+        // Start each gesture on a fresh page. A previous fallback must
+        // never turn the rest of a run into a low-tier functional test.
+        const focus = await import('../tests/variant-pressure.mjs')
+        for (let round = 1; round <= 4; round++) {
+          for (const id of focus.cases) {
+            await run(browser,1360,[name,'pressure',round,id].join(' '),page => focus.check(page,id))
+          }
+        }
+        continue
+      }
       for (const width of widths) {
         const label = name + '-' + width
         await run(browser, width, label, p => layout(p, label))
       }
     }
+    if (pressure) return
     const done = await Promise.allSettled(opened.map(item=>checkFiles(item,item.concurrent)))
     for (const result of done) if (result.status === 'rejected') throw result.reason
     for (const item of opened) await checkFiles(item,item.serial)
+    // A failed suite stays failed. On a separate blank page, distinguish
+    // dispatch delays from WebGL submission and visible layer composition.
+    if (process.exitCode && hosted && batchPlan) {
+      const firefox = opened.find(item => item.name === 'firefox')
+      if (firefox) {
+        const { graphicsProbe } = await import('./graphics-probe.mjs')
+        await graphicsProbe(firefox.browser)
+      }
+    }
   } finally {
     await Promise.all(opened.map(async ({name,browser,start})=>{
       await browser.close()
@@ -161,5 +232,5 @@ function assignedSuite(worker) {
   assert.equal(files.length, worker.cases.length, 'Unknown or duplicate test assignment')
   return { ...suite, files, widths: worker.shard === 1 ? suite.widths : [] }
 }
-const capacity = screenshots || selected || process.env.VQ_CAPTURE ? 1 : availableParallelism()
+const capacity = pressure || screenshots || selected || process.env.VQ_CAPTURE ? 1 : availableParallelism()
 for (const batch of browserBatches(plans, capacity)) await runBatch(batch)

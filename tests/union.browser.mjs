@@ -40,7 +40,13 @@ async function desktop(page, { pair, start, trigger, panel }) {
 
 async function phone(page, { card, pair, trigger, panel }) {
   await page.setViewportSize({width:393,height:854})
-  await card.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+  // A pending desktop scroll anchor can otherwise restore the old
+  // position after the phone scroll and force an upward menu.
+  await card.evaluate(async el=>{
+    await new Promise(requestAnimationFrame)
+    el.scrollIntoView({block:'start',behavior:'instant'})
+    await new Promise(requestAnimationFrame)
+  })
   await trigger.click()
   await ready(page)
   const box = await pair.boundingBox(), rect = await panel.boundingBox()
@@ -72,6 +78,9 @@ async function phone(page, { card, pair, trigger, panel }) {
   assert.equal(await film.evaluate(el=>el.style.clipPath),shape)
   await card.locator('[data-gap="100"]').click()
   await idle(page)
+  // Some engines center the preset at the bottom of the card on click.
+  // The separated-cap case specifically exercises a downward opening.
+  await card.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
   await trigger.click()
   await ready(page)
   assert.equal(await pair.evaluate(el=>getComputedStyle(el).opacity),'1')

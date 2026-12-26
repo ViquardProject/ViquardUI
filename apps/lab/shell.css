@@ -5,6 +5,7 @@
 @import "./studio.css";
 @import "./palette.css";
 @import "./pair.css";
+@import "./examples.css";
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

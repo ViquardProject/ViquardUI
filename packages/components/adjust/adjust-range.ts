@@ -13,7 +13,7 @@ function read(host: HTMLElement, signal: AbortSignal) {
     const slide = slots[i]!;
     const thumb = slide.querySelector<HTMLElement>('.vq-adjust-thumb')!;
     return {
-      input, slide, thumb, entry: entries[i] ?? input, ratio: () => domain.ratio(input.valueAsNumber),
+      input, slide, thumb, entry: entries[i] || input, ratio: () => domain.ratio(input.valueAsNumber),
       light: lens(thumb, signal, pair ? 'range' : 'slider'),
     };
   });
@@ -146,9 +146,12 @@ function start(state: State, x: number, ms: number): Session | undefined {
 
   return {
     input, move,
-    rebase(point) {
+    rebase() {
+      // Preserve the initial grip and compensate only for horizontal layout movement.
+      // A delayed vertical scroll must not turn a rail tap into a thumb grab.
+      const before = center();
       bounds = state.path.getBoundingClientRect();
-      grab = point - center();
+      grab += before - center();
       updateBend();
     },
     finish(action) {
@@ -195,10 +198,7 @@ export function bindRange(host: HTMLElement, signal: AbortSignal) {
     };
     input.addEventListener('focus', show, { signal });
     for (const type of ['input', 'change', 'vq-sync']) input.addEventListener(type, native, { signal });
-    if (entry !== input) {
-      entry.addEventListener('change', edit, { signal });
-      entry.addEventListener('input', edit, { signal });
-    }
+    if (entry !== input) for (const type of ['input', 'change']) entry.addEventListener(type, edit, { signal });
   }
   sync(state);
 }

@@ -11,11 +11,12 @@ export const motion = {
   // A quick thumb tap leaves the rail readable for about 310ms including
   // the start of the return spring. Drag releases bypass this minimum.
   tapLift: { ms: 220, omega: 29.5, damping: 0.605 },
-  tabTrack: { ms: 105, omega: 43, damping: 0.9 },
-  tabTravel: { ms: 240, omega: 18.9, damping: 0.78 },
-  tabLift: { ms: 135, omega: 31.5, damping: 0.76 },
-  dockTrack: { ms: 110, omega: 39, damping: 0.88 },
-  dockTravel: { ms: 210, omega: 20.5, damping: 0.96 },
+  tabTrack: { ms: 75, omega: 72, damping: 0.96 },
+  tabTravel: { ms: 220, omega: 22.5, damping: 0.8 },
+  tabLift: { ms: 115, omega: 39, damping: 0.86 },
+  tabLower: { ms: 165, omega: 31, damping: 0.94 },
+  dockTrack: { ms: 80, omega: 66, damping: 0.96 },
+  dockTravel: { ms: 220, omega: 19.1, damping: 0.87 },
   switchLift: { ms: 145, omega: 25.75, damping: 0.50 },
   switchLiftOn: { ms: 168, omega: 22.05, damping: 0.52 },
   switchTravel: { ms: 170, omega: 18, damping: 0.96 },

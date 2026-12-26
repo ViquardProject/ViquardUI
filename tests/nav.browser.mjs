@@ -1,4 +1,5 @@
-import { lens } from './nav-lens.mjs'
+import { lens, regrab, tabGestures } from './nav-lens.mjs'
+import { interruptedTrips } from './nav-interruptions.mjs'
 import assert from 'node:assert/strict'
 
 const focused = item => item.evaluate(node => node === document.activeElement)
@@ -111,8 +112,18 @@ async function navigation(page) {
   await nav.locator('[data-key="heart"]').click()
   assert.equal(await nav.locator('[aria-current]').getAttribute('data-key'), 'heart')
   assert.equal(new URL(page.url()).hash, '#C10-heart')
+  const list = page.locator('#C10 .vq-nav-scroll')
+  const count = await page.evaluate(() => history.length)
+  await list.evaluate(el => { el.scrollTop = 90 })
+  const first = await list.locator('strong').elementHandle()
+  await nav.locator('[aria-current]').click()
+  assert.deepEqual(await list.evaluate((el, row) => [el.scrollTop, el.firstElementChild === row], first), [90, true])
+  assert.equal(await page.evaluate(() => history.length), count)
+  await first.dispose()
   await page.goBack()
   await nav.locator('[aria-current][data-key="home"]').waitFor()
+  assert.equal(await list.evaluate(el => el.scrollTop), 0)
+  assert.equal(await list.locator('strong').textContent(), '最近浏览')
   await page.locator('#C11 button[aria-label="返回上级"]').click()
   assert.equal(await page.locator('#C11 [aria-current]').innerText(), '组件')
   await page.locator('#C11 [aria-haspopup]').click()
@@ -298,6 +309,7 @@ export async function check(page) {
   await navigationSpring(page)
   await lens(page, '#C09', '[role="tab"]')
   await lens(page, '#C10', 'a')
+  await tabGestures(page)
   await scrollEdges(page)
   await assistiveNavigation(page)
   await navigation(page)
@@ -305,4 +317,6 @@ export async function check(page) {
   await reading(page)
   await layers(page)
   await picker(page)
+  await regrab(page)
+  await interruptedTrips(page)
 }

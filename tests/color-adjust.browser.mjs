@@ -12,7 +12,7 @@ const css = (node, values) => node.evaluate(async (el, values) => {
 async function strip(page, thumb, offsets) {
   const [x, y] = center(await thumb.boundingBox())
   const clip = { x: Math.round(x) - 52, y: Math.round(y) - 1, width: 104, height: 2 }
-  const shot = await page.screenshot({ clip, scale: 'css' })
+  const shot = await page.screenshot({ clip, scale: 'css', caret: 'initial' })
   return page.evaluate(async ([data, offsets]) => {
     const image = new Image()
     image.src = data
@@ -82,6 +82,14 @@ async function toggle(page, tier) {
   // the motion clock for the entire duration of a stationary hold.
   await page.locator('#lab-theme').evaluate(button => button.click())
   await css(stage, { 'switch-on': 'hsl(36 100% 50%)' })
+  // The CSS rail changes immediately. A sliced L1 projection can still be
+  // drawing underneath it. Require the retained canvas itself to show the
+  // new pigment before testing the composited image and the idle interval.
+  if (tier === 'L1') await page.waitForFunction(({ canvas, orange }) => {
+    if (!canvas.isConnected || !canvas.parentElement.hasAttribute('data-projected')) return false
+    const pixel = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data
+    return orange.every((c, i) => Math.abs(pixel[i] - c) <= 15)
+  }, { canvas, orange })
   await check(orange, -35)
   if (canvas) await quiet(canvas, tier)
   const [x, y] = center(await thumb.boundingBox())

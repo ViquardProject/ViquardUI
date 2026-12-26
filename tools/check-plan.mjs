@@ -29,6 +29,14 @@ export function loadPlan() {
   return files
 }
 
+const examples = {
+  'control-variants': ['C01', 'C06', 'C15', 'C25'],
+  'layer-variants': ['C14', 'C17', 'C19', 'C22', 'C23'],
+  'feedback-variants': ['C27', 'C28', 'C29', 'C30'],
+  'collection-variants': ['C31', 'C33', 'C34', 'C35', 'C36'],
+}
+const integrations = new Set(['C01', 'C15', 'C19', 'C25', 'C27', 'C30'])
+
 function checkMarkdown(path, body, files, projects) {
   let width = 0
   let fence = false
@@ -59,7 +67,7 @@ function checkMarkdown(path, body, files, projects) {
         assert.equal(key, 'index.html', path + ' query ' + query)
         for (const [name, value] of new URLSearchParams(query)) {
           const allowed = name === 'theme' ? ['light','dark'] : name === 'rail' ? ['0','1'] : name === 'glass' ? ['1'] :
-            name === 'specimen' ? ['pull'] :
+            name === 'specimen' ? ['pull'] : name === 'example' ? ['all', ...Object.values(examples).flat()] :
             name === 'accent' ? Array.from(files.get(key).matchAll(/name="lab-color" value="([a-z]+)"/g), m => m[1]) : []
           assert(allowed.includes(value), path + ' query ' + query)
         }
@@ -91,6 +99,7 @@ function expand(text) {
 function checkWork(delivery, ids) {
   const work = new Set()
   const covered = new Set()
+  const owners = new Map([...ids].filter(id => id.startsWith('C')).sort().map(id => [id, []]))
   for (const row of delivery.split('\n').filter(line => line.startsWith('| WP'))) {
     const [wp, deps, feature, req, ac] = row.split('|').slice(1, 6).map(s => s.trim())
     assert(!work.has(wp), 'duplicate ' + wp)
@@ -113,11 +122,41 @@ function checkWork(delivery, ids) {
       assert(ids.has(id), wp + ' unknown ' + id)
       covered.add(id)
     }
+    if (wp < 'WP09') {
+      for (const id of expand(req)) owners.get(id)?.push(wp)
+    }
     work.add(wp)
   }
   for (const id of ids) assert(covered.has(id), 'orphan ' + id)
   assert.equal(work.size, 12)
-  return work.size
+  return { work: work.size, owners }
+}
+
+// Link the published inventory to the demo, implementation assignments and test files.
+function checkCoverage(files, owners) {
+  const ids = [...owners.keys()]
+  const cards = [...files.get('index.html').matchAll(/<article id="(C\d\d)"/g)].map(m => m[1])
+  assert.deepEqual(cards.sort(), ids, 'gallery coverage')
+  const sources = files.get('docs/design/sources.md')
+  const links = [...sources.matchAll(/\[(C\d\d)\]\(\.\.\/\.\.\/index\.html#(C\d\d)\)/g)]
+  for (const [, id, anchor] of links) assert.equal(id, anchor, 'source link ' + id)
+  assert.deepEqual(links.map(m => m[1]).sort(), ids, 'source coverage')
+  const rows = files.get('docs/implementation.md').split('\n').filter(line => /^\| \[C\d\d\]/.test(line))
+  assert.equal(rows.length, ids.length, 'inventory coverage')
+  for (const [i, row] of rows.entries()) {
+    const [, label, work, current, status, next, test] = row.split('|').map(s => s.trim())
+    const id = ids[i]
+    assert(label.startsWith('[' + id + '](../index.html#' + id + ') '), 'inventory link ' + id)
+    assert(work && work === owners.get(id).join('、'), 'implementation assignments ' + id)
+    const suite = Object.keys(examples).find(name => examples[name].includes(id))
+    assert(current && next, 'acceptance ' + id)
+    if (suite) {
+      assert.equal(status, integrations.has(id) ? '已接入联动' : '已接入变体', 'example status ' + id)
+      assert(current.includes('(../index.html?example=' + id + ')'), 'example link ' + id)
+      assert(test.startsWith('[' + suite + ']'), 'example suite ' + id)
+    } else assert(['补验证', '复测'].includes(status), 'follow-up ' + id)
+    assert.match(test, /^\[([\w-]+)\]\(\.\.\/tests\/\1\.browser\.mjs\)$/, 'test entry ' + id)
+  }
 }
 
 function checkBudgets(b, body) {
@@ -170,7 +209,8 @@ export function checkPlan(files) {
     }
     chapters++
   }
-  const work = checkWork(files.get('docs/delivery.md'), ids)
+  const { work, owners } = checkWork(files.get('docs/delivery.md'), ids)
+  checkCoverage(files, owners)
   checkBudgets(JSON.parse(files.get('spec/budgets.json')), files.get('docs/engineering/performance.md'))
   const totals = {}
   for (const [kind, count] of Object.entries({ C: 37, M: 11, S: 12, V: 6, D: 6 })) {

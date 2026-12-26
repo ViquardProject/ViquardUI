@@ -65,10 +65,26 @@ async function labels(page) {
   await page.mouse.down()
   const canvas = nav.locator('canvas')
   await canvas.waitFor()
-  const old = await canvas.elementHandle()
+  // The canvas carries only the contour. Both copies of the live ink
+  // must be replaced without flashing the rim or dropping the filter.
+  await page.waitForFunction(() => {
+    const style = document.querySelector('#C10 nav').style
+    return style.getPropertyValue('--vq-lifted') === '1' && style.getPropertyValue('--vq-stretch') === '0'
+  })
+  const rim = await canvas.elementHandle()
+  const old = await nav.locator('.vq-nav-print > span:first-child').elementHandles()
+  assert.equal(old.length, 2)
+  const face = nav.locator('.vq-nav-face')
+  const filter = await face.evaluate(el => el.style.filter)
+  assert.match(filter, /^url\(/)
+  const clip = await face.boundingBox()
+  const before = await page.screenshot({clip})
   await sample.evaluate(el => { el.lastChild.textContent = '最新' })
-  await page.waitForFunction(c=>!c.isConnected,old)
+  await page.waitForFunction(nodes => nodes.every(node => !node.isConnected), old)
   assert.deepEqual(await read(), ['最新','最新'])
+  assert(await rim.evaluate(el => el.isConnected))
+  assert.equal(await face.evaluate(el => el.style.filter), filter)
+  assert(!before.equals(await page.screenshot({clip})), 'The lens still displays stale lettering')
   await page.mouse.up()
   await canvas.waitFor({state:'detached'})
   await sample.evaluate(el => el.append(document.createElement('b')))

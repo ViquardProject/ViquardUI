@@ -28,6 +28,9 @@ async function toggleList(page) {
   await folder.locator('button').first().waitFor({ state:'hidden' })
   await folder.locator('summary').press('Enter')
   await folder.locator('button').last().waitFor()
+  // The revealed row is already visible while the grid above C20 is
+  // still expanding. Wait for the height animation to finish.
+  await folder.locator('.vq-nav-list').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
 }
 
 async function settings(page) {
@@ -78,16 +81,53 @@ async function settings(page) {
   assert.equal(await canvas.count(),0)
 }
 
+async function pressDuringScroll(page, trigger, delta) {
+  // Firefox can deliver the previous scroll-into-view's notification
+  // between pointerdown and click, when the viewport is already still.
+  await page.evaluate(dy => {
+    window.addEventListener('pointerdown', () => {
+      if (dy) scrollBy({top:dy,behavior:'instant'})
+      document.dispatchEvent(new Event('scroll'))
+    },{once:true})
+  },delta)
+  await trigger.click()
+}
+
 async function exits(page) {
   for (const [id,selector] of [['C20','section'],['C22','dialog'],['C23','dialog']]) {
     const trigger = page.locator('#'+id+' [aria-expanded]').first()
     const layer = page.locator('#'+id+' '+selector)
-    await trigger.click()
+    if (id==='C20') {
+      // Leave sufficient room on both sides for the real 10px anchor
+      // travel. A viewport-clamped panel cannot follow its trigger.
+      await trigger.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await pressDuringScroll(page,trigger,0)
+    }
+    else await trigger.click()
     await layer.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
     if(id==='C20'){
-      const start = await layer.boundingBox()
-      await page.evaluate(()=>scrollBy(0,10))
-      await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
+      // Keep both readings in the same viewport and coordinate system.
+      const geometry = () => {
+        const a = document.querySelector('#C20 [aria-expanded]').getBoundingClientRect()
+        const panel = document.querySelector('#C20 section')
+        const p = panel.getBoundingClientRect()
+        const gap = panel.dataset.side === 'above' ? a.y - p.bottom : p.y - a.bottom
+        return { y:p.y, width:p.width, height:p.height, anchor:a.y, gap, top:panel.style.top, scrollY }
+      }
+      const start = await page.evaluate(geometry)
+      assert(start.width && start.height,'C20 must open when the viewport did not move during the press')
+      assert(Math.abs(start.gap-14)<1.5,JSON.stringify(start))
+      await page.evaluate(()=>scrollBy({top:10,behavior:'instant'}))
+      try {
+        await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
+      } catch (error) {
+        console.error('C20 anchor follow',start,await page.evaluate(geometry))
+        throw error
+      }
+      const end = await page.evaluate(geometry)
+      const moved = start.anchor-end.anchor
+      assert(Math.abs(moved-10)<1, 'Anchor did not move by 10px')
+      assert(Math.abs(end.y-start.y+moved)<1.5 && Math.abs(end.gap-14)<1.5,JSON.stringify(end))
     }
     const retreat = await layer.evaluate(el=>{
       el.querySelector('[data-safe],[data-close]').click()
@@ -96,6 +136,10 @@ async function exits(page) {
     assert(retreat,id+' should animate back')
     await layer.waitFor({ state:'hidden' })
     await page.waitForFunction(id=>document.activeElement===document.querySelector('#'+id+' [aria-expanded]'),id)
+    if (id==='C20') {
+      await pressDuringScroll(page,trigger,1)
+      assert.equal(await trigger.getAttribute('aria-expanded'),'false','a real scroll must cancel the press')
+    }
   }
 }
 
@@ -104,4 +148,19 @@ export async function check(page) {
   await settings(page)
   await toggleList(page)
   await exits(page)
+  // The first reset restores the system policy. Another one may reset
+  // tint but must not invalidate all the glass surfaces again.
+  const duplicate = await page.evaluate(() => {
+    const reset = document.getElementById('lab-system')
+    reset.click()
+    const changes = new MutationObserver(() => {})
+    changes.observe(document.documentElement, {
+      attributeFilter:['data-theme','data-solid','data-motion','data-contrast','data-tier']
+    })
+    reset.click()
+    const records = changes.takeRecords()
+    changes.disconnect()
+    return records.map(change => change.attributeName)
+  })
+  assert.deepEqual(duplicate,[])
 }

@@ -52,10 +52,10 @@ test('scenes and component leaves cover their cross-consumers', () => {
   for (const [path, expected] of [
     ['apps/lab/studio-music.ts', ['studio-music', 'studio-document', 'scroll-glass']],
     ['apps/lab/studio-var-view.ts', ['studio-music', 'studio-var-glass']],
-    ['packages/components/basic/stepper.ts', ['basic', 'studio-document', 'studio-variants']],
+    ['packages/components/basic/stepper.ts', ['basic', 'studio-document', 'studio-variants', 'control-variants']],
     ['packages/components/data/data-calendar-grid.ts', ['calendar', 'continuity', 'data']],
     ['packages/components/data/data-pager.ts', ['pager', 'lettering', 'feedback']],
-    ['packages/components/data/data-drag.ts', ['data', 'scroll-refraction']],
+    ['packages/components/data/data-drag.ts', ['data', 'scroll-refraction', 'collection-variants']],
     ['packages/components/nav/nav-union-surface.ts', ['fusion', 'union', 'union-actions']]
   ]) {
     const { scope, workers } = select(path, 'index.html')

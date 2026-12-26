@@ -38,21 +38,23 @@ function player(root: HTMLElement, signal: AbortSignal) {
   const control = part(root, '[data-play]')
   const media = part<HTMLAudioElement>(root, 'audio')
   const slider = part<HTMLInputElement>(root, 'input')
-  const time = part(root, 'output')
   let url = '', current = 0
-  const elapsed = part(time, '[data-elapsed]')
+  const elapsed = part(root, 'output [data-elapsed]')
   const update = () => {
     const value = '0:0' + Math.floor(Number(slider.value))
     if (elapsed.textContent !== value) elapsed.textContent = value
   }
   const iconState = () => {
-    control.setAttribute('aria-label', media.paused ? '播放' : '暂停')
+    const label = media.paused ? '播放' : '暂停'
+    if (control.getAttribute('aria-label') === label) return
+    control.setAttribute('aria-label', label)
     control.innerHTML = glyph(media.paused ? 'play-fill' : 'pause-fill',23)
   }
   media.addEventListener('timeupdate', () => {
     if (root.querySelector('[data-holding]')) return
+    const before = slider.value
     slider.value = String(media.currentTime)
-    slider.dispatchEvent(new Event('vq-sync'))
+    if (before !== slider.value) slider.dispatchEvent(new Event('vq-sync'))
     update()
   }, { signal })
   media.addEventListener('play', iconState, { signal })
@@ -104,17 +106,22 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
   const title = part(seek,'strong')
   const cover = part<HTMLImageElement>(seek,'img')
   let current = 0, queue = selections[0]!
+  function highlight() {
+    screen.querySelector('[data-track="' + current + '"]')?.setAttribute('aria-current','true')
+  }
   function display() {
     const name = songs[current]!
     title.textContent = name
     seek.setAttribute('aria-label',name + '，调整进度')
     cover.src = artwork(covers[current % covers.length]!)
-    screen.querySelector('[aria-current]')?.removeAttribute('aria-current')
-    screen.querySelector('[data-track="' + current + '"]')?.setAttribute('aria-current','true')
   }
   function choose(index: number, play?: boolean) {
-    current = index
-    display()
+    if (current !== index) {
+      screen.querySelector('[aria-current]')?.removeAttribute('aria-current')
+      current = index
+      display()
+      highlight()
+    }
     load(index,play)
   }
   screen.addEventListener('click',event => {
@@ -129,9 +136,11 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
     screen.innerHTML = queue.map(i =>
       `<button type="button" class="vq-action" data-vq-elastic="row" data-track="${i}">${songs[i]}</button>`).join('')
     screen.setAttribute('aria-label',trackViews[index]!)
-    display()
+    // Changing the view leaves the playing track, artwork and time untouched.
+    highlight()
   }
   view(0)
+  display()
   return view
 }
 
@@ -149,11 +158,20 @@ function accessory(root: HTMLElement, signal: AbortSignal) {
     expand.setAttribute('aria-expanded', String(open))
     controls.toggleAttribute('data-seeking', open)
   }
-  seek(wide.matches)
-  wide.addEventListener('change', () => {
+  let desktop = wide.matches
+  seek(desktop)
+  const adapt = () => {
+    // In WebKit the new layout can be visible before the media query's
+    // change event. Handle resize as well, without closing a manually
+    // opened scrubber on a height-only change or a duplicate notification.
+    const next = wide.matches
+    if (desktop === next) return
+    desktop = next
     if (bar.contains(document.activeElement)) expand.focus({ preventScroll: true })
-    seek(wide.matches || document.activeElement === part(root, 'input'))
-  }, { signal })
+    seek(desktop || document.activeElement === part(root, 'input'))
+  }
+  window.addEventListener('resize', adapt, { signal })
+  wide.addEventListener('change', adapt, { signal })
   expand.addEventListener('click', event => {
     const open = expand.getAttribute('aria-expanded') !== 'true'
     resize(() => seek(open))
@@ -166,13 +184,16 @@ function accessory(root: HTMLElement, signal: AbortSignal) {
   }, { signal })
   tabs.forEach((button, i) => {
     button.addEventListener('click', () => {
+      // A scroll write flushes layout, even at zero. Reset against the old
+      // list before changing the rows, except when expanding in place.
+      const compact = controls.hasAttribute('data-compact')
+      if (!compact && screen.scrollTop) screen.scrollTop = 0
       if (!button.hasAttribute('aria-current')) {
         for (const other of tabs) other.removeAttribute('aria-current')
         button.setAttribute('aria-current', 'page')
         show(i)
       }
-      if (controls.hasAttribute('data-compact')) screen.dispatchEvent(new Event('vq-expand'))
-      else screen.scrollTop = 0
+      if (compact) screen.dispatchEvent(new Event('vq-expand'))
       select(i)
     }, { signal })
   })

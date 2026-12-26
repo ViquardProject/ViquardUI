@@ -12,7 +12,9 @@ export function framePeriod(samples: readonly number[]) {
   const period = valid[Math.floor(valid.length / 2)]
   if (!period || valid.length < 6 ||
       valid.filter(ms => Math.abs(ms - period) < period * .08).length < valid.length * .75) return 1000 / 60
-  return Math.min(1000 / 60, period)
+  // A 16 ms quantized tick on a 60 Hz display is not evidence of a
+  // faster refresh rate. Do not turn a 49 ms interval into three frames.
+  return period >= 16 ? 1000 / 60 : period
 }
 
 // Only compare consecutive intervals of actual work. The lab never promotes

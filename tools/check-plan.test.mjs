@@ -41,3 +41,16 @@ reject('invalid menu backdrop', 'README.md', 'glass=1#C19', 'glass=2#C19', /glas
 reject('unknown lens mode', 'README.md', 'specimen=pull', 'specimen=snap', /specimen=snap/)
 reject('unknown component accent', 'README.md', 'accent=rose', 'accent=absent', /accent=absent/)
 reject('unknown gallery article', 'README.md', '?theme=dark#C13', '?theme=dark#C38', /anchor C38/)
+
+const inventory = 'docs/implementation.md'
+reject('incorrect implementation owner', inventory, '筛选标签 | WP06', '筛选标签 | WP01', /assignments C02/)
+reject('omitted variant', inventory, /^\| \[C31\].*\n/m, '', /inventory coverage/)
+reject('duplicate gallery article', 'index.html', '<article id="C37"', '<article id="C37"><article id="C37"', /gallery coverage/)
+reject('wrong demo link', inventory, '../index.html#C31) 列表', '../index.html#C32) 列表', /inventory link C31/)
+reject('missing source entry', 'docs/design/sources.md', '[C37](../../index.html#C37)', '对话工具', /source coverage/)
+reject('test label drift', inventory, '[sidebar](../tests/sidebar.browser.mjs)', '[nav](../tests/sidebar.browser.mjs)', /test entry C13/)
+reject('wrong variant entry', inventory, '?example=C14', '?example=C17', /example link C14/)
+reject('unknown variant entry', inventory, '?example=C01', '?example=C09', /query example=C09/)
+reject('wrong variant status', inventory, '已接入联动 | 失败保留原宽', '已接入变体 | 失败保留原宽', /example status C01/)
+reject('wrong integration suite', inventory, '[control-variants](../tests/control-variants.browser.mjs)',
+  '[layer-variants](../tests/layer-variants.browser.mjs)', /example suite C01/)

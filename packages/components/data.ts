@@ -2,12 +2,20 @@ import { listen } from './data/data-events.js'
 import { layoutMotion } from '../dom/transitions.js'
 
 export { listen } from './data/data-events.js'
-export { bindAutoSize, bindFileSelection, bindLocalRange, bindPassword, bindSuggestions } from './data/data-fields.js'
+export { bindAutoSize, bindFileSelection, bindLocalRange, bindPassword } from './data/data-fields.js'
+export { bindSuggestions, type Suggestions } from './data/data-suggestions.js'
 export { bindDivider, bindReorder } from './data/data-drag.js'
 export { bindSort, bindToolbar } from './data/data-navigation.js'
 export { bindPager } from './data/data-pager.js'
 export { bindSelect } from './data/data-picker.js'
 export { bindSelectField } from './data/data-select.js'
+export { bindCollection, type CollectionItem } from './data/data-collections.js'
+export { bindPageWindow } from './data/data-pages.js'
+export { bindCollapsible } from './data/data-split.js'
+export { bindBoardTools, type BoardHost } from './data/data-board.js'
+export { bindProgress, type ProgressView } from './data/data-progress.js'
+export { bindNotices } from './data/data-notices.js'
+export { bindRecovery, type RecoveryView } from './data/data-recovery.js'
 export { bindCalendar } from './data/data-calendar.js'
 
 /** 同一时间只允许一个任务。操作取消时先使旧回调失效，再通知宿主释放任务。 */
@@ -79,4 +87,44 @@ export function bindRowMarker(list: HTMLElement, marker: HTMLElement, signal: Ab
   }
   listen(signal, list, 'change', update)
   update()
+}
+
+export interface RetryAction {
+  trigger: HTMLButtonElement
+  cancel: HTMLButtonElement
+  label: HTMLElement
+  status: HTMLElement
+  run: (signal: AbortSignal) => Promise<void>
+  text: { idle: string, retry: string, pending: string, failed: string, done: string, cancelled: string }
+}
+
+/** Retry in place. Keep the trigger in the tab order while one request owns it. */
+export function bindRetryAction(view: RetryAction, signal: AbortSignal) {
+  const { trigger, cancel, status, label, text } = view
+  function update(state: 'pending' | 'failed' | 'done' | 'cancelled') {
+    const busy = state === 'pending'
+    if (!busy && document.activeElement === cancel) trigger.focus({ preventScroll: true })
+    cancel.setAttribute('aria-disabled', String(!busy))
+    if (!busy) label.textContent = state === 'failed' ? text.retry : text.idle
+    status.textContent = text[state]
+  }
+  label.textContent = text.idle
+  cancel.setAttribute('aria-disabled', 'true')
+  const stop = bindTask(trigger, trigger, signal, async (task, done) => {
+    update('pending')
+    let state: 'failed' | 'done' = 'done'
+    try {
+      await view.run(task)
+    } catch {
+      state = 'failed'
+    }
+    if (task.aborted) return
+    done()
+    update(state)
+  })
+  listen(signal, cancel, 'click', () => {
+    if (cancel.getAttribute('aria-disabled') !== 'false') return
+    stop()
+    update('cancelled')
+  })
 }

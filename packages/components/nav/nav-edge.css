@@ -21,6 +21,11 @@
   scroll-padding-block-end: var(--vq-bar-h);
   mask-image: linear-gradient(black calc(var(--vq-port) - 4px), transparent calc(var(--vq-port) + 12px));
 }
+/* Both scrollports have an explicit height and a stretched grid column.
+   Replacing their rows cannot resize the grid or the neighbouring controls. */
+.vq-nav-edge:is(.vq-nav-audio,.vq-nav-browse) > .vq-nav-scroll {
+  contain: strict;
+}
 .vq-nav-edge-top > .vq-nav-scroll {
   padding-block: var(--vq-bar-h) 0;
   scroll-padding-block: var(--vq-bar-h) 0;

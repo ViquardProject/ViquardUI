@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { grip, momentum, recoil, recoilMs, releaseSkin, rubber } from '../dist/packages/core/elastic.js'
+import { edgePull, grip, momentum, recoil, recoilMs, releaseSkin, rubber } from '../dist/packages/core/elastic.js'
 
 test('pull gain falls continuously and diagonal travel stays inside a single ellipse', () => {
   let last = 0, gain = 1
@@ -64,5 +64,28 @@ test('recoil timing is independent of refresh rate', () => {
     let state = {x:18,v:-80}
     for(let n=0;n<.3*hz;n++) state = recoil(state.x,state.v,0,1000/hz)
     assert(Math.abs(state.x-at.x)<1e-8 && Math.abs(state.v-at.v)<1e-7)
+  }
+})
+
+test('catching an edge holds the visible offset and resists only the remaining travel', () => {
+  for (const dir of [-1, 1]) {
+    const edge = edgePull()
+    edge.set(dir * 90, 16, 0)
+    edge.tick(600)
+    edge.set(undefined, 16, 600)
+    const visible = edge.tick(650)
+    edge.tick(658)
+    edge.hold(visible, 16)
+    assert.equal(edge.tick(700), visible)
+    assert.equal(edge.busy(), false)
+    edge.set(visible + dir * 4, 16, 700)
+    const extended = edge.tick(1300) * dir
+    assert(extended > Math.abs(visible) && extended < Math.min(16, Math.abs(visible) + 4))
+    edge.set(visible / 2, 16, 1300)
+    assert.equal(edge.tick(1900), visible / 2)
+    edge.set(0, 16, 1900)
+    edge.tick(2500)
+    edge.set(dir * 8, 16, 2500)
+    assert.equal(edge.tick(3100), rubber(dir * 8, 16, .55))
   }
 })

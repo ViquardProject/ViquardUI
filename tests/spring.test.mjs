@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { springChannel, switchMotion } from '../dist/packages/core/adjust-motion.js'
+import { spring, springChannel, switchMotion } from '../dist/packages/core/adjust-motion.js'
+import { motion } from '../dist/packages/tokens/index.js'
 import data from './fixtures/switch-motion.json' with { type: 'json' }
 
 function compare(measured, predicted, limit) {
@@ -108,4 +109,50 @@ test('M08 a moving selection carries its velocity into a soft landing', () => {
   assert(x.tick(30) > 51)
   assert.equal(x.tick(650), 50)
   assert.equal(x.busy(), false)
+})
+
+test('C03/C04 a sparse lift submits one physical crest and still runs on the input clock', () => {
+  for (const [token, before, late, bounce] of [
+    ['lift', 83, 184, 1], ['switchLiftOn', 114, 235, 2], ['switchLift', 92, 210, 2],
+  ]) {
+    const { omega, damping } = motion[token]
+    const expected = ms => spring(0, 0, 1, ms, omega, damping)
+    const at = Math.PI * 1000 / (omega * Math.sqrt(1 - damping * damping))
+    const lift = springChannel()
+    lift.set(1, token, 1000)
+    assert.equal(lift.tick(1000 + before), expected(before).x)
+    const height = lift.tick(1000 + late)
+    assert.equal(lift.tick(1000 + late), height)
+    assert(Math.abs(height - expected(at).x) < 1e-10)
+    assert(36 * (1 + .59 * height) > 57.24 + bounce)
+    assert(Math.abs(lift.speed() - expected(late).v) < 1e-10)
+    assert(Math.abs(lift.tick(1000 + late + 16) - expected(late + 16).x) < 1e-10)
+    assert.equal(lift.tick(1600), 1)
+    assert.equal(lift.busy(), false)
+  }
+})
+
+test('C04 regular refresh, release, interruption and long background stalls never replay an old crest', () => {
+  const { omega, damping } = motion.lift
+  const expected = ms => spring(0, 0, 1, ms, omega, damping)
+  for (const hz of [30, 60, 120]) {
+    const lift = springChannel()
+    lift.set(1, 'lift', 0)
+    for (let ms = 10; ms < 320; ms += 1000 / hz) {
+      assert(Math.abs(lift.tick(ms) - expected(ms).x) < 1e-10)
+    }
+  }
+  const lift = springChannel()
+  lift.set(1, 'lift', 0)
+  lift.tick(83)
+  lift.set(0, 'sliderLower', 184)
+  assert(Math.abs(lift.tick(184) - expected(184).x) < 1e-10)
+  assert(Math.abs(lift.speed() - expected(184).v) < 1e-10)
+  lift.tick(184, true)
+  lift.set(1, 'lift', 200)
+  assert.equal(lift.tick(384, true), 1)
+  lift.set(0, 'direct', 400)
+  lift.set(1, 'lift', 420)
+  assert.equal(lift.tick(1420), 1)
+  assert.equal(lift.busy(), false)
 })

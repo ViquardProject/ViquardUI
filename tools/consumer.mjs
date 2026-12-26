@@ -3,6 +3,8 @@ import { copyFileSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from '
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 
@@ -40,6 +42,28 @@ function install() {
   console.log('Installed private tarball', tar.filename, tar.size, 'bytes', tar.files.length, 'files')
 }
 
+// Resolve through the installed export map, independently of the small
+// six-control bundle. This also catches missing transitive files in the tarball.
+async function installedVariants() {
+  const installed = createRequire(join(folder, 'package.json'))
+  const entries = {
+    basic: ['bindStepper','stepperMarkup'],
+    nav: ['bindTree','searchBar','bindDetails','handoffMenu','bindConfirmation','bindEditSheet'],
+    data: ['bindRetryAction','bindSuggestions','bindFileSelection','bindProgress','bindNotices','bindRecovery',
+      'bindCollection','bindPageWindow','bindCollapsible','bindReorder','bindBoardTools']
+  }
+  for (const [name, api] of Object.entries(entries)) {
+    const file = installed.resolve('@viquard/ui/components/' + name)
+    const exports = await import(pathToFileURL(file).href)
+    for (const key of api) assert.equal(typeof exports[key], 'function', name + '.' + key)
+  }
+  const css = readFileSync(installed.resolve('@viquard/ui/style.css'), 'utf8')
+  for (const key of ['.vq-tree','.vq-edit-sheet','.vq-jobs','.vq-long-order','.vq-board']) {
+    assert(css.includes(key), 'Missing installed variant style ' + key)
+  }
+  console.log('Verified installed component exports and variant CSS')
+}
+
 const size = txt => gzipSync(txt, { level: 9 }).length
 async function bundle(contents, optics = false) {
   const result = await build({
@@ -67,6 +91,7 @@ async function controls(name, tabs) {
 }
 try {
   install()
+  await installedVariants()
   const basic = await controls('base','baseTabs')
   const enhanced = await controls('enhanced','tabs')
   assert(basic <= limits.baseJs * 1024)
