@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkTiers } from './tier-history.mjs'
 
 async function example(page, id) {
   const card = page.locator('#'+id)
@@ -429,10 +430,14 @@ async function board(page) {
 }
 
 export async function check(page) {
-  await collection(page)
-  await pages(page)
-  await split(page)
-  await reorder(page)
-  await reorderFromEnd(page)
+  // A fallback during a previous scroll would otherwise only surface as
+  // a missing toolbar animation. C36 explicitly toggles Reduce Motion.
+  await checkTiers(page,['L1'],async () => {
+    await collection(page)
+    await pages(page)
+    await split(page)
+    await reorder(page)
+    await reorderFromEnd(page)
+  })
   await board(page)
 }

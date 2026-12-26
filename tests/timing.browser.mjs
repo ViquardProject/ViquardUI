@@ -26,7 +26,7 @@ async function press(page, thumb, id) {
       node.samples = new Promise(resolve => {
         function step(now) {
           const rect = node.getBoundingClientRect()
-          samples.push({ width: rect.width, center: rect.x + rect.width / 2,
+          samples.push({ atMs: now - start, width: rect.width, center: rect.x + rect.width / 2,
             base: Number(getComputedStyle(node, '::before').opacity) })
           if (now - start < 510) requestAnimationFrame(step)
           else resolve(samples)
@@ -42,7 +42,8 @@ async function press(page, thumb, id) {
   const held = samples.at(-1)
   const tier = await page.locator('html').getAttribute('data-tier')
   console.log('Lift', id, { tier, frames: samples.length, peak, held })
-  assert(peak.width > held.width + (id === 'C03' ? 2 : 1), id + ' must spring past the hold size')
+  assert(peak.width > held.width + (id === 'C03' ? 2 : 1),
+    id + ' must spring past the hold size ' + JSON.stringify(samples))
   assert(peak.width < 62 && peak.base === 0 && held.base === 0)
   assert(Math.abs(held.width - 57.24) < .4)
   assert(Math.abs(held.center - peak.center) < .5)
@@ -58,6 +59,7 @@ async function returningSwitch(page) {
   await page.mouse.down()
   await until(page,'C03',true)
   await page.mouse.move(x-15,y,{steps:4})
+  assert.equal(await page.locator('html').getAttribute('data-tier'),'L2','C03 lost L2 before canvas transfer')
   const record = await thumb.locator('canvas').evaluateHandle(canvas => {
     const owners = []
     const observer = new MutationObserver(changes => {
