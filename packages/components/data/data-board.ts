@@ -1,4 +1,4 @@
-import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { interruption, motionAllowed } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { motion } from '../../tokens/index.js'
 import { listen } from './data-events.js'
@@ -34,49 +34,71 @@ function locate(bar: HTMLElement, {selection,available}: BoardState) {
   return {x:Math.max(0,(bar.parentElement!.clientWidth-width)/2),y:0,placement:'fixed'}
 }
 
+// Seeking a running compositor animation to its reported currentTime can
+// move it by a fraction of a pixel in WebKit. Give the interpolator a
+// single clock so pen-down can retain the last frame without resampling.
+function glide(bar: HTMLElement, dx: number, dy: number) {
+  const duration = motion.morph.ms
+  const animation = bar.animate([
+    {transform:'translate('+dx+'px,'+dy+'px)'},
+    {transform:'none'},
+  ],{duration,easing:'cubic-bezier(.2,.76,.27,1)'})
+  animation.pause()
+  animation.currentTime = 0
+  const settings = interruption(stop)
+  settings.start()
+  let start: number | undefined
+  let frame = requestFrame(sample)
+  function sample(now: number) {
+    start ??= now
+    if (now - start >= duration) return stop()
+    animation.currentTime = now - start
+    frame = requestFrame(sample)
+  }
+  function hold() {
+    cancelFrame(frame)
+    settings.disconnect()
+  }
+  function stop() {
+    hold()
+    animation.cancel()
+  }
+  return {hold,stop}
+}
+
 function followSelection(bar: HTMLElement, signal: AbortSignal) {
-  let moving: Animation | undefined
-  let initialized = false
+  let moving: ReturnType<typeof glide> | undefined
+  let last: ReturnType<typeof locate> | undefined
   let frozen = false
-  signal.addEventListener('abort',()=>moving?.cancel(),{once:true})
+  signal.addEventListener('abort',()=>moving?.stop(),{once:true})
   return (state: BoardState) => {
     if (state.writing) {
-      // pause() alone can advance to the next compositor sample. Hold
-      // the exact position seen at pen-down, including a pending start.
-      if (!frozen && moving && moving.currentTime !== null) {
-        const time = moving.currentTime
-        moving.pause()
-        moving.currentTime = time
-      }
+      if (!frozen) moving?.hold()
       frozen = true
       return
     }
-    const {x,y,placement} = locate(bar,state)
-    const left = x + 'px', top = y + 'px'
-    if (!frozen && bar.style.left === left && bar.style.top === top && bar.dataset.placement === placement) return
+    const target = locate(bar,state)
+    const {x,y,placement} = target
+    // CSSOM rounds fractional positions. An unchanged selection should not
+    // restart the glide on every scroll or resize notification.
+    if (!frozen && last?.x === x && last.y === y && last.placement === placement) return
     frozen = false
     const before = bar.getBoundingClientRect()
-    moving?.cancel()
+    moving?.stop()
     moving = undefined
     bar.dataset.placement = placement
-    bar.style.left = left
-    bar.style.top = top
-    if (initialized && motionAllowed() && bar.animate) {
+    bar.style.left = x + 'px'
+    bar.style.top = y + 'px'
+    if (last && motionAllowed() && typeof bar.animate === 'function') {
       const after = bar.getBoundingClientRect()
       const frame = bar.parentElement!.getBoundingClientRect()
       // A previous desktop anchor can be outside the new phone viewport.
       // Begin the new movement at the closest usable edge.
       const dx = Math.max(frame.left-after.left,Math.min(frame.right-after.right,before.left-after.left))
       const dy = before.top-after.top
-      if (dx || dy) {
-        moving = bar.animate([
-          {transform:'translate('+dx+'px,'+dy+'px)'},
-          {transform:'none'},
-        ],{duration:motion.morph.ms,easing:'cubic-bezier(.2,.76,.27,1)'})
-        watchMotion(moving)
-      }
+      if (dx || dy) moving = glide(bar,dx,dy)
     }
-    initialized = true
+    last = target
   }
 }
 

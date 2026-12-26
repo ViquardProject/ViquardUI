@@ -5,7 +5,7 @@ import { navIconMarkup } from '../dist/packages/components/nav.js'
 import { step, lensPose, catchPose, releaseSpeed } from '../dist/packages/core/nav-motion.js'
 import { edgePull } from '../dist/packages/core/elastic.js'
 import { tab, dock } from '../dist/packages/tokens/geometry.js'
-import { stripInk } from '../dist/packages/components/nav/nav-rows.js'
+import { stripInk, observeRows } from '../dist/packages/components/nav/nav-rows.js'
 import { localPixels } from '../dist/packages/tokens/budget.js'
 
 test('a dock can share the falloff of matching ink only within its measured strip and budget', t => {
@@ -257,4 +257,86 @@ test('a dock flick keeps its tall profile through reversal and release without a
     assert.equal(step(s, 600), false)
     assert.deepEqual([s.x, s.v, s.lift, s.stretch], [s.goal, 0, 0, 0])
   }
+})
+test('a moving dock reuses one bounded strip across panels, without stretching its row coordinates', t => {
+  const canvases = [], labels = [], fills = []
+  const original = globalThis.document
+  const dpr = globalThis.devicePixelRatio
+  t.after(() => {
+    if (original) globalThis.document = original
+    else delete globalThis.document
+    if (dpr !== undefined) globalThis.devicePixelRatio = dpr
+    else delete globalThis.devicePixelRatio
+  })
+  globalThis.devicePixelRatio = 1
+  globalThis.document = {
+    createElement(name) {
+      assert.equal(name,'canvas')
+      const canvas = { getContext: () => ({
+        scale() {}, setTransform() {}, fillRect() {},
+        fillText(...args) { labels.push(args) },
+        createPattern(source,repeat) { assert.equal(repeat,'no-repeat'); return source },
+        createRadialGradient: () => ({ addColorStop() {} })
+      }) }
+      canvases.push(canvas)
+      return canvas
+    }
+  }
+  const rows = [0,1,2].map(i => ({
+    top:200+i*50, bottom:250+i*50, width:340, left:4, x:14, y:225+i*50,
+    advance:40, value:String(i), ink:'navy', font:'16px sans-serif', line:-1, rule:'gray'
+  }))
+  const cache = stripInk(rows,false)
+  const a = cache.get(rows[0]), b = cache.get(rows[2])
+  assert.equal(a.sheet,b.sheet)
+  assert.deepEqual(labels,[['0',10,25,40],['1',10,75,40],['2',10,125,40]])
+  const target = {
+    translate(...args) { fills.push(args) },
+    scale(x,y) { assert.equal(x,340/canvases[0].width); assert.equal(y,150/canvases[0].height) },
+    fill(rule) { assert.equal(rule,'evenodd'); assert.equal(this.fillStyle,canvases[0]) }
+  }
+  a.sheet(target,140,215)
+  b.sheet(target,125,275)
+  assert.deepEqual(fills,[[-136,-15],[-121,-75]])
+  assert.equal(labels.length,3)
+  assert(canvases.reduce((sum,canvas) => sum+canvas.width*canvas.height,0) <= localPixels.glyph)
+  const heading = { ...rows[0], heading:{} }
+  assert.equal(stripInk([heading],false).get(heading).sheet,undefined)
+})
+
+test('retaining only visible row reflections follows both the list and its moving dock', t => {
+  const list = {}, bar = {matches:() => true}, changes = []
+  const controller = new AbortController()
+  let notify, mutation
+  class View {
+    constructor(callback) { notify = callback }
+    observe() {}
+    disconnect() {}
+  }
+  class Changes { constructor(callback) { mutation = callback } observe() {} disconnect() {} }
+  for (const [key,value] of Object.entries({ window:new EventTarget(), document:{},
+    MutationObserver:Changes, IntersectionObserver:View })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis,key,before)
+      else delete globalThis[key]
+    })
+    globalThis[key] = value
+  }
+  const visible = observeRows(list,bar,controller.signal,() => changes.push('measure'),() => changes.push('move'),
+    { release:() => changes.push('release'), aboveRows:() => false })
+  const enter = target => ({target,isIntersecting:true})
+  const leave = target => ({target,isIntersecting:false})
+  notify([leave(bar),enter(list)])
+  assert.equal(visible(),false)
+  assert.deepEqual(changes,[])
+  notify([enter(bar)])
+  assert.equal(visible(),true)
+  mutation([{target:bar,attributeName:'data-seeking'}])
+  mutation([{target:list,attributeName:'aria-current'}])
+  notify([leave(bar)])
+  notify([leave(list)])
+  assert.equal(visible(),false)
+  assert.deepEqual(changes,['measure','move','measure','release'])
+  controller.abort()
 })

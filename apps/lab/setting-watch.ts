@@ -12,18 +12,20 @@ interface Surface {
 type Schedule = (stale?: boolean, scroll?: boolean) => void
 
 // Viewport changes run before the frame, size notifications afterwards.
-// The toolbar has already measured both boxes if the delivered sizes agree.
-// Other panels can be transformed while opening, so always respect their observer.
+// Projection uses the destination box, not the opening transform. Match
+// the same units when deciding whether a delivery repeats that measurement.
 function watchSize(panel: HTMLElement, signal: AbortSignal, area: () => Rect | undefined, invalidate: () => void) {
+  const rounded = !panel.classList.contains('lab-toolbar')
   let body: DOMRect | undefined
   const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(entries => {
     for (const entry of entries) {
       const size = entry.borderBoxSize?.[0]
       const box = area()
       if (!size || !body || !box) return invalidate()
-      const w = entry.target === panel ? box.w : body.width
-      const h = entry.target === panel ? box.h : body.height
-      if (size.inlineSize !== w || size.blockSize !== h) return invalidate()
+      const own = entry.target === panel
+      const w = own && rounded ? Math.round(size.inlineSize) : size.inlineSize
+      const h = own && rounded ? Math.round(size.blockSize) : size.blockSize
+      if (w !== (own ? box.w : body.width) || h !== (own ? box.h : body.height)) return invalidate()
     }
   }) : null
   resize?.observe(panel)
@@ -61,10 +63,12 @@ function watchContent(main: HTMLElement, signal: AbortSignal, schedule: Schedule
   signal.addEventListener('abort',() => content.disconnect(),{once:true})
 }
 
-export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Schedule,
-  area: () => Rect | undefined, surface: () => Surface | undefined) {
-  const main = document.getElementById('lab-main')!, invalidate = () => schedule(true)
-  const stages = typeof ResizeObserver === 'function' ? new ResizeObserver(invalidate) : null
+function watchView(main: HTMLElement, panel: HTMLElement, signal: AbortSignal, schedule: Schedule) {
+  // Studio scenes replace the gallery entirely. Offscreen examples don't
+  // contribute even a rectangle until the next scene change.
+  const stages = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (document.getElementById('lab-studio')?.hidden !== false) schedule(true)
+  }) : null
   const follow = (node: Element) => {
     if (node.matches('.lab-stage[data-private]')) stages?.observe(node)
     else stages?.unobserve(node)
@@ -81,7 +85,13 @@ export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Sched
   view.observe(panel,{attributeFilter:panel.matches('.vq-nav-sheet')
     ? ['data-full','data-vq-pane','data-grab','data-landing'] : ['data-full','data-vq-pane']})
   signal.addEventListener('abort',() => { view.disconnect(); stages?.disconnect() },{once:true})
+  return stages
+}
 
+export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Schedule,
+  area: () => Rect | undefined, surface: () => Surface | undefined) {
+  const main = document.getElementById('lab-main')!, invalidate = () => schedule(true)
+  const stages = watchView(main,panel,signal,schedule)
   // A nested scroller can change between a lens style write and its next paint.
   // Reuse the measured card bounds to avoid forcing layout for offscreen edits.
   let stale = false

@@ -141,6 +141,12 @@ function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, sc
 // moving popup, except during a detent change where its projection is masked.
 // When invalidated, sample the destination corners. A morph may temporarily
 // compensate for its scale with elliptical radii.
+function destinationRadius(panel: HTMLElement, height: number) {
+  const style = getComputedStyle(panel)
+  const curve = panel.classList.contains('vq-union-menu') ? style.getPropertyValue('--vq-panel-radius') : style.borderTopLeftRadius
+  return Math.min(height/2,parseFloat(curve) || 0)
+}
+
 function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
   let surface: ReturnType<typeof optics>
   const pane = layer === 'pane', live = layer === 'player' && panel.hasAttribute('data-live')
@@ -177,9 +183,8 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     key = state
     area = next
     if (changed) {
-      const style = getComputedStyle(panel)
-      const curve = panel.classList.contains('vq-union-menu') ? style.getPropertyValue('--vq-panel-radius') : style.borderTopLeftRadius
-      radius = Math.min(next.h/2,parseFloat(curve) || 0)
+      rememberSize()
+      radius = destinationRadius(panel,next.h)
     }
     const shift = pane || live ? 0 : Math.min(2,Math.max(-2,(scrollY - lastY) * .09))
     lastY = scrollY
@@ -196,7 +201,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     if (!enabled()) return clear()
     if (!frame) frame = requestFrame(render)
   }
-  observe(panel,signal,schedule,() => area,() => surface)
+  const rememberSize = observe(panel,signal,schedule,() => area,() => surface)
   signal.addEventListener('abort',clear,{once:true})
   if (panel.classList.contains('lab-side-panel')) schedule()
   else render()

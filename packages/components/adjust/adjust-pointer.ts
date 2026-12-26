@@ -130,7 +130,7 @@ function trackFocus(host: HTMLElement, signal: AbortSignal) {
 export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
   let active: ReturnType<typeof gesture> | undefined;
   let suppress = false;
-  const owner = host.closest('label') ?? host;
+  const owner = host.closest('label') || host;
   const reset = () => { suppress = false; };
   trackFocus(host, signal);
   function down(event: PointerEvent) {
@@ -162,9 +162,9 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
       suppress = false;
     }
   }
-  const update = (event: PointerEvent) => active?.update(event);
-  const lost = (event: PointerEvent) => { if (event.pointerId === active?.id) active.cancel(); };
-  const cancel = () => active?.cancel();
+  const update = (event: PointerEvent) => active && active.update(event);
+  const lost = (event: PointerEvent) => { if (active && event.pointerId === active.id) active.cancel(); };
+  const cancel = () => active && active.cancel();
   host.addEventListener('pointerdown', down, { signal });
   host.addEventListener('pointermove', update, { signal });
   host.addEventListener('pointerup', update, { signal });

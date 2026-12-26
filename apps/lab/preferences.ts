@@ -36,7 +36,9 @@ function panel(signal: AbortSignal) {
   signal.addEventListener('abort', () => stopSurface(pop), { once: true })
   trigger.addEventListener('click', () => toggle(!active), { signal })
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && active) { toggle(false); trigger.focus() }
+    // A sticky trigger is already visible. Focusing its original flow
+    // position can scroll the document again while the panel retreats.
+    if (e.key === 'Escape' && active) { toggle(false); trigger.focus({preventScroll:true}) }
   }, { signal })
   function outside(e: Event) {
     if (!active || !(e.target instanceof Node)) return
@@ -81,13 +83,22 @@ function appearance(signal: AbortSignal, apply: () => void) {
   const check = (name: string) => get(name) as HTMLInputElement
   const requested = new URLSearchParams(location.search).get('theme')
   let theme = requested === 'dark' ? true : requested === 'light' ? false : undefined
+  let applied = false
   function sync() {
     const dark = theme ?? flags.dark.matches
-    root.dataset.theme = dark ? 'dark' : 'light'
+    const policy = {
+      theme: dark ? 'dark' : 'light',
+      motion: check('reduce').checked ? 'reduce' : 'full',
+      solid: String(check('solid').checked),
+      contrast: String(check('contrast').checked || flags.forced.matches)
+    }
+    // Resetting the tint alone must not remount the active optical tier
+    // or invalidate every glass surface through redundant root mutations.
+    const changes = Object.entries(policy).filter(([name,value]) => root.dataset[name] !== value)
+    if (applied && !changes.length) return
+    for (const [name,value] of changes) root.dataset[name] = value
     get('theme').setAttribute('aria-pressed', String(dark))
-    root.dataset.motion = check('reduce').checked ? 'reduce' : 'full'
-    root.dataset.solid = String(check('solid').checked)
-    root.dataset.contrast = String(check('contrast').checked || flags.forced.matches)
+    applied = true
     apply()
   }
   function refresh() {

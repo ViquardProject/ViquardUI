@@ -78,14 +78,28 @@ async function settings(page) {
   assert.equal(await canvas.count(),0)
 }
 
+async function pressDuringScroll(page, trigger, delta) {
+  // Firefox can deliver the previous scroll-into-view's notification
+  // between pointerdown and click, when the viewport is already still.
+  await page.evaluate(dy => {
+    window.addEventListener('pointerdown', () => {
+      if (dy) scrollBy({top:dy,behavior:'instant'})
+      document.dispatchEvent(new Event('scroll'))
+    },{once:true})
+  },delta)
+  await trigger.click()
+}
+
 async function exits(page) {
   for (const [id,selector] of [['C20','section'],['C22','dialog'],['C23','dialog']]) {
     const trigger = page.locator('#'+id+' [aria-expanded]').first()
     const layer = page.locator('#'+id+' '+selector)
-    await trigger.click()
+    if (id==='C20') await pressDuringScroll(page,trigger,0)
+    else await trigger.click()
     await layer.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
     if(id==='C20'){
       const start = await layer.boundingBox()
+      assert(start?.width && start.height,'C20 must open when the viewport did not move during the press')
       await page.evaluate(()=>scrollBy(0,10))
       await page.waitForFunction(y=>Math.abs(document.querySelector('#C20 section').getBoundingClientRect().y-y)>5,start.y)
     }
@@ -96,6 +110,10 @@ async function exits(page) {
     assert(retreat,id+' should animate back')
     await layer.waitFor({ state:'hidden' })
     await page.waitForFunction(id=>document.activeElement===document.querySelector('#'+id+' [aria-expanded]'),id)
+    if (id==='C20') {
+      await pressDuringScroll(page,trigger,1)
+      assert.equal(await trigger.getAttribute('aria-expanded'),'false','a real scroll must cancel the press')
+    }
   }
 }
 
@@ -104,4 +122,19 @@ export async function check(page) {
   await settings(page)
   await toggleList(page)
   await exits(page)
+  // The first reset restores the system policy. Another one may reset
+  // tint but must not invalidate all the glass surfaces again.
+  const duplicate = await page.evaluate(() => {
+    const reset = document.getElementById('lab-system')
+    reset.click()
+    const changes = new MutationObserver(() => {})
+    changes.observe(document.documentElement, {
+      attributeFilter:['data-theme','data-solid','data-motion','data-contrast','data-tier']
+    })
+    reset.click()
+    const records = changes.takeRecords()
+    changes.disconnect()
+    return records.map(change => change.attributeName)
+  })
+  assert.deepEqual(duplicate,[])
 }

@@ -25,7 +25,9 @@ function prepare(map: ReturnType<typeof field>) {
   const end = Math.min(h, row + Math.floor(1280 / w));
   const until = performance.now() + 1;
   for (let j = row, k = w * row * fields; j < end; j++) {
-    if (j - row === 8 && performance.now() >= until) { map.row = j; return; }
+    // A DPR 3 slice holds only seven rows. Check halfway through the
+    // pixel budget and again at each row instead of waiting for row 8.
+    if ((j - row) * w >= 640 && performance.now() >= until) { map.row = j; return; }
     const y = ((j + .5) / h - .5) * 36.96;
     for (let i = 0; i < w; i++) {
       const x = ((i + .5) / w - .5) * 57.24;
@@ -147,6 +149,8 @@ function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean, m
   if (!ready && moved) canvas.remove();
 }
 
+// Ignore unrelated ancestor mutations so a stationary hold stays asleep
+// and pending slices keep their progress when resolved colors still match.
 export function switchProjection(thumb: HTMLElement, signal: AbortSignal, request: () => void) {
   const bend = thumb.querySelector<HTMLElement>('.vq-adjust-bend')!;
   let p: Projection | undefined;
@@ -188,7 +192,8 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     if (dirty) {
       const colors = readRail(bend);
       if (!colors) return release();
-      Object.assign(p, colors);
+      dirty = p.key !== colors.key;
+      if (dirty) Object.assign(p, colors);
     }
     const moved = Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002

@@ -83,7 +83,7 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
   let moved = false, frame = 0, dx = 0, dy = 0
   function draw() {
     frame = 0
-    pull.move?.(dx,dy)
+    if (pull.move) pull.move(dx,dy)
   }
   function end(cancelled = true) {
     if (signal.aborted) return
@@ -105,7 +105,7 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
       }
       moved = true
     }
-    if (moved) pull.sample?.()
+    if (moved && pull.sample) pull.sample()
     if (up) {
       cancelFrame(frame)
       if (moved) draw()
@@ -122,7 +122,12 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
   // loss bubbles when explicit capture transfers to the parent button.
   el.addEventListener('lostpointercapture',event => { if (event.target === el) lost(event) },{signal})
   for (const key of ['blur','resize','pagehide']) window.addEventListener(key,cancel,{signal})
-  document.addEventListener('scroll',cancel,options)
+  // A scroll into view can precede pointerdown but notify us after it.
+  // Only a new viewport displacement or a nested scroll cancels the press.
+  const x = scrollX, y = scrollY
+  document.addEventListener('scroll',event => {
+    if (event.target !== document || x !== scrollX || y !== scrollY) cancel()
+  },options)
   document.addEventListener('visibilitychange',cancel,{signal})
   document.addEventListener('keydown',e => {
     if (['Escape','Tab','Enter',' '].includes(e.key)) cancel()

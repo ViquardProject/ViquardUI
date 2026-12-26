@@ -57,6 +57,7 @@ function contour(ctx: CanvasRenderingContext2D, panel: Surface, inset: number) {
     ctx.restore()
     return
   }
+  if (ctx.roundRect) { ctx.roundRect(-x,-y,2*x,2*y,r); return }
   ctx.moveTo(-x + r, -y)
   ctx.arcTo(x, -y, x, y, r)
   ctx.arcTo(x, y, -x, y, r)
@@ -91,14 +92,17 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
   ctx.beginPath()
   if (panel.header) ctx.rect(-panel.w/2,-panel.h/2,panel.w,panel.h)
   else contour(ctx,panel,0)
-  ctx.clip()
+  const fill = rows[0]?.sheet
+  if (!fill) ctx.clip()
   if (!panel.header) {
     ctx.save()
     ctx.globalAlpha = panel.icon ? .42 : .235
     ctx.scale(1.019,1.045)
-    drawRows(ctx,rows,x,y)
+    if (fill) fill(ctx,x,y)
+    else drawRows(ctx,rows,x,y)
     ctx.restore()
   }
+  if (fill) ctx.clip()
   for (const row of rows) {
     if (!row.value || !row.advance) continue
     ctx.save()
@@ -135,10 +139,12 @@ function bend(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], scroll
       contour(ctx, panel, a)
       contour(ctx, panel, b)
     }
-    ctx.clip('evenodd')
+    const fill = active[0]?.sheet
+    if (!fill) ctx.clip('evenodd')
     ctx.scale(header ? 1 : 1 + displacement * 2 / w, 1 + displacement * 2 / h)
     ctx.globalAlpha = weight * (header ? .58 : .86)
-    drawRows(ctx, active, x, scroll + y)
+    if (fill) fill(ctx,x,scroll+y)
+    else drawRows(ctx, active, x, scroll + y)
     ctx.restore()
   }
   ctx.restore()
@@ -201,8 +207,14 @@ function movingPanel(panel: Surface, follow: ReturnType<typeof followLayout>) {
     return { ...panel, left:x + box.x - box.w/2, top:y + box.y - box.h/2,
       w:box.w, h:box.h, r:Math.min(panel.radius, box.w/2, box.h/2) }
   }
-  return { end:shape(1), sample() {
-    if (follow() !== track || animation.playState !== 'running') return
+  const end = shape(1)
+  return { end, sample() {
+    const current = follow()
+    if (current && current !== track) return
+    // finished clears the projection before rAF. The measured destination
+    // is still valid on landing, but never after a cancellation or retarget.
+    if (animation.playState === 'finished') return end
+    if (!current || animation.playState !== 'running') return
     const p = progress()
     return p == null ? undefined : shape(p)
   } }
@@ -219,7 +231,7 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
   let visible: ReturnType<typeof indexRows> | undefined
   const dock = bar.matches('[data-adaptive],.vq-nav-player')
   let ink: ReturnType<typeof stripInk> | undefined
-  let aboveRows = false, compact = false, advance: (() => boolean) | undefined
+  let onScreen = false, aboveRows = false, compact = false, seeking = false, advance: (() => boolean) | undefined
   function release() {
     visible = advance = ink = undefined
     strip.release()
@@ -227,9 +239,11 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
   function draw(y: number, fine: boolean, dirty: boolean) {
     aboveRows = false
     compact = bar.hasAttribute('data-compact')
+    seeking = bar.hasAttribute('data-seeking')
     advance = undefined
     const port = list.getBoundingClientRect()
-    if (!port.width || !port.height || port.bottom < 0 || port.top > innerHeight) return false
+    onScreen = port.width > 0 && port.height > 0 && port.bottom > 0 && port.top < innerHeight
+    if (!onScreen) return false
     const panels = surfaces(targets, port, table)
     if (!panels.length) return false
     if (!y && dock) {
@@ -245,27 +259,25 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
     const moving = tracks.some(Boolean)
     const source = visible(moving ? panels.concat(tracks.map((track,i) => track?.end ?? panels[i]!)) : panels,port,y)
     if (!source.length) return false
-    // Reuse the last moving frame's ink on landing. An invalidated index
-    // creates new row identities, even for a label with unchanged text.
     let rows = source
     if (dock || moving) {
       if (!ink?.covers(source,fine)) ink = stripInk(source,fine)
       rows = source.map(ink.get)
     }
     if (moving) advance = () => {
-      const next: Surface[] = []
-      for (const [i,track] of tracks.entries()) {
-        const panel = track ? track.sample() : panels[i]
-        if (!panel) return false
-        next.push(panel)
+      const next = tracks.map((track,i) => track ? track.sample() : panels[i])
+      if (!next.every((panel): panel is Surface => !!panel)) return false
+      if (tracks.every((track,i) => !track || next[i] === track.end)) {
+        advance = undefined
+        if (!next.some(panel => rows.some(row => intersects(row,panel,y)))) { release(); return true }
       }
       return strip.draw(port,next,rows,y,fine,false)
     }
     return strip.draw(port,panels,rows,y,fine,dirty)
   }
-  const moving = () => !!advance || (targets[0] === bar ? targets : [bar,...targets]).some(el => el.getAnimations?.().some(animation =>
-    animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity))
-  const following = () => !!advance && compact === bar.hasAttribute('data-compact')
+  const moving = () => onScreen && (!!advance || (targets[0] === bar ? targets : [bar,...targets]).some(el => el.getAnimations?.().some(animation =>
+    animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity)))
+  const following = () => !!advance && compact === bar.hasAttribute('data-compact') && seeking === bar.hasAttribute('data-seeking')
   return { draw, release, moving, following, advance: () => advance?.(), aboveRows: () => aboveRows }
 }
 
@@ -285,7 +297,8 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
   }
   function draw(position?: number, direct = false) {
     const allowed = permitted(direct)
-    if (allowed && !changed && position === undefined && paint.advance()) return schedule()
+    if (!allowed && position === undefined) return
+    if (allowed && !changed && position === undefined && paint.advance()) return paint.following() ? schedule() : undefined
     const y = position ?? Math.max(0, Math.min(list.scrollTop, list.scrollHeight - list.clientHeight))
     if (allowed) {
       const x = list.scrollLeft

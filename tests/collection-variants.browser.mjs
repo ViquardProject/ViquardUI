@@ -332,6 +332,58 @@ export async function reorderFromEnd(page) {
   assert.ok((await stage.locator('[role=status]').textContent()).includes('第 ' + (drop.slot+1) + ' 位'))
 }
 
+async function interruptGlide(page, stage, paper) {
+  const box = await paper.boundingBox()
+  await page.mouse.move(box.x+15,box.y+14)
+  const held = await stage.evaluateHandle(root => {
+    const bar = root.querySelector('[role=toolbar]')
+    const sheet = root.querySelector('[data-paper]')
+    function read() {
+      const b = bar.getBoundingClientRect(), p = sheet.getBoundingClientRect()
+      return {screen:[b.x,b.y],paper:[b.x-p.x,b.y-p.y],transform:getComputedStyle(bar).transform}
+    }
+    let down, progress
+    // Keep the press in the middle of a real selection transition even
+    // when a browser round trip takes longer than the entire animation.
+    window.addEventListener('pointerdown',()=>{
+      root.querySelector('[data-next]').click()
+      const move = bar.getAnimations()[0]
+      if (move) {
+        move.currentTime = move.effect.getTiming().duration * .375
+        progress = move.effect.getComputedTiming().progress
+      }
+      down = read()
+    },{capture:true,once:true})
+    return async () => {
+      if (!(progress>0 && progress<1)) throw Error('expected a moving selection toolbar at pen-down')
+      const frames = [read()]
+      for (let i=0;i<3;i++) { await new Promise(requestAnimationFrame); frames.push(read()) }
+      // The preference change may reflow the gallery above the paper.
+      const preference = document.querySelector('#lab-reduce')
+      const reduced = []
+      preference.click()
+      try {
+        for (let i=0;i<3;i++) { await new Promise(requestAnimationFrame); reduced.push(read()) }
+        return {down,frames,reduced,policy:document.documentElement.dataset.motion}
+      } finally { preference.click() }
+    }
+  })
+  await page.mouse.down()
+  try {
+    await stage.locator('[data-writing]').waitFor()
+    const {down,frames,reduced,policy} = await held.evaluate(read => read())
+    for (const frame of frames) assert.deepEqual(frame,down)
+    assert.equal(policy,'reduce')
+    for (const frame of reduced) {
+      assert.deepEqual(frame.paper,down.paper,'pen-down must keep the toolbar fixed to the paper')
+      assert.equal(frame.transform,down.transform)
+    }
+  } finally {
+    await page.mouse.up()
+    await held.dispose()
+  }
+}
+
 async function board(page) {
   const stage = await example(page,'C36')
   const bar = stage.locator('[role=toolbar]')
@@ -373,6 +425,7 @@ async function board(page) {
   assert.equal(await bold.getAttribute('aria-disabled'),'true')
   await bold.press('Space')
   assert.equal(await paper.locator('path[data-bold]').count(),1)
+  await interruptGlide(page,stage,paper)
 }
 
 export async function check(page) {

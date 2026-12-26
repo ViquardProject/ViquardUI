@@ -86,7 +86,7 @@ function begin({ host, shell, light, glyphs, finish }: Selector, x: number, ms: 
   let layout = measure(host);
   const pressed = layout.slots.find(slot => slot.left <= x && x <= slot.right);
   if (!pressed || pressed.input.matches(':disabled')) return;
-  const initial = layout.slots.find(slot => slot.input.checked)?.input ?? pressed.input;
+  const initial = (layout.slots.find(slot => slot.input.checked) || pressed).input;
   const input = initial.matches(':disabled') ? pressed.input : initial;
   const rect = shell.getBoundingClientRect();
   let grab = x - (rect.left + rect.right) / 2;

@@ -35,10 +35,20 @@ type Curve = Exclude<keyof typeof motion, 'track' | 'focus' | 'fade'>;
 // can carry the velocity of a captured pointer into the next free motion.
 export function springChannel(unit = 1) {
   let x = 0, v = 0, target = 0, time = 0, started = 0, stable = 2;
+  let crest = 0, pose = 0;
   let token: Curve = 'select';
-  function tick(now: number, skip = false) {
+  function tick(now: number, skip = false, present = true) {
     if (stable >= 2) return x;
+    if (now <= time && !skip) return pose;
     const { omega, damping } = motion[token];
+    // If an entire rise and the start of its return fall between two
+    // frames, show the analytical turning point once. Continue resolving
+    // position and velocity at wall time, including during reversals.
+    // A regular cadence (at least three samples before the peak) and
+    // a stall spanning the entire first oscillation use the live sample.
+    const span = crest - started;
+    const peak = present && !skip && time < crest && now >= crest && now - time > span / 3 && now - crest < span
+      ? spring(x, v, target, crest - time, omega, damping).x : 0;
     const sample = spring(x, v, target, now - time, omega, damping);
     x = sample.x;
     v = sample.v;
@@ -51,7 +61,8 @@ export function springChannel(unit = 1) {
       x = target;
       v = 0;
     }
-    return x;
+    pose = peak || x;
+    return pose;
   }
   function set(next: number, type: Curve | 'direct', now: number, velocity = 0) {
     if (type === 'direct') {
@@ -60,9 +71,12 @@ export function springChannel(unit = 1) {
       time = now;
       v = velocity;
     } else if (next !== target || (v && stable >= 2)) {
-      tick(now);
+      pose = tick(now, false, false);
       stable = 0;
       time = started = now;
+      const { omega, damping } = motion[type];
+      crest = !x && !v && (type === 'lift' || type === 'switchLift' || type === 'switchLiftOn')
+        ? now + Math.PI * 1000 / (omega * Math.sqrt(1 - damping * damping)) : 0;
       token = type;
       target = next;
     }
@@ -119,11 +133,12 @@ export function switchMotion() {
     else if (phase === 'press' && !lift.busy()) tintedAt = checked ? now : -Infinity;
     held = phase === 'press' || phase === 'drag';
     if (phase === 'press') downAt = now;
-    lowerAt = phase === 'tap' && !direct ? Math.max((downAt ?? now) + 190, now + 135) : 0;
+    const start = downAt ?? now;
+    lowerAt = phase === 'tap' && !direct ? Math.max(start + 190, now + 135) : 0;
     const glide = !direct && phase === 'release' && Math.abs(point - position.tick(now)) > .4;
     // A quick swipe can end during the first lift. Let the cap clear the
     // middle of the track before it loses focus, without delaying the value.
-    if (glide) lowerAt = now + clamp((downAt ?? now) + 268 - now, 18, 66);
+    if (glide) lowerAt = now + clamp(start + 268 - now, 18, 66);
     if (!held) downAt = undefined;
     const raised = held || lowerAt > 0;
     lowering = raised ? Infinity : now;

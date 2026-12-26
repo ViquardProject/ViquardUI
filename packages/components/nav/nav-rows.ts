@@ -19,6 +19,7 @@ export interface Row extends Bounds {
   heading?: HTMLElement
   glyph?: (ctx: CanvasRenderingContext2D, x: number, y: number) => void
   halo?: HTMLCanvasElement | undefined
+  sheet?: (ctx: CanvasRenderingContext2D, x: number, y: number) => void
 }
 
 export function diffuse(ctx: CanvasRenderingContext2D, color: string) {
@@ -27,6 +28,47 @@ export function diffuse(ctx: CanvasRenderingContext2D, color: string) {
   ink.addColorStop(1,'transparent')
   ctx.fillStyle = ink
   ctx.fillRect(-1,-1,2,2)
+}
+
+// A stationary list can feed every refracted band from one transparent
+// strip. The lens only magnifies, so ink outside the panel stays outside.
+// Keep native glyph rendering for headings whose opacity changes on scroll.
+function stripPattern(rows: Row[], fine: boolean, available: number) {
+  if (!rows.length || rows.some(row => row.heading)) return
+  const left = Math.floor(Math.min(...rows.map(row => row.left)))
+  const top = Math.floor(Math.min(...rows.map(row => row.top)))
+  const w = Math.ceil(Math.max(...rows.map(row => row.left+row.width))) - left
+  const h = Math.ceil(Math.max(...rows.map(row => row.bottom))) - top
+  if (!(w > 0 && h > 0)) return
+  const scale = Math.min(fine ? 2 : 1.5,Math.sqrt(available/(w*h)))
+  if (!(scale >= Math.min(devicePixelRatio,fine ? 1.75 : 1))) return
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.floor(w*scale)
+  canvas.height = Math.floor(h*scale)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const sx = canvas.width/w, sy = canvas.height/h
+  ctx.scale(sx,sy)
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  for (const row of rows) {
+    if (row.line) {
+      ctx.fillStyle = row.rule
+      ctx.fillRect(row.left-left,(row.line > 0 ? row.top : row.bottom)-top,row.width,row.line)
+    }
+    if (!row.value || !row.advance) continue
+    ctx.font = row.font
+    ctx.fillStyle = row.ink
+    ctx.fillText(row.value,row.x-left,row.y-top,row.advance)
+  }
+  const pattern = ctx.createPattern(canvas,'no-repeat')
+  if (!pattern) return
+  return { pixels:canvas.width*canvas.height, fill(target: CanvasRenderingContext2D, x: number, y: number) {
+    target.translate(left-x,top-y)
+    target.scale(1/sx,1/sy)
+    target.fillStyle = pattern
+    target.fill('evenodd')
+  } }
 }
 
 // The type and colour stay fixed while the panel changes shape. Only the
@@ -74,7 +116,10 @@ export function stripInk(rows: Row[], fine: boolean) {
       target.drawImage(canvas,x - 4,y - mid,width / scale,height / scale)
     } }
   }
-  for (const row of rows) inks.set(row,raster(row))
+  const reserve = new Set(rows.map(row => row.ink)).size * (fine ? 64 : 48) ** 2
+  const sheet = stripPattern(rows,fine,available-reserve)
+  if (sheet) available -= sheet.pixels
+  for (const row of rows) inks.set(row,sheet ? { ...row, sheet:sheet.fill, halo:halo(row.ink) } : raster(row))
   return {
     covers: (source: Row[], detail: boolean) => fine === detail && source.every(row => inks.has(row)),
     get: (row: Row) => inks.get(row) ?? row
@@ -150,7 +195,10 @@ export function observeRows(list: HTMLElement, bar: HTMLElement, signal: AbortSi
     if (entries.every(entry => entry.attributeName === 'style' && entry.target instanceof HTMLElement &&
       (entry.target === bar || entry.target.matches('[data-vq-heading],thead *') ||
         entry.target.matches('[data-track]') && entry.target.hasAttribute('data-vq-lit')))) return
-    if (entries.every(entry => entry.target === bar && entry.attributeName === 'data-compact')) return geometry()
+    // Both switches only move the controls. The list observer below still
+    // invalidates the source if the scrollport itself changes size.
+    if (entries.every(entry => entry.target === bar &&
+      (entry.attributeName === 'data-compact' || entry.attributeName === 'data-seeking'))) return geometry()
     if (entries.some(entry => entry.attributeName === 'data-private' || entry.attributeName === 'contenteditable')) stop()
     update()
   })
@@ -169,12 +217,23 @@ export function observeRows(list: HTMLElement, bar: HTMLElement, signal: AbortSi
   size?.observe(list)
   size?.observe(bar)
   let visible = typeof IntersectionObserver === 'undefined'
+  // A resize may leave the list's first rows visible while moving its dock
+  // entirely below the fold. Wait for both before rebuilding the projection.
+  const dock = bar.matches('[data-adaptive],.vq-nav-player')
+  let portVisible = false, barVisible = !dock
   const view = visible ? null : new IntersectionObserver(entries => {
-    visible = entries[entries.length - 1]!.isIntersecting
+    for (const entry of entries) {
+      if (entry.target === list) portVisible = entry.isIntersecting
+      else barVisible = entry.isIntersecting
+    }
+    const next = portVisible && barVisible
+    if (visible === next) return
+    visible = next
     if (visible) update()
     else stop()
   })
   view?.observe(list)
+  if (dock) view?.observe(bar)
   window.addEventListener('resize',update,{signal})
   document.fonts?.addEventListener?.('loadingdone',update,{signal})
   if (!view) window.addEventListener('scroll',update,{signal,passive:true})

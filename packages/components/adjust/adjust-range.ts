@@ -13,7 +13,7 @@ function read(host: HTMLElement, signal: AbortSignal) {
     const slide = slots[i]!;
     const thumb = slide.querySelector<HTMLElement>('.vq-adjust-thumb')!;
     return {
-      input, slide, thumb, entry: entries[i] ?? input, ratio: () => domain.ratio(input.valueAsNumber),
+      input, slide, thumb, entry: entries[i] || input, ratio: () => domain.ratio(input.valueAsNumber),
       light: lens(thumb, signal, pair ? 'range' : 'slider'),
     };
   });

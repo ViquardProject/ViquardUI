@@ -74,6 +74,10 @@ function emit(light: Light, active: boolean, lift: number) {
   light.claim = false;
 }
 
+function property(element: HTMLElement, name: string, value: string | number) {
+  element.style.setProperty('--vq-' + name, String(value));
+}
+
 function shade(light: Light, lift: number, strain: number, speed: number, decorate?: Decorate, settled = false) {
   const { element, value, kind } = light;
   const segment = kind === 'segments', toggle = kind === 'switch', full = animated();
@@ -88,10 +92,10 @@ function shade(light: Light, lift: number, strain: number, speed: number, decora
   light.scaleY = height;
   element.style.transform = 'scale(' + width + ',' + height + ')';
 
-  element.style.setProperty('--vq-lens-base', String(1 - blend));
-  element.style.setProperty('--vq-lens-glow', String(blend));
-  element.style.setProperty('--vq-lens-ray', (20 + 48 * value + 11 * clamp(speed / 1200, -1, 1)) + '%');
-  decorate?.(blend, width, height, settled);
+  property(element, 'lens-base', 1 - blend);
+  property(element, 'lens-glow', blend);
+  property(element, 'lens-ray', (20 + 48 * value + 11 * clamp(speed / 1200, -1, 1)) + '%');
+  if (decorate) decorate(blend, width, height, settled);
   return blend;
 }
 
@@ -108,7 +112,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.value = light.reversed ? 1 - x : x;
     light.fill = fill;
     shell.style.transform = 'translateX(' + x * 100 + '%)';
-    if (full && fill !== previous) path.style.setProperty('--vq-switch-fill', String(fill));
+    if (full && fill !== previous) property(path, 'switch-fill', fill);
     if (!full) path.style.removeProperty('--vq-switch-fill');
     previous = full ? fill : -1;
     light.focus = focus;
@@ -117,13 +121,15 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     // After a pressure warning keep the CSS projection in motion and
     // refine the stable hold once, rather than racing every new position.
     const projected = projection(active && !(busy && limitDetail()), x, light.scaleX, light.scaleY, fill, focus);
+    // WebGL can move to a different thumb or reject a non-opaque
+    // palette without a new input. Keep the CSS path ready for handoff.
     if (height > 0 && full && !projected) {
       // The inner rail reaches both curved ends only near the middle of travel.
       const overlap = 1 - clamp(Math.abs(2 * x - 1));
-      thumb.style.setProperty('--vq-arc-left', String(clamp((x - .15) * 4)));
-      thumb.style.setProperty('--vq-arc-right', String(clamp((.85 - x) * 4)));
+      property(thumb, 'arc-left', clamp((x - .15) * 4));
+      property(thumb, 'arc-right', clamp((.85 - x) * 4));
       const zoom = 'scale(' + (1 + .115 * overlap) / light.scaleX + ',' + (1 + .15 * overlap) / light.scaleY + ')';
-      thumb.style.setProperty('--vq-projection', zoom + ' translateX(' + (0.5 - x) * dimensions.travel + 'px)');
+      property(thumb, 'projection', zoom + ' translateX(' + (0.5 - x) * dimensions.travel + 'px)');
     }
     emit(light, active, blend);
     if (busy && full) request();
@@ -149,25 +155,24 @@ function rail(light: Light, shift: number, focus: number) {
   light.focus = focus;
   light.shift = shift;
   const target = light.element.parentElement;
-  if (light.kind === 'slider') {
-    const path = target?.parentElement;
-    if (light.thin !== 1) path?.style.setProperty('--vq-thin', String(light.thin));
-    else if (path?.style.getPropertyValue('--vq-thin')) path.style.removeProperty('--vq-thin');
+  if (light.kind === 'slider' && target && target.parentElement) {
+    const path = target.parentElement;
+    if (light.thin !== 1) property(path, 'thin', light.thin);
+    else if (path.style.getPropertyValue('--vq-thin')) path.style.removeProperty('--vq-thin');
   }
   if (target) target.style.transform = shift ? 'translateX(' + shift + 'px)' : '';
-  light.element.style.setProperty('--vq-rail-blur', (1 - focus) * 2.4 + 'px');
+  property(light.element, 'rail-blur', (1 - focus) * 2.4 + 'px');
 }
 
 // Invert the shell transform once, never measure a moving thumb in layout.
 function projectRail(light: Light, start: number, end: number) {
   const { element, scaleX, scaleY, reversed, shift, fill } = light;
   const dx = reversed ? -shift : shift;
-  const style = element.style;
-  style.setProperty('--vq-from', (start + dx) / scaleX + 'px');
-  style.setProperty('--vq-to', (end - dx) / scaleX + 'px');
-  style.setProperty('--vq-ink-span', Math.max(0, fill + dx) / scaleX + 'px');
-  style.setProperty('--vq-tip', light.tip / scaleX + 'px');
-  style.setProperty('--vq-track-r', 3 * light.thin / scaleY + 'px');
+  property(element, 'from', (start + dx) / scaleX + 'px');
+  property(element, 'to', (end - dx) / scaleX + 'px');
+  property(element, 'ink-span', Math.max(0, fill + dx) / scaleX + 'px');
+  property(element, 'tip', light.tip / scaleX + 'px');
+  property(element, 'track-r', 3 * light.thin / scaleY + 'px');
 }
 
 function contact() {
@@ -189,8 +194,9 @@ function railGeometry(light: Light, stretch?: ReturnType<typeof edgePull>) {
     // Keep intentional overtravel separate from the value and its velocity.
     if (stretch) stretch.set(beyond, 13, performance.now());
     else {
-      const extra = Math.max(0, Math.abs(beyond ?? 0) - 1);
-      const rubber = Math.sign(beyond ?? 0) * 14 * extra / (extra + 29);
+      const offset = beyond || 0;
+      const extra = Math.max(0, Math.abs(offset) - 1);
+      const rubber = Math.sign(offset) * 14 * extra / (extra + 29);
       edge.set(rubber, animated() ? 'segmentTrack' : 'direct', performance.now());
     }
     geometry.start = Math.min(54, before + dimensions.cap);
@@ -233,7 +239,7 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     time = Math.max(time, now)
     paint(now)
   })
-  const pending = () => settleAt || lift.busy() || travel?.busy() || edge?.busy()
+  const pending = () => settleAt || lift.busy() || (travel && travel.busy()) || (edge && edge.busy())
   watchPreferences(() => { if (pressed || light.active || pending()) paint(performance.now()) }, signal)
   function paint(now: number) {
     const full = animated();
@@ -241,13 +247,13 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
       lift.set(0, travel ? 'settle' : 'sliderLower', Math.min(now, settleAt));
       settleAt = 0;
     }
-    const pull = edge?.tick(now, !glassAllowed()) ?? 0;
-    const velocity = travel?.tick(now, pull) ?? 0;
+    const pull = edge ? edge.tick(now, !glassAllowed()) : 0;
+    const velocity = travel ? travel.tick(now, pull) : 0;
     const height = lift.tick(now, !full);
     if (!full) speed = 0;
     const projected = Math.abs(velocity) > Math.abs(speed) ? velocity : speed;
     shape.set(strainFor(projected, !!travel), full ? 'deform' : 'direct', now);
-    const strain = shape.tick(now, !full) * geometry.margin + .105 * (edge?.strain() ?? 0);
+    const strain = shape.tick(now, !full) * geometry.margin + .105 * (edge ? edge.strain() : 0);
     const active = pressed || !!pending();
     const glow = shade(light, height, strain, projected, decorate, !active);
     if (!travel) {
@@ -275,8 +281,8 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
   }
   function position(x: number, size: number, mode: Aim, beyond?: number) {
     const now = performance.now();
-    edge?.set(beyond, Math.min(16, size * .22), now);
-    travel?.set(x, size, mode, now);
+    if (edge) edge.set(beyond, Math.min(16, size * .22), now);
+    if (travel) travel.set(x, size, mode, now);
     paint(now);
   }
   signal.addEventListener('abort', () => clearLens(light, geometry, !!travel), { once:true })
