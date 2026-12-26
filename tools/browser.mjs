@@ -12,7 +12,7 @@ const batchPlan = process.env.VQ_REPLAY && JSON.parse(process.env.VQ_REPLAY)
 const worker = process.env.VQ_WORKER && JSON.parse(process.env.VQ_WORKER)
 const requested = process.argv.slice(2)
 const pressure = requested.includes('--pressure')
-const hostedMac = process.platform === 'darwin' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
+const hosted = process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
 if (pressure) assert(!selected && !requested.includes('--visual'), 'Run real-time pressure checks separately')
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
@@ -108,23 +108,14 @@ async function layout(page, label) {
   }
 }
 
-async function checkFiles({browser,name,options},files) {
+async function checkFiles({browser,name},files) {
   for (const file of files) {
     if (selected && file !== selected + '.browser.mjs') continue
     const { check } = await import('../tests/' + file)
     const touch = file === 'mobile.browser.mjs' && name !== 'firefox'
-    const timing = file === 'timing.browser.mjs'
-    // The Gecko process shares a compositor across contexts. Exercise
-    // the only DPR 2 suite from a cold launch with identical preferences,
-    // including startup and shutdown in the same replay deadline.
-    const cold = timing && name === 'firefox' && hostedMac && batchPlan
-      ? await firefox.launch(options) : null
-    try {
-      if (cold) console.log('Cold Firefox timing process', cold.version())
-      await run(cold ?? browser, 1360, name + ' ' + file, check, {
-        hasTouch: touch, deviceScaleFactor: timing ? 2 : 1
-      })
-    } finally { await cold?.close() }
+    await run(browser, 1360, name + ' ' + file, check, {
+      hasTouch: touch, deviceScaleFactor: file === 'timing.browser.mjs' ? 2 : 1
+    })
   }
 }
 
@@ -138,25 +129,20 @@ async function runBatch(plans) {
       // On hosted macOS the virtual GPU composites an idle page at only
       // a few frames per second. Rasterize layers on the CPU while keeping
       // WebGL2, the normal optical renderer and real frame sampling enabled.
-      if (name === 'chromium' && hostedMac) {
+      if (name === 'chromium' && hosted && process.platform === 'darwin') {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
-      if (name === 'firefox' && hostedMac && batchPlan) {
-        // The virtual CGL driver can stall for two display ticks when
-        // presenting a tiny live WebGL surface. Keep the application's
-        // explicit flush and WebRender without a second driver queue.
-        options.firefoxUserPrefs = { 'webgl.cgl.multithreaded':false }
-        console.log('Firefox on hosted macOS: single-threaded CGL, WebGL2 required')
-      }
-      if (worker && process.platform === 'linux' && name === 'firefox') {
+      // Match the PR worker's X11 display. Do not override the system's
+      // WebRender backend. Each replay checks WebGL2 before loading pages.
+      if ((worker || hosted && batchPlan) && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
       }
       const browser = await engines[name].launch(options)
-      opened.push({...plan,browser,start,options})
+      opened.push({...plan,browser,start})
       console.log(name, browser.version())
-      if (hostedMac && batchPlan) {
+      if (hosted && batchPlan) {
         const probe = await browser.newPage()
         try {
           const settings = await probe.evaluate(() => ({
@@ -215,12 +201,11 @@ async function runBatch(plans) {
     for (const item of opened) await checkFiles(item,item.serial)
     // A failed suite stays failed. On a separate blank page, distinguish
     // dispatch delays from WebGL submission and visible layer composition.
-    if (process.exitCode && hostedMac && batchPlan) {
+    if (process.exitCode && hosted && batchPlan) {
       const firefox = opened.find(item => item.name === 'firefox')
       if (firefox) {
-        const { graphicsProbe, comparePresentation } = await import('./graphics-probe.mjs')
+        const { graphicsProbe } = await import('./graphics-probe.mjs')
         await graphicsProbe(firefox.browser)
-        await comparePresentation(firefox.browser)
       }
     }
   } finally {

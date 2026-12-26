@@ -39,13 +39,13 @@ pnpm verify:pr
 
 在 GitHub 托管的 macOS 虚拟机上，Chromium 的默认图层合成曾在静止画廊上测得约 452 毫秒的平均帧间隔。[同机比较](https://github.com/ViquardProject/ViquardUI/actions/runs/51940881180)中，CPU 合成约为 17.7 毫秒。浏览器回放仅在此类托管机上使用 `--disable-gpu-compositing`，启动时打印记录。WebGL2、真实时钟、光学像素断言和降档历史检查仍然生效。普通 Mac 上的启动选项不变。单独的无 GPU 压力脚本仍按原配置执行。
 
-在同类托管机的完整回放中，Firefox 使用单线程 CGL。[同机对照记录](https://github.com/ViquardProject/ViquardUI/actions/runs/51988054302/job/160739613511)显示，默认驱动在 C03 的四步拖动中连续两帧超过预算，[第二次对照](https://github.com/ViquardProject/ViquardUI/actions/runs/51989016140/job/160742669318)中额外启用自动提交仍会触发简化。两次单线程 CGL 的独立进程均保持 L2。托管机上的 Firefox 每轮用独立进程执行一次 `timing`，不复用 DPR 1 页面的合成队列，启动和退出均计入总时限。回放仍使用 DPR 2、真实指针事件和同一套压力阈值。失败后独立诊断页只记录时间，不能覆盖失败结果。
+Firefox 回放使用 Ubuntu 24.04 的 Xvfb 显示和常规 PR 的 WebGL2 选项。保留系统的 WebRender 后端和浏览器时钟。[同版本 Firefox 对照](https://github.com/ViquardProject/ViquardUI/actions/runs/51992838351)中，macOS 15 大型机的前三轮里有两轮在 C03 拖动时触发简化，Ubuntu 的两种架构均连续通过三轮。完整回放在同一台机器上完成全部 Firefox 页面，保留 DPR 2、真实指针输入、光学像素和档位断言。失败后独立诊断页只记录时间，不能覆盖失败结果。
 
 命令核对 PR 头提交与主线，按提交内容解包、冻结安装、重建并核对画廊，执行分配到本机的用例。压力诊断单独运行。成功前再次核对 PR 和基线，向 GitHub 写入当前提交的状态。通过记录保存在 `artifacts/review/<提交>/`。本地状态由有权限的验证人提交，属于作者自验。没有常驻的自托管执行器。新提交需要本次选测的新结果。若中断，原状态不能用于放行。在 Mac 上可用 `caffeinate -i pnpm verify:pr` 避免验证期间因空闲而休眠。
 
 ### 完整回放使用多台托管机
 
-只有主线选测包含三种引擎和压力诊断时才使用这个入口。它使用三台 macOS 和一台 Linux 标准托管机，普通 PR 推送不会触发。公开仓库使用标准托管机通常免费，具体见 [GitHub Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。审阅候选提交、确认 PR 已就绪并核对运行条件后，在同仓库 PR 分支上执行以下命令。
+只有主线选测包含三种引擎和压力诊断时才使用这个入口。它使用两台 macOS 和两台 Linux 标准托管机，普通 PR 推送不会触发。公开仓库使用标准托管机通常免费，具体见 [GitHub Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。审阅候选提交、确认 PR 已就绪并核对运行条件后，在同仓库 PR 分支上执行以下命令。
 
 ```sh
 git fetch origin main
@@ -58,9 +58,9 @@ pnpm verify:pr --run=123456789
 git push origin --delete "$ref"
 ```
 
-若组织已开通大型执行机并同意计费，审阅者可在候选提交消息中注明 `[render-xlarge]`。在创建上面的回放分支前核对该标记。它会将三种浏览器分配到 `macos-26-xlarge`，并保留浏览器的托管机合成设置。Chromium 使用 CPU 合成，Firefox 使用无头模式和单线程 CGL，WebKit 使用系统默认配置，三者均要求 WebGL2。普通 PR 检查和独立压力诊断不受影响。大型执行机即使在公开仓库也可能收费，未开通时任务可能一直排队。
+若组织已开通大型执行机并同意计费，审阅者可在候选提交消息中注明 `[render-xlarge]`。在创建上面的回放分支前核对该标记。它会将 Chromium 和 WebKit 分配到 `macos-26-xlarge`，并保留浏览器的托管机合成设置。Chromium 使用 CPU 合成，WebKit 使用系统默认配置。三种浏览器均要求 WebGL2。Firefox、普通 PR 检查和独立压力诊断不受影响。大型执行机即使在公开仓库也可能收费，未开通时任务可能一直排队。
 
-临时分支必须直接指向 PR 头提交。每台执行机核对 PR 和主线，用锁文件重新构建并检查画廊和消费端。macOS 临时账户采用常规透明度，回放先检查系统偏好和 WebGL2。每种引擎独占一台机器，逐页检查主线分配的清单。首轮通过后再分别冷启动两次浏览器，复测清单中的 `platform`、`timing` 和 `collection-variants`。每轮检查完整的档位历史，任一轮失败即阻止合并。三组浏览器从最早的回放步骤开始到最晚的回放步骤结束共用 660 秒，错峰启动也计时。压力诊断在 Linux 上独立运行 220 秒以内。
+临时分支必须直接指向 PR 头提交。每台执行机核对 PR 和主线，用锁文件重新构建并检查画廊和消费端。macOS 临时账户采用常规透明度。回放先检查系统偏好和 WebGL2。每种引擎独占一台机器，逐页检查主线分配的清单。首轮通过后再分别冷启动两次浏览器，复测清单中的 `platform`、`timing` 和 `collection-variants`。每轮检查完整的档位历史，任一轮失败即阻止合并。三组浏览器从最早的回放步骤开始到最晚的回放步骤结束共用 660 秒，错峰启动也计时。压力诊断在 Linux 上独立运行 220 秒以内。
 
 托管工作流只有读取权限。验证人本地的命令先将当前提交的渲染状态设为等待，再通过 GitHub API 核对工作流路径、提交、基线、每个任务和步骤的结论、轮次以及耗时。时间戳只有整秒时，按该秒最后一毫秒计算结束上界。托管和本地流程都检查压力报告的画廊摘要、四次滑动和六组交互的样本数、60 秒静置记录。缺项、跨轮复用、超时或校验失败均不能提交通过状态。
 
