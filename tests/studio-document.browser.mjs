@@ -162,9 +162,15 @@ async function compact(page) {
   await noOverflow(page)
   await page.setViewportSize({width:390,height:844})
   await art(page,'phone-format')
-  const sheet = await page.locator('#doc-paper').boundingBox()
-  const body = await block(page,'body').boundingBox()
-  assert(sheet.y + sheet.height >= body.y + body.height,'A landscape page must grow under the text')
+  // The inspector and workspace can still be moving after the resize.
+  // Measure both edges in one layout so they use the same scroll offset.
+  const bounds = await page.locator('#doc-paper').evaluate(el => {
+    const sheet = el.getBoundingClientRect()
+    const body = el.querySelector('[data-block=body]').getBoundingClientRect()
+    return { sheet: sheet.bottom, body: body.bottom, height: body.height }
+  })
+  assert(bounds.height > 0 && bounds.sheet >= bounds.body,
+    'A landscape page must grow under the text ' + JSON.stringify(bounds))
   await page.locator('#doc-close').click()
   await panel.waitFor({state:'hidden'})
   await button(page,'extras').click()

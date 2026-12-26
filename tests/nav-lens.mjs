@@ -144,7 +144,12 @@ export async function lens(page, card, selectors) {
   } finally {
     await original.evaluate(el => el.style.removeProperty('visibility'))
   }
-  assert(held.equals(masked), card + ' source ink leaked through the lifted face')
+  if (!held.equals(masked)) {
+    // Preserve both original 30×24 fixture crops. A later screenshot may
+    // no longer contain the failing composited frame.
+    console.error('Lifted ink', card, held.toString('base64'), masked.toString('base64'))
+    assert.fail(card + ' source ink leaked through the lifted face')
+  }
   await facePixels(page, card, glass, false)
   await page.mouse.move(x + .5 * step, y, { steps: 4 })
   await page.waitForFunction(id => {
