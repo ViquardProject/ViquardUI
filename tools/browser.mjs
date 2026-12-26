@@ -12,7 +12,7 @@ const batchPlan = process.env.VQ_REPLAY && JSON.parse(process.env.VQ_REPLAY)
 const worker = process.env.VQ_WORKER && JSON.parse(process.env.VQ_WORKER)
 const requested = process.argv.slice(2)
 const pressure = requested.includes('--pressure')
-const hosted = process.env.RUNNER_ENVIRONMENT === 'github-hosted'
+const hostedMac = process.platform === 'darwin' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
 if (pressure) assert(!selected && !requested.includes('--visual'), 'Run real-time pressure checks separately')
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
@@ -129,19 +129,18 @@ async function runBatch(plans) {
       // On hosted macOS the virtual GPU composites an idle page at only
       // a few frames per second. Rasterize layers on the CPU while keeping
       // WebGL2, the normal optical renderer and real frame sampling enabled.
-      if (name === 'chromium' && hosted && process.platform === 'darwin') {
+      if (name === 'chromium' && hostedMac && process.env.VQ_RENDER_XLARGE !== 'true') {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
-      if ((worker || (hosted && batchPlan)) && process.platform === 'linux' && name === 'firefox') {
+      if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
       }
-      if (hosted && batchPlan && process.platform === 'linux' && name === 'webkit') options.headless = false
       const browser = await engines[name].launch(options)
       opened.push({...plan,browser,start})
       console.log(name, browser.version())
-      if (hosted && batchPlan) {
+      if (hostedMac && batchPlan) {
         const probe = await browser.newPage()
         try {
           const settings = await probe.evaluate(() => ({
