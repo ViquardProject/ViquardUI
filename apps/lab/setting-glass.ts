@@ -2,7 +2,7 @@ import { previewPixels } from '../../packages/tokens/budget.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import { box, measure, paintScene, type Rect } from './scenery.js'
-import { observe } from './setting-watch.js'
+import { observe, settleAfterScroll } from './setting-watch.js'
 
 /** Some engines accept backdrop-filter but fail to blur fixed descendants. */
 export const needsProjection = () => !CSS.supports('backdrop-filter: blur(1px)') ||
@@ -124,17 +124,15 @@ function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, sc
     panel.style.setProperty('--vq-environment','url("' + canvas.toDataURL() + '")')
     canvas.remove()
   }
-  if (pane && scroll && panel.matches('.vq-choices,[role=listbox],ul,ol')) return window.setTimeout(settle,125)
-  if (pane && !scroll) { settle(); return 0 }
+  if (pane && scroll && panel.matches('.vq-choices,[role=listbox],ul,ol')) return settleAfterScroll(settle,false)
+  if (pane && !scroll) { settle(); return undefined }
   if (!canvas.isConnected) {
     if (panel.scrollTop) canvas.style.transform = 'translateY(' + panel.scrollTop + 'px)'
     panel.prepend(canvas)
   }
-  if (pane) {
-    panel.style.removeProperty('--vq-environment')
-    return window.setTimeout(settle,125)
-  }
-  return 0
+  if (!pane) return undefined
+  panel.style.removeProperty('--vq-environment')
+  return settleAfterScroll(settle,true)
 }
 
 // Fixed bars and the settings shell can use the scroll delta. Remeasure a
@@ -148,13 +146,14 @@ function destinationRadius(panel: HTMLElement, height: number) {
 }
 
 function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
-  let surface: ReturnType<typeof optics>
+  let surface: ReturnType<typeof optics>, cancelExposure: ReturnType<typeof expose>
   const pane = layer === 'pane', live = layer === 'player' && panel.hasAttribute('data-live')
   const menu = panel.matches('.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]')
-  let frame = 0, timer = 0, dirty = true, moving = false, key = '', lastY = scrollY, radius = 0
+  let frame = 0, dirty = true, moving = false, key = '', lastY = scrollY, radius = 0
   let area: Rect | undefined
   function clear() {
-    clearTimeout(timer)
+    cancelExposure?.()
+    cancelExposure = undefined
     cancelFrame(frame)
     frame = 0
     surface?.canvas.remove()
@@ -165,7 +164,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     frame = 0
     if (!enabled() || panel.hidden) return clear()
     if (pane && panel.matches('.vq-nav-sheet:is([data-grab],[data-landing])')) {
-      clearTimeout(timer)
+      cancelExposure?.()
       dirty = true
       return
     }
@@ -191,8 +190,8 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     const wash = menu ? (full && !needsProjection() ? .62 : 1.83) :
       pane ? (full ? 1.35 : 2.05) : layer === 'player' ? (root.dataset.theme === 'dark' ? 3 : 2.3) : 1
     draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,live ? 0 : wash)
-    clearTimeout(timer)
-    timer = expose(panel,canvas,pane,scroll)
+    cancelExposure?.()
+    cancelExposure = expose(panel,canvas,pane,scroll)
     if (shift) schedule()
   }
   function schedule(stale = false, scroll = false) {

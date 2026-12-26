@@ -1,4 +1,5 @@
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
+import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import { overlaps, type Rect } from './scenery.js'
 
 const modes = ['data-tier','data-theme','data-accent','data-contrast','data-solid','data-motion','data-scenery','data-collapsed',
@@ -10,6 +11,20 @@ interface Surface {
 }
 
 type Schedule = (stale?: boolean, scroll?: boolean) => void
+
+// A busy compositor can deliver the idle timer before the next paint.
+// Only a live canvas needs a frame boundary before switching to a PNG.
+export function settleAfterScroll(publish: () => void, live: boolean) {
+  let frame = 0
+  const timer = window.setTimeout(() => {
+    if (live) frame = requestFrame(publish)
+    else publish()
+  },125)
+  return () => {
+    clearTimeout(timer)
+    cancelFrame(frame)
+  }
+}
 
 // Viewport changes run before the frame, size notifications afterwards.
 // Projection uses the destination box, not the opening transform. Match

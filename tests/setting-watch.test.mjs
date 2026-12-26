@@ -1,6 +1,47 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { observe } from '../dist/apps/lab/setting-watch.js'
+import { observe, settleAfterScroll } from '../dist/apps/lab/setting-watch.js'
+
+test('a slow frame retains the live pane and superseded scrolls cannot publish an old image', t => {
+  const timers = new Map(), frames = new Map(), published = []
+  let id = 0
+  const apis = {
+    window: { setTimeout(fn,ms) { assert.equal(ms,125); timers.set(++id,fn); return id } },
+    clearTimeout: key => timers.delete(key),
+    requestAnimationFrame(fn) { frames.set(++id,fn); return id },
+    cancelAnimationFrame: key => frames.delete(key)
+  }
+  for (const [key,value] of Object.entries(apis)) {
+    const prior = Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(() => {
+      if (prior) Object.defineProperty(globalThis,key,prior)
+      else delete globalThis[key]
+    })
+    globalThis[key] = value
+  }
+  function advance(queue) {
+    assert.equal(queue.size,1)
+    const [key,fn] = queue.entries().next().value
+    queue.delete(key)
+    fn(300)
+  }
+  const cancel = settleAfterScroll(() => published.push('stale'),true)
+  advance(timers)
+  assert.deepEqual(published,[])
+  cancel()
+  assert.equal(frames.size,0)
+  settleAfterScroll(() => published.push('closed'),true)()
+  assert.equal(timers.size,0)
+  settleAfterScroll(() => published.push('current'),true)
+  advance(timers)
+  assert.deepEqual(published,[])
+  advance(frames)
+  assert.deepEqual(published,['current'])
+  settleAfterScroll(() => published.push('list'),false)
+  advance(timers)
+  assert.deepEqual(published,['current','list'])
+  assert.equal(frames.size + timers.size,0)
+})
 
 test('opening a popover consumes its size notification without repainting unchanged pixels', t => {
   const updates = [], watched = new Map()
