@@ -184,13 +184,16 @@ function accessory(root: HTMLElement, signal: AbortSignal) {
   }, { signal })
   tabs.forEach((button, i) => {
     button.addEventListener('click', () => {
+      // A scroll write flushes layout, even at zero. Reset against the old
+      // list before changing the rows, except when expanding in place.
+      const compact = controls.hasAttribute('data-compact')
+      if (!compact && screen.scrollTop) screen.scrollTop = 0
       if (!button.hasAttribute('aria-current')) {
         for (const other of tabs) other.removeAttribute('aria-current')
         button.setAttribute('aria-current', 'page')
         show(i)
       }
-      if (controls.hasAttribute('data-compact')) screen.dispatchEvent(new Event('vq-expand'))
-      else screen.scrollTop = 0
+      if (compact) screen.dispatchEvent(new Event('vq-expand'))
       select(i)
     }, { signal })
   })

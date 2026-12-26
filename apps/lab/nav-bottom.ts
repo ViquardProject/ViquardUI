@@ -34,6 +34,9 @@ export const bottomBar: Demo = {
     }, { signal })
     routeLinks(rail, signal, 'C10-', (key, focus) => {
       const index = Math.max(0, places.findIndex(p => p.key === key))
+      // Reset a departing route before invalidating its rows. Opening a
+      // compact dock or reselecting the current tab keeps the reader's offset.
+      if (previous !== undefined && previous !== index && scroll.scrollTop) scroll.scrollTop = 0
       links.forEach((link, i) => {
         if (i === index) link.setAttribute('aria-current', 'page')
         else link.removeAttribute('aria-current')
@@ -52,7 +55,6 @@ export const bottomBar: Demo = {
         row.textContent = title
         return row
       }))
-      scroll.scrollTop = 0
       if (previous !== undefined) enter(scroll)
       previous = index
       rail.removeAttribute('data-compact')
