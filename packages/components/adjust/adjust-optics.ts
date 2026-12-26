@@ -165,10 +165,9 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     skipped = false;
     observer.disconnect();
   }
-  // Coalesce changes to the inherited palette on the existing motion clock.
   const observer = new MutationObserver(() => { dirty = true; request(); });
   signal.addEventListener('abort', release, { once: true });
-  return (active: boolean, x: number, width: number, height: number, fill: number, focus: number) => {
+  return (active: boolean, focus: number) => {
     if (!active || document.documentElement.dataset.tier !== 'L1' || !glassAllowed()) {
       if (p || skipped) release();
       return;
@@ -177,24 +176,26 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     if (!p) {
       const density = window.devicePixelRatio > 2 ? 3 : 2;
       if (!lookup || lookup.w !== 58 * density) lookup = field(density);
-      if (lookup.row < lookup.h) { prepare(lookup); return request(); }
+      if (lookup.row < lookup.h) { prepare(lookup); request(); return; }
       if (focus <= 0) return;
       p = create(bend, lookup);
       if (!p) { skipped = true; return; }
       lastX = -1;
       p.canvas.addEventListener('contextlost', release, { once: true });
-      for (let el = thumb.closest('[data-adjust]'); el; el = el.parentElement) {
+      for (let el = thumb.closest('[data-adjust]'); el; el = el.parentElement)
         observer.observe(el, { attributes: true });
-      }
-      // Style resolution and canvas allocation have their own cold cost.
-      return request();
+      return void request(); // Give canvas allocation its own slice.
     }
     if (dirty) {
       const colors = readRail(bend);
-      if (!colors) return release();
+      if (!colors) { release(); return; }
       dirty = p.key !== colors.key;
       if (dirty) Object.assign(p, colors);
     }
+    return project;
+  };
+  function project(x: number, width: number, height: number, fill: number, focus: number) {
+    if (!p) return;
     const moved = Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
       || Math.abs(focus - lastFocus) >= .003;
@@ -202,12 +203,11 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
       p.cursor = 0;
       dirty = false;
       lastX = x; lastW = width; lastH = height;
-      lastFill = fill;
-      lastFocus = focus;
+      lastFill = fill; lastFocus = focus;
     } else if (!p.cursor && p.canvas.parentNode) return true;
     const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
     present(bend, p.canvas, ready, moved);
     if (!ready) request();
     return ready;
-  };
+  }
 }

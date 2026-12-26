@@ -143,9 +143,12 @@
   background: var(--vq-surface);
 }
 
+:is([role=tablist],.vq-nav-dock) .vq-nav-rim .vq-nav-print { visibility: hidden; }
+/* These rims paint a contour canvas. Keep their mirrored labels in
+   sync, without laying out an invisible row of flex boxes and SVGs. */
+:is([role=tablist],.vq-nav-dock) .vq-nav-rim .vq-nav-print > span { display: none; }
 /* Apply the silhouette after the displacement too. Clipping just the
    source would allow a refracted stroke to escape through a corner. */
-:is([role=tablist],.vq-nav-dock) .vq-nav-rim .vq-nav-print { visibility: hidden; }
 .vq-nav-rail .vq-nav-glass[data-prism] .vq-nav-face {
   clip-path: inset(0 round calc(var(--cap) * var(--sy) / var(--sx)) / 50%);
 }

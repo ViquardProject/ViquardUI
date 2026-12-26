@@ -39,7 +39,13 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
     for (const key of ['window','document','getComputedStyle','matchMedia','MutationObserver']) delete globalThis[key]
   })
   t.mock.method(performance,'now', () => clock += cost)
-  const paint = switchProjection(thumb,abort.signal,() => { requested = true })
+  const prepare = switchProjection(thumb,abort.signal,() => { requested = true })
+  // As in switchLens, read the palette before writing the shell transform,
+  // then project the sampled shape into the retained canvas.
+  function paint(active,x,width,height,fill,focus) {
+    const project = prepare(active,focus)
+    return project?.(x,width,height,fill,focus)
+  }
   function tick(x) {
     requested = false
     paint(true,x,1.59,1.54,x,1)

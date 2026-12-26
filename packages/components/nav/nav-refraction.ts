@@ -162,13 +162,14 @@ function bitmap(holder: HTMLElement) {
     height = 0
     lastTop = NaN
   }
-  const draw = (port: DOMRect, panels: Surface[], rows: Row[], y: number, fine: boolean, dirty: boolean) => {
+  const draw = (port: DOMRect, panels: Surface[], rows: Row[], y: number, fine: boolean, dirty: boolean, reserve = 0) => {
     const top = Math.floor(Math.min(...panels.map(panel => panel.top)))
     const bottom = Math.max(...panels.map(panel => panel.top + panel.h))
-    if (dirty || !canvas || bottom - top > height) {
-      // A bucket grows only when necessary during one gesture. Never allocate
-      // the whole scrolling viewport or resize the backing store each frame.
-      height = Math.ceil((bottom - top) / 16) * 16
+    const needed = Math.max(bottom - top, reserve)
+    if (dirty || !canvas || needed > height) {
+      // Reserve the final strip once when a compact dock opens. Growing
+      // through each intermediate bucket clears the backing store mid-flight.
+      height = Math.ceil(needed / 16) * 16
       if (!canvas) canvas = document.createElement('canvas')
       const budget = fine ? localPixels.fineScroll : localPixels.scroll
       const density = Math.min(devicePixelRatio, fine ? 1.75 : 1, Math.sqrt(budget / (port.width * height)))
@@ -273,7 +274,9 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement, sign
       }
       return strip.draw(port,next,rows,y,fine,false)
     }
-    return strip.draw(port,panels,rows,y,fine,dirty)
+    const end = tracks.length === 1 ? tracks[0]?.end : undefined
+    const reserve = end ? end.top + end.h - Math.floor(end.top) : 0
+    return strip.draw(port,panels,rows,y,fine,dirty,reserve)
   }
   const moving = () => onScreen && (!!advance || (targets[0] === bar ? targets : [bar,...targets]).some(el => el.getAnimations?.().some(animation =>
     animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity)))

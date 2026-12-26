@@ -93,7 +93,10 @@ async function reflow(page) {
   await page.evaluate(() => { document.documentElement.style.fontSize='200%' })
   const positions = () => page.evaluate(async () => {
     for (let n=0;n<4;n++) await new Promise(requestAnimationFrame)
-    return Array.from(document.querySelectorAll('.lab-card'),el=>el.offsetTop)
+    // Also check absolute document positions. A stable offset inside a grid
+    // alone would miss a shift of the entire group as it re-enters the page.
+    return Array.from(document.querySelectorAll('.lab-card')).flatMap(el =>
+      [el.offsetTop, el.getBoundingClientRect().top + scrollY])
   })
   const initial = await positions()
   for(const id of ['C37','C10','C01']) {

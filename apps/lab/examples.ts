@@ -74,7 +74,7 @@ function deferDistantGrids(signal: AbortSignal) {
   const grids = document.querySelectorAll<HTMLElement>('.lab-grid')
   function clear(grid: HTMLElement) {
     grid.removeAttribute('data-distant')
-    grid.style.removeProperty('--lab-grid-height')
+    grid.style.removeProperty('contain-intrinsic-block-size')
   }
   const distance = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -82,7 +82,7 @@ function deferDistantGrids(signal: AbortSignal) {
       const { height,bottom } = entry.boundingClientRect
       if (entry.isIntersecting || !height || bottom >= 0) clear(grid)
       else {
-        grid.style.setProperty('--lab-grid-height',height + 'px')
+        grid.style.setProperty('contain-intrinsic-block-size','auto ' + height + 'px')
         grid.setAttribute('data-distant','')
       }
     }
@@ -96,8 +96,15 @@ function deferDistantGrids(signal: AbortSignal) {
   }
   reset()
   window.addEventListener('resize',reset,{signal})
-  const rail = new MutationObserver(reset)
-  rail.observe(document.documentElement,{attributeFilter:['data-collapsed']})
+  document.fonts?.addEventListener('loadingdone', reset, {signal})
+  const root = document.documentElement
+  let scale = root.style.fontSize
+  const rail = new MutationObserver(entries => {
+    if (root.style.fontSize === scale && entries.every(entry => entry.attributeName === 'style')) return
+    scale = root.style.fontSize
+    reset()
+  })
+  rail.observe(root,{attributeFilter:['data-collapsed','data-tier','style']})
   signal.addEventListener('abort',() => {
     rail.disconnect()
     distance.disconnect()

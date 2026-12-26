@@ -63,6 +63,11 @@
   contain: paint;
 }
 .vq-nav-dock[data-vq-liquid] [data-vq-sample] {
+  /* At full lift the refracted copy owns the aligned slot. Suppress
+     residual ink from composited masks only while it is fully covered.
+     The moving contour takes over within 1/16 of a slot in either direction. */
+  --vq-slot-distance: max(var(--vq-position) - var(--vq-slot),var(--vq-slot) - var(--vq-position));
+  opacity: clamp(0,(1 - var(--vq-lifted) + var(--vq-slot-distance) + max(var(--vq-stretch),-1 * var(--vq-stretch))) * 16,1);
   transform: translateX(calc(100% * var(--spread) * var(--vq-sign) * (var(--vq-slot) + .5 - var(--vq-count) / 2))) scale(calc(1 + var(--spread)));
 }
 .vq-nav-dock .vq-nav-glass > span {

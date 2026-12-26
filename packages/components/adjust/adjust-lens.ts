@@ -109,6 +109,11 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     const full = animated();
     const { x, h, fill, busy, speed, held, stretch, focus } = state.sample(now, !full);
     const height = full ? h : Number(held);
+    const active = (held || height > .02) && full;
+    // After a pressure warning keep the CSS projection in motion and
+    // refine the stable hold once, rather than racing every new position.
+    // Resolve inherited colors before changing the shell's inline styles.
+    const project = projection(active && !(busy && limitDetail()), focus);
     light.value = light.reversed ? 1 - x : x;
     light.fill = fill;
     shell.style.transform = 'translateX(' + x * 100 + '%)';
@@ -117,10 +122,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     previous = full ? fill : -1;
     light.focus = focus;
     const blend = shade(light, height, stretch, speed * dimensions.travel);
-    const active = (held || height > .02) && full;
-    // After a pressure warning keep the CSS projection in motion and
-    // refine the stable hold once, rather than racing every new position.
-    const projected = projection(active && !(busy && limitDetail()), x, light.scaleX, light.scaleY, fill, focus);
+    const projected = project?.(x, light.scaleX, light.scaleY, fill, focus);
     // WebGL can move to a different thumb or reject a non-opaque
     // palette without a new input. Keep the CSS path ready for handoff.
     if (height > 0 && full && !projected) {

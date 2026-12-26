@@ -1,3 +1,4 @@
+import { glassAllowed } from '../../dom/preferences.js'
 import { limitDetail } from '../../dom/pressure.js'
 
 const ns = 'http://www.w3.org/2000/svg'
@@ -66,11 +67,13 @@ function soften(filter: SVGFilterElement, tab: boolean) {
   filter.append(mix)
 }
 
+type Texture = { width: number, height: number, data: string }
+
 // Make a single small map for each visible lens size. One displacement
 // affects text and symbols together, including any font/theme changes.
-function field(shell: HTMLElement, width: number, height: number, tab: boolean) {
+function field(shell: HTMLElement, width: number, height: number, tab: boolean, saved?: Texture) {
   if (typeof SVGFEDisplacementMapElement === 'undefined') return
-  const data = normals(width,height,tab)
+  const data = saved?.width === width && saved.height === height ? saved.data : normals(width,height,tab)
   if (!data) return
   const root = shell.getRootNode()
   const scope = root instanceof ShadowRoot ? root : document
@@ -114,7 +117,7 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean) 
   svg.append(filter)
   const host = scope instanceof ShadowRoot ? scope : document.body
   host.append(svg)
-  return { svg, warp, detail, url:'url(#' + id + ')' }
+  return { svg, warp, detail, texture:{width,height,data}, url:'url(#' + id + ')' }
 }
 
 // A fine highlight follows the contour. Paint it once at the local scale.
@@ -140,6 +143,12 @@ function contour(width: number, height: number, tab: boolean) {
   return canvas
 }
 
+// A folded dock needs no live filter or canvas. Keep only the encoded
+// field for the same slot size, including a player showing its scrubber.
+function folded(bar: HTMLElement) {
+  return bar.matches('[data-compact],[data-collapsed],.vq-nav-player[data-seeking] .vq-track-tabs') && glassAllowed()
+}
+
 export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
   const shell = bar.querySelector<HTMLElement>('.vq-nav-glass')
   const rim = shell?.querySelector<HTMLElement>('.vq-nav-rim')
@@ -147,6 +156,7 @@ export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
   if (!shell || !rim || !face || !bar.matches('.vq-nav-dock, [role=tablist]')) return
   const tab = bar.getAttribute('role') === 'tablist'
   let map: ReturnType<typeof field>, canvas: HTMLCanvasElement | undefined
+  let compact: Texture | undefined
   let depth = 0
   function hide() {
     face!.style.removeProperty('filter')
@@ -157,22 +167,29 @@ export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
   function clear() {
     hide()
     map?.svg.remove()
-    map = undefined
+    map = compact = undefined
     if (canvas) canvas.width = canvas.height = 0
     canvas = undefined
   }
   function resize({width,height}: DOMRectReadOnly) {
     const active = depth
+    const saved = map?.texture ?? compact
     clear()
+    if (!width && saved && folded(bar)) compact = saved
     if (width < 42 || width > 165 || height < 24 || height > 64 || !bar.hasAttribute('data-vq-liquid')) return
     try {
       canvas = contour(width,height,tab)
-      map = field(shell!,width,height,tab)
+      map = field(shell!,width,height,tab,saved)
     } catch { return clear() }
     if (active) render(active)
   }
   function render(lift: number) {
-    if (lift < .008) { if (depth) hide(); return }
+    if (lift < .008) {
+      if (depth) hide()
+      // A policy change while folded produces no resize notification.
+      if (compact && !glassAllowed()) compact = undefined
+      return
+    }
     depth = lift
     if (!canvas) return
     if (!canvas.parentNode) {
