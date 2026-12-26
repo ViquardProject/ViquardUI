@@ -98,9 +98,9 @@ async function transferProbe(browser, label) {
 }
 
 export async function comparePresentation(browser) {
-  await transferProbe(browser,'default')
+  await transferProbe(browser,'hosted')
   const profiles = {
-    nativeDpr: { 'layout.css.devPixelsPerPx':'2.0' },
+    default: {},
     singleGL: { 'webgl.cgl.multithreaded':false },
     software: { 'gfx.webrender.software':true },
     remoteFlush: { 'webgl.auto-flush.gl':true }

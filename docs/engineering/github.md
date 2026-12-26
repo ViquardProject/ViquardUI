@@ -39,6 +39,8 @@ pnpm verify:pr
 
 在 GitHub 托管的 macOS 虚拟机上，Chromium 的默认图层合成曾在静止画廊上测得约 452 毫秒的平均帧间隔。[同机比较](https://github.com/ViquardProject/ViquardUI/actions/runs/51940881180)中，CPU 合成约为 17.7 毫秒。浏览器回放仅在此类托管机上使用 `--disable-gpu-compositing`，启动时打印记录。WebGL2、真实时钟、光学像素断言和降档历史检查仍然生效。普通 Mac 上的启动选项不变。单独的无 GPU 压力脚本仍按原配置执行。
 
+在同类托管机的完整回放中，Firefox 使用单线程 CGL 和自动提交 GL 命令。[同机对照记录](https://github.com/ViquardProject/ViquardUI/actions/runs/51988054302/job/160739613511)显示，默认驱动在 C03 的四步拖动中连续两帧超过预算，单独更改两种提交选项时均未触发降档。两项仅用于托管机的 Firefox 进程。回放仍使用 DPR 2、真实指针事件和同一套压力阈值。失败后独立诊断页只记录时间，不能覆盖失败结果。
+
 命令核对 PR 头提交与主线，按提交内容解包、冻结安装、重建并核对画廊，执行分配到本机的用例。压力诊断单独运行。成功前再次核对 PR 和基线，向 GitHub 写入当前提交的状态。通过记录保存在 `artifacts/review/<提交>/`。本地状态由有权限的验证人提交，属于作者自验。没有常驻的自托管执行器。新提交需要本次选测的新结果。若中断，原状态不能用于放行。在 Mac 上可用 `caffeinate -i pnpm verify:pr` 避免验证期间因空闲而休眠。
 
 ### 完整回放使用多台托管机

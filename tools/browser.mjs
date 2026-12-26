@@ -133,6 +133,13 @@ async function runBatch(plans) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
+      if (name === 'firefox' && hostedMac && batchPlan) {
+        // The virtual CGL driver can stall for two display ticks when
+        // presenting a tiny live WebGL surface. Submit directly and flush
+        // from Gecko's command queue, keeping WebRender and WebGL2 active.
+        options.firefoxUserPrefs = { 'webgl.cgl.multithreaded':false, 'webgl.auto-flush.gl':true }
+        console.log('Firefox on hosted macOS: single-threaded CGL with GL auto-flush, WebGL2 required')
+      }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
