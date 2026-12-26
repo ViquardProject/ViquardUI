@@ -91,6 +91,18 @@ function foldTitle(scroller: HTMLElement, crumbs: HTMLElement, y: number) {
   title.style.setProperty('--vq-heading-opacity', String(Math.max(0, Math.min(1, 1.65 - 2 * y / height))))
 }
 
+// Reflection subscribes to optical policy and visibility independently.
+// A change to reduced motion also affects the scroll density itself.
+function watchDensity(draw: () => void, signal: AbortSignal) {
+  let lastReduced = reduced()
+  watchPreferences(() => {
+    const next = reduced()
+    if (next === lastReduced) return
+    lastReduced = next
+    draw()
+  },signal)
+}
+
 export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: AbortSignal): void {
   const density = new ScrollDensity()
   const wide = bar.hasAttribute('data-adaptive') ? matchMedia('(min-width: 701px)') : null
@@ -143,7 +155,7 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     bar.addEventListener('focusout', draw, { signal })
     window.addEventListener('resize', draw, { signal })
   }
-  watchPreferences(draw,signal)
+  watchDensity(draw,signal)
   signal.addEventListener('abort', () => cancelFrame(scheduled), { once: true })
 }
 
