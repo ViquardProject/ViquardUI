@@ -346,9 +346,21 @@ async function interruptGlide(page, stage, paper) {
   const held = await stage.evaluateHandle(root => {
     const bar = root.querySelector('[role=toolbar]')
     const sheet = root.querySelector('[data-paper]')
+    const frame = sheet.parentElement
     function read() {
+      if (bar.offsetParent !== frame) throw Error('Toolbar lost its positioning frame')
       const b = bar.getBoundingClientRect(), p = sheet.getBoundingClientRect()
-      return {screen:[b.x,b.y],paper:[b.x-p.x,b.y-p.y],transform:getComputedStyle(bar).transform}
+      // The absolutely positioned bar and the in-flow SVG share a frame.
+      // Comparing two rounded viewport coordinates after the gallery moves
+      // can introduce a 1/16384 px error in Gecko. Compare their used local
+      // positions and the exact animation sample before viewport conversion.
+      const t = getComputedStyle(bar), f = getComputedStyle(frame), s = getComputedStyle(sheet)
+      return {
+        screen:[b.x,b.y], origin:[p.x,p.y], transform:t.transform,
+        paper:[t.left,t.top,t.marginLeft,t.marginTop,t.translate,
+          f.paddingLeft,f.paddingTop,s.marginLeft,s.marginTop,s.translate,s.transform,
+          bar.getAnimations()[0]?.currentTime]
+      }
     }
     let down, progress
     // Keep the press in the middle of a real selection transition even
@@ -385,6 +397,7 @@ async function interruptGlide(page, stage, paper) {
     for (const frame of reduced) {
       assert.deepEqual(frame.paper,down.paper,'pen-down must keep the toolbar fixed to the paper')
       assert.equal(frame.transform,down.transform)
+      if (frame.origin.every((v,i)=>v===down.origin[i])) assert.deepEqual(frame.screen,down.screen)
     }
   } finally {
     await page.mouse.up()
