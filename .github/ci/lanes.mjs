@@ -104,6 +104,38 @@ export function checkRun(run, jobs, { repo, head, base, number }) {
   return elapsed
 }
 
+// The first pass is always the entire reviewed plan. Require two more
+// independent cold launches for the affected interactions. Failed pages
+// cannot be replaced by later results, even on a new browser process.
+export function replayRounds(assignment) {
+  const focus = ['collection-variants','platform','timing']
+  const cases = assignment.cases.filter(name => focus.includes(name))
+  const rounds = [assignment]
+  if (cases.length) for (let i=0; i<2; i++) rounds.push({ ...assignment, shard:2, cases })
+  return rounds
+}
+
+function replay(assignment, env) {
+  const deadline = performance.now() + browserLimit
+  for (const [index, round] of replayRounds(assignment).entries()) {
+    const timeout = Math.floor(deadline - performance.now())
+    assert(timeout > 0, 'Browser replay exceeded 660 seconds')
+    console.log('Required browser pass', index+1, round.engine, round.cases.length, 'groups')
+    env.VQ_REPLAY = JSON.stringify([round])
+    let log
+    try {
+      log = execFileSync(process.execPath, ['tools/browser.mjs'], {
+        env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout
+      })
+    } catch (error) {
+      if (error.stdout) process.stdout.write(error.stdout)
+      throw error
+    }
+    process.stdout.write(log)
+    checkPages(round, log)
+  }
+}
+
 if (import.meta.main) {
   const { ENGINE, GITHUB_REF_NAME, GITHUB_SHA, GITHUB_EVENT_NAME } = process.env
   assert(engines.includes(ENGINE) && !process.env.VQ_REPLAY && !process.env.VQ_WORKER)
@@ -125,18 +157,5 @@ if (import.meta.main) {
     checkPressure(JSON.parse(bytes), readFileSync('index.html'))
     const { title, message } = pressureNotice(bytes)
     console.log(`::notice title=${title}::${message}`)
-  } else {
-    env.VQ_REPLAY = JSON.stringify([assignment])
-    let log
-    try {
-      log = execFileSync(process.execPath, ['tools/browser.mjs'], {
-        env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: browserLimit
-      })
-    } catch (error) {
-      if (error.stdout) process.stdout.write(error.stdout)
-      throw error
-    }
-    process.stdout.write(log)
-    checkPages(assignment, log)
-  }
+  } else replay(assignment,env)
 }

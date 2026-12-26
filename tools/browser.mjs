@@ -129,9 +129,13 @@ async function runBatch(plans) {
       // On hosted macOS the virtual GPU composites an idle page at only
       // a few frames per second. Rasterize layers on the CPU while keeping
       // WebGL2, the normal optical renderer and real frame sampling enabled.
-      if (name === 'chromium' && hostedMac && process.env.VQ_RENDER_XLARGE !== 'true') {
+      if (name === 'chromium' && hostedMac) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
+      }
+      if (name === 'firefox' && hostedMac && batchPlan) {
+        options.firefoxUserPrefs = { 'gfx.webrender.software':true }
+        console.log('Firefox on hosted macOS: software WebRender, WebGL2 required')
       }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false

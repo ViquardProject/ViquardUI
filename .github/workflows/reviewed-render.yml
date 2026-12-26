@@ -22,7 +22,6 @@ jobs:
     timeout-minutes: 18
     env:
       ENGINE: ${{ matrix.engine }}
-      VQ_RENDER_XLARGE: ${{ contains(github.event.head_commit.message, '[render-xlarge]') }}
     steps:
       - name: Require a reviewed PR at this commit and base
         env:

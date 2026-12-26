@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { checkRun, checkPages, checkPressure, pressureNotice, pressureBytes } from '../.github/ci/lanes.mjs'
+import { replayRounds, checkRun, checkPages, checkPressure, pressureNotice, pressureBytes } from '../.github/ci/lanes.mjs'
 
 test('Checks transfers the full pressure file once and rejects a damaged or missing report', () => {
   const bytes = Buffer.from(JSON.stringify({ name:'滑动', gaps:[16.7,33.3] }) + '\n')
@@ -95,4 +95,15 @@ test('pressure evidence must include this exact build, both widths and the idle 
     assert.throws(() => checkPressure({...report,cases},'gallery'))
   }
   assert.throws(() => checkPressure({...report,dock3x:null},'gallery'))
+})
+
+test('the reviewed plan runs in full before two independent interaction passes', () => {
+  const focus = ['collection-variants','platform','timing']
+  const full = {engine:'firefox',shard:1,cases:['data',...focus,'union']}
+  const repeat = {engine:'firefox',shard:2,cases:focus}
+  assert.deepEqual(replayRounds(full),[full,repeat,repeat])
+  const unrelated = {...full,cases:['data','union']}
+  assert.deepEqual(replayRounds(unrelated),[unrelated])
+  const only = {...full,cases:['platform']}
+  assert.deepEqual(replayRounds(only).map(job=>job.cases),[['platform'],['platform'],['platform']])
 })

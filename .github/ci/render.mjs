@@ -5,7 +5,7 @@ import { mkdtempSync, realpathSync, mkdirSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { reviewedPlan } from './reviewed-plan.mjs'
-import { browserLimit, pressureLimit, checkRun, checkPressure, pressureBytes, engines } from './lanes.mjs'
+import { browserLimit, pressureLimit, checkRun, checkPressure, pressureBytes, replayRounds, engines } from './lanes.mjs'
 
 const repo = 'ViquardProject/ViquardUI'
 const output = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 60000 }).trim()
@@ -106,7 +106,7 @@ async function verify() {
     if (hosted) assert.deepEqual(evidence(hosted.id, { base, number }), hosted, 'Rendering run changed')
     assert.deepEqual(current(), { base, number }, 'PR or base changed')
     const seconds = Math.round((Date.now() - started) / 1000)
-    const checks = browsers.reduce((sum,w) => sum + w.cases.length + (w.shard === 1 ? 4 : 0), 0)
+    const checks = (hosted ? browsers.flatMap(replayRounds) : browsers).reduce((sum,w) => sum + w.cases.length + (w.shard === 1 ? 4 : 0), 0)
     const platform = hosted ? 'Actions #' + hosted.id : process.platform
     const summary = { base, head, local, seconds, checks, node: process.version, platform, hosted }
     writeFileSync(join(logs,'rendering.json'), JSON.stringify(summary, null, 2) + '\n')
