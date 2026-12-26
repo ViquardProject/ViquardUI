@@ -21,8 +21,8 @@ function category(id: number, title: string, glyph: string, count: number, child
   return `<div class="lab-category">
     <button class="lab-nav vq-action" data-group="${id}" aria-pressed="${id === -1}">
       <i aria-hidden="true"></i>${icon(glyph, 19)}${title}<span>${count}</span>
-    </button>
-    ${children ? `<button class="lab-disclose vq-action" aria-label="${title}目录" aria-expanded="false"
+    </button>${children ? `
+    <button class="lab-disclose vq-action" aria-label="${title}目录" aria-expanded="false"
       aria-controls="lab-directory-${id}">${icon('chevron-right', 15)}</button>` : ''}
   </div>${children ? `<div class="lab-directory" id="lab-directory-${id}" hidden>${children}</div>` : ''}`
 }
@@ -46,6 +46,7 @@ function sidebar(lookup: Map<number, Demo>) {
       <div id="lab-pins" hidden><p class="lab-label lab-library">常用</p></div>
       <p class="lab-label lab-library">组件库</p>
       ${category(-1, '全部组件', 'grid', lookup.size)}
+      ${category(-2, '变体与联动', 'layers', 18)}
       ${directory}
     </nav>
     <div class="lab-quality vq-nav">

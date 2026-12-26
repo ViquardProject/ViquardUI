@@ -44,6 +44,64 @@ async function actions(page) {
   assert.equal(await chips.count(), 3)
 }
 
+async function chipFocus(page) {
+  const card = page.locator('#C02')
+  const chips = card.locator('button[aria-pressed]')
+  const remove = card.locator('[data-remove]')
+  const reset = card.locator('.lab-reset')
+  const focused = node => node.evaluate(el => el === document.activeElement)
+  for (const mode of ['disabled', 'aria-disabled', 'hidden', 'inert', 'css']) {
+    await chips.nth(1).evaluate((item, mode) => {
+      if (mode === 'css') item.style.display = 'none'
+      else if (mode === 'aria-disabled') item.setAttribute('aria-disabled', 'true')
+      else if (mode === 'disabled') item.disabled = true
+      else item.parentElement.setAttribute(mode, '')
+    }, mode)
+    await remove.first().press('Enter')
+    assert(await focused(chips.last()), 'Skip unavailable chip after removal: ' + mode)
+    await reset.click()
+  }
+  await remove.last().press('Enter')
+  assert(await focused(chips.last()), 'Return to the preceding chip')
+  await remove.first().press('Enter')
+  await remove.first().press('Enter')
+  assert.equal(await chips.count(), 0)
+  assert(await focused(card.getByRole('group', { name:'内容筛选' })))
+  await reset.click()
+}
+
+async function checkReset(page) {
+  const state = await page.locator('#C07').evaluate(async card => {
+    const choices = card.querySelector('.vq-checks')
+    const all = choices.querySelector('[data-all]')
+    const items = [...choices.querySelectorAll('[data-choice]')]
+    const form = document.createElement('form')
+    choices.before(form)
+    form.append(choices)
+    all.click()
+    let events = 0
+    for (const type of ['change','input']) form.addEventListener(type, () => events++)
+    const afterReset = () => new Promise(resolve => setTimeout(resolve, 0))
+    const read = () => [all.checked, all.indeterminate, ...items.map(item => item.checked), events]
+    form.addEventListener('reset', event => event.preventDefault(), { once: true })
+    form.reset()
+    await afterReset()
+    const cancelled = read()
+    form.reset()
+    await afterReset()
+    const restored = read()
+    all.click()
+    form.reset()
+    card.querySelector('.lab-reset').click()
+    await afterReset()
+    return { cancelled, restored, stale: all.indeterminate, mounted: card.querySelector('[data-all]').indeterminate }
+  })
+  assert.deepEqual(state.cancelled, [true, false, true, true, 0])
+  assert.deepEqual(state.restored, [false, true, true, false, 0])
+  assert.equal(state.stale, false, 'Do not update the aborted group')
+  assert.equal(state.mounted, true)
+}
+
 async function fields(page) {
   const value = page.locator('#C06 input')
   await page.locator('#C06 [data-action=up]').click()
@@ -233,7 +291,9 @@ async function reducedFeedback(page) {
 export async function check(page) {
   await gallery(page)
   await actions(page)
+  await chipFocus(page)
   await fields(page)
+  await checkReset(page)
   await light(page)
   await rebound(page)
   await pagerReversal(page)

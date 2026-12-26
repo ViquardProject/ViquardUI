@@ -168,6 +168,7 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
 #lab-tiers::before { background: var(--vq-film); transition-duration: 0s; }
 [data-theme=dark] #lab-tiers { --vq-film: #5a5a60; }
 #lab-state { font-size: var(--vq-caption); color: var(--vq-muted); margin: 11px 9px 0; }
+#lab-state[data-limited]::after { content: " · 细节简化"; }
 #lab-main .lab-toolbar {
   position: sticky;
   top: 0;

@@ -1,3 +1,4 @@
+import { bindPull } from '../../dom/point.js'
 import { escape } from '../../core/markup.js'
 interface Stepper {
   label: string
@@ -23,4 +24,42 @@ export function stepperMarkup({label,min,max,value,step = 1,name,decrease,increa
       aria-label="${escape(label)}" ${name ? 'name="' + escape(name) + '"' : ''}>
     ${action(true,increase ?? '增加' + label)}
   </div>`
+}
+
+/** A tap commits on click. A held pointer commits on ticks, never on release. */
+export function repeatButton(button: HTMLButtonElement, signal: AbortSignal, step: () => void, blocked: () => boolean) {
+  let repeated = false
+  const unavailable = () => blocked() || document.hidden || button.matches(':disabled,[aria-disabled=true]')
+  const cancel = bindPull(button, start => {
+    repeated = false
+    if (unavailable()) return
+    let running = true
+    let timer = window.setTimeout(tick, 450)
+    function tick() {
+      if (!button.isConnected || unavailable()) return cancel()
+      repeated = true
+      step()
+      if (unavailable()) return cancel()
+      if (running) timer = window.setTimeout(tick, 100)
+    }
+    return {
+      move(x, y) {
+        const box = button.getBoundingClientRect()
+        const left = start.clientX + x, top = start.clientY + y
+        if (left < box.left || left > box.right || top < box.top || top > box.bottom) cancel()
+      },
+      end() {
+        running = false
+        clearTimeout(timer)
+      },
+    }
+  }, signal)
+  button.addEventListener('blur', cancel, { signal })
+  button.addEventListener('click', event => {
+    if (!repeated || !event.detail && !(event instanceof PointerEvent && event.pointerType)) return
+    repeated = false
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }, { capture: true, signal })
+  return cancel
 }

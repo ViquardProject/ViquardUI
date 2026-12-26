@@ -53,6 +53,8 @@ test('frame period follows active cadence and ignores pauses', () => {
     assert.equal(framePeriod([0,1,5,...Array(8).fill(period),50,120,15]),period)
   }
   assert.equal(framePeriod([8,8,8,16,16,16,16]),1000/60)
+  assert.equal(framePeriod([16,16,16,16,17,17,17]),1000/60)
+  assert.equal(framePeriod(Array(10).fill(16.3)),1000/60)
   assert.equal(framePeriod([]),1000/60)
 })
 
@@ -99,8 +101,8 @@ test('multiple blur surfaces share a tier budget and release hidden reservations
 })
 
 import { monitor, limitDetail } from '../dist/packages/dom/pressure.js'
-function pressureClock(t) {
-  const events = [], tasks = new Map()
+function pressureClock(t, onDetail) {
+  const events = [], reports = [], tasks = new Map()
   let id = 0, clock = 0
   const ctl = new AbortController()
   globalThis.document = Object.assign(new EventTarget(), {hidden:false,documentElement:{dataset:{tier:'L2'}}})
@@ -115,7 +117,7 @@ function pressureClock(t) {
     delete globalThis.requestAnimationFrame
     delete globalThis.cancelAnimationFrame
   })
-  monitor(ctl.signal,base => events.push(base))
+  monitor(ctl.signal,(base, report) => { events.push(base); reports.push(report) },onDetail)
   function tick(time, scroll = false) {
     if (scroll) document.dispatchEvent(new Event('scroll'))
     assert.equal(tasks.size,1)
@@ -123,7 +125,7 @@ function pressureClock(t) {
     tasks.clear()
     cb(time)
   }
-  return {events,tick,ctl,tasks,work: ms => { clock += ms }}
+  return {events,reports,tick,ctl,tasks,work: ms => { clock += ms }}
 }
 
 test('pressure ignores idle gaps, sheds on active stalls and cancels trailing work', t => {
@@ -178,6 +180,51 @@ test('a pointerless activation separates anchor and command scrolling, even with
   assert.deepEqual(events,[])
   tick(255,true)
   assert.deepEqual(events,[true], 'a stall in the new scroll still triggers the emergency limit')
+})
+
+test('scrolling the gallery to the player and scrolling tracks are separate gestures', t => {
+  const {events,tick} = pressureClock(t)
+  const list = new EventTarget()
+  const scrollList = () => document.dispatchEvent(Object.defineProperty(new Event('scroll'),'target',{value:list}))
+  tick(100,true)
+  scrollList()
+  tick(192)
+  assert.deepEqual(events,[])
+  scrollList()
+  tick(250)
+  assert.deepEqual(events,[true], 'a second slow scroll on the same list must still count')
+})
+
+test('a route click separates the press preview from the newly mounted view', t => {
+  const {events,tick,work} = pressureClock(t)
+  const pair = () => requestFrame(() => { work(11); requestFrame(() => {}) })
+  pair()
+  tick(10)
+  document.dispatchEvent(new CustomEvent('click',{detail:1}))
+  tick(88)
+  assert.deepEqual(events,[])
+  pair()
+  tick(100)
+  tick(178)
+  assert.deepEqual(events,[true])
+})
+
+test('an unrelated one-shot measurement cannot be billed to a continuing spring', t => {
+  const {events,tick,work} = pressureClock(t)
+  function draw(cost, start) {
+    requestFrame(() => work(15))
+    requestFrame(() => { work(cost); requestFrame(() => {}) })
+    tick(start)
+    tick(start+60)
+  }
+  draw(.5,100)
+  assert.deepEqual(events,[])
+  draw(10,200)
+  assert.deepEqual(events,[true])
+  requestFrame(() => work(15))
+  tick(300,true)
+  tick(360,true)
+  assert.deepEqual(events,[true,true])
 })
 
 test('a stale first timestamp excludes pre-gesture delay while preserving drawing time', t => {
@@ -245,8 +292,50 @@ test('a late dispatch followed by a prompt spring tick cannot trigger a second s
   assert.deepEqual(events,[])
 })
 
+test('delayed callbacks count their overlap with the display clock and their own work', t => {
+  const {events,reports,tick,work}=pressureClock(t)
+  function run(base, cost, scrolling) {
+    requestFrame(() => requestFrame(() => { work(cost); requestFrame(() => {}) }))
+    work(20)
+    tick(base + 16,scrolling)
+    work(69)
+    tick(base + 32,scrolling)
+    work(56 - cost)
+    tick(base + 88,scrolling)
+  }
+  // rAF [32,88] had elapsed before the previous job even started at 89.
+  run(0,9,false)
+  assert.deepEqual(events,[])
+  run(145,55,false)
+  assert.deepEqual(events,[true], 'the draw alone exhausted three periods')
+  run(290,9,true)
+  assert.deepEqual(events,[true,true], 'consecutive input keeps the full interval')
+  assert.deepEqual(reports, [
+    { input:false, interval:56, attributed:55, work:55, period:1000/60 },
+    { input:true, interval:56, attributed:56, work:9, period:1000/60 }
+  ])
+})
+
+test('a long dispatch gap cannot amplify the measured script fraction', t => {
+  const {events,tick,work}=pressureClock(t)
+  const draw = ms => requestFrame(() => { work(ms); requestFrame(() => {}) })
+  draw(6.1)
+  tick(100)
+  tick(153)
+  assert.deepEqual(events,[], '6.1 ms of 53 ms stays below the script share')
+  draw(6.5)
+  tick(200)
+  tick(253)
+  assert.deepEqual(events,[true])
+  draw(18)
+  tick(300)
+  tick(600)
+  assert.deepEqual(events,[true,true], 'a full period spent drawing always counts')
+})
+
 test('trim detail at the first late window, lower on persistent load and release on teardown', t => {
-  const {events,tick,ctl}=pressureClock(t)
+  const details = []
+  const {events,tick,ctl}=pressureClock(t,limited => details.push(limited))
   for (const ms of [1,30,60]) tick(ms,true)
   assert.equal(limitDetail(),true)
   assert.deepEqual(events,[])
@@ -257,10 +346,12 @@ test('trim detail at the first late window, lower on persistent load and release
   assert.equal(limitDetail(),true)
   ctl.abort()
   assert.equal(limitDetail(),false)
+  assert.deepEqual(details,[true,false,true,false])
 })
 
 test('query reads cannot consume the change event needed by other components', async t => {
-  const { preferences, watchSystem } = await import('../dist/packages/dom/preferences.js')
+  // Keep the cached mock MediaQueryLists local to this test even in a shared process.
+  const { preferences, watchSystem } = await import('../dist/packages/dom/preferences.js?media-event-test')
   const listeners = []
   let reduced = false
   globalThis.matchMedia = media => {

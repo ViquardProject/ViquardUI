@@ -1,7 +1,8 @@
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
-import { box, intersects, measure, paintScene, type Rect } from './scenery.js'
+import { box, measure, paintScene, type Rect } from './scenery.js'
+import { observe } from './setting-watch.js'
 
 /** Some engines accept backdrop-filter but fail to blur fixed descendants. */
 export const needsProjection = () => !CSS.supports('backdrop-filter: blur(1px)') ||
@@ -11,8 +12,6 @@ type Brush = CanvasRenderingContext2D
 type Layer = 'setting' | 'player' | 'tool' | 'pane'
 interface Shape extends Rect { radius: number }
 const root = document.documentElement
-const modes = ['data-tier','data-theme','data-accent','data-contrast','data-solid','data-motion','data-scenery','data-collapsed',
-  'data-private','contenteditable','dir']
 const tint = () => Number(root.style.getPropertyValue('--vq-glass-tint') || '.5')
 
 function brush() {
@@ -27,8 +26,7 @@ function size(p: Brush, width: number, height: number, scale: number, pad = 0) {
   p.setTransform(sx,0,0,sy,pad*sx,pad*sy)
 }
 
-// Halve with bilinear filtering at every pass. A single large downscale can
-// skip narrow strokes entirely and make the centre flicker during scrolling.
+// Bilinear half-steps keep narrow strokes from flickering on scroll.
 function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: number) {
   let w = Math.ceil(source.width/2), h = Math.ceil(source.height/2)
   if (low.canvas.width !== w) low.canvas.width = w
@@ -70,6 +68,7 @@ function optics(layer: Layer, menu = false) {
   const canvas = dst.canvas
   canvas.setAttribute('aria-hidden','true')
   canvas.setAttribute('data-' + layer + '-glass','')
+  let cards = new WeakMap<Element,Rect>()
   let rows: ReturnType<typeof measure> = [], start = NaN, zoomable = false
   function draw(area: Rect, shapes: Shape[], dirty: boolean, shift: number, panes: number, wash: number) {
     if (!dst || !source || !low) return
@@ -81,7 +80,8 @@ function optics(layer: Layer, menu = false) {
     size(source,area.w,area.h,scale,16)
     if (dirty || !Number.isFinite(start) || Math.abs(area.y - start) > 192) {
       start = area.y
-      rows = measure({ x:area.x - 16, y:start - 208, w:area.w + 32, h:area.h + 416 })
+      cards = new WeakMap()
+      rows = measure({ x:area.x - 16, y:start - 208, w:area.w + 32, h:area.h + 416 },cards)
     }
     zoomable = paintScene(source,rows,area,dark)
     const soft = wash && diffuse(low,source.canvas,area,menu ? 7 : 10)
@@ -103,7 +103,7 @@ function optics(layer: Layer, menu = false) {
       rim(dst,source.canvas,shape,area,strength * (1-.58*density),shift,fine)
     }
   }
-  return { canvas,draw,hasCover:() => zoomable }
+  return { canvas,draw,hasCover:() => zoomable, card:(node: Element) => cards.get(node) }
 }
 
 function bounds(panel: HTMLElement, layer: Layer) {
@@ -116,9 +116,8 @@ function bounds(panel: HTMLElement, layer: Layer) {
   return { x:r.left + scrollX + (parent ? panel.offsetLeft : 0), y:r.top + scrollY + (parent ? panel.offsetTop : 0),w,h }
 }
 
-// A popup can reuse one settled image for its departure animation. A moving
-// backdrop uses the canvas directly. Lists keep their option children intact
-// and wait for scrolling to stop before encoding a fresh background.
+// Reuse a settled image on exit. While scrolling, paint directly on the
+// canvas except for lists, whose option children must remain intact.
 function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, scroll: boolean) {
   function settle() {
     if (!enabled() || !panel.isConnected) return
@@ -138,6 +137,10 @@ function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, sc
   return 0
 }
 
+// Fixed bars and the settings shell can use the scroll delta. Remeasure a
+// moving popup, except during a detent change where its projection is masked.
+// When invalidated, sample the destination corners. A morph may temporarily
+// compensate for its scale with elliptical radii.
 function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
   let surface: ReturnType<typeof optics>
   const pane = layer === 'pane', live = layer === 'player' && panel.hasAttribute('data-live')
@@ -155,8 +158,11 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
   function render() {
     frame = 0
     if (!enabled() || panel.hidden) return clear()
-    // Fixed bars and the sticky settings shell share the window's delta.
-    // Re-read layout only for an actual invalidation or a moving popup.
+    if (pane && panel.matches('.vq-nav-sheet:is([data-grab],[data-landing])')) {
+      clearTimeout(timer)
+      dirty = true
+      return
+    }
     const next: Rect = !pane && !dirty && area ? { ...area,y:area.y + scrollY - lastY } : bounds(panel,layer)
     if (next.w < 28 || next.h < 24 || panel.matches('[data-full]')) return clear()
     const full = panel.hasAttribute(root.dataset.tier === 'L2' ? 'data-frost' : 'data-small')
@@ -171,8 +177,6 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     key = state
     area = next
     if (changed) {
-      // A morph compensates for the scale with elliptical radii. The cached
-      // projection needs the destination corners, even on the first frame.
       const style = getComputedStyle(panel)
       const curve = panel.classList.contains('vq-union-menu') ? style.getPropertyValue('--vq-panel-radius') : style.borderTopLeftRadius
       radius = Math.min(next.h/2,parseFloat(curve) || 0)
@@ -192,73 +196,17 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     if (!enabled()) return clear()
     if (!frame) frame = requestFrame(render)
   }
-  observe(panel,signal,schedule,() => area,() => surface?.hasCover())
+  observe(panel,signal,schedule,() => area,() => surface)
   signal.addEventListener('abort',clear,{once:true})
-  // Let focus and scroll locking finish before measuring the new drawer.
   if (panel.classList.contains('lab-side-panel')) schedule()
   else render()
-}
-
-function observe(panel: HTMLElement, signal: AbortSignal, schedule: (stale?: boolean,scroll?: boolean) => void,
-  area: () => Rect | undefined, hasCover: () => boolean | undefined) {
-  const main = document.getElementById('lab-main')!
-  const invalidate = () => schedule(true)
-  const view = new MutationObserver(entries => schedule(entries.some(entry => entry.target !== panel)))
-  view.observe(root,{attributeFilter:modes})
-  view.observe(document.body,{subtree:true,attributeFilter:['data-private','contenteditable']})
-  view.observe(panel,{attributeFilter:['data-full','data-vq-pane']})
-  const content = new MutationObserver(entries => {
-    let zoom = false
-    for (const entry of entries) {
-      const node = entry.target instanceof Element ? entry.target : entry.target.parentElement
-      // Disposable lens canvases never contribute to the sampled background.
-      if (!node || node.closest('.lab-toolbar,.song-panel,[data-vq-pane],.vq-nav-reflection,.vq-nav-glass,.vq-adjust-bend,.pjt-input,#doc-stage')) continue
-      // Zoom text has a reserved width. The photo and header share a cached
-      // frame, so repaint its contents without measuring the whole matrix.
-      if (!entry.attributeName && node.matches('.var-zoom > span')) { zoom = true; continue }
-      if (entry.attributeName || node.closest('.lab-section,.song-library,.var-matrix,.pjt-tree-body')) return invalidate()
-    }
-    if (zoom && hasCover()) schedule()
-  })
-  content.observe(main,{subtree:true,childList:true,characterData:true,
-    attributeFilter:['hidden','data-playing','data-scene','open']})
-  const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(invalidate) : null
-  resize?.observe(panel)
-  resize?.observe(document.body)
-  main.addEventListener('load',e => {
-    if (e.target instanceof HTMLImageElement && e.target.matches('[data-cover],[data-art]')) invalidate()
-  },{signal,capture:true})
-  document.getElementById('lab-tint')?.addEventListener('input',() => schedule(),{signal})
-  main.addEventListener('change',invalidate,{signal})
-  window.addEventListener('resize',invalidate,{signal})
-  if (panel.classList.contains('lab-side-panel')) {
-    panel.addEventListener('scroll',() => {
-      const canvas = panel.querySelector<HTMLElement>(':scope > [data-setting-glass]')
-      if (canvas) canvas.style.transform = 'translateY(' + panel.scrollTop + 'px)'
-    },{signal,passive:true})
-  }
-  document.addEventListener('scroll',event => {
-    if (event.target === document) return schedule(false,true)
-    const port = event.target
-    if (!(port instanceof Element) || !main.contains(port) || panel.contains(port) || !enabled() ||
-      port.closest('[data-private],[contenteditable],input,textarea,.lab-toolbar,.song-panel,[data-vq-pane]')) return
-    const r = port.getBoundingClientRect(), view = area()
-    if (!view || intersects({ x:r.left + scrollX,y:r.top + scrollY,w:r.width,h:r.height },view)) schedule(true,true)
-  },{signal,passive:true,capture:true})
-  document.addEventListener('visibilitychange',invalidate,{signal})
-  signal.addEventListener('abort',() => {
-    view.disconnect()
-    content.disconnect()
-    resize?.disconnect()
-  },{once:true})
 }
 
 export function settingGlass(panel: HTMLElement, signal: AbortSignal) {
   let active: AbortController | undefined
   signal.addEventListener('abort', () => active?.abort(), { once: true })
   return (show: boolean) => {
-    // Only the drawer reverses with the same projection. The player also
-    // calls show(true) when switching between edge-only and full sampling.
+    // The player changes sampling modes even on a repeated show(true).
     if (show && active && panel.classList.contains('lab-side-panel')) return
     active?.abort()
     active = show ? new AbortController() : undefined
@@ -266,8 +214,7 @@ export function settingGlass(panel: HTMLElement, signal: AbortSignal) {
   }
 }
 
-// Keep the last shared strip while the header overlaps content. Only resample
-// on a change to the geometry, source or scroll position. Never cover the title.
+// Reuse the header strip until its geometry, content or scroll position changes.
 function tools(main: HTMLElement, signal: AbortSignal) {
   const bar = main.querySelector<HTMLElement>('.lab-toolbar')!
   const targets = '.lab-search,.lab-display,.lab-rail-toggle,#lab-open,#lab-scene-tools :is(.vq-toolgroup,[data-overflow])'
@@ -287,6 +234,7 @@ function tools(main: HTMLElement, signal: AbortSignal) {
     frame = 0
     if (!visible()) return stop()
     if (dirty || !area) {
+      rememberSize()
       const r = bar.getBoundingClientRect()
       area = { x:r.left + scrollX,y:scrollY,w:r.width,h:r.height }
       shapes = []
@@ -312,7 +260,7 @@ function tools(main: HTMLElement, signal: AbortSignal) {
   reset.observe(bar,{attributeFilter:['class']})
   reset.observe(main,{attributeFilter:['inert','data-scene']})
   reset.observe(bar.querySelector('#lab-scene-tools')!,{subtree:true,childList:true,attributeFilter:['hidden']})
-  observe(bar,signal,schedule,() => area,() => surface?.hasCover())
+  const rememberSize = observe(bar,signal,schedule,() => area,() => surface)
   signal.addEventListener('abort',() => { reset.disconnect(); stop() },{once:true})
   schedule(true)
 }

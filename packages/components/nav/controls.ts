@@ -44,35 +44,10 @@ function paletteContent(id: string) {
   </div>`
 }
 
-/** The color control accepts a swatch or an exact hex value. Partial edits never enter the form. */
-export function bindColor(field: HTMLInputElement, id: string, signal: AbortSignal) {
-  if (signal.aborted || field.type !== 'color' || field.classList.contains('vq-form-value')) return
-  const { button,panel,label } = attach(field,id,signal,'color')
-  panel.innerHTML = paletteContent(id)
-  const hex = panel.querySelector<HTMLInputElement>('input[type=text]')!
-  const colors = panel.querySelectorAll<HTMLInputElement>('input[type=radio]')
-  for (const color of colors) {
-    color.parentElement!.style.setProperty('--vq-color',color.value)
-    color.parentElement!.style.setProperty('--vq-on-color',onAccent(color.value))
-  }
-  const display = () => {
-    button.setAttribute('aria-label',label + '，' + field.value.toUpperCase())
-    button.style.setProperty('--vq-color',field.value)
-    for (const color of colors) color.checked = color.value === field.value
-    if (hex !== document.activeElement) hex.value = field.value.toUpperCase()
-    hex.removeAttribute('aria-invalid')
-  }
-  const choose = bindValue(field,button,signal,display)
-  const layer = popover(button,panel,signal)
-  button.addEventListener('click', () => {
-    if (!layer.isOpen()) return
-    display()
-    panel.querySelector<HTMLInputElement>('input:checked')?.focus({preventScroll:true})
-  },{signal})
-  panel.addEventListener('change', e => {
-    if (e.target instanceof HTMLInputElement && e.target.type === 'radio') choose(e.target.value)
-  },{signal})
+function bindHex(hex: HTMLInputElement, signal: AbortSignal, choose: (value: string) => void) {
+  let composing = false
   function apply() {
+    if (composing) return false
     const value = hex.value.trim().replace(/^#/,'')
     if (!/^[0-9a-f]{6}$/i.test(value)) {
       hex.setAttribute('aria-invalid','true')
@@ -82,11 +57,55 @@ export function bindColor(field: HTMLInputElement, id: string, signal: AbortSign
     choose('#' + value.toLowerCase())
     return true
   }
-  hex.addEventListener('input', () => {
+  function edit() {
     hex.removeAttribute('aria-invalid')
     if (/^#?[0-9a-f]{6}$/i.test(hex.value)) apply()
+  }
+  hex.addEventListener('compositionstart', () => { composing = true },{signal})
+  hex.addEventListener('compositionend', () => { composing = false; edit() },{signal})
+  hex.addEventListener('input', e => {
+    if (!composing && !(e instanceof InputEvent && e.isComposing)) edit()
   },{signal})
   hex.addEventListener('change',apply,{signal})
+  return apply
+}
+
+/** The color control accepts a swatch or an exact hex value. Partial edits never enter the form. */
+export function bindColor(field: HTMLInputElement, id: string, signal: AbortSignal) {
+  if (signal.aborted || field.type !== 'color' || field.classList.contains('vq-form-value')) return
+  const { button,panel,label } = attach(field,id,signal,'color')
+  panel.innerHTML = paletteContent(id)
+  const hex = panel.querySelector<HTMLInputElement>('input[type=text]')!
+  const colors = panel.querySelectorAll<HTMLInputElement>('input[type=radio]')
+  // Keep the radio group and its keyboard behaviour, but disassociate
+  // all internal editors from any surrounding form, including on reparent.
+  for (const editor of panel.querySelectorAll('input')) editor.setAttribute('form','')
+  for (const color of colors) {
+    color.parentElement!.style.setProperty('--vq-color',color.value)
+    color.parentElement!.style.setProperty('--vq-on-color',onAccent(color.value))
+  }
+  const layer = popover(button,panel,signal)
+  const display = () => {
+    if (button.disabled) layer.close()
+    button.setAttribute('aria-label',label + '，' + field.value.toUpperCase())
+    button.style.setProperty('--vq-color',field.value)
+    for (const color of colors) color.checked = color.value === field.value
+    if (hex !== document.activeElement) hex.value = field.value.toUpperCase()
+    hex.removeAttribute('aria-invalid')
+  }
+  const choose = bindValue(field,button,signal,display)
+  const apply = bindHex(hex,signal,choose)
+  button.addEventListener('click', () => {
+    if (!layer.isOpen()) return
+    display()
+    panel.querySelector<HTMLInputElement>('input:checked')?.focus({preventScroll:true})
+  },{signal})
+  // Only the original input emits value changes to the host.
+  panel.addEventListener('input', e => e.stopPropagation(),{signal})
+  panel.addEventListener('change', e => {
+    e.stopPropagation()
+    if (e.target instanceof HTMLInputElement && e.target.type === 'radio') choose(e.target.value)
+  },{signal})
   panel.addEventListener('keydown', e => {
     if (e.isComposing || e.key !== 'Enter') return
     e.preventDefault()

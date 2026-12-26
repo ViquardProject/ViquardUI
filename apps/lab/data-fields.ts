@@ -65,7 +65,7 @@ const combo: Demo = {
     listen(signal, input, 'input', () => {
       if (output.value !== '尚未选择城市') output.value = '尚未选择城市'
     })
-    bindSuggestions({
+    const suggestions = bindSuggestions({
       input, list: root.querySelector('ul')!, status: root.querySelector('small')!,
       empty: '没有匹配的城市', failed: '建议加载失败',
       query: async term => (cities[region.value] || []).filter(city => city.includes(term.trim())),
@@ -74,7 +74,7 @@ const combo: Demo = {
     listen(signal, region, 'change', () => {
       input.value = ''
       output.value = '尚未选择城市'
-      if (document.activeElement === input) input.dispatchEvent(new Event('input'))
+      suggestions.refresh()
     })
   },
 }

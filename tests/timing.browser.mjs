@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkTiers } from './tier-history.mjs'
 
 async function until(page, id, active) {
   await page.waitForFunction(({ id, active }) => {
@@ -40,7 +41,7 @@ async function press(page, thumb, id) {
   const peak = samples.reduce((big, s) => big.width > s.width ? big : s)
   const held = samples.at(-1)
   const tier = await page.locator('html').getAttribute('data-tier')
-  console.log('Lift', id, { tier, peak, held })
+  console.log('Lift', id, { tier, frames: samples.length, peak, held })
   assert(peak.width > held.width + (id === 'C03' ? 2 : 1), id + ' must spring past the hold size')
   assert(peak.width < 62 && peak.base === 0 && held.base === 0)
   assert(Math.abs(held.width - 57.24) < .4)
@@ -187,6 +188,10 @@ async function greyRail(page) {
 }
 
 export async function check(page) {
+  await checkTiers(page, ['L1', 'L2'], run)
+}
+
+async function run(page) {
   assert.equal(await page.locator('html').getAttribute('data-tier'), 'L1')
   await slider(page,'L1')
   await toggle(page)
@@ -205,6 +210,7 @@ export async function check(page) {
   assert(await page.locator('#C08 input').nth(2).isChecked())
   await page.locator('#C08 canvas').waitFor({ state: 'attached' })
   await page.locator('#C08 canvas').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('html').getAttribute('data-tier'), 'L1', 'The first pass must finish in L1')
   await page.locator('[data-grade=L2]').click()
   assert(await page.locator('#lab-hero').isHidden())
   await page.locator('#C04 .lab-reset').click()
@@ -212,5 +218,7 @@ export async function check(page) {
   await toggle(page)
   await greyRail(page)
   await page.locator('#C03 canvas').waitFor({ state: 'detached' })
+  // A fallback rail can meet the same screenshot bounds as the WebGL rail.
+  assert.equal(await page.locator('html').getAttribute('data-tier'), 'L2', 'The optical pass must finish in L2')
   assert.equal(await page.locator('canvas').count(), 0)
 }

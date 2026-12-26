@@ -1,12 +1,15 @@
 /* The substrate and its glyphs travel together. Hit regions remain fixed. */
 .vq-nav-rail[data-vq-touch] > a:focus-visible { outline: none; }
-.vq-nav-dock { --vq-dock-selection: #e9e9eb; }
-[data-theme="dark"] .vq-nav-dock { --vq-dock-selection: #353537; }
+.vq-nav-dock { --vq-dock-selection: #e9e9eb; --vq-dock-clear: #fff; }
+[data-theme="dark"] .vq-nav-dock { --vq-dock-selection: #353537; --vq-dock-clear: #252529; }
 .vq-nav-dock[data-vq-liquid] {
+  --cap: 27px;
+  /* The clear centre persists into the last part of the contraction. */
+  --clarity: min(1,sqrt(3 * var(--vq-lifted)));
   --spread: calc(var(--vq-dock-spread) * var(--vq-lifted));
   --sx: calc(var(--vq-dock-width) + var(--vq-lifted) * var(--vq-dock-growth) + var(--vq-stretch) * var(--vq-dock-stretch));
   --sy: calc(1 + var(--vq-lifted) * var(--vq-dock-rise) - var(--vq-stretch) * var(--vq-dock-squeeze));
-  --vq-magnify: calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / var(--sx));
+  --vq-magnify: calc((1 + var(--spread)) / var(--sx));
   --tall: calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / var(--sy));
 }
 [data-theme="dark"] .vq-nav-edge .vq-nav-dock[data-vq-liquid] {
@@ -17,7 +20,7 @@
 [data-theme="dark"] .vq-nav-dock[data-vq-liquid]::after {
   background: rgb(37 37 39 / var(--vq-lifted));
 }
-[data-theme="dark"] .vq-nav-dock .vq-nav-glass { color: var(--vq-dock-ink); }
+.vq-nav-dock .vq-nav-glass { color: var(--vq-dock-ink); }
 [data-theme="dark"] .vq-nav-dock .vq-nav-glass::after {
   box-shadow: inset .72px .42px .45px #deffff80, inset -.4px -.68px .45px #fff7, 0 5px 14px #0001;
 }
@@ -52,30 +55,37 @@
 .vq-nav-dock[data-vq-liquid] > .vq-nav-glass {
   transform: translateX(calc(100% * (var(--vq-unit) + var(--spread) * var(--vq-sign) * (var(--vq-position) + .5 - var(--vq-count) / 2))));
 }
-.vq-nav-dock[data-vq-liquid] > a[aria-current] { color: inherit; }
+.vq-nav-dock[data-vq-liquid] > :is(a,button)[aria-current] { color: inherit; }
+/* Keep each copy in its own paint boundary as the transform reaches
+   identity. Otherwise Chromium can snap the whole row by a CSS pixel
+   on the last frame, even when the lens itself moves less than .1px. */
+.vq-nav-dock[data-vq-liquid] :is([data-vq-sample],.vq-nav-face .vq-nav-print > span) {
+  contain: paint;
+}
 .vq-nav-dock[data-vq-liquid] [data-vq-sample] {
-  mask-image: none;
   transform: translateX(calc(100% * var(--spread) * var(--vq-sign) * (var(--vq-slot) + .5 - var(--vq-count) / 2))) scale(calc(1 + var(--spread)));
 }
 .vq-nav-dock .vq-nav-glass > span {
   overflow: hidden;
   clip-path: none;
-  border-radius: calc(27px * var(--sy) / var(--sx)) / 50%;
+  border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));
 }
 .vq-nav-dock .vq-nav-glass::before, .vq-nav-dock .vq-nav-glass::after {
-  border-radius: calc(27px * var(--sy) / var(--sx)) / 50%;
+  border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));
 }
 .vq-nav-dock .vq-nav-glass::before {
   background: var(--vq-dock-selection);
-  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-surface) calc(var(--vq-lifted) * 54%));
+  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-dock-clear) calc(100% * var(--clarity)));
   opacity: 1;
   box-shadow: none;
 }
 .vq-nav-dock .vq-nav-glass::after {
-  box-shadow: inset 0 0 0 .5px var(--vq-edge), inset 0 5px 6px #50373d0a, 0 6px 12px #16162217;
+  opacity: var(--clarity);
+  box-shadow: inset 0 0 0 .6px #24263330, inset 0 4px 7px #35293918,
+    inset 0 -2px 3px #fff8, 0 4px 9px #16162216;
 }
-.vq-nav-dock .vq-nav-rim {
-  mask-image: linear-gradient(90deg, black,transparent 17% 83%,black);
+.vq-nav-dock .vq-nav-face .vq-nav-print > span {
+  transform: scaleX(calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / (1 + var(--spread))));
 }

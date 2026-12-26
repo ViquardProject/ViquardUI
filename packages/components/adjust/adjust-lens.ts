@@ -6,6 +6,7 @@ import { strainFor } from '../../core/geometry.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
 import { filteredSpeed, springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
+import { limitDetail } from '../../dom/pressure.js'
 import { switchProjection } from './adjust-optics.js';
 import { motion } from '../../tokens/index.js';
 
@@ -33,17 +34,22 @@ export function selection(shell: HTMLElement, update: Position) {
   const position = springChannel(50), width = springChannel(50);
   let goal = 0, direction = 0;
   function set(x: number, size: number, mode: Aim, now: number) {
-    if (goal !== x) direction = Math.sign(x - goal);
-    goal = x;
+    // A closer target may still be ahead of the moving lens. Comparing
+    // targets would mistake the entire remaining distance for overshoot.
+    const center = x + size / 2;
+    if (goal !== center) direction = Math.sign(center - position.tick(now));
+    goal = center;
     const curve = mode === 'drag' ? 'segmentTrack' : mode === 'select' ? 'segmentTravel' : mode;
-    position.set(x, curve, now);
+    position.set(center, curve, now);
     width.set(size, curve, now);
     shell.dataset.direct = String(mode === 'direct' || mode === 'drag');
   }
   function tick(now: number, pull: number) {
     const skip = !animated();
-    const x = position.tick(now, skip), size = Math.max(0, width.tick(now, skip));
-    const offset = pull + ((x - goal) * direction > 0 ? goal + clamp(x - goal, -3, 3) : x);
+    const center = position.tick(now, skip), size = Math.max(0, width.tick(now, skip));
+    const delta = center - goal;
+    const overshoot = delta * direction > 0 ? delta / (1 + Math.abs(delta) / 3) : delta;
+    const offset = pull + goal + overshoot - size / 2;
     shell.style.transform = 'translateX(' + offset + 'px)';
     shell.style.width = size + 'px';
     update(offset, size);
@@ -108,7 +114,9 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.focus = focus;
     const blend = shade(light, height, stretch, speed * dimensions.travel);
     const active = (held || height > .02) && full;
-    const projected = projection(active, x, light.scaleX, light.scaleY, fill, focus);
+    // After a pressure warning keep the CSS projection in motion and
+    // refine the stable hold once, rather than racing every new position.
+    const projected = projection(active && !(busy && limitDetail()), x, light.scaleX, light.scaleY, fill, focus);
     if (height > 0 && full && !projected) {
       // The inner rail reaches both curved ends only near the middle of travel.
       const overlap = 1 - clamp(Math.abs(2 * x - 1));
@@ -254,15 +262,15 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     const now = performance.now();
     if (active && !pressed) light.claim = true;
     if (active) speed = pointer.move(point, ms, pressed);
-    else release = now;
     time = now;
     pressed = active;
     light.value = value;
     light.reversed = reversed;
     const end = travel ? now + motion.select.ms : ms + motion.tapLift.ms;
     settleAt = crossing && !active && end > now && animated() ? end : 0;
-    if (settleAt) release = settleAt;
-    lift.set(active || settleAt ? 1 : 0, active || settleAt ? 'lift' : 'sliderLower', now);
+    if (!active) release = settleAt || now;
+    const target = travel && settleAt ? .62 : Number(active || !!settleAt);
+    lift.set(target, target ? 'lift' : 'sliderLower', now);
     paint(now);
   }
   function position(x: number, size: number, mode: Aim, beyond?: number) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkTiers } from './tier-history.mjs'
 
 const waitMotion = el => el.evaluate(async node => {
   await new Promise(requestAnimationFrame)
@@ -32,6 +33,9 @@ async function adaptiveBar(page) {
   assert.equal(await list.evaluate(el=>el.scrollTop),offset)
   assert.equal(await rail.locator('a:visible').count(),4)
   await page.setViewportSize({ width: 1024, height: 720 })
+  // The old narrow dock was already liquid. A selector alone can resolve
+  // before resize and media-query events are delivered to the player.
+  await waitMotion(rail)
   await page.waitForSelector('#C10 nav[data-vq-liquid]')
   assert.equal(await rail.locator('[aria-current]').getAttribute('data-key'),'heart')
 }
@@ -62,6 +66,11 @@ async function player(page) {
   await page.setViewportSize({ width: 390, height: 844 })
   await card.locator('nav').waitFor()
   await card.locator('nav button').nth(1).click()
+  assert(await card.locator('nav').evaluate(nav => {
+    const current = nav.querySelector('button[aria-current]')
+    const other = nav.querySelector('button:not([aria-current])')
+    return nav.hasAttribute('data-vq-liquid') && getComputedStyle(current).color === getComputedStyle(other).color
+  }), 'Only the moving lens can tint the selected track tab')
   await list.evaluate(el=>{el.scrollTop=86})
   await card.locator('[data-compact]').waitFor()
   await waitMotion(player)
@@ -117,7 +126,9 @@ async function checks(page) {
 }
 
 export async function check(page) {
-  await adaptiveBar(page)
-  await player(page)
-  await checks(page)
+  await checkTiers(page, ['L1', 'L0', 'L1'], async () => {
+    await adaptiveBar(page)
+    await player(page)
+    await checks(page)
+  })
 }

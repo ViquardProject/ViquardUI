@@ -78,11 +78,11 @@ interface Selector {
   host: HTMLElement;
   shell: HTMLElement;
   light: ReturnType<typeof lens>;
-  position: ReturnType<typeof lens>['position'];
   glyphs: ReturnType<typeof glyphLens>;
+  finish: (choice: HTMLInputElement | undefined, crossing: boolean) => void;
 }
 
-function begin({ host, shell, position, light, glyphs }: Selector, x: number, ms: number): Session | undefined {
+function begin({ host, shell, light, glyphs, finish }: Selector, x: number, ms: number): Session | undefined {
   let layout = measure(host);
   const pressed = layout.slots.find(slot => slot.left <= x && x <= slot.right);
   if (!pressed || pressed.input.matches(':disabled')) return;
@@ -92,36 +92,36 @@ function begin({ host, shell, position, light, glyphs }: Selector, x: number, ms
   let grab = x - (rect.left + rect.right) / 2;
   if (x < rect.left || x > rect.right) grab = 0;
   let candidate = pressed;
-  glyphs.begin();
-  if (pressed.input === initial) light(true, x, ms, 0.5);
+  let tracking = pressed.input === initial;
+  if (tracking) {
+    glyphs.begin();
+    light(true, x, ms, 0.5);
+  }
 
   return {
     input,
     move(point, time) {
+      if (!tracking) glyphs.begin();
+      tracking = true;
       const value = clamp(point - grab, layout.left + 7, layout.left + layout.width - 7);
       const next = layout.slots.find(slot => value > slot.left + 3 && value < slot.right - 3);
       if (next && !next.input.matches(':disabled')) candidate = next;
       const width = candidate.width;
       const raw = point - grab - layout.left - width / 2;
       const offset = clamp(raw, layout.inset, layout.width - width - layout.inset);
-      position(offset, width, 'drag', raw - offset);
+      light.position(offset, width, 'drag', raw - offset);
       light(true, point, time, (offset + width / 2) / layout.width);
     },
     rebase(point) {
       layout = measure(host);
-      glyphs.begin();
+      if (tracking) glyphs.begin(true);
       const current = shell.getBoundingClientRect();
       grab = point - (current.left + current.right) / 2;
     },
     finish(action) {
-      if (action === 'cancel') glyphs.release();
-      light(false, 0, 0, 0.5, false, action === 'tap' && candidate.input !== initial);
-      if (action !== 'cancel' && candidate.input.isConnected && !candidate.input.matches(':disabled')) {
-        if (host.contains(document.activeElement)) focus(candidate.input);
-        choose(candidate.input, true);
-      }
-      const selected = layout.slots.find(slot => slot.input.checked);
-      if (selected) position(selected.x, selected.width, action === 'tap' ? 'select' : 'settle');
+      const choice = candidate.input;
+      const accept = action !== 'cancel' && choice.isConnected && !choice.matches(':disabled');
+      finish(accept ? choice : undefined, accept && action === 'tap' && choice !== initial);
     },
   };
 }
@@ -131,21 +131,43 @@ export function bindSegments(host: HTMLElement, signal: AbortSignal) {
   const glyphs = glyphLens(host, signal);
   const travel = selection(shell, glyphs.position);
   const light = lens(host.querySelector<HTMLElement>('.vq-adjust-thumb')!, signal, 'segments', glyphs.paint, travel);
-  const position = light.position;
-  const cancel = pointer(host, signal, (x, ms) => begin({ shell, host, position, light, glyphs }, x, ms));
-  function sync(mode: 'direct' | 'select') {
+  let writing = false;
+  const cancel = pointer(host, signal, (x, ms) => begin({ shell, host, light, glyphs, finish }, x, ms));
+  function sync(mode: 'direct' | 'select' | 'settle') {
     const selected = measure(host).slots.find(slot => slot.input.checked);
     shell.hidden = !selected;
-    if (selected) position(selected.x, selected.width, mode);
+    if (selected) light.position(selected.x, selected.width, mode);
   }
-  const change = () => { cancel(); sync('select'); };
-  const resize = () => sync('direct');
+  // Commit once, then target the actual post-change slot. A checked label
+  // can change width and move its neighbours before the next frame.
+  function finish(choice: HTMLInputElement | undefined, crossing: boolean) {
+    if (signal.aborted) return;
+    if (choice) {
+      if (host.contains(document.activeElement)) focus(choice);
+      writing = true;
+      try { choose(choice, true); }
+      finally { writing = false; }
+    }
+    if (crossing) glyphs.begin();
+    light(false, 0, 0, 0.5, false, crossing);
+    sync(crossing ? 'select' : 'settle');
+  }
+  const change = () => {
+    if (writing) return;
+    cancel();
+    finish(undefined, true);
+  };
+  const resize = () => {
+    if (host.hasAttribute('data-holding')) return;
+    if (travel.busy()) glyphs.begin(true);
+    sync(travel.busy() ? 'select' : 'direct');
+  };
   const observer = window.ResizeObserver ? new ResizeObserver(resize) : null;
   if (observer) {
     for (const item of host.querySelectorAll('label')) observer.observe(item);
   } else window.addEventListener('resize', resize, { signal });
   host.addEventListener('change', change, { signal });
-  onReset(host.querySelector('input')!, signal, cancel, resize);
+  onReset(host.querySelector('input')!, signal, cancel, () => sync('direct'));
   signal.addEventListener('abort', () => observer?.disconnect(), { once: true });
   resize();
 }

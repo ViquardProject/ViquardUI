@@ -2,7 +2,8 @@ import { readdirSync } from 'node:fs'
 
 const widths = [1440, 390, 320, 960]
 const engines = ['chromium', 'webkit', 'firefox']
-const isolated = new Set(['timing','nav','nav-icon','pager','pull','menu-pull','fusion','volume']
+const isolated = new Set(['timing','nav','nav-icon','pager','pull','menu-pull','fusion','volume',
+  'control-variants','layer-variants','feedback-variants','collection-variants']
   .map(group => group + '.browser.mjs'))
 
 // Keep cold starts, real frame sampling and virtual clocks out of the

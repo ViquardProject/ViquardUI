@@ -1,7 +1,6 @@
 import { readRail } from '../../dom/rail.js'
 import { rail } from '../../tokens/geometry.js'
 import { glassAllowed } from '../../dom/preferences.js'
-import { limitDetail } from '../../dom/pressure.js'
 import { clamp } from '../../core/adjust.js';
 
 // The declared rail is the only source. No page capture or pixel readback.
@@ -19,10 +18,14 @@ function field(density: number) {
 
 // Populate the field during lift while the resting white cap is still
 // visible. Reuse the motion clock, never enqueue a separate idle loop.
-function prepare(map: ReturnType<typeof field>, focus: number) {
+function prepare(map: ReturnType<typeof field>) {
   const { w, h, table, row } = map;
-  const end = focus > .27 ? h : Math.min(h, row + Math.ceil(h / 5));
+  // A late frame may jump straight to full focus. Keep the same amount
+  // of work per slice even then, and bound it in pixels at higher DPR.
+  const end = Math.min(h, row + Math.floor(1280 / w));
+  const until = performance.now() + 1;
   for (let j = row, k = w * row * fields; j < end; j++) {
+    if (j - row === 8 && performance.now() >= until) { map.row = j; return; }
     const y = ((j + .5) / h - .5) * 36.96;
     for (let i = 0; i < w; i++) {
       const x = ((i + .5) / w - .5) * 57.24;
@@ -79,8 +82,7 @@ function create(bend: HTMLElement, { w, h, table }: ReturnType<typeof field>) {
   canvas.height = h;
   const pixels = ctx.createImageData(w, h);
   const ink = [0, 0, 0], reflection = [0, 0, 0];
-  bend.append(canvas);
-  return { ctx, canvas, pixels, table, ...colors, ink, reflection };
+  return { ctx, canvas, cursor: 0, pixels, table, ...colors, ink, reflection };
 }
 type Projection = NonNullable<ReturnType<typeof create>>;
 
@@ -101,8 +103,15 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
     reflection[c] = p.dark ? color * fill * .88 + 65 * (1 - fill) :
       color * fill * .68 + paper[c]! * (1 - fill) * .024;
   }
-  const dispersion = limitDetail() ? 0 : focus * .54;
-  for (let i = 0, k = 0; i < output.length; k += fields) {
+  const dispersion = .54 * focus;
+  // A cold raster can outlast the lift on a slow CPU. Yield with the
+  // pixels still private. Resume only for the same optical state.
+  const until = performance.now() + 1;
+  for (let i = p.cursor, k = i * fields / 4; i < output.length; k += fields) {
+    if (i % 1024 === 0 && i > p.cursor && performance.now() >= until) {
+      p.cursor = i;
+      return false;
+    }
     const u = t[k]! * sx, v = t[k + 1]! * sy;
     const edge = t[k + 4]!, shade = 1 - t[k + 5]! * focus;
     // The incoming side carries the rail past the cap. The far tip stays round.
@@ -112,7 +121,7 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
     const px = Math.max(0, Math.abs(u + offset - t[k + 2]! * reach) - span);
     const py = v - t[k + 3]! * reach;
     const distance = radius - Math.sqrt(px * px + py * py);
-    const split = dispersion && (edge + reach * .58) * dispersion * clamp(u * v / 160, -1, 1);
+    const split = (edge + reach * .58) * dispersion * clamp(u * v / 160, -1, 1);
     const center = ramp(.5 + distance * blur);
     for (let c = 0; c < 3; c++) {
       const weight = split && c !== 1 ? ramp(.5 + (distance + (1 - c) * split) * blur) : center;
@@ -126,6 +135,15 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
     output[i++] = 255;
   }
   p.ctx.putImageData(pixels, 0, 0);
+  p.cursor = 0;
+  return true;
+}
+
+function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean) {
+  if (ready === !!canvas.parentNode) return;
+  bend.toggleAttribute('data-projected', ready);
+  if (ready) bend.append(canvas);
+  else canvas.remove();
 }
 
 export function switchProjection(thumb: HTMLElement, signal: AbortSignal, request: () => void) {
@@ -135,9 +153,8 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
   let lastX = -1, lastW = 0, lastH = 0, lastFill = 0, lastFocus = 0;
   function release() {
     if (p) {
-      p.canvas.remove();
+      present(bend, p.canvas, false);
       p.canvas.width = p.canvas.height = 0;
-      delete bend.dataset.projected;
       p = undefined;
     }
     skipped = false;
@@ -155,29 +172,36 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     if (!p) {
       const density = window.devicePixelRatio > 2 ? 3 : 2;
       if (lookup?.w !== 58 * density) lookup = field(density);
-      if (lookup.row < lookup.h) prepare(lookup, focus);
-      if (lookup.row < lookup.h || focus <= 0) return;
+      if (lookup.row < lookup.h) { prepare(lookup); return request(); }
+      if (focus <= 0) return;
       p = create(bend, lookup);
       if (!p) { skipped = true; return; }
-      bend.dataset.projected = '';
+      lastX = -1;
       p.canvas.addEventListener('contextlost', release, { once: true });
       for (let el = thumb.closest('[data-adjust]'); el; el = el.parentElement) {
         observer.observe(el, { attributes: true });
       }
-    } else if (dirty) {
+      // Style resolution and canvas allocation have their own cold cost.
+      return request();
+    }
+    if (dirty) {
       const colors = readRail(bend);
       if (!colors) return release();
       Object.assign(p, colors);
-    } else if (Math.abs(x - lastX) < .001 && Math.abs(width - lastW) < .002
-      && Math.abs(height - lastH) < .002 && Math.abs(fill - lastFill) < .002
-      && Math.abs(focus - lastFocus) < .003) return true;
-    draw(p, x, width / rail.width, height / rail.height, fill, focus);
-    dirty = false;
-    lastX = x;
-    lastW = width;
-    lastH = height;
-    lastFill = fill;
-    lastFocus = focus;
-    return true;
+    }
+    if (dirty || Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
+      || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
+      || Math.abs(focus - lastFocus) >= .003) {
+      p.cursor = 0;
+      dirty = false;
+      lastX = x;
+      lastW = width; lastH = height;
+      lastFill = fill;
+      lastFocus = focus;
+    } else if (!p.cursor && p.canvas.parentNode) return true;
+    const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
+    present(bend, p.canvas, ready);
+    if (!ready) request();
+    return ready;
   };
 }

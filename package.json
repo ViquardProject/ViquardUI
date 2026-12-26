@@ -12,6 +12,7 @@
     "spec:check": "node tools/check-plan.mjs",
     "test": "node --test tools/check-plan.test.mjs tests/*.test.mjs",
     "test:browser": "node tools/browser.mjs",
+    "test:pressure": "node tools/browser.mjs --pressure",
     "test:visual": "node tools/browser.mjs --visual",
     "test:consumer": "node tools/consumer.mjs",
     "bench:local": "node tools/performance.mjs",

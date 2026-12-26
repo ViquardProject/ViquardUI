@@ -17,6 +17,78 @@ async function split(page, card) {
   assert.equal(await card.locator('span.vq-muted').innerText(), '4 个项目')
 }
 
+// Keep the gallery and viewport wide. Only the component's host changes size.
+async function host(card, width, compact, font = 16) {
+  const measured = await card.evaluate(async (root, [width, font]) => {
+    const stage = root.querySelector('.lab-stage')
+    stage.style.width = width ? width + 'px' : ''
+    document.documentElement.style.fontSize = font === 16 ? '' : font + 'px'
+    // Allow layout, the ResizeObserver notification and the shared frame to finish.
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    const visible = selector => root.querySelector(selector).getClientRects().length > 0
+    return [root.querySelectorAll('nav').length, !!root.querySelector('dialog nav'),
+      visible('[data-dock]'), visible('[data-fold-rail]'), visible('[aria-haspopup=dialog]')]
+  }, [width, font])
+  assert.deepEqual(measured, [1, compact, !compact, !compact, compact], 'host ' + width + ', root font ' + font)
+}
+
+async function container(card) {
+  const trigger = card.locator('[aria-haspopup=dialog]')
+  const toggle = card.locator('[data-fold-rail]')
+  const dock = card.locator('[data-dock]')
+  const panel = card.locator('dialog')
+  const focused = control => control.evaluate(el => el === document.activeElement)
+  await host(card,345,false)
+  await dock.evaluate(el => {
+    el.style.cssText = 'height:115px;overflow:auto'
+    el.scrollTop = 54
+    el.querySelector('[aria-current]').focus({preventScroll:true})
+  })
+  await host(card,344,true)
+  assert(await focused(trigger))
+  await host(card,360,true)
+  await trigger.click()
+  await panel.locator('nav button').last().focus()
+  await host(card,361,false)
+  assert(await panel.isHidden())
+  assert(await focused(dock.locator('nav button').last()))
+  assert.equal(await dock.evaluate(el => el.scrollTop),54)
+  assert.equal(await dock.locator('[aria-current]').innerText(),'已收藏')
+  await dock.evaluate(el => el.removeAttribute('style'))
+  await toggle.click()
+  await host(card,310,true)
+  await trigger.click()
+  await host(card,440,false)
+  assert(await focused(toggle))
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+  assert(await dock.evaluate(el => el.inert))
+  await toggle.click()
+  // The width can stay fixed when text grows or shrinks.
+  await host(card,440,true,24)
+  await host(card,457,true,24)
+  await host(card,458,false,24)
+  await host(card,458,true,32)
+  await host(card,591,true,32)
+  await host(card,592,false,32)
+  await host(card,0,false)
+}
+
+async function reset(card) {
+  await host(card,310,true)
+  const cleaned = await card.evaluate(root => {
+    const previous = root.querySelector('.vq-nav-split')
+    const nav = previous.querySelector('nav')
+    const panel = previous.querySelector('dialog')
+    previous.querySelector('[aria-haspopup=dialog]').click()
+    root.querySelector('.lab-reset').click()
+    return !panel.open && !previous.isConnected && previous.querySelector('[data-dock] nav') === nav &&
+      !previous.querySelector('.vq-folder-size') && !previous.hasAttribute('data-compact')
+  })
+  assert(cleaned, 'Disposing a compact drawer should release the dialog and restore its single tree')
+  await host(card,310,true)
+  await host(card,0,false)
+}
+
 async function compact(page, card) {
   await page.setViewportSize({ width: 402, height: 874 })
   const trigger = card.locator('[aria-haspopup=dialog]')
@@ -115,6 +187,8 @@ async function resize(page, card) {
 export async function check(page) {
   const card = page.locator('#C13')
   await split(page, card)
+  await container(card)
+  await reset(card)
   await compact(page, card)
   await travel(page,card)
   await resize(page, card)

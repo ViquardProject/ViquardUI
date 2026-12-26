@@ -4,7 +4,7 @@ import { scenery as bindScenery } from './scenery.js'
 import { bindAdjust } from '../../packages/components/adjust.js'
 import { navigationLens, travel, stopSurface, prepareOptics } from '../../packages/components/nav.js'
 import { paneGlass, settingGlass } from './setting-glass.js'
-import { monitor } from '../../packages/dom/pressure.js'
+import { monitor, type PressureFrame } from '../../packages/dom/pressure.js'
 
 type Tier = 'L0' | 'L1' | 'L2'
 const root = document.documentElement
@@ -117,6 +117,15 @@ function appearance(signal: AbortSignal, apply: () => void) {
   refresh()
 }
 
+function diagnosis(reason: string, frame: PressureFrame) {
+  const ms = (n: number) => n.toFixed(1) + ' ms'
+  return [
+    reason, frame.input ? '连续输入' : '自主绘制',
+    '刷新周期 ' + ms(frame.period), '帧间隔 ' + ms(frame.interval),
+    '计入 ' + ms(frame.attributed), '上帧脚本 ' + ms(frame.work)
+  ].join(' · ')
+}
+
 export function preferences(signal: AbortSignal, lens: (on: boolean, failure: () => void) => Promise<void>) {
   const scenery = get('scenery') as HTMLInputElement
   scenery.checked = new URLSearchParams(location.search).get('glass') === '1'
@@ -144,6 +153,7 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     button.querySelector('span')!.textContent = assist ? '辅助模式' : optical ? '关闭增强' : '增强光学'
     button.setAttribute('aria-label', assist ? '查看辅助显示设置' : button.querySelector('span')!.textContent!)
     const descriptions = { L0: '低负载模式', L1: '轻量玻璃', L2: '增强光学' }
+    get('state').removeAttribute('title')
     get('state').textContent = active + ' · ' + (assist ? '辅助显示生效' : reason || descriptions[active])
     void lens(optical, () => {
       select('L1', '光学不可用')
@@ -159,7 +169,15 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     if (button.getAttribute('aria-disabled') !== 'true') select(requested === 'L2' ? 'L1' : 'L2')
     else get('options').click()
   }, { signal })
-  monitor(signal, base => {
-    if (requested !== 'L0') select(base || requested === 'L1' ? 'L0' : 'L1', '已自动降档')
+  const status = get('state')
+  const detailMessage = '绘制压力较高，暂时简化边缘柔化与开关投影'
+  monitor(signal, (base, frame) => {
+    if (requested === 'L0') return
+    select(base || requested === 'L1' ? 'L0' : 'L1', '已自动降档')
+    status.title = diagnosis(base ? '单帧超限' : '持续超载',frame)
+  }, (limited,frame) => {
+    status.toggleAttribute('data-limited',limited)
+    if (limited && frame) status.title = diagnosis(detailMessage,frame)
+    else if (status.title.startsWith(detailMessage)) status.removeAttribute('title')
   })
 }

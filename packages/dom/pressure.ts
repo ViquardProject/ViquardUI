@@ -9,17 +9,20 @@ export function limitDetail() {
   return constrained.size > 0
 }
 
-function respond(signal: AbortSignal, action: ReturnType<Pressure['sample']>, drop: (base: boolean) => void) {
-  if (action === 'base' || (action === 'lower' && constrained.has(signal))) {
-    constrained.delete(signal)
-    drop(action === 'base')
-  } else if (action === 'lower') constrained.add(signal)
+export interface PressureFrame {
+  input: boolean
+  interval: number
+  attributed: number
+  work: number
+  period: number
 }
+type Drop = (base: boolean, frame: PressureFrame) => void
+type Detail = (limited: boolean, frame?: PressureFrame) => void
 
 /** Measure active work only. Input frames include compositor pressure.
  * For an autonomous spring, attribute a gap only if our preceding frame
  * also exceeded the script budget. An unrelated pause must not end a hold. */
-function measurement(signal: AbortSignal, drop: (base: boolean) => void) {
+function measurement(signal: AbortSignal, drop: Drop, detail: Detail) {
   const pressure = new Pressure(pressureLimits)
   const cadence = estimateCadence()
   let previous = 0, cost = 0, lastStart = 0
@@ -29,7 +32,7 @@ function measurement(signal: AbortSignal, drop: (base: boolean) => void) {
     lastInput = false
     pressure.reset()
   }
-  function sample(now: number, active: boolean, workMs: number, started: number) {
+  function sample(now: number, active: boolean, workMs: number, started: number, continuedMs: number) {
     const start = Math.max(now, started)
     const ms = now - previous
     // Firefox can quantize performance.now() to whole ms even when the
@@ -38,18 +41,26 @@ function measurement(signal: AbortSignal, drop: (base: boolean) => void) {
       const period = cadence.sample(ms)
       // A scroll marker followed by its empty tail isn't a pair of
       // rendered input frames, even if opening a dialog delayed the tail.
-      // A delayed callback can be followed by an on-time draw. Charge
-      // autonomous work only for the gap shared by both timelines.
-      // Continuous input retains the entire compositor interval.
-      const span = active ? ms : Math.min(ms, start - lastStart)
-      // Compare the script share to the same interval being attributed.
-      // A 2 ms draw at 120 Hz cannot explain a 25 ms dispatch gap. Cap the
-      // window so longer pauses never dilute an actual emergency overrun.
-      const windowMs = Math.min(span,period * pressureLimits.emergencyPeriods)
-      const overrun = cost > windowMs * scriptShare && (!coarse || cost > 1)
+      // Intersect the rAF and callback intervals. Two equally late
+      // callbacks can leave a long gap on both clocks with no overlap.
+      // Never discount measured work or a continuous input interval.
+      const span = active ? ms : Math.max(cost, now - lastStart)
+      // Compute the script fraction over the *whole* attributed interval.
+      // Capping the denominator at three periods inflated the share during
+      // long compositor stalls. A draw that used a full frame on its own
+      // always counts, even if dispatch of the next frame was very late.
+      const overrun = cost >= period || (cost > span * scriptShare && (!coarse || cost > 1))
       const timed = active === lastInput && (active || overrun)
       if (span > 0 && (timed || span <= period * pressureLimits.lateRatio)) {
-        respond(signal,pressure.sample(span,period),drop)
+        const action = pressure.sample(span,period)
+        if (action === 'base' || action === 'lower') {
+          const frame = { input: active, interval: ms, attributed: span, work: cost, period }
+          if (action === 'lower' && !constrained.has(signal)) detail(true,frame)
+          else {
+            detail(false)
+            drop(action === 'base',frame)
+          }
+        }
       }
     }
     coarse &&= Number.isInteger(started) && Number.isInteger(workMs)
@@ -58,17 +69,24 @@ function measurement(signal: AbortSignal, drop: (base: boolean) => void) {
     // Keep the time spent drawing, exclude time before the first callback.
     previous = previous ? now : start
     lastStart = start
-    cost = workMs
+    // Preserve a whole frame spent drawing, even for a mixed queue.
+    cost = active || workMs >= cadence.current() ? workMs : continuedMs
   }
   return { sample, reset, clear() { cadence.reset(); reset() } }
 }
 
-export function monitor(signal: AbortSignal, drop: (base: boolean) => void) {
+export function monitor(signal: AbortSignal, drop: Drop, onDetail?: Detail) {
   if (signal.aborted) return
-  const frames = measurement(signal,drop)
+  function detail(limited: boolean, frame?: PressureFrame) {
+    if (limited === constrained.has(signal)) return
+    if (limited) constrained.add(signal)
+    else constrained.delete(signal)
+    onDetail?.(limited,frame)
+  }
+  const frames = measurement(signal,drop,detail)
   let input = 0, tail = 0, resizing = 0, tier = document.documentElement.dataset.tier
   const enabled = () => !resizing && document.documentElement.dataset.tier !== 'L0' && !document.hidden
-  observeFrames((now,consecutive,workMs,started) => {
+  observeFrames((now,consecutive,workMs,started,continuedMs) => {
     const active = !!input
     input = 0
     const grade = document.documentElement.dataset.tier
@@ -79,8 +97,8 @@ export function monitor(signal: AbortSignal, drop: (base: boolean) => void) {
     tier = grade
     if (starting || !consecutive) frames.reset()
     // A tier's first frame includes cold setup, not a steady-state interval.
-    if (starting) { constrained.delete(signal); return }
-    frames.sample(now,active,workMs,started)
+    if (starting) { detail(false); return }
+    frames.sample(now,active,workMs,started,continuedMs)
   }, signal)
   function request() {
     if (!enabled() || input) return
@@ -94,7 +112,7 @@ export function monitor(signal: AbortSignal, drop: (base: boolean) => void) {
     cancelFrame(input)
     cancelFrame(resizing)
     resizing = tail = input = 0
-    constrained.delete(signal)
+    detail(false)
     frames.clear()
   }
   document.addEventListener('visibilitychange', clear, { signal })
@@ -107,18 +125,32 @@ export function monitor(signal: AbortSignal, drop: (base: boolean) => void) {
 
 function listenForInput(signal: AbortSignal, request: () => void, reset: () => void) {
   const options = { signal, passive: true, capture: true }
-  document.addEventListener('pointerdown', reset, options)
-  // Keyboard, assistive and scripted activations have no pointerdown.
-  // Their focus scroll must not extend an earlier navigation's frame.
-  document.addEventListener('click', e => { if (!e.detail) reset() }, options)
-  document.addEventListener('pointermove', e => { if (e.buttons) request() }, options)
-  document.addEventListener('scroll', request, options)
+  let port: EventTarget | null = null
+  function begin() {
+    port = null
+    reset()
+  }
+  document.addEventListener('pointerdown', begin, options)
+  // A click can replace a route and focus a different scrollport between
+  // two spring ticks. Keep the activation separate from the press preview.
+  document.addEventListener('click', begin, options)
+  document.addEventListener('pointermove', e => {
+    if (e.buttons) request()
+  }, options)
+  document.addEventListener('scroll', event => {
+    // Moving the page to a player and then scrolling its track list are
+    // independent gestures. A continuous scroll of either still counts.
+    if (port !== event.target) reset()
+    port = event.target
+    request()
+  }, options)
 }
 
 function estimateCadence() {
   const samples: number[] = []
   let period = framePeriod(samples)
   return {
+    current: () => period,
     sample(ms: number) {
       samples.push(ms)
       if (samples.length === pressureLimits.windowFrames) {

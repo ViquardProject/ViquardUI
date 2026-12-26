@@ -61,7 +61,7 @@ export function catalog(signal: AbortSignal, close: () => void, select: (id:stri
     if (!(el instanceof Element)) return
     const card = el.closest<HTMLElement>('.lab-card')
     if (!card || ready.has(card) || !el.closest('.lab-heading') && e.type !== 'contextmenu') return
-    if (el.closest('.lab-reset,.lab-stage > *')) return
+    if (el.closest('.lab-reset,.lab-example,.lab-stage > *')) return
     ready.add(card)
     activate(card,signal,close,select)
   }

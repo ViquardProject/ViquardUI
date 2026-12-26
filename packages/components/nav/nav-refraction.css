@@ -38,6 +38,8 @@
   z-index: 2;
   opacity: calc(.78 - .43 * var(--vq-glass-tint,.5));
 }
+/* The list is behind the controls. Diffuse its reflection through the bar's background. */
+.vq-nav-browse > .vq-nav-reflection { z-index: 0; }
 .vq-nav-edge-top > .vq-nav-reflection {
   z-index: 0;
   opacity: calc(.96 - .46 * var(--vq-glass-tint,.5));

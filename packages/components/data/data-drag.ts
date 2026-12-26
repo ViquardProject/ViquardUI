@@ -3,9 +3,12 @@ import { moveRows } from '../../dom/rows.js'
 import { intent } from '../../core/adjust.js'
 import { dragPercent, dropIndex } from '../../core/data.js'
 import { listen } from './data-events.js'
+import { edgeScroll, reorderGap, pinGrip, rowPosition } from './data-sort.js'
 
 interface Preview {
   show: (position: number) => void
+  coalesced?: boolean
+  rebase?: (position: number) => boolean
   cancel: () => void
   commit: (position: number) => void
 }
@@ -49,6 +52,7 @@ function bindDrag(
         }
       }
       if (event.type === 'pointerup') return finish(event)
+      if (locked && preview?.coalesced) return preview.show(last)
       if (locked && frame === undefined) frame = requestFrame(() => {
         frame = undefined
         preview?.show(last)
@@ -59,6 +63,9 @@ function bindDrag(
     for (const type of ['pointercancel', 'lostpointercapture'] as const) {
       listen(scope.signal, document, type, event => { if (id === event.pointerId) finish() })
     }
+    listen(scope.signal, window, 'scroll', () => {
+      if (!locked || !preview.rebase?.(last)) finish()
+    })
     connectCancellation(scope.signal, cancel)
   })
   const stop = () => cancel?.()
@@ -74,7 +81,6 @@ function connectCancellation(signal: AbortSignal, cancel: () => void): void {
   listen(signal, window, 'blur', cancel)
   listen(signal, window, 'pagehide', cancel)
   listen(signal, window, 'resize', cancel)
-  listen(signal, window, 'scroll', cancel)
 }
 
 interface Divider {
@@ -165,49 +171,47 @@ export function bindDivider(config: Divider, signal: AbortSignal): (value: numbe
 
 interface Reorder {
   list: HTMLElement
+  /** Nearest scroll region for long lists. Title swipes never invoke scrolling. */
+  viewport?: HTMLElement
   announce: (item: HTMLElement, position: number) => void
 }
 
 // Measure only the affected rows, once at drop. The committed DOM order,
 // focus and announcement are independent of the short settling transition.
-function reorderRows(list: HTMLElement, rows: HTMLElement[], from: number, to: number): void {
+function reorderRows(list: HTMLElement, rows: HTMLElement[], from: number, to: number, view?: HTMLElement): void {
   const row = rows[from]!, target = rows[to]!
-  moveRows(rows.slice(Math.min(from,to), Math.max(from,to)+1), () => {
-    row.style.removeProperty('--vq-row-shift')
+  // On long jumps the neighbours already occupy their final slots. Invert
+  // just the lifted row, including any scroll needed to reveal the new slot.
+  const moving = view && Math.abs(to - from) >= 8 ? [row] : rows.slice(Math.min(from,to), Math.max(from,to)+1)
+  moveRows(moving, () => {
+    for (const item of moving) item.style.removeProperty('--vq-row-shift')
     list.insertBefore(row, to < from ? target : target.nextSibling)
+    if (view) revealMoved(row, view)
   }, row)
 }
 
-// A settling row still has a translation when a new gesture lands. Project
-// onto the committed slots but preserve the position the user actually grabbed.
-function rowPosition(row: HTMLElement) {
-  const box = row.getBoundingClientRect()
-  const transform = getComputedStyle(row).transform
-  const offset = transform !== 'none' && typeof DOMMatrixReadOnly !== 'undefined'
-    ? new DOMMatrixReadOnly(transform).m42 : 0
-  return { height: box.height, center: box.top + box.height / 2 - offset, offset }
+function updateEnds(items: HTMLElement[], previous?: HTMLElement[]): void {
+  const first = items[0], last = items[items.length - 1]
+  const changed = previous ? new Set([previous[0], previous[previous.length - 1], first, last]) : items
+  for (const item of changed) {
+    item?.querySelector('[data-up]')?.setAttribute('aria-disabled', String(item === first))
+    item?.querySelector('[data-down]')?.setAttribute('aria-disabled', String(item === last))
+  }
 }
 
-export function bindReorder({ list, announce }: Reorder, signal: AbortSignal): void {
+export function bindReorder({ list, viewport, announce }: Reorder, signal: AbortSignal): void {
   const rows = () => Array.from(list.querySelectorAll<HTMLElement>('[data-item]'))
   const handles = new Set<() => void>()
-  function update(): void {
-    const items = rows()
-    items.forEach((item, i) => {
-      item.querySelector('[data-up]')?.setAttribute('aria-disabled', String(i === 0))
-      item.querySelector('[data-down]')?.setAttribute('aria-disabled', String(i === items.length - 1))
-    })
-  }
   function move(item: HTMLElement, from: number, to: number): void {
     handles.forEach(stop => stop())
     const items = rows()
-    if (!items[to] || from === to) {
+    if (!items[to] || items[from] !== item || from === to) {
       item.style.removeProperty('--vq-row-shift')
       return
     }
     const focused = document.activeElement
-    reorderRows(list, items, from, to)
-    update()
+    reorderRows(list, items, from, to, viewport)
+    updateEnds(rows(), items)
     if (focused instanceof HTMLElement && item.contains(focused)) focused.focus({ preventScroll: true })
     announce(item, to + 1)
   }
@@ -215,15 +219,24 @@ export function bindReorder({ list, announce }: Reorder, signal: AbortSignal): v
     const handle = item.querySelector<HTMLElement>('[data-grip]')
     if (!handle) return
     handles.add(bindDrag(handle, signal, false, start => {
+      handles.forEach(stop => stop())
       const items = rows()
       const from = items.indexOf(item)
-      const positions = items.map(rowPosition)
+      const moving = !list.getAnimations || list.getAnimations({subtree:true}).length > 0
+      const positions = items.map(row => rowPosition(row, moving))
       const centers = positions.map(entry => entry.center)
       const { center, offset, height } = positions[from]!
       const min = centers[0]! - center, max = centers[centers.length - 1]! - center
       const travel = (point: number) => Math.min(max, Math.max(min, offset + point - start))
-      return rowPreview(items, from, point => dropIndex(centers, center + offset + point - start, from),
-        to => move(item, from, to), travel, height)
+      const preview = rowPreview(items, from, point => dropIndex(centers, center + offset + point - start, from),
+        to => {
+          if (viewport && items.some((row, i) => row !== list.children[i])) item.style.removeProperty('--vq-row-shift')
+          else move(item, from, to)
+        }, travel, height, !!viewport)
+      if (!viewport) return preview
+      const pin = positions.every(p => p.height === height)
+        ? pinGrip(viewport, item, start - center - offset + height / 2, height, travel) : undefined
+      return edgeScroll(viewport, item, preview, pin)
     }))
     const title = item.querySelector<HTMLElement>('[data-name]')
     if (title) handles.add(bindDrag(title, signal, true, start => {
@@ -239,7 +252,14 @@ export function bindReorder({ list, announce }: Reorder, signal: AbortSignal): v
       move(item, index, index + (button.hasAttribute('data-up') ? -1 : 1))
     })
   })
-  update()
+  updateEnds(rows())
+}
+
+function revealMoved(item: HTMLElement, view: HTMLElement) {
+  const box = view.getBoundingClientRect()
+  const { center, height } = rowPosition(item)
+  if (center - height / 2 < box.top) view.scrollTop += center - height / 2 - box.top
+  else if (center + height / 2 > box.bottom) view.scrollTop += center + height / 2 - box.bottom
 }
 
 // 仅在标题内横滑。沿原生滚动轴的手势留给页面，未跨过一个触控目标的宽度则回退。
@@ -272,12 +292,13 @@ function swipePreview(
 
 function rowPreview(
   items: HTMLElement[], from: number, project: (position: number) => number, commit: (to: number) => void,
-  offset?: (position: number) => number, height = 0,
+  offset?: (position: number) => number, height = 0, scrolling = false,
 ): Preview {
   let target = from
+  const gap = scrolling ? reorderGap(items, from, height) : undefined
   const row = items[from]!
   function shiftNeighbors(to: number, clear: boolean) {
-    if (!height || Math.abs(to - from) >= 8) return
+    if (gap || !height || Math.abs(to - from) >= 8) return
     const direction = Math.sign(to - from)
     for (let i = to; i !== from; i -= direction) {
       const style = items[i]!.style
@@ -294,23 +315,26 @@ function rowPreview(
     show: position => {
       const next = project(position)
       if (!row.hasAttribute('data-dragging')) row.setAttribute('data-dragging', '')
-      if (offset) row.style.setProperty('--vq-row-shift', offset(position) + 'px')
+      if (offset && !row.hasAttribute('data-vq-pinned')) row.style.setProperty('--vq-row-shift', offset(position) + 'px')
       if (next === target) return
       shiftNeighbors(target, true)
       items[target]?.removeAttribute('data-drop')
       target = next
+      gap?.move(target)
       shiftNeighbors(target, false)
-      if (target !== from && (!offset || Math.abs(target - from) >= 8)) {
+      if (target !== from && (gap || !height || Math.abs(target - from) >= 8)) {
         items[target]?.setAttribute('data-drop', target < from ? 'before' : 'after')
       }
     },
     cancel: () => {
-      reset()
-      row.style.removeProperty('--vq-row-shift')
+      const restore = () => { reset(); row.style.removeProperty('--vq-row-shift') }
+      if (gap) gap.end(restore)
+      else restore()
     },
     commit: position => {
-      reset()
-      commit(project(position))
+      const apply = () => { reset(); commit(project(position)) }
+      if (gap) gap.end(apply)
+      else apply()
     },
   }
 }

@@ -71,6 +71,30 @@ async function provenance(page) {
   await surface.waitFor()
 }
 
+async function playerInk(list, layer, y) {
+  const row = list.locator('[data-track]').first()
+  const value = await row.innerText()
+  await row.evaluate(node => { node.style.color = 'rgb(222, 10, 24)' })
+  try {
+    const colored = await sample(list,y)
+    assert(colored?.red > 10, 'C16 must use the current track ink')
+    await row.evaluate(node => { node.textContent = '' })
+    assert.equal((await sample(list,y))?.red, 0, 'A cleared track must also lose its diffuse red halo')
+    await row.evaluate((node, text) => { node.textContent = text },value)
+    assert((await sample(list,y))?.red > 10)
+    await list.evaluate(node => node.setAttribute('data-private',''))
+    await layer.waitFor({state:'detached'})
+  } finally {
+    await row.evaluate((node, text) => {
+      node.textContent = text
+      node.style.removeProperty('color')
+    },value)
+    await list.evaluate(node => node.removeAttribute('data-private'))
+  }
+  await layer.waitFor()
+  assert.equal((await sample(list,y))?.red, 0, 'C16 must not reuse a pre-privacy texture')
+}
+
 async function controls(page) {
   for (const [id, y] of [['C10', 30], ['C16', 43], ['C18', 31], ['C32', 24]]) {
     const list = page.locator('#' + id + ' :is(.vq-nav-scroll,.vq-data-scroll)')
@@ -84,6 +108,14 @@ async function controls(page) {
     await layer.waitFor({state:'detached'})
     await list.evaluate(el => el.setAttribute('data-vq-reflect',''))
     await layer.waitFor()
+    if (id === 'C16') await playerInk(list,layer,y)
+    if (id === 'C10' && await page.evaluate(() => matchMedia('(min-width: 701px)').matches)) {
+      assert.equal(await sample(list, 0), null, 'No reflection above the first row at rest')
+      await page.locator('#C10 nav [data-key=heart]').click()
+      assert.equal(await list.locator('strong').innerText(), '收藏夹')
+      assert.equal(await layer.count(), 0)
+      assert((await sample(list, 30))?.ink > 10, 'Scrolling the new route must restore its optical strip')
+    }
   }
   const table = page.locator('#C18 [data-vq-reflect]')
   await page.locator('[data-grade=L2]').click()

@@ -1,3 +1,4 @@
+import { repeatButton } from './basic/stepper.js'
 import { contactFlex } from './basic/flex.js'
 import { registerChips } from './basic/chips.js'
 import { localPixels } from '../tokens/budget.js'
@@ -26,29 +27,54 @@ export function bindChips(root: HTMLElement, signal: AbortSignal) {
   bindToggle(root, signal)
   for (const remove of root.querySelectorAll<HTMLButtonElement>('[data-remove]')) {
     remove.addEventListener('click', () => {
-      const group = remove.parentElement
-      if (!group) return
-      const next = group.nextElementSibling ?? group.previousElementSibling
-      group.remove()
-      const target = next?.querySelector('button') ?? root.querySelector<HTMLElement>('[role=group]') ?? root
-      target.focus()
+      const chip = remove.parentElement
+      if (!chip) return
+      const group = chip.closest<HTMLElement>('[role=group]') ?? root
+      let next = chip.nextElementSibling, previous = chip.previousElementSibling
+      chip.remove()
+      // 同距时优先后一个标签。样式隐藏或祖先不可聚焦时继续找。
+      while (next || previous) {
+        for (const sibling of [next, previous]) {
+          const target = sibling?.querySelector<HTMLButtonElement>('button[aria-pressed]')
+          if (!target || target.closest(':disabled,[hidden],[inert],[aria-hidden=true],[aria-disabled=true]')) continue
+          target.focus()
+          if (target.matches(':focus')) return
+        }
+        next = next?.nextElementSibling ?? null
+        previous = previous?.previousElementSibling ?? null
+      }
+      if (!group.hasAttribute('tabindex')) group.tabIndex = -1
+      group.focus()
     }, { signal })
   }
 }
 
-// 原生输入管理键盘步进和组字。按钮只在用户完成点击时改变已提交值。
-export function bindStepper(root: HTMLElement, signal: AbortSignal) {
+// reset 发生在原生值恢复之前，成功后也不发 change。表单归属可在挂载后改变。
+function afterReset(inputs: HTMLInputElement[], signal: AbortSignal, sync: () => void) {
+  inputs[0]?.getRootNode().addEventListener('reset', event => {
+    const owns = () => inputs.some(input => input.form === event.target)
+    if (!owns()) return
+    setTimeout(() => {
+      if (!event.defaultPrevented && !signal.aborted && owns()) sync()
+    }, 0)
+  }, { capture: true, signal })
+}
+
+// 原生输入保留键盘和组字。宿主可为指针显式开启长按连调。
+export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { repeat?: boolean } = {}) {
   const input = root.querySelector<HTMLInputElement>('input[type=number]')
   if (!input) throw new Error('Missing numeric field')
   const down = button(root, 'down')
   const up = button(root, 'up')
+  let composing = false
+  const blocked = () => composing || input.matches(':disabled') || input.readOnly
   let last = input.valueAsNumber
   if (!input.validity.valid || !Number.isFinite(last)) throw new RangeError('Invalid initial value')
 
   function sync() {
     const n = input!.valueAsNumber
-    down.setAttribute('aria-disabled', String(input!.disabled || n <= Number(input!.min || -Infinity)))
-    up.setAttribute('aria-disabled', String(input!.disabled || n >= Number(input!.max || Infinity)))
+    down.setAttribute('aria-disabled', String(blocked() || n <= Number(input!.min || -Infinity)))
+    up.setAttribute('aria-disabled', String(blocked() || n >= Number(input!.max || Infinity)))
   }
 
   function commit() {
@@ -58,7 +84,7 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal) {
   }
 
   function step(direction: number) {
-    if (input!.disabled || input!.readOnly) return
+    if (blocked()) return
     commit()
     const before = last
     input!.stepUp(direction)
@@ -67,20 +93,22 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal) {
     input!.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
+  const stops = options.repeat ? [
+    repeatButton(down, signal, () => step(-1), blocked),
+    repeatButton(up, signal, () => step(1), blocked),
+  ] : []
+  function stop() { for (const cancel of stops) cancel() }
+  input.addEventListener('compositionstart', () => { composing = true; stop(); sync() }, { signal })
+  input.addEventListener('compositionend', () => { composing = false; sync() }, { signal })
+  input.getRootNode().addEventListener('reset', event => {
+    if (event.target === input.form) stop()
+  }, { signal, capture: true })
   down.addEventListener('click', () => step(-1), { signal })
   up.addEventListener('click', () => step(1), { signal })
   input.addEventListener('input', sync, { signal })
   input.addEventListener('change', commit, { signal })
   input.addEventListener('blur', commit, { signal })
-  // Form ownership can change after mounting. Reset fires before the native
-  // default action and does not dispatch input or change when it succeeds.
-  input.getRootNode().addEventListener('reset', event => {
-    if (event.target !== input.form) return
-    const form = input.form
-    setTimeout(() => {
-      if (!event.defaultPrevented && !signal.aborted && input.form === form) commit()
-    }, 0)
-  }, { capture: true, signal })
+  afterReset([input], signal, commit)
   sync()
 }
 
@@ -104,6 +132,7 @@ export function bindChecks(root: HTMLElement, signal: AbortSignal) {
     sync()
   }, { signal })
   for (const item of list) item.addEventListener('change', sync, { signal })
+  afterReset([all, ...list], signal, sync)
   sync()
 }
 

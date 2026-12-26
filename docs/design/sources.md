@@ -1,6 +1,6 @@
 # 液态玻璃与动画文件索引
 
-[独立接入和实现范围](../implementation.md) · [37 组组件规范](components.md)
+[37 组实现与待办](../implementation.md#coverage) · [37 组组件规范](components.md)
 
 每行给出优先阅读的文件，点击名称可跳转。组件列默认位于 packages/components，示例列位于 apps/lab。独立宿主与画廊共用光学绑定。
 
@@ -28,6 +28,17 @@
 | 画廊设置面板、场景和照片镜片 | [setting-glass.ts](../../apps/lab/setting-glass.ts) · [scenery.ts](../../apps/lab/scenery.ts) · [scenery.css](../../apps/lab/scenery.css) · [studio-var-glass.ts](../../apps/lab/studio-var-glass.ts) |
 | 装配、样式入口和对外导出 | [build.mjs](../../tools/build.mjs) · [package.mjs](../../tools/package.mjs) · [boundaries.mjs](../../tools/boundaries.mjs) · [nav.css](../../packages/components/nav.css) · [data.css](../../packages/components/data.css) · [adjust.css](../../packages/components/adjust.css) |
 
+## 新增变体与联动
+
+[18 项演练](component-variants.md) · [切换、重置和中止会话](../../apps/lab/examples.ts) · [画廊样式](../../apps/lab/examples.css)
+
+| 卡片 | 公共实现 | 画廊接线 |
+| --- | --- | --- |
+| 按钮、连调、展开搜索与补全 | [异步操作](../../packages/components/data.ts) · [步进](../../packages/components/basic/stepper.ts) · [搜索](../../packages/components/nav/nav-focus.ts) · [补全](../../packages/components/data/data-suggestions.ts) | [alt-controls.ts](../../apps/lab/alt-controls.ts) |
+| 树、详情、菜单、确认和编辑面板 | [目录](../../packages/components/nav/nav-tree.ts) · [详情](../../packages/components/nav/nav-detail.ts) · [接力](../../packages/components/nav/nav-handoff.ts) · [确认](../../packages/components/nav/nav-confirm.ts) · [草稿](../../packages/components/nav/nav-sheet.ts) · [样式](../../packages/components/nav/nav-handoff.css) | [alt-layers.ts](../../apps/lab/alt-layers.ts) |
+| 文件、进度、通知和权限 | [任务](../../packages/components/data/data-progress.ts) · [队列](../../packages/components/data/data-notices.ts) · [常驻提示](../../packages/components/data/data-recovery.ts) · [样式](../../packages/components/data/data-progress.css) | [alt-feedback.ts](../../apps/lab/alt-feedback.ts) |
+| 虚拟列表、分页、分栏、排序和白板 | [列表](../../packages/components/data/data-collections.ts) · [分页](../../packages/components/data/data-pages.ts) · [分栏](../../packages/components/data/data-split.ts) · [拖动](../../packages/components/data/data-sort.ts) · [锚定](../../packages/components/data/data-board.ts) · [样式](../../packages/components/data/data-collections.css) | [列表与分栏](../../apps/lab/alt-collections.ts) · [白板](../../apps/lab/alt-collections-board.ts) |
+
 ## 从 37 组示例找行为与绘制逻辑
 
 同一行列出共用实现。试验页只作装配或承载示例业务。这里的覆盖范围是源码追踪，并不表示逐个动作都完成人工观感验收。
@@ -38,8 +49,8 @@
 | [C03](../../index.html#C03) 开关 | [adjust-select.ts](../../packages/components/adjust/adjust-select.ts) · [adjust-lens.ts](../../packages/components/adjust/adjust-lens.ts) · [adjust-optics.ts](../../packages/components/adjust/adjust-optics.ts) · [adjust.css](../../packages/components/adjust.css) | [adjust.ts](../../apps/lab/adjust.ts) |
 | [C04](../../index.html#C04)、[C05](../../index.html#C05) 滑块和双端范围 | [adjust-range.ts](../../packages/components/adjust/adjust-range.ts) · [adjust-pointer.ts](../../packages/components/adjust/adjust-pointer.ts) · [adjust-lens.ts](../../packages/components/adjust/adjust-lens.ts) · [adjust-rail.css](../../packages/components/adjust/adjust-rail.css) | [adjust.ts](../../apps/lab/adjust.ts) |
 | [C08](../../index.html#C08) 分段与字形折射 | [adjust-select.ts](../../packages/components/adjust/adjust-select.ts) · [adjust-glyphs.ts](../../packages/components/adjust/adjust-glyphs.ts) · [adjust-lens.ts](../../packages/components/adjust/adjust-lens.ts) · [adjust.css](../../packages/components/adjust.css) | [adjust.ts](../../apps/lab/adjust.ts) |
-| [C09](../../index.html#C09) 标签页 | [nav-focus.ts](../../packages/components/nav/nav-focus.ts) · [transitions.ts](../../packages/dom/transitions.ts) · [nav-lens.ts](../../packages/components/nav/nav-lens.ts) · [nav-dock.ts](../../packages/components/nav/nav-dock.ts) · [nav-tabs.css](../../packages/components/nav/nav-tabs.css) | [nav.ts](../../apps/lab/nav.ts) |
-| [C10](../../index.html#C10) 底栏 | [nav-lens.ts](../../packages/components/nav/nav-lens.ts) · [nav-dock.ts](../../packages/components/nav/nav-dock.ts) · [nav-lens.css](../../packages/components/nav/nav-lens.css) · [nav-dock.css](../../packages/components/nav/nav-dock.css) · [nav-focus.ts](../../packages/components/nav/nav-focus.ts) | [nav-bottom.ts](../../apps/lab/nav-bottom.ts) |
+| [C09](../../index.html#C09) 标签页 | [nav-focus.ts](../../packages/components/nav/nav-focus.ts) · [transitions.ts](../../packages/dom/transitions.ts) · [nav-gesture.ts](../../packages/components/nav/nav-gesture.ts) · [nav-lens.ts](../../packages/components/nav/nav-lens.ts) · [nav-motion.ts](../../packages/core/nav-motion.ts) · [nav-dock.ts](../../packages/components/nav/nav-dock.ts) · [nav-tabs.css](../../packages/components/nav/nav-tabs.css) | [nav.ts](../../apps/lab/nav.ts) |
+| [C10](../../index.html#C10) 底栏 | [nav-gesture.ts](../../packages/components/nav/nav-gesture.ts) · [nav-lens.ts](../../packages/components/nav/nav-lens.ts) · [nav-motion.ts](../../packages/core/nav-motion.ts) · [nav-dock.ts](../../packages/components/nav/nav-dock.ts) · [nav-lens.css](../../packages/components/nav/nav-lens.css) · [nav-dock.css](../../packages/components/nav/nav-dock.css) · [nav-focus.ts](../../packages/components/nav/nav-focus.ts) · [nav-refraction.ts](../../packages/components/nav/nav-refraction.ts) · [nav-rows.ts](../../packages/components/nav/nav-rows.ts) | [nav-bottom.ts](../../apps/lab/nav-bottom.ts) |
 | [C11](../../index.html#C11) 顶栏与面包屑 | [nav-focus.ts](../../packages/components/nav/nav-focus.ts) · [nav-title.css](../../packages/components/nav/nav-title.css) · [nav-edge.css](../../packages/components/nav/nav-edge.css) · [nav-refraction.ts](../../packages/components/nav/nav-refraction.ts) | [nav.ts](../../apps/lab/nav.ts) |
 | [C12](../../index.html#C12) 工具栏 | [nav-tools.ts](../../packages/components/nav/nav-tools.ts) · [nav-tools.css](../../packages/components/nav/nav-tools.css) · [nav-material.css](../../packages/components/nav/nav-material.css) | [nav.ts](../../apps/lab/nav.ts) |
 | [C13](../../index.html#C13)、[C14](../../index.html#C14) 侧栏、抽屉与目录 | [nav-rail.ts](../../packages/components/nav/nav-rail.ts) · [nav-modal.ts](../../packages/components/nav/nav-modal.ts) · [nav-disclosure.ts](../../packages/components/nav/nav-disclosure.ts) · [nav-sidebar.css](../../packages/components/nav/nav-sidebar.css) | [nav.ts](../../apps/lab/nav.ts) |
@@ -49,18 +60,32 @@
 | [C18](../../index.html#C18) 滚动边缘 | [nav-refraction.ts](../../packages/components/nav/nav-refraction.ts) · [nav-refraction.css](../../packages/components/nav/nav-refraction.css) · [nav-edge.css](../../packages/components/nav/nav-edge.css) · [nav-focus.ts](../../packages/components/nav/nav-focus.ts) | [nav-reading.ts](../../apps/lab/nav-reading.ts) |
 | [C19](../../index.html#C19) 级联菜单 | [nav-popup.ts](../../packages/components/nav/nav-popup.ts) · [nav-menu.ts](../../packages/components/nav/nav-menu.ts) · [nav-menu-trail.ts](../../packages/components/nav/nav-menu-trail.ts) · [nav-menu-columns.ts](../../packages/components/nav/nav-menu-columns.ts) · [nav-menu-directory.ts](../../packages/components/nav/nav-menu-directory.ts) · [nav-menu.css](../../packages/components/nav/nav-menu.css) | [nav-layers.ts](../../apps/lab/nav-layers.ts) |
 | [C20](../../index.html#C20)、[C21](../../index.html#C21) 气泡与提示 | [nav-popup.ts](../../packages/components/nav/nav-popup.ts) · [presence.ts](../../packages/dom/presence.ts) · [nav-pane.css](../../packages/components/nav/nav-pane.css) | [nav-layers.ts](../../apps/lab/nav-layers.ts) |
-| [C22](../../index.html#C22)、[C23](../../index.html#C23) 对话框与城市选择器 | [nav-modal.ts](../../packages/components/nav/nav-modal.ts) · [presence.ts](../../packages/dom/presence.ts) · [nav-layers.css](../../packages/components/nav/nav-layers.css) | [nav-layers.ts](../../apps/lab/nav-layers.ts) |
+| [C22](../../index.html#C22)、[C23](../../index.html#C23) 对话框与城市选择器 | [nav-popup.ts](../../packages/components/nav/nav-popup.ts) · [nav-modal.ts](../../packages/components/nav/nav-modal.ts) · [presence.ts](../../packages/dom/presence.ts) · [nav-layers.css](../../packages/components/nav/nav-layers.css) | [nav-layers.ts](../../apps/lab/nav-layers.ts) |
 | [C24](../../index.html#C24)、[C25](../../index.html#C25) 输入、选择和补全 | [data-fields.ts](../../packages/components/data/data-fields.ts) · [data-select.ts](../../packages/components/data/data-select.ts) · [data-picker.ts](../../packages/components/data/data-picker.ts) · [field-control.ts](../../packages/components/shared/field-control.ts) · [field-value.ts](../../packages/components/shared/field-value.ts) · [data-picker.css](../../packages/components/data/data-picker.css) | [data-fields.ts](../../apps/lab/data-fields.ts) |
 | [C26](../../index.html#C26) 日期与时间 | [data-calendar.ts](../../packages/components/data/data-calendar.ts) · [data-calendar-grid.ts](../../packages/components/data/data-calendar-grid.ts) · [data-calendar-motion.ts](../../packages/components/data/data-calendar-motion.ts) · [data-calendar.css](../../packages/components/data/data-calendar.css) | [data-fields.ts](../../apps/lab/data-fields.ts) |
 | [C27](../../index.html#C27) 文件拖放 | [data-fields.ts](../../packages/components/data/data-fields.ts) · [data-light.css](../../packages/components/data/data-light.css) | [data-fields.ts](../../apps/lab/data-fields.ts) |
 | [C28](../../index.html#C28)、[C29](../../index.html#C29)、[C30](../../index.html#C30)、[C31](../../index.html#C31) 进度、通知、恢复与选中行 | [data.ts](../../packages/components/data.ts) · [data.css](../../packages/components/data.css) · [data-light.css](../../packages/components/data/data-light.css) · [transitions.ts](../../packages/dom/transitions.ts) | [data-status.ts](../../apps/lab/data-status.ts) |
-| [C32](../../index.html#C32) 表格和排序 | [data-navigation.ts](../../packages/components/data/data-navigation.ts) · [nav-refraction.ts](../../packages/components/nav/nav-refraction.ts) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
+| [C32](../../index.html#C32) 表格和排序 | [data.css](../../packages/components/data.css) · [data-drag.ts](../../packages/components/data/data-drag.ts) · [data-navigation.ts](../../packages/components/data/data-navigation.ts) · [nav-refraction.ts](../../packages/components/nav/nav-refraction.ts) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
 | [C33](../../index.html#C33) 分页 | [data-pager.ts](../../packages/components/data/data-pager.ts) · [data-pager.css](../../packages/components/data/data-pager.css) | [data.ts](../../apps/lab/data.ts) |
 | [C34](../../index.html#C34)、[C35](../../index.html#C35) 拆分与排序 | [data-drag.ts](../../packages/components/data/data-drag.ts) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
 | [C36](../../index.html#C36) 编辑器浮条 | [data-navigation.ts](../../packages/components/data/data-navigation.ts) · [presence.ts](../../packages/dom/presence.ts) · [data.css](../../packages/components/data.css) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
-| [C37](../../index.html#C37) 对话工具与菜单 | [fusion.ts](../../packages/core/fusion.ts) · [nav-union.ts](../../packages/components/nav/nav-union.ts) · [nav-union-surface.ts](../../packages/components/nav/nav-union-surface.ts) · [nav-union-glass.ts](../../packages/components/nav/nav-union-glass.ts) · [nav-union.css](../../packages/components/nav/nav-union.css) · [nav-pair.ts](../../packages/components/nav/nav-pair.ts) · [nav-pair-motion.ts](../../packages/components/nav/nav-pair-motion.ts) · [nav-pair.css](../../packages/components/nav/nav-pair.css) | [pair.ts](../../apps/lab/pair.ts) |
+| [C37](../../index.html#C37) 对话工具与菜单 | [fusion.ts](../../packages/core/fusion.ts) · [nav-union.ts](../../packages/components/nav/nav-union.ts) · [nav-union-surface.ts](../../packages/components/nav/nav-union-surface.ts) · [nav-union-glass.ts](../../packages/components/nav/nav-union-glass.ts) · [nav-union.css](../../packages/components/nav/nav-union.css) · [nav-pair.ts](../../packages/components/nav/nav-pair.ts) · [nav-pair-motion.ts](../../packages/components/nav/nav-pair-motion.ts) · [nav-pair.css](../../packages/components/nav/nav-pair.css) | [pair.ts](../../apps/lab/pair.ts) · [pair-actions.ts](../../apps/lab/pair-actions.ts) |
+
+<a id="studio-tests"></a>
+## 共用能力与应用场景
+
+| 设计 | 入口与复用 | 验证 |
+| --- | --- | --- |
+| [颜色与色样](compositions.md#color) | [controls.ts](../../packages/components/nav/controls.ts) · [controls.css](../../packages/components/nav/controls.css) · [field-control.ts](../../packages/components/shared/field-control.ts) · [field-value.ts](../../packages/components/shared/field-value.ts) · [palette.ts](../../apps/lab/palette.ts) | [复用与表单](../../tests/studio-reuse.browser.mjs) |
+| [音乐资料库](studio-music.md) | [场景](../../apps/lab/studio-music.ts) · [播放控制](../../apps/lab/studio-music-controls.ts) · [本地时钟](../../apps/lab/studio-audio.ts) | [音乐](../../tests/studio-music.browser.mjs) |
+| [文稿编辑](studio-document.md) | [文稿](../../apps/lab/studio-document.ts) · [检查器](../../apps/lab/studio-doc-panel.ts) · [模板](../../apps/lab/studio-doc-templates.ts) | [文稿](../../tests/studio-document.browser.mjs) |
+| [项目导航](studio-project.md) | [项目](../../apps/lab/studio-project.ts) · [编辑器](../../apps/lab/studio-proj-editor.ts) · [标签状态](../../apps/lab/studio-proj-model.ts) | [项目](../../tests/studio-project.browser.mjs) |
+| [尺寸与样式](studio-variants.md) | [控件](../../apps/lab/studio-var-view.ts) · [场景工具](../../apps/lab/studio-parts.ts) | [尺寸](../../tests/studio-variants.browser.mjs) · [玻璃](../../tests/studio-var-glass.browser.mjs) |
 
 ## 验证入口
+
+- [基础操作](../../tests/basic.browser.mjs) · [调节](../../tests/adjust.browser.mjs) · [导航](../../tests/nav.browser.mjs) · [反向](../../tests/nav-interruptions.mjs) · [选区光学](../../tests/nav-optics.mjs) · [平台差异](../../tests/platform.browser.mjs)
+- [表单与内容](../../tests/data.browser.mjs) · [数据交互](../../tests/data-interactions.browser.mjs) · [分页](../../tests/pager.browser.mjs) · [场景切换](../../tests/studio-gallery.browser.mjs)
 
 | 问题 | 自动测试 |
 | --- | --- |

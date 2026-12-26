@@ -150,6 +150,12 @@ function landing(frame: Frame, from: Pose, to: Pose, velocity: number, released:
 
 function pull(pair: HTMLElement, first: HTMLElement, controls: ReturnType<typeof movie>,
   options: UnionOptions, signal: AbortSignal) {
+  // An unconsumed touch drag can suppress the next tap as a fling stop.
+  // Consume only a claimed single-finger pull. Keep native taps and pinch.
+  let dragging = false
+  first.addEventListener('touchmove', event => {
+    if (dragging && event.touches.length === 1 && event.cancelable) event.preventDefault()
+  }, { signal, passive:false })
   return bindPull(first,() => {
     if (pair.hasAttribute('data-menu-origin')) return
     if (!controls.current().size) controls.sync()
@@ -168,6 +174,7 @@ function pull(pair: HTMLElement, first: HTMLElement, controls: ReturnType<typeof
       controls.draw(size!,{...value,vx:value.vx*decay,vy:value.vy*decay},true)
     }
     function sample() {
+      dragging = true
       cancelFrame(still)
       still = 0
     }
@@ -190,6 +197,7 @@ function pull(pair: HTMLElement, first: HTMLElement, controls: ReturnType<typeof
       }
     }
     function end(cancel: boolean,moved: boolean) {
+      dragging = false
       cancelFrame(still)
       pair.removeAttribute('data-union-hold')
       if (signal.aborted) return

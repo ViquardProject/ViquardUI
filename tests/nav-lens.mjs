@@ -1,4 +1,90 @@
 import assert from 'node:assert/strict'
+import { dockIcons, facePixels, landingInk } from './nav-optics.mjs'
+
+// Use the unsprung track to see which slot the gesture requested before a
+// focus transfer can flush styles. The spring has its own frame-level checks.
+export async function tabGestures(page) {
+  const rail = page.locator('#C09 [role=tablist]')
+  const tabs = rail.locator('[role=tab]')
+  const first = tabs.first(), next = tabs.nth(1)
+  await page.locator('[data-grade=L0]').evaluate(el => el.click())
+  await rail.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  for (const dir of ['ltr', 'rtl']) {
+    await rail.evaluate((el, dir) => { el.dir = dir }, dir)
+    await first.evaluate(el => el.click())
+    const a = await first.boundingBox(), b = await next.boundingBox()
+    const x = a.x + a.width / 2, y = a.y + a.height / 2, pitch = b.x - a.x
+    const events = await rail.evaluateHandle(el => {
+      const clicks = []
+      const record = e => clicks.push({ id: e.target.id, before: Number(el.style.getPropertyValue('--vq-index')) })
+      el.addEventListener('click', record, true)
+      return () => { el.removeEventListener('click', record, true); return clicks }
+    })
+    await page.mouse.move(x + .43 * pitch, y)
+    await page.mouse.down()
+    await page.mouse.move(x + .53 * pitch, y)
+    const drag = await rail.evaluate(el => Number(el.style.getPropertyValue('--vq-index')))
+    assert(drag > .04 && drag < .22, dir + ' off-center grab jumped to ' + drag)
+    await page.mouse.move(x + .72 * pitch, y)
+    await page.mouse.up()
+    const clicks = await events.evaluate(done => done())
+    await events.dispose()
+    assert.deepEqual(clicks.map(e => e.id), [await next.getAttribute('id')])
+    assert(clicks[0].before > drag, 'release rewound the lens before committing the new slot')
+    assert.equal(await next.getAttribute('aria-selected'), 'true')
+    assert(await next.evaluate(el => el === document.activeElement))
+    await page.waitForFunction(expected => {
+      const el = document.querySelector('#C09 [role=tablist]')
+      return Math.abs(new DOMMatrix(getComputedStyle(el, '::before').transform).e - expected) < 1
+    }, pitch)
+  }
+  await rail.evaluate(el => el.removeAttribute('dir'))
+  await first.evaluate(el => el.click())
+  const { x, y, width, height } = await first.boundingBox()
+  const dragToNext = async () => {
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 1.5, y + height / 2, { steps: 3 })
+    assert(await rail.evaluate(el => el.hasAttribute('data-vq-track')))
+    assert.equal(await first.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)',
+      'the pointer owner must not paint a second selection while dragging')
+  }
+  const cancelled = async () => {
+    await page.mouse.up()
+    assert(await rail.evaluate(el => !el.hasAttribute('data-vq-touch') && !el.hasAttribute('data-vq-track') &&
+      el.style.getPropertyValue('--vq-index') === '0'))
+    assert.equal(await first.getAttribute('aria-selected'), 'true')
+  }
+  await dragToNext()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await cancelled()
+  await dragToNext()
+  const panel = page.locator('#C09 [role=tabpanel]:visible')
+  await panel.focus()
+  await cancelled()
+  assert(await panel.evaluate(el => el === document.activeElement))
+  await dragToNext()
+  await next.evaluate(el => el.setAttribute('aria-disabled', 'true'))
+  await cancelled()
+  await next.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await first.getAttribute('aria-selected'), 'true')
+  await first.press('ArrowRight')
+  assert(await tabs.last().evaluate(el => el === document.activeElement))
+  await next.evaluate(el => el.removeAttribute('aria-disabled'))
+  await dragToNext()
+  await first.evaluate(el => el.setAttribute('aria-disabled', 'true'))
+  await cancelled()
+  await first.evaluate(el => el.removeAttribute('aria-disabled'))
+  await page.locator('[data-grade=L1]').evaluate(el => el.click())
+}
+
+async function atRest(page, card) {
+  await page.waitForFunction(id => {
+    const style = document.querySelector(id + ' .vq-nav-rail').style
+    return ['position', 'stretch', 'lifted'].every(key => style.getPropertyValue('--vq-' + key) === '0')
+  }, card)
+}
 
 async function pullEndpoint(page, card, x, y, pitch) {
   await page.mouse.move(x, y)
@@ -13,10 +99,7 @@ async function pullEndpoint(page, card, x, y, pitch) {
   assert.equal(await rail.evaluate(el => +el.style.getPropertyValue('--vq-index')), 0)
   if (card === '#C10') await page.keyboard.press('Escape')
   await page.mouse.up()
-  await page.waitForFunction(id => {
-    const style = document.querySelector(id + ' .vq-nav-rail').style
-    return ['position', 'stretch', 'lifted'].every(key => style.getPropertyValue('--vq-' + key) === '0')
-  }, card)
+  await atRest(page, card)
   assert.equal(await rail.evaluate(el => +el.style.getPropertyValue('--vq-index')), 0)
 }
 
@@ -30,7 +113,7 @@ export async function lens(page, card, selectors) {
   assert.equal(await glass.getAttribute('aria-hidden'), 'true')
   assert.equal(await glass.locator('button, a, [id], [tabindex]').count(), 0)
   assert.equal(await glass.locator('.vq-nav-face .vq-nav-print > span').count(), await items.count())
-  if (card === '#C10') assert.equal(await glass.locator('.vq-nav-face svg').count(), 4)
+  if (card === '#C10') await dockIcons(glass.locator('.vq-nav-face'), true)
   const first = await items.first().boundingBox()
   const second = await items.nth(1).boundingBox()
   assert(first && second)
@@ -42,11 +125,22 @@ export async function lens(page, card, selectors) {
   assert.equal(await glass.locator('.vq-nav-echo').count(), 0)
   await pullEndpoint(page, card, x, y, step)
   await page.mouse.move(x, y)
+  const clip = { x: x - 15, y: y - 12, width: 30, height: 24 }
+  const resting = await page.screenshot({ clip })
   await page.mouse.down()
   await page.waitForFunction(id => {
     const rail = document.querySelector(id + ' .vq-nav-rail')
     return rail.style.getPropertyValue('--vq-lifted') === '1'
   }, card)
+  // A lifted lens must fully replace the underlying ink, even at low tint.
+  // Hiding the source at its center must have no visible effect.
+  const original = items.first().locator('[data-vq-sample]')
+  const held = await page.screenshot({ clip })
+  await original.evaluate(el => { el.style.visibility = 'hidden' })
+  const masked = await page.screenshot({ clip })
+  await original.evaluate(el => el.style.removeProperty('visibility'))
+  assert(held.equals(masked), card + ' source ink leaked through the lifted face')
+  await facePixels(page, card, glass, false)
   await page.mouse.move(x + .5 * step, y, { steps: 4 })
   await page.waitForFunction(id => {
     const node = document.querySelector(id + ' .vq-nav-rail')
@@ -97,12 +191,19 @@ export async function lens(page, card, selectors) {
   const flat = await page.screenshot({ clip: center })
   await rim.evaluate(node => node.style.removeProperty('visibility'))
   assert(!crossing.equals(flat), card + ' 选区经过图文时，弧边应改变实际像素')
+  await facePixels(page, card, glass, true)
+  if (card === '#C10') await dockIcons(glass.locator('.vq-nav-face'), false)
   await page.mouse.move(x + step, y)
   await page.keyboard.press('Escape')
   await page.mouse.up()
   assert.equal(await items.first().getAttribute(card === '#C10' ? 'aria-current' : 'aria-selected'),
     card === '#C10' ? 'page' : 'true')
   await page.mouse.move(x, y)
+  await atRest(page, card)
+  assert.equal(await glass.locator('.vq-nav-face').evaluate(el => getComputedStyle(el).filter), 'none')
+  assert.equal(await rim.locator('canvas').count(), 0)
+  assert(resting.equals(await page.screenshot({ clip })), card + ' resting ink did not recover after cancel')
+  if (card === '#C10') await landingInk(page,rail)
   await page.mouse.down()
   await page.mouse.move(x + step, y, { steps: 5 })
   await page.mouse.up()
@@ -113,4 +214,46 @@ export async function lens(page, card, selectors) {
     await page.goBack()
     await rail.locator('[aria-current][data-key="home"]').waitFor()
   } else await items.first().click()
+}
+
+// Freeze the clock between two destinations. The same visible lens should
+// stay under the pointer even though the panel has already changed.
+export async function regrab(page) {
+  const epoch = new Date()
+  await page.clock.install({ time: epoch })
+  await page.clock.pauseAt(new Date(+epoch + 1500))
+  await page.reload()
+  const rail = page.locator('#C09 [role=tablist]')
+  const tabs = rail.locator('[role=tab]')
+  const glass = rail.locator('.vq-nav-glass')
+  const position = () => rail.evaluate(el => +el.style.getPropertyValue('--vq-position'))
+  await rail.evaluate(el => {
+    el.dir = 'rtl'
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
+  })
+  await page.clock.runFor(200)
+  const origin = await tabs.first().boundingBox()
+  await tabs.last().evaluate(el => el.click())
+  // Aim between frame boundaries. The clock phase after a reload varies,
+  // so read the displayed position immediately before the pointer lands.
+  await page.clock.runFor(59)
+  const x = await position()
+  assert(x > .25 && x < 1.4)
+  const box = await glass.boundingBox()
+  assert(Math.abs(box.x - origin.x + x * origin.width) < 1)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  for (let i = 0; i < 2; i++) {
+    await page.clock.runFor(16)
+    const held = await position()
+    assert(Math.abs(held - x) < .01, 'a re-grab drifted from ' + x + ' to ' + held)
+  }
+  await page.clock.runFor(500)
+  assert(Math.abs(await position() - x) < .01, 'a re-grab must not finish the previous trip')
+  assert.equal(await tabs.last().getAttribute('aria-selected'), 'true')
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.runFor(700)
+  assert.equal(await position(), 2)
+  assert.equal(await rail.locator('canvas').count(), 0)
 }

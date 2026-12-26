@@ -221,7 +221,7 @@
 .vq-nav-sheet[data-compact]:is([data-full],[data-grab],[data-landing]) {
   --vq-pick-height: var(--vq-view-height);
   bottom: var(--vq-bottom,0px);
-  transform: translateY(var(--vq-shift,0px));
+  transform: translateY(0);
   border-radius: 38px 38px 0 0;
 }
 .vq-nav-sheet[data-compact][data-full] {
@@ -238,6 +238,9 @@
   height: 38px;
   touch-action: pan-x pinch-zoom;
   cursor: ns-resize;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
   user-select: none;
 }
 .vq-nav-sheet [data-handle]::before {
