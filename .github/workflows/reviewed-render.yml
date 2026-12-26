@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit, pressure]
-    runs-on: ${{ matrix.engine == 'pressure' && 'ubuntu-24.04' || 'macos-26' }}
+    runs-on: ${{ matrix.engine == 'pressure' && 'ubuntu-24.04' || matrix.engine == 'chromium' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 18
     env:
       ENGINE: ${{ matrix.engine }}

@@ -133,9 +133,6 @@ async function runBatch(plans) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
-      // Use the window server for the display clock and compositing on the
-      // dedicated Mac. Keep Playwright's viewport, DPR and input unchanged.
-      if (hostedMac && batchPlan && name !== 'chromium') options.headless = false
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
