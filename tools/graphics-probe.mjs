@@ -54,3 +54,59 @@ export async function graphicsProbe(browser) {
     }
   } finally { await page.close() }
 }
+
+// Keep diagnostics outside the measured tests. No result here can turn
+// a failed check into a pass. Keep the real gallery, DPR and pointer path.
+async function transferProbe(browser, label) {
+  const page = await browser.newPage({viewport:{width:1360,height:930},deviceScaleFactor:2})
+  page.setDefaultTimeout(5000)
+  try {
+    await page.goto(new URL('../index.html', import.meta.url).href)
+    await page.waitForSelector('html[data-ready=true]')
+    await page.locator('[data-grade=L2]').click()
+    await page.locator('#C04 .lab-reset').click()
+    const thumb = page.locator('#C03 .vq-adjust-thumb').first()
+    const r = await thumb.boundingBox()
+    const x = r.x + r.width/2, y = r.y + r.height/2
+    await page.mouse.move(x,y)
+    await thumb.evaluate(el => {
+      const frames = [], moves = []
+      const record = () => moves.push([performance.now(),document.timeline.currentTime])
+      let raf
+      function step(t) {
+        frames.push([t,performance.now(),el.style.getPropertyValue('--vq-lens-glow')])
+        raf = requestAnimationFrame(step)
+      }
+      document.addEventListener('pointerdown',() => {
+        record()
+        raf = requestAnimationFrame(step)
+      },{once:true})
+      document.addEventListener('pointermove',record)
+      el.endFrames = () => {
+        cancelAnimationFrame(raf)
+        const state = document.querySelector('#lab-state')
+        return {frames,moves,dpr:devicePixelRatio,tier:document.documentElement.dataset.tier,reason:state.title}
+      }
+    })
+    await page.mouse.down()
+    await page.waitForFunction(() => parseFloat(document.querySelector('#C03 .vq-adjust-thumb')
+      .style.getPropertyValue('--vq-lens-glow')) > .995)
+    await page.mouse.move(x-15,y,{steps:4})
+    await page.mouse.up()
+    console.log('Transfer diagnostic', label,JSON.stringify(await thumb.evaluate(el => el.endFrames())))
+  } finally { await page.close() }
+}
+
+export async function comparePresentation(browser) {
+  await transferProbe(browser,'default')
+  const profiles = {
+    nativeDpr: { 'layout.css.devPixelsPerPx':'2.0' },
+    singleGL: { 'webgl.cgl.multithreaded':false },
+    software: { 'gfx.webrender.software':true },
+    remoteFlush: { 'webgl.auto-flush.gl':true }
+  }
+  for (const [label,firefoxUserPrefs] of Object.entries(profiles)) {
+    const instance = await browser.browserType().launch({firefoxUserPrefs})
+    try { await transferProbe(instance,label) } finally { await instance.close() }
+  }
+}

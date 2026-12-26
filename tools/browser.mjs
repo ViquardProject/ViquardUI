@@ -133,12 +133,6 @@ async function runBatch(plans) {
         options.args = ['--disable-gpu-compositing']
         console.log('Chromium on hosted macOS: software compositing, WebGL2 required')
       }
-      if (name === 'firefox' && hostedMac && batchPlan) {
-        // Use the WindowServer-backed widget and the system compositor.
-        // Headless Gecko repeatedly stalled on the first optical drag.
-        options.headless = false
-        console.log('Firefox on hosted macOS: foreground window, WebGL2 required')
-      }
       if (worker && process.platform === 'linux' && name === 'firefox') {
         options.headless = false
         options.firefoxUserPrefs = { 'webgl.force-enabled': true }
@@ -208,8 +202,9 @@ async function runBatch(plans) {
     if (process.exitCode && hostedMac && batchPlan) {
       const firefox = opened.find(item => item.name === 'firefox')
       if (firefox) {
-        const { graphicsProbe } = await import('./graphics-probe.mjs')
+        const { graphicsProbe, comparePresentation } = await import('./graphics-probe.mjs')
         await graphicsProbe(firefox.browser)
+        await comparePresentation(firefox.browser)
       }
     }
   } finally {

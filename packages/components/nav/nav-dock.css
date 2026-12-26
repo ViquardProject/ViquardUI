@@ -56,6 +56,11 @@
   transform: translateX(calc(100% * (var(--vq-unit) + var(--spread) * var(--vq-sign) * (var(--vq-position) + .5 - var(--vq-count) / 2))));
 }
 .vq-nav-dock[data-vq-liquid] > :is(a,button)[aria-current] { color: inherit; }
+/* FLIP reads the collapsed geometry before the attribute observer runs.
+   Don't lay out a temporary miniature copy of the full optical face. */
+.vq-nav-dock[data-vq-liquid]:is([data-compact],[data-collapsed]) > .vq-nav-glass {
+  display: none;
+}
 /* Keep each copy in its own paint boundary as the transform reaches
    identity. Otherwise Chromium can snap the whole row by a CSS pixel
    on the last frame, even when the lens itself moves less than .1px. */

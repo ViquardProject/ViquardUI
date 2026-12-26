@@ -135,16 +135,15 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
     const map = bindTexture(gl, limits)
     const params = uniforms(gl, program)
     // Linking can leave the first draw to compile the platform pipeline.
-    // Submit one pixel while enabling optics, before the first pointer
-    // grabs the detached canvas. Keep the same backing for either control.
+    // Initialize the full switch surface while it is still detached.
+    // The next frame can use the same backing without a viewport change.
     const first: Geometry = { width:36, height:24, mode:2, lift:1, direction:1, fill:0,
       left:-18, right:41, light:-.58 }
     resize(canvas,first,limits)
     params.update(first,{ u:0, v:0, du:1, dv:1 })
-    gl.viewport(0,0,1,1)
+    gl.viewport(0, 0, canvas.width, canvas.height)
     gl.drawArrays(gl.TRIANGLES,0,3)
     gl.flush()
-    gl.viewport(0, 0, canvas.width, canvas.height)
     let transmission = ''
     let released = false
     canvas.addEventListener('webglcontextlost', onLoss, { once: true })
@@ -156,6 +155,9 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
       if (transmission !== opacity) canvas.style.opacity = transmission = opacity
       params.update(frame, source)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      // Queue lens work while the browser resolves the shell and rail.
+      // A flush submits commands without waiting for a GPU readback.
+      gl.flush()
     }
     function release() {
       if (released || !gl) return
