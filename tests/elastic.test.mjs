@@ -89,3 +89,28 @@ test('catching an edge holds the visible offset and resists only the remaining t
     assert.equal(edge.tick(3100), rubber(dir * 8, 16, .55))
   }
 })
+
+test('an interrupted end stop holds its painted centre until the contact moves', () => {
+  for (const sign of [-1,1]) for(const hz of [60,90,120]) {
+    const edge=edgePull()
+    edge.set(sign*145,13,1)
+    edge.tick(133)
+    edge.set(undefined,13,133)
+    const seen=edge.tick(133+2000/hz)
+    edge.hold(seen,13)
+    const first=200
+    for(let n=0;n<12;n++) {
+      assert.equal(edge.tick(first+1000*n/hz),seen)
+      assert.equal(edge.busy(),false)
+    }
+    edge.set(seen*.6,13,450)
+    assert.equal(edge.tick(450),seen*.6)
+    edge.set(0,13,470)
+    assert.equal(edge.tick(471),0)
+    edge.set(-sign*47,13,500)
+    const next=edge.tick(570)*sign
+    assert(next<0 && next>-13)
+    edge.set(undefined,13,600)
+    assert.equal(edge.tick(600+recoilMs),0)
+  }
+})

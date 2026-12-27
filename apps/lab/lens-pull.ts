@@ -15,6 +15,7 @@ export function lensPull(scene: Snapshot, draw: (x:number,y:number) => void, par
     pose = next
     const {xx,xy,yy,x,y} = next
     if (glassAllowed()) {
+      scene.strain = [xx,xy,yy]
       host.style.setProperty('--vq-strain','matrix(' + [xx,xy,xy,yy,0,0].map(round).join(',') + ')')
       host.style.setProperty('--vq-tilt',round((x + y*.5)*1.6)+'deg')
     }
@@ -25,6 +26,7 @@ export function lensPull(scene: Snapshot, draw: (x:number,y:number) => void, par
     prefs.disconnect()
     if (!pose) return
     pose = undefined
+    scene.strain = [1,0,1]
     host.style.removeProperty('--vq-strain')
     host.style.removeProperty('--vq-tilt')
     if (!signal.aborted) { draw(homeX,homeY); park() }

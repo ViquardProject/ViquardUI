@@ -10,7 +10,7 @@ export function palette(name: string) {
   </div>`
 }
 
-export function accents(signal: AbortSignal) {
+export function accents(signal: AbortSignal, initial='system') {
   const root = document.documentElement
   const controls = document.querySelectorAll<HTMLInputElement>('.lab-palette input')
   function select(value: string | null) {
@@ -21,5 +21,5 @@ export function accents(signal: AbortSignal) {
   }
   controls.forEach(input => input.addEventListener('change', () => select(input.value), { signal }))
   document.getElementById('lab-system')!.addEventListener('click', () => select(null), { signal })
-  select(new URLSearchParams(location.search).get('accent'))
+  select(new URLSearchParams(location.search).get('accent') ?? initial)
 }

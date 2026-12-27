@@ -1,4 +1,9 @@
 import { repeatButton } from './basic/stepper.js'
+import { flipGroup } from '../dom/morph.js'
+import { roll, pickRadio, shrinkChip } from './basic/swap.js'
+export { bindGlassBackdrop,type GlassSource,type GlassPlane } from './basic/registered.js'
+export { facet, backdropLens } from './basic/facet.js'
+export { radiance as bindRadiance } from './basic/radiance.js'
 import { contactFlex } from './basic/flex.js'
 import { registerChips } from './basic/chips.js'
 import { localPixels } from '../tokens/budget.js'
@@ -24,14 +29,15 @@ export function bindToggle(root: HTMLElement, signal: AbortSignal) {
 
 export function bindChips(root: HTMLElement, signal: AbortSignal) {
   registerChips(root,signal)
+  const move=flipGroup(root,signal)
   bindToggle(root, signal)
   for (const remove of root.querySelectorAll<HTMLButtonElement>('[data-remove]')) {
     remove.addEventListener('click', () => {
-      const chip = remove.parentElement
-      if (!chip) return
+      const chip = remove.parentElement!
       const group = chip.closest<HTMLElement>('[role=group]') ?? root
       let next = chip.nextElementSibling, previous = chip.previousElementSibling
-      chip.remove()
+      shrinkChip(chip,signal)
+      move(()=>Array.from(root.querySelectorAll('.vq-chip')),()=>chip.remove())
       // 同距时优先后一个标签。样式隐藏或祖先不可聚焦时继续找。
       while (next || previous) {
         for (const sibling of [next, previous]) {
@@ -95,6 +101,7 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
     const before = last
     input!.stepUp(direction)
     if (before === input!.valueAsNumber) return
+    roll(input!,direction,signal)
     input!.dispatchEvent(new Event('input', { bubbles: true }))
     input!.dispatchEvent(new Event('change', { bubbles: true }))
   }
@@ -127,6 +134,7 @@ export function bindChecks(root: HTMLElement, signal: AbortSignal) {
     all.checked = count === list.length && count > 0
     all.indeterminate = count > 0 && count < list.length
   }
+  pickRadio(root,signal)
   all.addEventListener('change', () => {
     const checked = all.checked
     for (const item of list) {

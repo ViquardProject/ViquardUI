@@ -3,9 +3,11 @@ import { gzipSync, brotliCompressSync } from 'node:zlib'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { sliderMarkup } from '../dist/packages/components/adjust.js'
-import { dock, tab, rail } from '../dist/packages/tokens/geometry.js'
+import { compactDock as dock, compactTab as tab, rail } from '../dist/packages/tokens/geometry.js'
 import { motion } from '../dist/packages/tokens/index.js'
 import { gallery } from '../dist/apps/lab/gallery.js'
+import { parseDesign } from '../dist/packages/dom/config.js'
+import { alternatives } from '../dist/apps/lab/examples.js'
 import { demos } from '../dist/apps/lab/demos.js'
 import { packageLibrary } from './package.mjs'
 
@@ -49,7 +51,8 @@ async function styles(name, inputs, limit) {
 
 const library = ['packages/tokens/theme', 'packages/components/basic', 'packages/components/adjust',
   'packages/components/nav', 'packages/components/data', 'packages/components/basic/chips',
-  'packages/components/basic/contact']
+  'packages/components/basic/contact', 'packages/components/basic/radiance', 'packages/components/crystal',
+  'packages/components/fields', 'packages/components/surfaces', 'packages/components/collection','packages/components/basic/registered']
 // Inert data is decoded only when an application example requests its cover.
 const studio = path => readFileSync('assets/studio/' + path)
 const covers = ['coast.webp','night.webp','sun.webp','hour.svg','motion.svg','homeward.svg'].map(file => {
@@ -57,8 +60,19 @@ const covers = ['coast.webp','night.webp','sun.webp','hour.svg','motion.svg','ho
   const mime = ext === 'svg' ? 'svg+xml' : 'webp'
   return `<script type="application/octet-stream" id="art-${key}">data:image/${mime};base64,${studio(file).toString('base64')}</script>`
 })
+const catalog = demos.map(({id,title,name}) => ({id, title, name, variant: alternatives.get(id)?.title}))
+const config = parseDesign(JSON.parse(readFileSync('viquard.config.json', 'utf8')),new Set(catalog.map(c=>c.id)))
+for (const [id, item] of Object.entries(config.components ?? {})) {
+  if (item.variant && !alternatives.has(id)) throw new TypeError('No variant for '+id)
+  if (item.copy && id==='C65' && Object.values(item.copy).some(label=>label.includes('|'))) throw new TypeError('C65 separator')
+  // Factories validate structured data, including collisions after translating region names.
+  const words = item.copy ?? {}
+  demos.find(d=>d.id===id).translate?.(s=>Object.hasOwn(words,s) ? words[s] : s)
+}
+const embedded = JSON.stringify(config).replaceAll('<', '\\u003c')
+writeFileSync('dist/components.json', JSON.stringify(catalog,null,2)+'\n')
 const html = `<!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos)}${covers.join('')}`
-const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero'])
+const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero', 'apps/lab/chrome'])
 const interaction = await script('gallery.js', 'apps/lab/index.ts')
 const engine = await script('optics', 'apps/lab/optical.ts', limits.extraOptics)
 const page = `<!doctype html>
@@ -67,6 +81,7 @@ const page = `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <title>组件画廊 · Viquard UI</title>
+<script type="application/json" id="lab-design">${embedded}</script>
 <style>${shell}</style></head><body>${html}
 <script type="application/octet-stream" id="lab-engine">${Buffer.from(engine).toString('base64')}</script>
 <script>${interaction}</script></body></html>`
@@ -96,5 +111,10 @@ const preview = `<!doctype html><html lang="zh-CN" data-tier="L0"><head><meta ch
 measure('dock.html', preview)
 writeFileSync('dist/dock.html', preview)
 writeFileSync('index.html', page)
+writeFileSync('dist/Liquid-Glass-Components.html', page.replace('<html lang=', '<html data-components lang=')
+  .replace('<title>组件画廊', '<title>Liquid Glass · 组件画廊'))
+// Return to the enhanced component collection when the standalone lens closes.
+writeFileSync('dist/Liquid-Glass.html', page.replace('<html lang=', '<html data-showcase data-components lang=')
+  .replace('<title>组件画廊', '<title>Liquid Glass'))
 writeFileSync('dist/size.json', JSON.stringify(report, null, 2) + '\n')
 console.table(report)

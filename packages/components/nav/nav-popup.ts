@@ -1,3 +1,4 @@
+import { anchorMorph } from '../../dom/morph.js'
 import { followAnchor } from '../../dom/anchor.js'
 import { dismissModal, travel, stopSurface } from '../../dom/presence.js'
 import { bindMenu, type Anchor } from './nav-menu-directory.js'
@@ -63,13 +64,13 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
   const hint = panel.getAttribute('role') === 'tooltip'
   let scope: AbortController | undefined, point: MenuPoint | undefined
   const contains = (e: Event) => e.target instanceof Node && (trigger.contains(e.target) || panel.contains(e.target))
-  const place = align ?? (() => placement(trigger, panel, point))
+  const place = align || (() => placement(trigger, panel, point))
   const hide = () => hidePanel(panel)
   const close = (restore = false) => {
     if (!scope) return
     scope.abort()
     scope = undefined
-    motion?.dismiss(point)
+    if (motion) motion.dismiss(point)
     trigger.removeAttribute('data-vq-context')
     trigger.removeAttribute('data-vq-open')
     panel.removeAttribute('data-hover')
@@ -93,7 +94,7 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     panel.inert = false
     if (!hint) trigger.setAttribute('aria-expanded', 'true')
     place()
-    animate?.(panel, hint ? 'hint' : 'panel', true)
+    if (animate) animate(panel, hint ? 'hint' : 'panel', true)
     document.addEventListener('pointerdown', event => { if (!contains(event)) close() }, options)
     document.addEventListener('focusin', event => {
       if (event.target instanceof Element && event.target.contains(panel)) return
@@ -102,10 +103,9 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     escapeKey(scope.signal, () => close(!hint))
     followAnchor(trigger, scope.signal, place, () => close(panel.contains(document.activeElement)), !!motion)
     const resize = () => {
-      motion?.stop()
-      motion?.columns.adapt()
+      if (motion) { motion.stop(); motion.columns.adapt() }
       place()
-      motion?.columns.layout()
+      if (motion) motion.columns.layout()
     }
     window.addEventListener('resize', resize, options)
     const view = window.visualViewport
@@ -119,8 +119,17 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
   return { open, close, isOpen: () => !!scope, place }
 }
 
+// Only anchored callouts use this path. Menu directories already have their
+// own parent pages, command handoff and nested outline.
+function callout(trigger: HTMLElement): typeof travel {
+  return (panel,kind,opening,done) => {
+    if (opening) anchorMorph(panel,trigger)
+    travel(panel,kind,opening,done)
+  }
+}
+
 export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): Anchor {
-  const layer = anchor(trigger, panel, signal, undefined, travel)
+  const layer = anchor(trigger, panel, signal, undefined, callout(trigger))
   trigger.addEventListener('click', () => {
     if (layer.isOpen()) layer.close()
     else {
@@ -133,7 +142,7 @@ export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
 }
 
 export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): void {
-  const layer = anchor(trigger, panel, signal, undefined, travel)
+  const layer = anchor(trigger, panel, signal, undefined, callout(trigger))
   let timer = 0
   let hovered = false
   const cancel = () => window.clearTimeout(timer)
@@ -142,7 +151,8 @@ export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
       if (event.pointerType === 'touch') return
       hovered = true
       cancel()
-      if (!layer.isOpen()) timer = window.setTimeout(layer.open, 400)
+      if (panel.inert && !panel.hidden) layer.open()
+      else if (!layer.isOpen()) timer = window.setTimeout(layer.open, 400)
     }, { signal })
     node.addEventListener('pointerleave', () => {
       hovered = false

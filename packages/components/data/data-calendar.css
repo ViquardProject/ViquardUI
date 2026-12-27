@@ -89,10 +89,10 @@
 [data-theme=dark] .vq-calendar::backdrop { background: #0002; }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
-    animation: vq-calendar-shade-in 180ms ease-out;
+    animation: vq-calendar-shade-in 180ms cubic-bezier(.169,0,.214,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open][data-closing]::backdrop {
-    animation: vq-calendar-shade-out 230ms ease-in-out both;
+    animation: vq-calendar-shade-out 230ms cubic-bezier(.264,0,.337,1) both;
   }
 }
 @keyframes vq-calendar-shade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -122,12 +122,23 @@
 .vq-calendar-head [aria-expanded=true] svg { transform: rotate(90deg); }
 [dir=rtl] .vq-calendar-head button:not([aria-expanded=true]) svg { transform: rotate(180deg); }
 .vq-calendar-window {
+  position:relative;
   overflow: hidden;
   touch-action: pan-y pinch-zoom;
   -webkit-user-select: none;
   user-select: none;
 }
 .vq-calendar-body { transform: translateX(var(--vq-cal-drag,0)); }
+.vq-calendar-body[data-sweep] {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+/* Cells are reused when the month changes. Never fade the old selection
+   onto the unrelated date that now occupies its grid slot. */
+.vq-calendar-window[data-travel] .vq-calendar-body,
+.vq-calendar-window[data-travel] .vq-calendar-body button::before,
+.vq-calendar-body[data-turn] button::before { transition:none !important; }
 .vq-calendar-body [role=row] {
   display: grid;
   grid-template-columns: repeat(7, minmax(0,1fr));
@@ -272,7 +283,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-body:not([data-dragging]) {
-    transition: transform var(--vq-travel);
+    transition: transform 272ms cubic-bezier(.21,.14,.24,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
   :is(.vq-calendar-open svg,.vq-calendar-head svg,.vq-calendar-actions button),

@@ -1,3 +1,4 @@
+import { dockMotion, sectionMotion } from './reflow.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { motionAllowed, watchPreferences } from '../../packages/dom/preferences.js'
 import { contentMotion, menu } from '../../packages/components/nav.js'
@@ -179,10 +180,12 @@ function inspector(root: HTMLElement,state: Notebook,signal: AbortSignal, animat
   const stage = part(root,'#doc-stage')
   const panel = part(root,'#doc-inspector')
   const paper = part(stage,'#doc-workspace')
+  const move=dockMotion(panel,signal), change=sectionMotion(signal)
   let offset: number | undefined
   const show = (visible: boolean, returnFocus = false) => {
     const which = state.tab === 'page' ? 'page' : 'style'
     const button = part(root,'#doc-toolbar [data-tool=' + which + ']')
+    const replacing=state.inspector && visible && stage.hasAttribute('data-inspect')
     state.inspector = visible
     if (screen.matches && visible) part(panel,'.doc-inside').scrollTop = 0
     stage.toggleAttribute('data-inspect',visible)
@@ -205,6 +208,9 @@ function inspector(root: HTMLElement,state: Notebook,signal: AbortSignal, animat
       offset = undefined
     }
     paintSettings(panel,state)
+    const source=button.closest('[hidden]') ? part(root,'#doc-toolbar [data-overflow]') : button
+    move(visible,source)
+    if (replacing) change(part(panel,'.doc-inside'),source)
     if (visible && screen.matches) part(panel,'#doc-close').focus({preventScroll:true})
   }
   const hide = () => animate(() => show(false,true))

@@ -1,0 +1,255 @@
+/* Registered rays belong to the material surface, never the type, focus ring
+   or scroll contents. Dedicated moving lenses stay in their own compositor. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .vq-glass-host {
+    --vq-coat-vitreous: color-mix(in srgb,var(--vq-surface) calc(37% + 35% * var(--vq-glass-tint,.5)),transparent);
+    --vq-coat-window: color-mix(in srgb,var(--vq-surface) calc(16% + 36% * var(--vq-glass-tint,.5)),transparent);
+    --vq-coat-seam: color-mix(in srgb,var(--vq-ink) 10%,transparent);
+    --vq-coat-key: #ffffffab;
+    --vq-coat-refill: #ffffff57;
+    --vq-coat-weight: #19233c28;
+    --vq-coat-gradient: linear-gradient(180deg,#ffffff35,transparent 4px,transparent calc(100% - 4px),#768da41e);
+    --vq-coat-inlay: inset .5px 1px .7px var(--vq-coat-key),inset -.5px -.8px .7px var(--vq-coat-refill),
+      inset 0 -2.5px 4px #17182208,0 0 0 .55px var(--vq-coat-seam),0 4px 11px -5px var(--vq-coat-weight);
+  }
+  [data-theme=dark] .vq-glass-host {
+    --vq-coat-key: #ffffff32;
+    --vq-coat-refill: #ffffff1a;
+    --vq-coat-gradient: none;
+    --vq-dye-sheen: none;
+    --vq-coat-weight: #0007;
+  }
+
+  /* The coloured lens keeps the accent dominant even at the returned edge. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-checks input.vq-choice:is(:checked,:indeterminate):not(:disabled) {
+    --vq-coat-dye: color-mix(in srgb,var(--vq-accent) 77%,transparent);
+    background-image: var(--vq-spark,none),var(--vq-dye-sheen,linear-gradient(160deg,#ffffff29,transparent 48%,#0000000d)),
+      linear-gradient(var(--vq-coat-dye),var(--vq-coat-dye)),var(--vq-ray-image,none);
+    background-size: 100% 100%;
+    background-origin: border-box;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-checks input.vq-choice:not(:checked,:indeterminate,:disabled) {
+    background-image: var(--vq-coat-gradient),var(--vq-ray-image,none);
+    background-size: 100% 100%;
+    background-color: var(--vq-coat-window);
+  }
+
+  /* A single leading pane. The file title on the trailing side has no
+     plate of its own. Preserve the fold transition and its clipping path. */
+  @media (min-width:701px) {
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split {
+      background-color: color-mix(in srgb,var(--vq-surface) 12%,transparent);
+      border-color: var(--vq-coat-seam);
+      box-shadow: inset 0 1px 1px var(--vq-coat-refill);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] {
+      background-color: var(--vq-coat-vitreous);
+      border-radius: inherit;
+      border-inline-end-color: transparent;
+      background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+      background-size: 100% 100%;
+      background-origin: border-box;
+      box-shadow: var(--vq-coat-inlay),calc(5px * var(--vq-sign)) 0 16px -9px var(--vq-coat-weight);
+    }
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex]) {
+    color: var(--vq-ink);
+    background-color: color-mix(in srgb,var(--vq-accent) 12%,var(--vq-coat-vitreous));
+    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+    border-radius: 14px;
+    box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button:not([aria-current]):is(:hover,:focus-visible,:active) {
+    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+    border-radius: 14px;
+  }
+  @media (max-width:700px) {
+    /* The native dialog still blocks the gallery. The local wash behind
+       its list is opaque even when the gallery uses a transparent theme. */
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-index] {
+      background-image: linear-gradient(150deg,var(--vq-folder-page),var(--vq-coat-vitreous) 60%,var(--vq-folder-page)),
+        var(--vq-control-art,none);
+      background-size: cover;
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav {
+      background-color: var(--vq-coat-vitreous);
+      background-image: var(--vq-coat-gradient);
+      border-radius: 20px;
+      padding: 6px;
+      border-color: transparent;
+      box-shadow: var(--vq-coat-inlay);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav button {
+      padding-inline: 12px;
+      border-bottom-color: var(--vq-coat-seam);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav button:last-child { border-bottom-color: transparent; }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav [aria-current] {
+      font-weight: var(--vq-semibold);
+      isolation: isolate;
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav [aria-current]:not([data-vq-flex])::before {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      inset: 3px 0;
+      z-index: -1;
+      border-radius: 12px;
+      box-shadow: var(--vq-coat-inlay);
+      background-color: color-mix(in srgb,var(--vq-accent) 12%,transparent);
+      background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav svg { display: block; color: var(--vq-accent); }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-safe],
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-file button[aria-controls=vq-sidebar]:not(:active) {
+      background-color: var(--vq-coat-vitreous);
+      background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+      background-size: 100% 100%;
+      background-origin: border-box;
+      box-shadow: var(--vq-coat-inlay);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-safe] { padding-inline: 18px; }
+  }
+
+  /* Single continuous backing for each disclosure, route or list.
+     Rays are painted in the scrolling frame's coordinates, never per row. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-nav-folders .vq-nav-list,.vq-nav-route,.vq-nav-table,.vq-data-list,.vq-order,.vq-data-scroll):not([hidden]) {
+    background-color: var(--vq-coat-window);
+    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+    background-size: 100% 100%;
+    background-origin: border-box;
+    box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list .vq-btn { padding-inline: 12px; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list .vq-btn[aria-pressed=true]:not([data-vq-flex]) {
+    background-color: color-mix(in srgb,var(--vq-accent) 9%,transparent);
+    border-radius: 13px;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders :is(summary,.vq-nav-list .vq-btn)[data-vq-lit],
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table thead th button[data-vq-lit] {
+    background-image: var(--vq-spark,none);
+  }
+  /* The media player also has a live reflection strip above the scrolling
+     playlist. Leave its opaque text mask and active scrubber intact. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-audio .vq-nav-player .vq-playing {
+    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+    background-size: 100% 100%;
+    background-origin: border-box;
+    box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route .vq-nav-scroll:not([hidden]) {
+    background-color: transparent;
+    box-shadow: none;
+    --vq-ray-image: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route article {
+    background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
+    background-size: 100% 100%;
+    background-color: color-mix(in srgb,var(--vq-surface) 94%,transparent);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn {
+    color: color-mix(in srgb,var(--vq-ink) 80%,transparent);
+    background: transparent;
+    box-shadow: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn::before,
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav form > div {
+    background-color: var(--vq-coat-vitreous);
+    box-shadow: var(--vq-coat-inlay);
+  }
+
+  /* No distortion in the text/caret plane or focus and validation outlines.
+     The narrow date presentation replaces the input with a compact caption. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-field:not(:disabled,[aria-invalid=true],[aria-disabled=true],[data-vq-flex],:focus) {
+    background-color: var(--vq-coat-vitreous);
+    box-shadow: var(--vq-coat-inlay);
+    border-color: transparent;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-field:focus:not([aria-invalid=true]) {
+    background-color: color-mix(in srgb,var(--vq-surface) 80%,transparent);
+    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+    background-size: 100% 100%;
+    background-origin: border-box;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-local-time .vq-field { --vq-ray-image: inherit; }
+  @container (width < 14.5em) {
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus):has(+ span:not(:empty)) {
+      opacity: 0;
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus) + span:not(:empty) {
+      background-color: var(--vq-coat-vitreous);
+      background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
+      background-size: 100% 100%;
+    }
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-drop:not([data-over]) {
+    background-color: var(--vq-coat-vitreous);
+    box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-notice {
+    background-color: var(--vq-coat-vitreous);
+    box-shadow: var(--vq-coat-inlay),0 9px 20px -10px var(--vq-coat-weight);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-format::before { background-color: var(--vq-coat-vitreous); }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-format .vq-data-icon[aria-pressed=true]::before {
+    box-shadow: var(--vq-coat-inlay);
+    background-color: color-mix(in srgb,var(--vq-accent) 16%,var(--vq-coat-window));
+  }
+
+  /* Progress remains a solid readout in a recessed, transparent rail. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-meter-track {
+    background-color: var(--vq-coat-window);
+    box-shadow: inset 0 1px 1px var(--vq-coat-weight),0 1px .6px var(--vq-coat-key);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-meter-track i {
+    background-image: linear-gradient(#ffffff3d,transparent 52%,#00000012);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip {
+    background-color: var(--vq-coat-window);
+    box-shadow: var(--vq-coat-inlay);
+    border-radius: 10px;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip i {
+    background-color: var(--vq-coat-window);
+    box-shadow: inset 0 1px 1px var(--vq-coat-seam),inset 0 -1px 1px var(--vq-coat-refill);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip i[data-ready] {
+    background-color: color-mix(in srgb,var(--vq-accent) 22%,var(--vq-coat-window));
+  }
+
+  /* First column and sticky headers retain enough density to mask
+     passing rows. Keep sort arrows, resizing grips and reflection layer. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table-frame:not([hidden]) {
+    border-radius: var(--vq-menu-radius);
+    background-color: transparent;
+    box-shadow: none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table-frame .vq-data-scroll { border-color: transparent; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table tbody td { background-color: transparent; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table tbody th {
+    background-image: var(--vq-coat-gradient);
+    background-color: color-mix(in srgb,var(--vq-surface) 90%,transparent);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-table,.vq-nav-table) thead th {
+    color: var(--vq-ink);
+    background-color: color-mix(in srgb,var(--vq-surface) 91%,transparent);
+    box-shadow: inset 0 1px 1px var(--vq-coat-refill);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-table,.vq-nav-table) thead[data-vq-shine] th:not(:hover) {
+    background-image: var(--vq-coat-gradient);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-order li[data-vq-shine]:not([data-dragging],[data-placing])::before {
+    opacity: .62;
+    background-color: var(--vq-coat-vitreous);
+    box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-order li:is([data-dragging],[data-placing=front])::before {
+    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+    box-shadow: var(--vq-coat-inlay),0 9px 19px -6px var(--vq-coat-weight);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-choices .vq-list-marker {
+    background-color: color-mix(in srgb,var(--vq-accent) 26%,var(--vq-coat-vitreous));
+    box-shadow: var(--vq-coat-inlay);
+  }
+}

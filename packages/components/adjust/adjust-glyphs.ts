@@ -1,16 +1,8 @@
+import { limitDetail } from '../../dom/pressure.js'
 import { localPixels } from '../../tokens/budget.js'
 import { watchPreferences, glassAllowed as permitted } from '../../dom/preferences.js'
 // 只重排分段控件自己声明的单行字形。外部节点、输入值与宿主图像不进入字稿。
-interface Sheet {
-  source: HTMLCanvasElement;
-  context: CanvasRenderingContext2D;
-  density: number;
-  trackHeight: number;
-  occupied: Uint8Array;
-  bent?: boolean;
-  red: HTMLCanvasElement;
-  blue: HTMLCanvasElement;
-}
+type Sheet = NonNullable<ReturnType<typeof lettering>>;
 interface LensShape {
   x: number;
   size: number;
@@ -19,21 +11,7 @@ interface LensShape {
   strength: number;
 }
 
-function channel(source: HTMLCanvasElement, color: string) {
-  const layer = document.createElement('canvas');
-  layer.width = source.width;
-  layer.height = source.height;
-  const pen = layer.getContext('2d');
-  if (pen) {
-    pen.drawImage(source, 0, 0);
-    pen.globalCompositeOperation = 'source-in';
-    pen.fillStyle = color;
-    pen.fillRect(0, 0, layer.width, layer.height);
-  }
-  return layer;
-}
-
-function lettering(host: HTMLElement, width: number, height: number): Sheet | undefined {
+function lettering(host: HTMLElement, width: number, height: number) {
   const density = Math.min(Math.sqrt((localPixels.glyph - 100) / (width * height)), window.devicePixelRatio > 2 ? 2.25 : Math.max(1.5, window.devicePixelRatio || 1));
   if (density < 1.5) return;
   const w = Math.round(width * density), h = Math.round(height * density);
@@ -43,11 +21,9 @@ function lettering(host: HTMLElement, width: number, height: number): Sheet | un
   const source = document.createElement('canvas');
   source.width = w;
   source.height = h;
-  const ink = source.getContext('2d');
+  const ink = source.getContext('2d', { willReadFrequently: true });
   if (!ink) return;
   const origin = host.getBoundingClientRect();
-  const trackHeight = host.querySelector('.vq-adjust-slide')!.getBoundingClientRect().height;
-  const occupied = new Uint8Array(w);
   const base = getComputedStyle(host);
   ink.scale(density, density);
   ink.textAlign = 'center';
@@ -55,114 +31,88 @@ function lettering(host: HTMLElement, width: number, height: number): Sheet | un
   for (const node of captions) {
     const style = getComputedStyle(node);
     const box = node.getBoundingClientRect();
-    const text = node.textContent ?? '';
+    const text = node.textContent || '';
     if (node.childElementCount || !text || text.length > 96 || box.height > parseFloat(style.lineHeight) + 1) return;
     ink.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
     ink.direction = style.direction === 'rtl' ? 'rtl' : 'ltr';
     const metrics = ink.measureText(text);
     if (Math.abs(metrics.width - box.width) > 2) return;
     const center = box.left - origin.left + box.width / 2;
-    // Account for overhang and bilinear filtering without reading back the canvas.
-    const start = center - Math.max(metrics.width / 2, metrics.actualBoundingBoxLeft) - 2;
-    const end = center + Math.max(metrics.width / 2, metrics.actualBoundingBoxRight) + 2;
-    if (!Number.isFinite(start + end)) occupied.fill(1);
-    else occupied.fill(1, Math.max(0, Math.floor(start * density)), Math.ceil(end * density));
     ink.fillStyle = base.color;
     ink.globalAlpha = Number(style.opacity);
     ink.fillText(text, center, box.top - origin.top + box.height / 2);
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  canvas.className = 'vq-adjust-glyphs';
-  canvas.setAttribute('aria-hidden', 'true');
-  const context = canvas.getContext('2d');
-  return context ? { context, source, density, occupied, trackHeight,
-    red: channel(source, '#ff653e'), blue: channel(source, '#209fff') } : undefined;
+  source.className = 'vq-adjust-glyphs';
+  source.setAttribute('aria-hidden', 'true');
+  // Read this locally painted CPU sheet once. Keep it immutable across
+  // frames so successive passes can never magnify a previous pass.
+  try {
+    const src = ink.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < src.length; i += 4) {
+      if (src[i + 3]! > 160) return { context: ink, src, target: ink.createImageData(w, h), density, color: i };
+    }
+  } catch { return undefined; }
+  return undefined;
 }
 
-function capsule(c: CanvasRenderingContext2D, x: number, y: number, half: number, radius: number) {
-  c.beginPath();
-  c.arc(x - half + radius, y, radius, Math.PI / 2, Math.PI * 1.5);
-  c.arc(x + half - radius, y, radius, -Math.PI / 2, Math.PI / 2);
-  c.closePath();
-  c.clip();
-}
-
-// Both displacement and slope vanish where the glass meets the original
-// text. A nonzero offset at that seam cuts through strokes during a drag.
-const arcWidth = .58;
-
-function edgeBend(x: number, half: number, r: number) {
-  const u = Math.max(0, Math.min(1, 1 - (half - Math.abs(x)) / (r * arcWidth)));
-  const arc = 4 * u * (1 - u);
-  return arc * arc;
-}
-
-// Split the two grazing samples in the outer arc only. The central copy
-// stays sharp. No repeated line of glyphs above or below the label.
-function refract(sheet: Sheet, x: number, w: number, left: number, right: number, strength: number) {
-  const { context: c, source, density } = sheet;
-  const height = source.height;
-  const h = height * (1 + .14 * strength);
-  const y = (height - h) * .5;
-  const sw = right - left;
-  if (strength > .05) {
-    const split = .52 * density * strength;
-    c.globalAlpha = .38 * strength;
-    c.drawImage(sheet.red, left, 0, sw, height, x, y - split, w, h);
-    c.drawImage(sheet.blue, left, 0, sw, height, x, y + split, w, h);
-    c.globalAlpha = 1;
-  }
-  c.drawImage(source, left, 0, sw, height, x, y, w, h);
-}
-
-function stamp(sheet: Sheet, shape: LensShape) {
-  const { context: c, source, density } = sheet;
-  const { width, height } = source;
+// Only a small strip at either end carries a curved image. Trace through
+// the actual alpha field, preserving the original hue at normal incidence.
+function stamp({ context, src, target, density, color }: Sheet, shape: LensShape) {
+  const { width, height, data } = target;
   const { size, strength } = shape;
   const center = (shape.x + size / 2) * density;
+  // CSS rounds before applying scale. Trace in that ellipse, including
+  // the part above and below the glyph sheet during lift.
   const half = (size - 4) * shape.stretch * density / 2;
-  const r = Math.min(half, sheet.trackHeight * density * shape.height / 2);
-  const y = height / 2;
-  const from = Math.floor(center - half);
-  const to = Math.ceil(center + half);
-  // 中间保留原字稿。每端最多 24 个采样条，成本不随标签长度增加。
-  const band = Math.min(Math.floor(half), Math.ceil(r * arcWidth) + 1);
-  const ink = (start: number, end = start + band) =>
-    sheet.occupied.subarray(Math.max(0, start), Math.max(0, end)).includes(1);
-  const leftCap = ink(from), rightCap = ink(to - band);
-  if (!leftCap && !rightCap && sheet.bent === false) return;
-  sheet.bent = leftCap || rightCap;
-  c.clearRect(0, 0, width, height);
-  c.drawImage(source, 0, 0);
-  if (!sheet.bent) return;
-  c.save();
-  capsule(c, center, y, half, r);
-  const step = Math.max(1, Math.ceil(band / 24));
-  function sample(pixel: number) {
-    const delta = pixel - center;
-    // The derivative of the quartic peaks below 3.1. At .075 / .58
-    // the source interval stays positive, including at subpixel offsets.
-    const bend = Math.sign(delta) * r * .075 * edgeBend(delta, half, r);
-    return pixel - strength * bend;
+  const rx = Math.min(half, (height / 2 - 6 * density) * shape.stretch);
+  const ry = rx * shape.height / shape.stretch;
+  const paper = src[color]! < 128 ? 235 : 52;
+  const disperse = limitDetail() ? 0 : .39 * density * strength;
+  data.set(src);
+  function sample(x: number, y: number) {
+    if (x < .5 || x >= width - .5 || y < .5 || y >= height - .5) return 0;
+    const i = Math.floor(x - .5), j = Math.floor(y - .5);
+    const a = x - .5 - i, b = y - .5 - j;
+    const k = (j * width + i) * 4 + 3, l = k + width * 4;
+    return (1-b) * ((1-a)*src[k]! + a*src[k+4]!) + b * ((1-a)*src[l]! + a*src[l+4]!);
   }
-  function paintArc(start: number) {
-    const end = start + band;
-    c.clearRect(start, 0, band, height);
-    let left = sample(start);
-    for (let x = start; x < end; x += step) {
-      const stop = Math.min(end, x + step);
-      const arc = edgeBend((x + stop) / 2 - center, half, r);
-      const right = sample(stop);
-      // The source bounds already include the overhang and sampling margin.
-      if (ink(left, Math.ceil(right))) refract(sheet, x, stop - x, left, right, arc * strength);
-      left = right;
+  function arc(start: number) {
+    const end = Math.min(width, start + .64 * rx);
+    for (let i = Math.max(0, Math.floor(start)); i < end; i++) {
+      const x = i + .5, dx = x - center;
+      const px = Math.sign(dx) * (Math.abs(dx) - half + rx) / rx;
+      for (let j = 0; j < height; j++) {
+        const y = j + .5, py = (y - height / 2) / ry;
+        const d = Math.sqrt(px * px + py * py);
+        if (d > 1 || d < .36) continue;
+        // The finite footprint at the lip must meet the unwarped label.
+        // A hard jump here clips a whole stroke as it crosses the cap.
+        const u = (d - .36) / .64;
+        const rim = Math.min(1, (1 - d) * 9);
+        const weight = strength * rim * rim * (3 - 2 * rim);
+        const m = 1.42 * u * u, eta = 1 / 1.49;
+        const ct = Math.sqrt(1 + (1 - eta * eta) * m * m);
+        const travel = weight * .51 * m * (ct - eta) / (ct + eta * m * m);
+        const nx = px / d, ny = py / d;
+        const split = disperse * u * rim;
+        const qx = x - nx * rx * travel, qy = y - ny * ry * travel;
+        const f = m > 1 ? weight * .07 : 0;
+        const returned = f && f * sample(x + nx * rx * m / (m*m-1), y + ny * ry * m / (m*m-1));
+        const red = returned + (1-f) * sample(qx + nx * split, qy + ny * split);
+        const green = returned + (1-f) * sample(qx, qy);
+        const blue = returned + (1-f) * sample(qx - nx * split, qy - ny * split);
+        const a = Math.max(red, green, blue), k = (j * width + i) * 4;
+        data[k + 3] = a;
+        if (!a) continue;
+        data[k] = paper + (src[color]! - paper) * red / a;
+        data[k + 1] = paper + (src[color + 1]! - paper) * green / a;
+        data[k + 2] = paper + (src[color + 2]! - paper) * blue / a;
+      }
     }
   }
-  if (leftCap) paintArc(from);
-  if (rightCap) paintArc(to - band);
-  c.restore();
+  arc(center - half);
+  arc(center + half - .64 * rx);
+  context.putImageData(target, 0, 0);
 }
 
 export function glyphLens(host: HTMLElement, signal: AbortSignal) {
@@ -171,18 +121,17 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
   const shape: LensShape = { x: 0, size: 0, stretch: 1, height: 1, strength: 0 };
   function release() {
     if (!sheet) return;
-    const { context, source, red, blue } = sheet;
+    const { context } = sheet;
     sheet = undefined;
     delete host.dataset.glyphs;
     context.canvas.remove();
-    context.canvas.width = source.width = red.width = blue.width = 0;
+    context.canvas.width = 0;
     preferences.disconnect();
   }
   const preferences = new MutationObserver(release);
   watchPreferences(() => { if (!permitted()) release() }, signal)
   signal.addEventListener('abort', release, { once: true });
-  function begin(remeasure = false) {
-    if (sheet && !remeasure) return;
+  function begin() {
     release();
     if (!permitted() || signal.aborted) return;
     const { width, height } = host.getBoundingClientRect();
@@ -200,7 +149,7 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
     shape.size = size;
   }
   function paint(strength: number, stretch: number, height: number, settled: boolean) {
-    if (settled) return release();
+    if (settled || (strength < .01 && sheet && sheet.context.canvas.parentElement)) return release();
     if (!sheet || strength < 0.01 || !shape.size) return;
     if (signal.aborted || !permitted()) return release();
     if (!moved && Math.abs(shape.strength - strength) < 0.003

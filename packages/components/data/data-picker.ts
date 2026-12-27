@@ -1,5 +1,6 @@
-import { picker as msFor } from '../../tokens/timing.js'
+import { picker as msFor, revealCurve } from '../../tokens/timing.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
+import { anchorMorph } from '../../dom/morph.js'
 import { watchMotion } from '../../dom/preferences.js'
 import { followAnchor } from '../../dom/anchor.js'
 import { surface } from '../../dom/surface.js'
@@ -91,9 +92,13 @@ function pickerMotion(panel: HTMLElement) {
     const opacity = incoming && !fade ? 0 : Number(getComputedStyle(panel).opacity)
     stop()
     if (noMotion() || !panel.animate) return end?.()
-    const animation = panel.animate([{ opacity }, { opacity: incoming ? 1 : 0 }], {
-      duration: incoming ? msFor.enter : msFor.exit,
-      easing: incoming ? 'ease-out' : 'cubic-bezier(.32,.08,.32,1)',
+    // Reversing a nearly hidden menu takes only the distance left to fade.
+    // Keep the short tracking entry distinct from the longer dismissal.
+    const to = Number(incoming), distance = Math.abs(to - opacity)
+    if (!distance) return end?.()
+    const animation = panel.animate([{ opacity }, { opacity: to }], {
+      duration: (incoming ? msFor.enter : msFor.exit) * Math.sqrt(distance),
+      easing: incoming ? revealCurve : 'cubic-bezier(.32,.08,.32,1)',
       fill: 'both',
     })
     fade = animation
@@ -158,6 +163,7 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
     anchor.setAttribute('aria-expanded', 'true')
     panel.inert = false
     track(false)
+    if (!panel.matches('[role=menu]') || matchMedia('(pointer:coarse)').matches) anchorMorph(panel,anchor)
     if (panel.hidden) {
       panel.hidden = false
       panel.showPopover?.()

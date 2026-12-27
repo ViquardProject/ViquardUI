@@ -1,8 +1,9 @@
+import { tabArrival } from './nav-match.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { reduced, watchPreferences } from '../../dom/preferences.js'
 import { reflection } from './nav-refraction.js'
 import { ScrollDensity } from '../../core/nav.js'
-import { tabMotion, fieldMotion, layoutMotion } from '../../dom/transitions.js'
+import { fieldMotion, layoutMotion } from '../../dom/transitions.js'
 import { navigationLens, selectionTrack } from './nav-lens.js'
 import { unavailable } from './nav-gesture.js'
 
@@ -37,21 +38,29 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
 }
 
 export function tabs(root: HTMLElement, signal: AbortSignal) {
-  bindTabs(root, signal, navigationLens)
+  bindTabs(root, signal, navigationLens, tabArrival(root, signal))
 }
 
 export function baseTabs(root: HTMLElement, signal: AbortSignal) {
-  bindTabs(root, signal, selectionTrack)
+  // Hidden panels stop CSS animations natively, including fast reversals.
+  let active: HTMLElement | undefined
+  function clear() { if (active) active.removeAttribute('data-vq-enter') }
+  signal.addEventListener('abort', clear, { once:true })
+  bindTabs(root, signal, selectionTrack, panel=>{
+    clear()
+    active=panel
+    panel.setAttribute('data-vq-enter','')
+  })
 }
 
-function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navigationLens) {
+function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navigationLens,
+  enter: (panel:HTMLElement)=>void) {
   const bar = root.querySelector<HTMLElement>('[role="tablist"]')
   if (!bar) return
   roving(bar, signal)
   const choices = Array.from(bar.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
   const panels = root.querySelectorAll<HTMLElement>('[role="tabpanel"]')
   const move = indicator(bar, choices, signal)
-  const enter = tabMotion(signal)
   let selected: number | undefined
   const activate = (button: HTMLButtonElement, index: number) => {
     for (const item of choices) {
@@ -108,27 +117,21 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
   const wide = bar.hasAttribute('data-adaptive') ? matchMedia('(min-width: 701px)') : null
   const frame = scroller.parentElement
   const morph = bar.matches('.vq-nav-dock,.vq-nav-player') ? layoutMotion(bar, signal) : undefined
+  const drawReflection = reflection(scroller, bar, signal)
   const crumbs = bar.querySelector<HTMLElement>('.vq-nav-crumbs')
-  // The strip and the controls share one frame. Optical invalidations alone
-  // must not update the direction or focus lock of the scroll gesture.
-  let scheduled = 0, controls = false, directInput = false
-  const schedule = () => { if (!scheduled) scheduled = requestFrame(refresh) }
-  const drawReflection = reflection(scroller, bar, signal, schedule)
-  function refresh() {
+  let scheduled = 0
+  const refresh = () => {
     scheduled = 0
-    if (!controls) return drawReflection()
+    const locked = Boolean(bar.querySelector(':focus-visible, :active, [aria-expanded="true"]'))
     const top = scroller.scrollTop
     const max = scroller.scrollHeight - scroller.clientHeight
-    const y = Math.max(0, Math.min(top, max))
-    const direct = directInput
-    controls = directInput = false
-    const locked = Boolean(bar.querySelector(':focus-visible, :active, [aria-expanded="true"]'))
     const compact = density.update(top, max, locked, reduced())
-    if (crumbs) foldTitle(scroller, crumbs, y)
+    const y = Math.max(0, Math.min(top, max))
+    if (crumbs) foldTitle(scroller,crumbs,y)
     if (bar.tagName === 'THEAD') bar.style.setProperty('--vq-edge-opacity', String(Math.min(1, y / 24)))
     const upper = wide?.matches && frame
     if (bar.hasAttribute('data-compact') === (compact && !upper) &&
-      (!wide || frame?.hasAttribute('data-compact') === (compact && !!upper))) return drawReflection(y,direct)
+      (!wide || frame?.hasAttribute('data-compact') === (compact && !!upper))) return drawReflection(y)
     const change = () => {
       if (wide) frame?.toggleAttribute('data-compact', compact && !!upper)
       bar.toggleAttribute('data-compact', compact && !upper)
@@ -136,29 +139,24 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     }
     if (morph) morph(change)
     else change()
-    drawReflection(y,direct)
+    drawReflection(y)
   }
-  const draw = () => { controls = true; schedule() }
-  // A route swap already refreshes the expanded strip at scrollTop zero.
-  bar.closest('.vq-nav-browse')?.addEventListener('focusout', () => {
-    if (scroller.scrollTop > 8) draw()
-  }, { signal })
+  const draw = () => { if (!scheduled) scheduled = requestFrame(refresh) }
+  bar.closest('.vq-nav-browse')?.addEventListener('focusout', draw, { signal })
   scroller.addEventListener('vq-expand', () => {
     density.reset(scroller.scrollTop, false)
-    cancelFrame(scheduled)
-    // The user just activated this dock. The intersection notification
-    // following a scroll into view can arrive after the first FLIP frame.
-    controls = directInput = true
     refresh()
   }, { signal })
   wide?.addEventListener('change', draw, { signal })
-  scroller.addEventListener('scroll', () => { directInput = true; draw() }, { signal, passive: true })
+  scroller.addEventListener('scroll', draw, { signal, passive: true })
   if (crumbs) {
     bar.addEventListener('focusout', draw, { signal })
     window.addEventListener('resize', draw, { signal })
   }
   watchDensity(draw,signal)
-  signal.addEventListener('abort', () => cancelFrame(scheduled), { once: true })
+  signal.addEventListener('abort', () => {
+    cancelFrame(scheduled)
+  }, { once: true })
 }
 
 /** 查询、光标由输入元素持有。取消返回按钮，清除保留焦点。 */
@@ -182,14 +180,11 @@ export function searchBar(root: HTMLElement, signal: AbortSignal,
       trigger.hidden = open
       form.hidden = !open
       trigger.setAttribute('aria-expanded', String(open))
+      // Include the result line in the destination before measuring it.
+      if (open) update()
+      else onClose?.()
     })
-    if (open) {
-      input.focus()
-      update()
-    } else {
-      onClose?.()
-      trigger.focus({ preventScroll: true })
-    }
+    ;(open ? input : trigger).focus({ preventScroll: true })
   }
   trigger.addEventListener('click', () => toggle(true), { signal })
   cancel.addEventListener('click', () => toggle(false), { signal })

@@ -1,0 +1,39 @@
+.lab-write {
+  width:32px; height:32px; color:var(--vq-muted); border-radius:50%;
+  display:grid; place-items:center;
+}
+.lab-card[data-personal] .lab-write { color:var(--vq-accent); }
+.lab-caption { font-size:.875rem; text-align:center; overflow-wrap:anywhere; margin:0 auto; }
+@media (hover:hover) and (pointer:fine) {
+  .lab-card:not([data-personal],:hover,:focus-within) .lab-write { opacity:0; }
+  .lab-write:hover { background:var(--vq-hover-fill); }
+}
+@media (max-width:650px),(pointer:coarse) {
+  .lab-write { width:44px; height:44px; }
+  .lab-heading h3 { flex:1; }
+}
+dialog.lab-copy {
+  margin:auto; padding:0; border:0; background-color:color-mix(in srgb,var(--vq-surface) 85%,transparent);
+  color:var(--vq-ink); width:min(26rem,100% - 24px); border-radius:28px;
+  max-width:none; --vq-body-tint:82%; --vq-haze:16px;
+  box-shadow:0 22px 80px #10142832;
+}
+dialog.lab-copy:not([open]) { display:none; }
+.lab-copy::backdrop { background:#13193442; }
+.lab-copy form { display:flex; flex-direction:column; max-height:min(75dvh,40rem); }
+.lab-copy header,.lab-copy footer { display:flex; align-items:center; justify-content:space-between; padding:9px 13px; }
+.lab-copy header { gap:8px; }
+.lab-copy h2 { font-size:1rem; font-weight:640; }
+.lab-copy button { min-height:44px; min-width:44px; padding:5px 10px; border-radius:99px; }
+.lab-copy button:hover { background:var(--vq-hover-fill); }
+.lab-copy button[type=submit] { color:var(--vq-accent); font-weight:620; }
+.lab-copy footer { padding-block:4px 10px; color:var(--vq-muted); font-size:.875rem; }
+.lab-copy-items { overflow:auto; overscroll-behavior:contain; padding:2px 20px 6px; }
+.lab-copy-items label { display:grid; grid-template-columns:minmax(82px,34%) 1fr; gap:12px; align-items:center; padding:5px 0; }
+.lab-copy-items label span { font-size:.875rem; overflow-wrap:anywhere; }
+.lab-copy-items textarea { resize:vertical; font: .84rem/1.45 monospace; }
+.lab-copy-items :is(input,textarea) { font-size:1rem; width:100%; min-width:0; min-height:42px; padding:8px 12px; border-radius:14px; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-tier=L0],[data-motion=reduce]) .lab-write { transition:opacity 128ms cubic-bezier(.169,0,.214,1); }
+}
+:root:is([data-solid=true],[data-contrast=true],[data-tier=L0]) dialog.lab-copy { background:var(--vq-surface); }

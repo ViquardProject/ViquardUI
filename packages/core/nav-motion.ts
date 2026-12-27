@@ -1,6 +1,6 @@
 import { spring } from './adjust-motion.js'
 import type { edgePull } from './elastic.js'
-import { motion } from '../tokens/index.js'
+import { motion, wideRail } from '../tokens/index.js'
 
 export interface State {
   x: number
@@ -86,8 +86,8 @@ function deformation(state: State, speed: number) {
 }
 
 function advance(state: State, dt: number) {
-  const track = state.dock ? motion.dockTrack : motion.tabTrack
-  const s = state.dragWidth ? track : state.dock ? motion.dockTravel : motion.tabTravel
+  const track = state.dock ? wideRail.dockTrack : wideRail.tabTrack
+  const s = state.dragWidth ? track : state.dock ? wideRail.dockTravel : wideRail.tabTravel
   const pos = spring(state.x, state.v, state.goal, dt, s.omega, s.damping)
   state.x = pos.x
   state.v = pos.v
@@ -98,12 +98,12 @@ function advance(state: State, dt: number) {
   const distance = Math.abs(state.goal - pos.x)
   const travel = Math.min(1, state.dock ? 4 * distance + speed / 2.6 : 2 * distance + speed / 12)
   const target = state.down ? 1 : .72 * travel * travel * (3 - 2 * travel)
-  const l = target > state.lift ? motion.tabLift : motion.tabLower
+  const l = target > state.lift ? wideRail.tabLift : wideRail.tabLower
   const lift = spring(state.lift, state.rise, target, dt, l.omega, l.damping)
   state.lift = lift.x
   state.rise = lift.v
 
-  const d = state.dock ? motion.tabLift : motion.tabTrack
+  const d = state.dock ? wideRail.tabLift : wideRail.tabTrack
   const shape = spring(state.stretch, state.rate, deformation(state,speed), dt, d.omega, d.damping)
   state.stretch = shape.x
   state.rate = shape.v
@@ -120,6 +120,36 @@ export function step(state: State, dt: number): boolean {
     const lifting = Math.abs(state.lift - Number(state.down)) > .002 || Math.abs(state.rise) > .02
     if (moving || lifting || Math.abs(state.stretch) > .002 || Math.abs(state.rate) > .02) return true
   }
+  state.x = state.goal
+  state.lift = Number(state.down)
+  state.v = state.rise = state.stretch = state.rate = 0
+  return false
+}
+
+// Preserve the compact rail timing on the original narrow layout.
+export function compactStep(state: State, dt: number): boolean {
+  const track = state.dock ? motion.dockTrack : motion.tabTrack
+  const s = state.dragWidth ? track : state.dock ? motion.dockTravel : motion.tabTravel
+  const pos = spring(state.x, state.v, state.goal, dt, s.omega, s.damping)
+  state.x = pos.x
+  state.v = pos.v
+  const speed = Math.min(1, Math.abs(state.v) / 10)
+  const distance = Math.abs(state.goal - state.x)
+  const target = state.down ? 1 : Math.min(1, (state.dock ? 6 : 3.2) * distance + speed)
+  const raise = state.dock ? motion.lift : motion.tabLift
+  const l = target > state.lift ? raise : state.dock ? motion.sliderLower : motion.settle
+  const lift = spring(state.lift, state.rise, target, dt, l.omega, l.damping)
+  const room = Math.max(0, Math.min(state.x, state.lastSlot - state.x))
+  const d = motion.deform
+  const drive = state.dock ? Math.max(-1, speed * (2.3 - 5.8 * speed)) : speed * Math.min(1, 5 * room)
+  const shape = spring(state.stretch, state.rate, drive, dt, d.omega, d.damping)
+  state.lift = lift.x
+  state.rise = lift.v
+  state.stretch = shape.x
+  state.rate = shape.v
+  const moving = distance > .001 || Math.abs(state.v) > .02
+  const lifting = Math.abs(state.lift - Number(state.down)) > .002 || Math.abs(state.rise) > .02
+  if (moving || lifting || Math.abs(state.stretch) > .002 || Math.abs(state.rate) > .02) return true
   state.x = state.goal
   state.lift = Number(state.down)
   state.v = state.rise = state.stretch = state.rate = 0

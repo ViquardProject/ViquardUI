@@ -87,18 +87,13 @@ export function releaseSkin(from: Skin, vx: number, vy: number, dt: number): Ski
 // while releasing (undefined) hands the moving lens to the return spring.
 export function edgePull() {
   let x = 0, v = 0, goal = 0, last = 0, started = -Infinity, axis = 0, free = false
-  let origin = 0
+  let caught = 0
   const busy = () => started !== -Infinity
-  // A re-grab starts at the *resisted* position on screen. Only apply
-  // resistance to additional outward travel, never to the same gap twice.
-  function hold(offset: number, limit: number) {
-    started = -Infinity
-    x = goal = origin = offset
-    axis = Math.sign(offset) / limit
-    v = 0
-  }
   function tick(now: number, skip = false) {
-    if (skip) hold(0, 1)
+    if (skip) {
+      started = -Infinity
+      x = goal = v = 0
+    }
     if (!busy() || now <= last) return x
     const next = free ? recoil(x, v, 0, now - last) : spring(x, v, goal, now - last, 50, 1)
     x = next.x
@@ -113,9 +108,14 @@ export function edgePull() {
     return x
   }
   function set(distance: number | undefined, limit: number, now: number) {
-    if (!distance || distance * origin < 0) origin = 0
-    const target = !distance ? 0 : Math.abs(distance) < Math.abs(origin) ? distance :
-      origin + rubber(distance - origin, limit - Math.abs(origin), .55)
+    let target = distance ? rubber(distance, limit, .55) : 0
+    if (caught && distance !== undefined) {
+      // Retraction spends the captured displacement first. Resisting it
+      // for a second time leaves the thumb behind a reversing finger.
+      if (distance*caught<=0) hold(0,limit)
+      else if (Math.abs(distance)<=Math.abs(caught)) return hold(distance,limit)
+      else target = caught + rubber(distance-caught,limit-Math.abs(caught),.55)
+    } else caught = 0
     if (goal === target && (!busy() || free === (distance === undefined))) return
     tick(now)
     // On a fast reversal the shell can still be on the previous side.
@@ -125,5 +125,14 @@ export function edgePull() {
     goal = target
     free = distance === undefined
   }
-  return { set, tick, busy, hold, strain: () => x * axis }
+  // Take the painted displacement, without advancing an old spring to
+  // event time. A stationary finger must hold exactly this last frame.
+  function hold(offset: number, limit: number) {
+    x = goal = caught = offset
+    v = 0
+    free = false
+    started = -Infinity
+    axis = limit > 0 ? Math.sign(offset) / limit : 0
+  }
+  return { set, tick, hold, busy, strain: () => x * axis }
 }

@@ -1,5 +1,6 @@
 import { bindAdjust, sliderMarkup } from '../../packages/components/adjust.js'
-import { layoutMotion, navigationLens, scrollBar, stackMotion } from '../../packages/components/nav.js'
+import { flipGroup } from '../../packages/dom/morph.js'
+import { layoutMotion, titleTransfer, navigationLens, scrollBar, stackMotion, stackTitle } from '../../packages/components/nav.js'
 import { glyph, icon, skipIcon } from './icons.js'
 import { artwork } from './studio-parts.js'
 import { part, routeLinks } from './nav-parts.js'
@@ -34,6 +35,18 @@ function chime(index: number): Blob {
   return new Blob([bytes], { type: 'audio/wav' })
 }
 
+function playbackSymbol(control: HTMLElement, media: HTMLAudioElement, signal: AbortSignal) {
+  const symbol = flipGroup(control, signal)
+  return () => {
+    const label = media.paused ? '播放' : '暂停'
+    if (control.getAttribute('aria-label') === label) return
+    control.setAttribute('aria-label', label)
+    symbol(() => [...control.children], () => {
+      control.innerHTML = glyph(media.paused ? 'play-fill' : 'pause-fill',23)
+    })
+  }
+}
+
 function player(root: HTMLElement, signal: AbortSignal) {
   const control = part(root, '[data-play]')
   const media = part<HTMLAudioElement>(root, 'audio')
@@ -44,12 +57,7 @@ function player(root: HTMLElement, signal: AbortSignal) {
     const value = '0:0' + Math.floor(Number(slider.value))
     if (elapsed.textContent !== value) elapsed.textContent = value
   }
-  const iconState = () => {
-    const label = media.paused ? '播放' : '暂停'
-    if (control.getAttribute('aria-label') === label) return
-    control.setAttribute('aria-label', label)
-    control.innerHTML = glyph(media.paused ? 'play-fill' : 'pause-fill',23)
-  }
+  const iconState = playbackSymbol(control, media, signal)
   media.addEventListener('timeupdate', () => {
     if (root.querySelector('[data-holding]')) return
     const before = slider.value
@@ -105,10 +113,19 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
   const seek = part(root,'[data-seek]')
   const title = part(seek,'strong')
   const cover = part<HTMLImageElement>(seek,'img')
+  const transfer = titleTransfer(signal)
+  const reorder = flipGroup(screen, signal)
+  const rows = songs.map((name, i) => {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.className = 'vq-action'
+    row.dataset.vqElastic = 'row'
+    row.dataset.track = String(i)
+    row.textContent = name
+    return row
+  })
   let current = 0, queue = selections[0]!
-  function highlight() {
-    screen.querySelector('[data-track="' + current + '"]')?.setAttribute('aria-current','true')
-  }
+
   function display() {
     const name = songs[current]!
     title.textContent = name
@@ -116,12 +133,13 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
     cover.src = artwork(covers[current % covers.length]!)
   }
   function choose(index: number, play?: boolean) {
-    if (current !== index) {
-      screen.querySelector('[aria-current]')?.removeAttribute('aria-current')
-      current = index
-      display()
-      highlight()
-    }
+    const source = rows[index]
+    const bounds = screen.getBoundingClientRect()
+    const from = source?.getBoundingClientRect()
+    rows[current]?.removeAttribute('aria-current')
+    current = index
+    rows[current]?.setAttribute('aria-current','true')
+    transfer(play && from && from.top >= bounds.top && from.bottom <= bounds.bottom ? source : null, title, display)
     load(index,play)
   }
   screen.addEventListener('click',event => {
@@ -132,15 +150,18 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
     choose(queue[(queue.indexOf(current) + 1) % queue.length]!)
   },{signal})
   function view(index: number) {
-    queue = selections[index]!
-    screen.innerHTML = queue.map(i =>
-      `<button type="button" class="vq-action" data-vq-elastic="row" data-track="${i}">${songs[i]}</button>`).join('')
-    screen.setAttribute('aria-label',trackViews[index]!)
-    // Changing the view leaves the playing track, artwork and time untouched.
-    highlight()
+    const render = () => {
+      queue = selections[index]!
+      screen.replaceChildren(...queue.map(i => rows[i]!))
+      screen.scrollTop = 0
+      screen.setAttribute('aria-label',trackViews[index]!)
+      display()
+    }
+    if (!screen.childElementCount) render()
+    else reorder(() => [...screen.children], render)
   }
+  rows[current]?.setAttribute('aria-current','true')
   view(0)
-  display()
   return view
 }
 
@@ -239,7 +260,7 @@ const detail: Demo = {
   html: `<div class="vq-nav vq-stack vq-nav-route">
     <h4 tabindex="-1">旅行笔记</h4>
     <nav class="vq-nav-scroll" aria-label="笔记列表">
-      ${entries.map(({ name }, i) => `<a draggable="false" data-vq-elastic="row" href="#C17-${i}">${name}${icon('chevron-right', 16)}</a>`).join('')}
+      ${entries.map(({ name }, i) => `<a draggable="false" data-vq-elastic="row" href="#C17-${i}"><span>${name}</span>${icon('chevron-right', 16)}</a>`).join('')}
     </nav>
     <article hidden><a class="vq-btn vq-nav-icon" draggable="false" aria-label="返回笔记" href="#C17-list">${icon('chevron-left', 29)}</a><p></p></article>
   </div>`,
@@ -249,6 +270,7 @@ const detail: Demo = {
     const heading = part(root, 'h4')
     const links = list.querySelectorAll('a')
     const swap = stackMotion(list, article, signal)
+    const transfer = stackTitle(list, heading, signal)
     let scroll = 0
     let index = 0
     routeLinks(root, signal, 'C17-', (key, focus) => {
@@ -256,14 +278,18 @@ const detail: Demo = {
       if (entry) {
         if (!list.inert) scroll = list.scrollTop
         index = Number(key)
-        heading.textContent = entry.name
-        part(article, 'p').textContent = entry.detail
-        swap(true, focus)
+        transfer(focus ? links[index]?.querySelector('span') : null, true, () => {
+          heading.textContent = entry.name
+          part(article, 'p').textContent = entry.detail
+          swap(true, focus)
+        })
         if (focus) heading.focus({ preventScroll: true })
       } else {
-        heading.textContent = '旅行笔记'
-        swap(false, focus)
-        list.scrollTop = scroll
+        transfer(focus ? links[index]?.querySelector('span') : null, false, () => {
+          heading.textContent = '旅行笔记'
+          swap(false, focus)
+          list.scrollTop = scroll
+        })
         if (focus) links[index]?.focus({ preventScroll: true })
       }
     })

@@ -6,7 +6,6 @@ import { strainFor } from '../../core/geometry.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
 import { filteredSpeed, springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
-import { limitDetail } from '../../dom/pressure.js'
 import { switchProjection } from './adjust-optics.js';
 import { motion } from '../../tokens/index.js';
 
@@ -16,86 +15,95 @@ type Decorate = (strength: number, scaleX: number, scaleY: number, settled: bool
 
 function frames(signal: AbortSignal, paint: (now: number) => void) {
   let frame = 0;
-  signal.addEventListener('abort', () => cancelFrame(frame), { once: true });
-  return () => {
+  const pause = () => { cancelFrame(frame); frame = 0; };
+  signal.addEventListener('abort', pause, { once: true });
+  function request() {
     if (frame || signal.aborted) return;
     frame = requestFrame(now => {
       frame = 0;
       paint(now);
     });
-  };
+  }
+  return Object.assign(request, { pause });
 }
 
-type Aim = 'direct' | 'drag' | 'select' | 'settle';
+type Aim = 'direct' | 'drag' | 'grab' | 'select' | 'settle';
 
-// Draft selection uses pointer coordinates. The visible shell and the two
-// refracted glyph bands share one spring, including on reversal and release.
+// The captured centre is a constraint, not a spring target. Width can
+// still ease between unequal slots without moving the centre off the finger.
 export function selection(shell: HTMLElement, update: Position) {
-  const position = springChannel(50), width = springChannel(50);
-  let goal = 0, direction = 0;
+  const center = springChannel(50), width = springChannel(50), handoff = springChannel(50);
   function set(x: number, size: number, mode: Aim, now: number) {
-    // A closer target may still be ahead of the moving lens. Comparing
-    // targets would mistake the entire remaining distance for overshoot.
-    const center = x + size / 2;
-    if (goal !== center) direction = Math.sign(center - position.tick(now));
-    goal = center;
-    const curve = mode === 'drag' ? 'segmentTrack' : mode === 'select' ? 'segmentTravel' : mode;
-    position.set(center, curve, now);
-    width.set(size, curve, now);
-    shell.dataset.direct = String(mode === 'direct' || mode === 'drag');
+    const curve = mode === 'drag' || mode === 'grab' ? 'direct' : mode === 'select' ? 'segmentTravel' : mode;
+    center.set(x + size / 2, curve, now);
+    width.set(size, mode === 'drag' ? 'segmentTrack' : curve, now);
+    shell.dataset.direct = String(curve === 'direct');
   }
-  function tick(now: number, pull: number) {
+  function tick(now: number, pull: number, light: Light) {
     const skip = !animated();
-    const center = position.tick(now, skip), size = Math.max(0, width.tick(now, skip));
-    const delta = center - goal;
-    const overshoot = delta * direction > 0 ? delta / (1 + Math.abs(delta) / 3) : delta;
-    const offset = pull + goal + overshoot - size / 2;
+    const x = center.tick(now, skip) + pull + handoff.tick(now, skip), size = width.tick(now, skip);
+    const offset = x - size / 2;
     shell.style.transform = 'translateX(' + offset + 'px)';
     shell.style.width = size + 'px';
     update(offset, size);
-    return position.speed();
+    light.value = x;
+    light.fill = size - 4;
+    return center.speed();
   }
-  return { set, tick, busy: () => position.busy() || width.busy() };
+  // A gesture can start on an unselected label. Transfer the existing
+  // shell across the gap once, without making later samples chase a spring.
+  function catchUp(gap: number, now: number) {
+    handoff.set(gap, 'direct', now);
+    handoff.set(0, 'segmentTrack', now);
+  }
+  return { set, tick, catchUp, busy: () => center.busy() || width.busy() || handoff.busy() };
 }
 
+function contactPoint({contact}: Light) {
+  return (x: number, y: number, box: DOMRect) => {
+    contact[0] = clamp((x - box.left) * 2 / box.width - 1,-1,1)
+    contact[1] = clamp((y - box.top) * 2 / box.height - 1,-1,1)
+  }
+}
 function lighting(element: HTMLElement, kind: Kind) {
-  return { element, kind, value: 0, active: false, claim: false, reversed: false,
+  const contact: [number,number] = [0,0]
+  return { element, kind, contact, light: 0, value: 0, active: false, claim: false, reversed: false,
     thin: 1, shift: 0, tip: 0, lift: 0, focus: 1, fill: 0, scaleX: 1, scaleY: 1 };
 }
 type Light = ReturnType<typeof lighting>;
 
 function emit(light: Light, active: boolean, lift: number) {
-  if (light.kind === 'segments') return;
   const optical = document.documentElement.dataset.tier === 'L2' && glassAllowed();
   if (!light.active && !(active && optical)) return;
   light.lift = lift;
   light.active = active && optical;
-  light.element.dispatchEvent(new CustomEvent<Thumb>(lensEvent, { bubbles: true, detail: { ...light, kind:light.kind } }));
+  light.element.dispatchEvent(new CustomEvent<Thumb>(lensEvent, { bubbles: true, detail: { ...light } }));
   light.claim = false;
 }
 
-function property(element: HTMLElement, name: string, value: string | number) {
-  element.style.setProperty('--vq-' + name, String(value));
-}
-
 function shade(light: Light, lift: number, strain: number, speed: number, decorate?: Decorate, settled = false) {
-  const { element, value, kind } = light;
-  const segment = kind === 'segments', toggle = kind === 'switch', full = animated();
+  const { element, contact, kind } = light;
+  const segment = kind === 'segments', toggle = kind === 'switch', compact = toggle && !animated();
   const progress = clamp(lift / (toggle ? .95 : 1));
   const blend = progress * progress * (3 - 2 * progress);
   // Opacity is bounded. The physical shell is allowed to overshoot.
   const heightGain = clamp(lift, toggle ? -.035 : 0, 1.19);
-  const stretch = 1 + clamp(strain, -.116, .13) * blend;
-  const width = (1 + heightGain * (!full ? .1 : segment ? .32 : dimensions.width - 1)) * stretch;
-  const height = (1 + heightGain * (!full ? .1 : segment ? .45 : dimensions.height - 1)) / (segment ? Math.pow(stretch, .76) : stretch);
+  // Preserve area when the material stretches in the direction of travel.
+  const stretch = 1 + clamp(strain, -.164, .172) * blend;
+  // A quality change can remove the optical plane mid-drag. Keep the
+  // captured silhouette in place even when only the CSS light remains.
+  const width = (1 + heightGain * (compact ? .1 : segment ? .32 : dimensions.width - 1)) * stretch;
+  const height = (1 + heightGain * (compact ? .1 : segment ? .45 : dimensions.height - 1)) / (segment ? Math.pow(stretch, .76) : stretch);
   light.scaleX = width;
   light.scaleY = height;
   element.style.transform = 'scale(' + width + ',' + height + ')';
 
-  property(element, 'lens-base', 1 - blend);
-  property(element, 'lens-glow', blend);
-  // The switch's glint is baked into its projection and the cap uses only a shadow.
-  if (!toggle) property(element, 'lens-ray', (20 + 48 * value + 11 * clamp(speed / 1200, -1, 1)) + '%');
+  element.style.setProperty('--vq-lens-base', String(1 - blend));
+  element.style.setProperty('--vq-lens-glow', String(blend));
+  // Position in display space, independent of an RTL rail's logical value.
+  // Saturating the signed speed keeps the light continuous when reversing.
+  light.light = -.46 + .54 * contact[0] + .1 * contact[1] + .64 * Math.tanh(speed / (toggle ? 145 : 460));
+  element.style.setProperty('--vq-lens-ray', (50 + 28 * light.light) + '%');
   if (decorate) decorate(blend, width, height, settled);
   return blend;
 }
@@ -110,35 +118,29 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     const full = animated();
     const { x, h, fill, busy, speed, held, stretch, focus } = state.sample(now, !full);
     const height = full ? h : Number(held);
-    const active = (held || height > .02) && full;
-    // After a pressure warning keep the CSS projection in motion and
-    // refine the stable hold once, rather than racing every new position.
-    // Resolve inherited colors before changing the shell's inline styles.
-    const project = projection(active && !(busy && limitDetail()), focus);
     light.value = light.reversed ? 1 - x : x;
     light.fill = fill;
     shell.style.transform = 'translateX(' + x * 100 + '%)';
-    if (full && fill !== previous) property(path, 'switch-fill', fill);
+    if (full && fill !== previous) path.style.setProperty('--vq-switch-fill', String(fill));
     if (!full) path.style.removeProperty('--vq-switch-fill');
     previous = full ? fill : -1;
     light.focus = focus;
     const blend = shade(light, height, stretch, speed * dimensions.travel);
-    const projected = project?.(x, light.scaleX, light.scaleY, fill, focus);
-    // WebGL can move to a different thumb or reject a non-opaque
-    // palette without a new input. Keep the CSS path ready for handoff.
+    const active = (held || height > .02) && full;
+    const projected = projection(active,focus)?.(x,light.scaleX,light.scaleY,fill,focus);
     if (height > 0 && full && !projected) {
       // The inner rail reaches both curved ends only near the middle of travel.
       const overlap = 1 - clamp(Math.abs(2 * x - 1));
-      property(thumb, 'arc-left', clamp((x - .15) * 4));
-      property(thumb, 'arc-right', clamp((.85 - x) * 4));
+      thumb.style.setProperty('--vq-arc-left', String(clamp((x - .15) * 4)));
+      thumb.style.setProperty('--vq-arc-right', String(clamp((.85 - x) * 4)));
       const zoom = 'scale(' + (1 + .115 * overlap) / light.scaleX + ',' + (1 + .15 * overlap) / light.scaleY + ')';
-      property(thumb, 'projection', zoom + ' translateX(' + (0.5 - x) * dimensions.travel + 'px)');
+      thumb.style.setProperty('--vq-projection', zoom + ' translateX(' + (0.5 - x) * dimensions.travel + 'px)');
     }
     emit(light, active, blend);
     if (busy && full) request();
   }
   signal.addEventListener('abort', () => emit(light, false, 0), { once: true });
-  return (phase: SwitchPhase, x: number, checked: boolean, rtl: boolean) => {
+  function update(phase: SwitchPhase, x: number, checked: boolean, rtl: boolean) {
     if (signal.aborted) return;
     const now = performance.now();
     light.reversed = rtl;
@@ -148,7 +150,8 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     state.update(phase, x, checked, now, !full);
     if (phase === 'drag' && full) request();
     else paint(now);
-  };
+  }
+  return Object.assign(update, {touch: contactPoint(light)})
 }
 
 // The projected rail stays on the same anchor as the moving shell.
@@ -158,24 +161,24 @@ function rail(light: Light, shift: number, focus: number) {
   light.focus = focus;
   light.shift = shift;
   const target = light.element.parentElement;
-  if (light.kind === 'slider' && target && target.parentElement) {
-    const path = target.parentElement;
-    if (light.thin !== 1) property(path, 'thin', light.thin);
-    else if (path.style.getPropertyValue('--vq-thin')) path.style.removeProperty('--vq-thin');
+  if (light.kind === 'slider') {
+    const path = target && target.parentElement;
+    if (path) path.style.setProperty('--vq-thin', light.thin === 1 ? '' : String(light.thin));
   }
   if (target) target.style.transform = shift ? 'translateX(' + shift + 'px)' : '';
-  property(light.element, 'rail-blur', (1 - focus) * 2.4 + 'px');
+  light.element.style.setProperty('--vq-rail-blur', (1 - focus) * 2.4 + 'px');
 }
 
 // Invert the shell transform once, never measure a moving thumb in layout.
 function projectRail(light: Light, start: number, end: number) {
   const { element, scaleX, scaleY, reversed, shift, fill } = light;
   const dx = reversed ? -shift : shift;
-  property(element, 'from', (start + dx) / scaleX + 'px');
-  property(element, 'to', (end - dx) / scaleX + 'px');
-  property(element, 'ink-span', Math.max(0, fill + dx) / scaleX + 'px');
-  property(element, 'tip', light.tip / scaleX + 'px');
-  property(element, 'track-r', 3 * light.thin / scaleY + 'px');
+  const style = element.style;
+  style.setProperty('--vq-from', (start + dx) / scaleX + 'px');
+  style.setProperty('--vq-to', (end - dx) / scaleX + 'px');
+  style.setProperty('--vq-ink-span', Math.max(0, fill + dx) / scaleX + 'px');
+  style.setProperty('--vq-tip', light.tip / scaleX + 'px');
+  style.setProperty('--vq-track-r', 3 * light.thin / scaleY + 'px');
 }
 
 function contact() {
@@ -187,21 +190,25 @@ function contact() {
     x = point;
     return speed;
   }
-  return { move, offset: (v: number) => clamp(-v * .015, -15, 15) };
+  return { move, offset: (v: number) => clamp(-v * .0016, -1.8, 1.8) };
 }
 
-function railGeometry(light: Light, stretch?: ReturnType<typeof edgePull>) {
+function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>) {
   const edge = springChannel(12);
-  const geometry = { start: 0, end: 0, margin: 1, tip: 0, bounds, paintTrack, busy: edge.busy };
+  const geometry = { start: 0, end: 0, margin: 1, tip: 0, touch: false, pickup, bounds, paintTrack, busy: edge.busy };
+  function pickup(touch: boolean, offset: number) {
+    if (touch) edge.set(0, 'direct', 0);
+    if (touch || geometry.touch) stretch.hold(touch ? offset : 0, 13);
+    geometry.touch = touch;
+  }
   function bounds(before: number, after: number, gap?: number, beyond?: number) {
-    // Keep intentional overtravel separate from the value and its velocity.
-    if (stretch) stretch.set(beyond, 13, performance.now());
-    else {
-      const offset = beyond || 0;
-      const extra = Math.max(0, Math.abs(offset) - 1);
-      const rubber = Math.sign(offset) * 14 * extra / (extra + 29);
-      edge.set(rubber, animated() ? 'segmentTrack' : 'direct', performance.now());
-    }
+    // A mouse pulls the single rail with the thumb. Touch contacts and
+    // paired handles stretch the lens independently of the bounded rail.
+    const now = performance.now();
+    if (light.kind === 'slider' && !geometry.touch) {
+      const extra = Math.max(0, Math.abs(beyond || 0) - 1);
+      edge.set(Math.sign(beyond || 0) * 14 * extra / (extra + 29), animated() ? 'segmentTrack' : 'direct', now);
+    } else stretch.set(beyond, 13, now);
     geometry.start = Math.min(54, before + dimensions.cap);
     geometry.end = Math.min(54, after + dimensions.cap);
     light.fill = Math.min(54, gap ?? geometry.start);
@@ -210,6 +217,7 @@ function railGeometry(light: Light, stretch?: ReturnType<typeof edgePull>) {
     // The centre of a full-width fill travels the last 18px inside the
     // lens. At min/max it must coincide exactly with the physical cap.
     geometry.tip = gap === undefined ? Math.sign(before - after) * dimensions.cap * (1 - geometry.margin) : 0;
+    return geometry.tip / dimensions.cap;
   }
   function paintTrack(now: number, glow: number, lag: number, focus: number, full: boolean, extra = 0) {
     const { start, end, margin, tip } = geometry;
@@ -217,8 +225,8 @@ function railGeometry(light: Light, stretch?: ReturnType<typeof edgePull>) {
     // During an interrupted return the two handles can already be touching.
     const rebound = light.reversed ? Math.min(extra, light.fill) : Math.max(extra, -light.fill);
     const shift = full ? (lag * margin + pull) * glow + rebound : 0;
-    light.tip = tip - (light.reversed ? -shift : shift) * (1 - margin);
-    light.thin = full ? 1 - Math.min(.32, Math.abs(pull) * glow / 36) : 1;
+    light.tip = tip - (light.reversed ? -shift : shift);
+    light.thin = full ? 1 - Math.min(.32, Math.abs(geometry.touch ? rebound : pull) * glow / 36) : 1;
     rail(light, shift, focus);
     if (full && glow) projectRail(light, start, end);
   }
@@ -231,10 +239,15 @@ function clearLens(light: Light, geometry: ReturnType<typeof railGeometry>, segm
   shade(light, 0, 0, 0)
 }
 
+function stretchTarget(speed: number, segment: boolean, touch: boolean) {
+  if (segment) return strainFor(speed, true);
+  return touch ? .088 * Math.tanh((speed / 735) ** 2) : .18 * Math.tanh((speed / 810) ** 5);
+}
+
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
   const lift = springChannel(), shape = springChannel();
-  const light = lighting(element, kind), edge = kind === 'slider' ? undefined : edgePull();
+  const light = lighting(element, kind), edge = edgePull();
   const pointer = contact(), geometry = railGeometry(light, edge);
   let speed = 0, time = 0, pressed = false, settleAt = 0, release = -Infinity;
   const request = frames(signal, now => {
@@ -242,7 +255,7 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     time = Math.max(time, now)
     paint(now)
   })
-  const pending = () => settleAt || lift.busy() || (travel && travel.busy()) || (edge && edge.busy())
+  const pending = () => settleAt || lift.busy() || (travel && travel.busy()) || edge.busy()
   watchPreferences(() => { if (pressed || light.active || pending()) paint(performance.now()) }, signal)
   function paint(now: number) {
     const full = animated();
@@ -250,13 +263,12 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
       lift.set(0, travel ? 'settle' : 'sliderLower', Math.min(now, settleAt));
       settleAt = 0;
     }
-    const pull = edge ? edge.tick(now, !glassAllowed()) : 0;
-    const velocity = travel ? travel.tick(now, pull) : 0;
-    const height = lift.tick(now, !full);
+    const pull = edge.tick(now, !glassAllowed());
+    const projected = speed + (travel ? travel.tick(now, pull, light) : 0), height = lift.tick(now, !full);
     if (!full) speed = 0;
-    const projected = Math.abs(velocity) > Math.abs(speed) ? velocity : speed;
-    shape.set(strainFor(projected, !!travel), full ? 'deform' : 'direct', now);
-    const strain = shape.tick(now, !full) * geometry.margin + .105 * (edge ? edge.strain() : 0);
+    const target = full ? stretchTarget(projected, !!travel, geometry.touch) : 0;
+    shape.set(target, !full ? 'direct' : travel ? 'deform' : 'railDeform', now);
+    const strain = shape.tick(now, !full) * geometry.margin + .105 * edge.strain();
     const active = pressed || !!pending();
     const glow = shade(light, height, strain, projected, decorate, !active);
     if (!travel) {
@@ -271,23 +283,24 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     const now = performance.now();
     if (active && !pressed) light.claim = true;
     if (active) speed = pointer.move(point, ms, pressed);
+    else release = now;
     time = now;
     pressed = active;
     light.value = value;
     light.reversed = reversed;
     const end = travel ? now + motion.select.ms : ms + motion.tapLift.ms;
     settleAt = crossing && !active && end > now && animated() ? end : 0;
-    if (!active) release = settleAt || now;
-    const target = travel && settleAt ? .62 : Number(active || !!settleAt);
-    lift.set(target, target ? 'lift' : 'sliderLower', now);
+    if (settleAt) release = settleAt;
+    lift.set(active || settleAt ? 1 : 0, active || settleAt ? 'lift' : 'sliderLower', now);
     paint(now);
   }
   function position(x: number, size: number, mode: Aim, beyond?: number) {
-    const now = performance.now();
-    if (edge) edge.set(beyond, Math.min(16, size * .22), now);
+    const now = performance.now(), limit = Math.min(16, size * .22);
+    if (mode === 'grab') edge.hold(beyond || 0,limit);
+    else edge.set(beyond, limit, now);
     if (travel) travel.set(x, size, mode, now);
-    paint(now);
+    if (mode !== 'drag' && mode !== 'grab') paint(now);
   }
   signal.addEventListener('abort', () => clearLens(light, geometry, !!travel), { once:true })
-  return Object.assign(update, { position, bounds: geometry.bounds });
+  return Object.assign(update, { position, bounds: geometry.bounds, pickup: geometry.pickup, touch: contactPoint(light), pause: request.pause, catchUp: travel && travel.catchUp });
 }

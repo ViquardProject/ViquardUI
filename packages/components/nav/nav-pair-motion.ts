@@ -1,4 +1,5 @@
-import { union as msFor } from '../../tokens/timing.js'
+import { union as msFor, contactCurve, seatCurve } from '../../tokens/timing.js'
+import { aperture } from './nav-menu-desktop.js'
 import { interruption } from '../../dom/preferences.js'
 import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
 
@@ -38,9 +39,12 @@ function mobileFrames(source: Box, button: Box, dest: Box, radius: number, enter
   const origin = (t:number, bezier?:string) => pose(source,dest,source.height/2,t,bezier)
   const full = (t:number, bezier?:string) => pose(dest,dest,radius,t,bezier)
   const round = (t:number, bezier?:string) => pose(bead,dest,size/2,t,bezier)
+  // Match speed at the first join in units of the full path per cycle:
+  // .032/.22 * .46/.35 and .968/.45 * .04/.45 both give ~.191.
+  // Stop at the bead before changing axis, then crossfade the last outline.
   if (!entering) return [
-    full(0,'ease-in'), pose(mix(source,dest,.968),dest,radius + 5,.22,'cubic-bezier(.45,.04,.6,.99)'),
-    round(.67,ease), { ...origin(.87,'ease-out'), opacity: .98 },
+    full(0,'cubic-bezier(.385,0,.65,.54)'), pose(mix(source,dest,.968),dest,radius + 5,.22,'cubic-bezier(.45,.04,.6,1)'),
+    round(.67,contactCurve), { ...origin(.87,seatCurve), opacity: .98 },
     { ...origin(1), opacity: 0 },
   ]
   const halfway = mix(bead,dest,.64)
@@ -51,12 +55,6 @@ function mobileFrames(source: Box, button: Box, dest: Box, radius: number, enter
     pose(mix(bead,dest,1.013),dest,radius + 9,.585,ease),
     pose(mix(bead,dest,.998),dest,radius,.84,ease), full(1),
   ]
-}
-
-function desktopFrames(entering: boolean, up: boolean, rtl: boolean) {
-  const small = `translate(${rtl ? -2 : 2}px,${up ? 3 : -3}px) scale(.982,.971)`
-  return entering ? [{ opacity: 0, transform: small, easing:ease }, { opacity: 1, transform: 'none' }] :
-    [{ opacity: 1 }, { opacity:.93,offset:.15 }, { opacity: .34, offset:.49 }, { opacity:0 }]
 }
 
 function inkFrames(entering: boolean, rich: boolean): Keyframe[] {
@@ -76,10 +74,17 @@ function measure(panel: HTMLElement) {
 function transfers(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement, menu: HTMLElement, enter: boolean) {
   const desk = panel.hasAttribute('data-desktop')
   const up = panel.dataset.side === 'above'
-  const rtl = getComputedStyle(panel).direction === 'rtl'
   const duration = desk ? (enter ? msFor.enter : msFor.exit) : (enter ? msFor.touchEnter : msFor.touchExit)
   const timing = { duration, fill:'both' } as const
-  if (desk) return [panel.animate(desktopFrames(enter,up,rtl),timing)]
+  if (desk) {
+    // Only the ink and glass open from the toolbar. Keep the live commands
+    // still so that a quick second click lands on the row under the pointer.
+    const pose = aperture(panel, false, up, parseFloat(panel.style.transformOrigin))
+    const reveal = panel.animate([pose(enter ? 0 : 1), pose(enter ? 1 : 0)],
+      { ...timing, easing: enter ? contactCurve : seatCurve })
+    reveal.id = 'vq-menu-travel'
+    return [reveal]
+  }
   const button = trigger.getBoundingClientRect()
   const source = pair.hasAttribute('data-split') ? button : pair.getBoundingClientRect()
   const dest = measure(panel)

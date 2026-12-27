@@ -1,4 +1,3 @@
-import { contentMotion } from '../../packages/components/nav.js'
 import { part } from './nav-parts.js'
 import { scenes, type Scene } from './studio-parts.js'
 import { music } from './studio-music.js'
@@ -74,7 +73,6 @@ export function setupScenes(root: HTMLElement, signal: AbortSignal, select: Sele
 function studio(root: HTMLElement, lifetime: AbortSignal) {
   const pane = part(root,'#lab-studio')
   const tools = part(root,'#lab-scene-tools')
-  const enter = contentMotion(lifetime)
   const storage = new Map<string, () => Scene>()
   let current: AbortController | undefined
   lifetime.addEventListener('abort', () => current?.abort(), { once: true })
@@ -97,7 +95,5 @@ function studio(root: HTMLElement, lifetime: AbortSignal) {
     pane.innerHTML = demo.html
     current = new AbortController()
     demo.bind(root,current.signal)
-    if (key === 'music') enter(part(pane,'.song-library'),1,8)
-    else enter(pane,1,6)
   }
 }

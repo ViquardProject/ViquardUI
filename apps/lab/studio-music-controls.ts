@@ -16,7 +16,7 @@ function skip(previous: boolean) {
 }
 
 export function transport() {
-  return `<div class="song-panel" role="group" aria-label="正在播放">
+  return `<div class="song-panel" data-vq-shell role="group" aria-label="正在播放">
     ${tool('shuffle','随机播放','shuffle','id="song-mix"')}
     <span class="song-buttons">${skip(true)}${tool('play','播放','play-fill')}${skip(false)}</span>
     ${tool('repeat','循环播放','repeat','id="song-loop"')}

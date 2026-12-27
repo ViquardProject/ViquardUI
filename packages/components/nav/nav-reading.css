@@ -16,7 +16,7 @@
 }
 .vq-nav-route h4 {
   grid-area: 1/1;
-  align-self: center;
+  place-self: center;
   margin: 0 52px;
   position: relative;
   z-index: 2;
@@ -259,4 +259,13 @@
     scroll-padding-block: var(--vq-bar-h) 0;
     mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 12px),black calc(var(--vq-bar-h) + 9px));
   }
+}
+
+.vq-nav-route [data-vq-handoff] { opacity: 0; }
+.vq-nav-route .vq-return-label {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
 }

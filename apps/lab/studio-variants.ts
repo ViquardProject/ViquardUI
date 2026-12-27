@@ -1,3 +1,4 @@
+import { anchorMorph, flipGroup } from '../../packages/dom/morph.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { bindSelectField } from '../../packages/components/data.js'
 import { bindStepper } from '../../packages/components/basic.js'
@@ -52,6 +53,7 @@ function enlarge(node: HTMLElement, item: Sample, signal: AbortSignal) {
   open.addEventListener('click', () => {
     paintPhoto(preview,item)
     paintCaption(preview,item)
+    anchorMorph(preview,node.querySelector('.var-photo')||open)
     travel(preview,'panel',true)
   }, {signal})
   part(preview,'button').addEventListener('click', () => dismissModal(preview), { signal })
@@ -221,14 +223,17 @@ function bind(root: HTMLElement, state: Options, signal: AbortSignal) {
   const host = part(root,'.var-studio')
   const columns = Array.from(host.querySelectorAll<HTMLElement>('.var-example'))
   const matrix = part(host,'.var-matrix')
-  const motion = contentMotion(signal)
+  const motion = flipGroup(matrix,signal)
   const stars = () => columns.forEach((node,i) => favorite(node,state.stars.has(state.items[i]!.photo)))
   bindAdjust(host,signal)
   const live = columns.map((node,i) => example(node,state,i,signal,stars))
   const restore = settings(host,state,signal,render)
   const fit = budget(host,signal)
   function render() {
-    const moved = !!host.dataset.view && host.dataset.view !== state.focus
+    if (host.dataset.view && host.dataset.view !== state.focus) motion(()=>columns,update)
+    else update()
+  }
+  function update() {
     host.dataset.view = state.focus
     host.dataset.hue = state.tint
     const bar = part(root,'#var-tools')
@@ -246,7 +251,6 @@ function bind(root: HTMLElement, state: Options, signal: AbortSignal) {
           .forEach(el => { el.disabled = state.disabled })
       }
     })
-    if (moved) motion(matrix,1,6)
   }
   bindStrip(root,'var-tools',signal,key => {
     if (key === 'reset') {

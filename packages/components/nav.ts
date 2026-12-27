@@ -1,3 +1,4 @@
+export { rowTransfer, titleTransfer, stackTitle } from './nav/nav-match.js'
 export { dismissModal, travel, stopSurface } from '../dom/presence.js'
 export { glassUnion, type UnionOptions } from './nav/nav-union.js'
 export { unionMenu } from './nav/nav-pair.js'

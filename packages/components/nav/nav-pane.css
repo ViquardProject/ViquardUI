@@ -45,7 +45,7 @@
 /* Keep the hit target fixed while the anchor label regains contrast after the popover. */
 @media (pointer:coarse) and (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
-    .vq-glass-source .vq-popover-label { color: var(--vq-ink); transition: opacity .52s ease-in-out; }
+    .vq-glass-source .vq-popover-label { color: var(--vq-ink); transition: opacity .32s cubic-bezier(.264,0,.337,1); }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
     .vq-glass-source[data-vq-open] .vq-popover-label { opacity: .53; transition-duration: .14s; }
 }
@@ -156,6 +156,20 @@
   border-radius: 30px;
 }
 .vq-nav-sheet.vq-callout::backdrop { background: transparent; }
+/* A picker opening from a button uses the same transmission as its
+   settled sheet, including while its projection is updating. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-nav-sheet[data-enter] {
+    background-color: rgb(var(--vq-pane-rgb) / var(--vq-alpha,var(--vq-pane-alpha,1)));
+    -webkit-backdrop-filter: var(--vq-pane-blur);
+    backdrop-filter: var(--vq-pane-blur);
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-nav-sheet[data-enter][data-frost][data-small] {
+    backdrop-filter: var(--vq-pane-blur) var(--vq-bend,);
+  }
+}
 .vq-nav-sheet:not([data-compact]) :is([data-expand],[data-handle]) { display: none; }
 /* A single-choice list can stand on its own on desktop. The same labelled
    dialog gains a handle, heading and close action in a touch sheet. */
@@ -218,17 +232,28 @@
 .vq-nav-sheet { --vq-line: rgb(80 80 90 / .14); }
 [data-theme=dark] .vq-nav-sheet { --vq-line: rgb(205 205 215 / .16); }
 [data-contrast=true] .vq-nav-sheet { --vq-line: var(--vq-ink); }
-.vq-nav-sheet[data-compact]:is([data-full],[data-grab],[data-landing]) {
+.vq-nav-sheet[data-compact][data-full] {
   --vq-pick-height: var(--vq-view-height);
   bottom: var(--vq-bottom,0px);
-  transform: translateY(0);
   border-radius: 38px 38px 0 0;
-}
-.vq-nav-sheet[data-compact][data-full] {
   left: 0;
   right: 0;
   width: 100%;
   background: var(--vq-surface);
+}
+.vq-nav-sheet[data-compact]:is([data-grab],[data-landing]) {
+  inset: calc(100% - var(--vq-view-height) - var(--vq-bottom,0px)) auto auto var(--vq-snap-side);
+  height: var(--vq-snap-height);
+  width: calc(100% - 2 * var(--vq-snap-side));
+  transform: translateY(var(--vq-snap-shift));
+  border-radius: var(--vq-snap-radius) var(--vq-snap-radius) var(--vq-snap-foot) var(--vq-snap-foot);
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  .vq-nav-sheet[data-compact]:is([data-grab],[data-landing]) {
+  background: var(--vq-graze),var(--vq-environment,none),var(--vq-coat,none),
+    color-mix(in srgb,rgb(var(--vq-pane-rgb) / var(--vq-alpha,1)) var(--vq-snap-veil),var(--vq-surface));
+  background-size: 100% 100%;
+  box-shadow: var(--vq-rim-shadow),0 10px 27px -4px var(--vq-pane-depth);
 }
 .vq-nav-sheet [data-handle] {
   position: absolute;
@@ -238,9 +263,6 @@
   height: 38px;
   touch-action: pan-x pinch-zoom;
   cursor: ns-resize;
-  -webkit-user-select: none;
-  -webkit-user-drag: none;
-  -webkit-touch-callout: none;
   user-select: none;
 }
 .vq-nav-sheet [data-handle]::before {
@@ -303,32 +325,16 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet.vq-callout[open] {
-    animation: vq-callout-in 320ms cubic-bezier(.34,.06,.22,1);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-confirm[open] {
-    animation: vq-confirm-in 350ms cubic-bezier(.38,.04,.32,1);
-  }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-modal[open]::backdrop {
-    animation: vq-pane-veil var(--vq-present,220ms) ease-out;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet[data-enter] {
-    animation: vq-sheet-in 490ms cubic-bezier(.32,.04,.21,1);
+    animation: vq-pane-veil var(--vq-present,220ms) cubic-bezier(.169,0,.214,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet[data-landing]:not([data-grab]) {
-    transition: transform var(--vq-morph,210ms) var(--vq-sheet-ease,cubic-bezier(.2,.82,.28,1));
+    transition-property: transform, left, width, height, border-radius, background-color;
+    transition-duration: var(--vq-morph,210ms);
+    transition-timing-function: var(--vq-sheet-ease,cubic-bezier(.2,.82,.28,1));
   }
-  .vq-nav-modal[data-leaving]::backdrop { animation: vq-pane-out 255ms ease-out both !important; }
+  .vq-nav-modal[data-leaving]::backdrop { animation: vq-pane-out 255ms cubic-bezier(.169,0,.214,1) both !important; }
 }
 .vq-nav-modal[data-leaving], .vq-nav-modal[data-leaving]::backdrop { pointer-events: none; }
 @keyframes vq-pane-out { to { opacity: 0; } }
 @keyframes vq-pane-veil { from { opacity: 0; } }
-@keyframes vq-callout-in {
-  from { transform: scale(.89) translateY(-4px); opacity: 0; }
-  80% { transform: scale(1.018); opacity: 1; }
-}
-@keyframes vq-confirm-in {
-  from { transform: scale(1.19); opacity: .03; }
-  82% { opacity: 1; }
-}
-@keyframes vq-sheet-in { from { transform: translateY(calc(100% + 12px)); } }

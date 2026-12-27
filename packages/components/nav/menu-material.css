@@ -39,6 +39,46 @@
     --vq-return: #ffffff4a;
     --vq-graze: linear-gradient(to bottom,#ffffff21,transparent 9px,transparent calc(100% - 5px),#ffffff19);
   }
+  /* A touch menu catches a narrow return at either tangent. Side columns
+     cast the long part of their shadow away from the open parent row. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-nav-menu:not([data-fine]) {
+    --vq-rim-shadow: inset 0 1px .85px -.25px var(--vq-sky), inset 0 -1px .85px -.25px var(--vq-return),
+      inset 1px 0 1px -.25px var(--vq-return), inset -1px 0 1px -.25px var(--vq-return);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-nav-menu.vq-menu-column[data-vq-spread],
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-menu-after[data-depart=side][data-vq-spread] {
+    box-shadow: var(--vq-rim-shadow), 0 0 0 .5px var(--vq-shade),
+      calc(4px * var(--vq-open-side)) 8px 21px -5px var(--vq-pane-depth);
+  }
+  /* The opening outline inherits the final projection and optical density.
+     Its transform never adds a second live backdrop-filter. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-nav-menu[data-flow] > .vq-menu-outline {
+    background-color: rgb(var(--vq-pane-rgb) / var(--vq-alpha,var(--vq-pane-alpha,1)));
+    background-image: var(--vq-graze),var(--vq-environment,none),var(--vq-coat,none);
+    background-size: 100% 100%;
+    background-origin: border-box;
+    box-shadow: var(--vq-rim-shadow),0 0 0 .5px var(--vq-shade),0 10px 27px -4px var(--vq-pane-depth);
+  }
+  /* The destination may straddle a colour change which the source button
+     has not reached. Reveal its cached pixels only as the bead arrives. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-nav-menu[data-contract] > .vq-menu-outline {
+    background-image: var(--vq-graze);
+  }
+  .vq-nav-menu[data-contract] > .vq-menu-outline::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background-image: var(--vq-environment,none),var(--vq-coat,none);
+    background-size: 100% 100%;
+    animation: vq-menu-arrive 64ms 26ms cubic-bezier(.169,0,.214,1) both;
+  }
+  @keyframes vq-menu-arrive { from { opacity: 0; } to { opacity: 1; } }
   @supports (-webkit-backdrop-filter:blur(1px)) or (-moz-appearance:none) {
     :root[data-tier]:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
       :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine])[data-vq-pane] {
@@ -60,3 +100,6 @@
   .vq-nav-menu[data-fine] { border: 1px solid CanvasText; }
   .vq-nav-menu [data-section]::before { background: CanvasText; }
 }
+
+/* A narrow fine-pointer window changes levels on a shared outline. */
+.vq-nav-menu[data-fine][data-flow] > .vq-menu-outline { border-radius: inherit; }

@@ -1,3 +1,6 @@
+import { anchorMorph } from '../../packages/dom/morph.js'
+import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { seatCurve } from '../../packages/tokens/timing.js'
 import { scrollBar, stopSurface, travel } from '../../packages/components/nav.js'
 import { bindAutoSize, bindDivider, bindPager, bindReorder, bindSort, bindToolbar, listen } from '../../packages/components/data.js'
 import { fieldExamples } from './data-fields.js'
@@ -137,6 +140,44 @@ const order: Demo = {
   },
 }
 
+// The compact button occupies the toolbar's slot. At desktop sizes these
+// controls exchange one continuous shell, with unscaled labels and glyphs.
+function toolbarMotion(signal: AbortSignal) {
+  const group: Animation[] = []
+  const stop = () => { for (const animation of group.splice(0)) animation.cancel() }
+  signal.addEventListener('abort', stop, { once: true })
+  return (from: HTMLElement, to: HTMLElement) => {
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (touch) anchorMorph(to, from)
+    const start = from.getBoundingClientRect()
+    stop()
+    stopSurface(from)
+    from.inert = from.hidden = true
+    to.inert = to.hidden = false
+    if (touch) return travel(to, 'list', true)
+    if (!motionAllowed() || !to.animate || !start.width) return
+    const end = to.getBoundingClientRect()
+    if (!end.width || !end.height) return
+    const dx = start.x - end.x + (start.width - end.width) / 2
+    const dy = start.y - end.y + (start.height - end.height) / 2
+    const sx = start.width / end.width, sy = start.height / end.height
+    const duration = 135 + Math.min(148, 13 * Math.sqrt(Math.abs(start.width - end.width)))
+    const play = (el: Element, frames: Keyframe[]) => {
+      const animation = el.animate(frames, { duration, easing: seatCurve })
+      animation.id = el === to ? 'vq-toolbar' : 'vq-toolbar-content'
+      group.push(animation)
+      watchMotion(animation)
+    }
+    play(to, [{ translate: dx + 'px ' + dy + 'px', scale: sx + ' ' + sy }, { translate: '0px 0px', scale: '1' }])
+    const ink = Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12
+      const inverse = (ratio: number) => 1 / (ratio * (1 - t) + t)
+      return { scale: inverse(sx) + ' ' + inverse(sy), opacity: Math.min(1, t * 1.7) }
+    })
+    for (const child of to.children) play(child, ink)
+  }
+}
+
 const toolbar: Demo = {
   id: 'C36', title: '编辑器浮条', name: 'Editor Toolbar',
   html: `<div class="vq-stack vq-data vq-editor">
@@ -146,7 +187,7 @@ const toolbar: Demo = {
       ).join('')}
       <button class="vq-data-icon" aria-label="收起格式栏">${icon('x', 17)}</button>
     </div>
-    <button hidden data-vq-reopen class="vq-btn" aria-controls="vq-format">显示格式栏</button>
+    <button hidden data-vq-reopen class="vq-btn" aria-controls="vq-format"><span>显示格式栏</span></button>
     <textarea rows="2" aria-label="示例段落" class="vq-field">设计始于好奇。&#10;Stay curious.</textarea>
   </div>`,
   mount(root, signal) {
@@ -154,16 +195,11 @@ const toolbar: Demo = {
     const open = root.querySelector<HTMLButtonElement>('[aria-controls]')!
     const editor = root.querySelector('textarea')!
     bindAutoSize(editor, signal)
+    const swap = toolbarMotion(signal)
     const set = (expanded: boolean) => {
       open.setAttribute('aria-expanded', String(expanded))
-      const from = expanded ? open : bar
-      const to = expanded ? bar : open
-      from.inert = true
-      to.inert = false
-      to.hidden = false
-      travel(from, 'list', false, () => { from.hidden = true })
-      travel(to, 'list', true)
-      if (expanded) bar.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus()
+      swap(expanded ? open : bar, expanded ? bar : open)
+      if (expanded) bar.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true })
       else editor.focus({ preventScroll: true })
     }
     signal.addEventListener('abort', () => { stopSurface(open); stopSurface(bar) }, { once: true })

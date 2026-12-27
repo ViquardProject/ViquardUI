@@ -1,4 +1,5 @@
-import { contentMotion, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, searchBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
+import { rowTransfer, titleTransfer, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, searchBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
+import { flipGroup } from '../../packages/dom/morph.js'
 import { commands, group, tool, disclosure as menuAttributes } from './studio-parts.js'
 import { bottomBar } from './nav-bottom.js'
 import { glyph, icon } from './icons.js'
@@ -42,30 +43,38 @@ const crumbs: Demo = {
     const scroll = part(root, '.vq-nav-scroll')
     const back = part<HTMLButtonElement>(root, 'button')
     const trail = part(root, '[data-vq-path]')
-    const enter = contentMotion(signal)
+    const transfer = titleTransfer(signal)
+    const reflow = flipGroup(trail, signal)
+    trail.innerHTML = paths.slice(0, -1).map((title, i) =>
+      `<button type="button" data-vq-elastic="row" data-level="${i}" title="${title}">${title}</button>`).join(icon('chevron-right', 11))
+    const crumbs = [...trail.children]
     let current = paths.length - 1
     const show = (index: number) => {
-      const delta = index - current
+      const origin = index === current ? null : trail.querySelector('[data-level="' + index + '"]') ??
+        scroll.children[index + 1]
       current = index
       back.disabled = index === 0
       const active = part(root, '[aria-current]')
       active.textContent = paths[index] ?? ''
       active.title = paths.slice(0, index + 1).join(' / ')
-      trail.innerHTML = paths.slice(0, index).map((title, i) =>
-        `<button type="button" data-vq-elastic="row" data-level="${i}" title="${title}">${title}</button>`).join(icon('chevron-right', 11))
-      trail.hidden = false
-      part(root, '.vq-nav-crumbs').style.setProperty('--vq-fold', '0')
       const heading = document.createElement('div')
       heading.setAttribute('data-vq-heading', '')
       heading.setAttribute('aria-hidden', 'true')
       heading.textContent = active.textContent
-      scroll.replaceChildren(heading, ...[...paths, '首页', '最近浏览', '海岸日记', '山间漫步', '晨雾'].map(title => {
-        const row = document.createElement('div')
-        row.textContent = title
-        return row
-      }))
-      scroll.scrollTop = 0
-      if (delta) enter(scroll, delta, 18)
+      transfer(origin, heading, () => {
+        reflow(() => [...trail.children], () => {
+          trail.hidden = false
+          trail.replaceChildren(...crumbs.slice(0, Math.max(0, index * 2 - 1)))
+          part(root, '.vq-nav-crumbs').style.setProperty('--vq-fold', '0')
+        })
+        if (scroll.firstElementChild) scroll.firstElementChild.replaceWith(heading)
+        else scroll.append(heading, ...[...paths, '首页', '最近浏览', '海岸日记', '山间漫步', '晨雾'].map(title => {
+          const row = document.createElement('div')
+          row.textContent = title
+          return row
+        }))
+        scroll.scrollTop = 0
+      })
     }
     trail.addEventListener('click', event => {
       const level = event.target instanceof HTMLElement ? event.target.dataset.level : undefined
@@ -114,13 +123,13 @@ const toolbar: Demo = {
     const morph = layoutMotion(part(bar, '.vq-toolgroup'), signal)
     let title = field.value
     let starred = false
-    const change = (edit: boolean) => morph(() => {
+    const change = (edit: boolean, saved = false) => morph(() => {
       bar.toggleAttribute('data-edit', edit)
       field.readOnly = !edit
       field.value = title
       share.hidden = edit
-      start.innerHTML = edit ? '取消' : glyph('pencil-simple') + '<span>编辑</span>'
-      end.innerHTML = edit ? '完成' : glyph('dots-three')
+      start.innerHTML = edit ? '<span>取消</span>' : glyph('pencil-simple') + '<span>编辑</span>'
+      end.innerHTML = edit ? '<span>完成</span>' : glyph('dots-three')
       start.setAttribute('aria-label', start.title = edit ? '取消' : '编辑')
       end.setAttribute('aria-label', end.title = edit ? '完成' : '更多操作')
       if (edit) {
@@ -130,6 +139,7 @@ const toolbar: Demo = {
         status.textContent = ''
         field.select()
       } else {
+        if (saved) status.textContent = '已保存'
         end.setAttribute('aria-haspopup', 'menu')
         end.setAttribute('aria-controls', 'vq-edit')
         end.setAttribute('aria-expanded', 'false')
@@ -140,8 +150,7 @@ const toolbar: Demo = {
     start.addEventListener('click', () => change(field.readOnly), { signal })
     const save = () => {
       title = field.value.trim() || title
-      change(false)
-      status.textContent = '已保存'
+      change(false, true)
     }
     end.addEventListener('click', event => {
       if (!field.readOnly) { event.stopImmediatePropagation(); save() }
@@ -166,7 +175,7 @@ const toolbar: Demo = {
 
 const sidebar: Demo = {
   id: 'C13', title: '侧栏与抽屉', name: 'Sidebar', wide: true,
-  html: `<div class="vq-nav vq-nav-split">
+  html: `<div class="vq-nav vq-nav-split" data-expand="展开分类侧栏">
     <div data-dock id="vq-dock-categories"><h4>分类</h4><nav aria-label="文件分类">
       ${['全部文件', '已收藏', '最近查看'].map((name, i) =>
         `<button type="button" class="vq-action" data-vq-elastic="row" ${i ? '' : 'aria-current="page"'}>${icon(['folder', 'star', 'file'][i]!, 19)}${name}</button>`
@@ -191,14 +200,15 @@ const sidebar: Demo = {
   </div>`,
   mount(root, signal) {
     drawer(root, signal)
-    const enter = contentMotion(signal)
+    const transfer = titleTransfer(signal)
     let last = 0
     part(root, 'nav').querySelectorAll('button').forEach((item, i) => {
       item.addEventListener('click', () => {
         if (part(root,'dialog').hasAttribute('data-returning')) return
         const heading = part(root, 'strong')
-        heading.textContent = item.textContent
-        if (last !== i) enter(heading, i - last)
+        if (last !== i) transfer(null, heading, () => {
+          heading.textContent = item.textContent
+        })
         last = i
         part(root, 'span.vq-muted').textContent = [12, 4, 7][i] + ' 个项目'
       }, { signal })
@@ -218,11 +228,15 @@ const folders: Demo = {
   </div>`,
   mount(root, signal) {
     disclosure(root, signal)
+    const mark = rowTransfer(signal)
     root.addEventListener('click', event => {
-      const target = event.target instanceof Element && event.target.closest('details button')
+      const target = event.target instanceof Element && event.target.closest<HTMLElement>('details button')
       if (!target) return
-      part(root, '[aria-pressed="true"]').setAttribute('aria-pressed', 'false')
-      target.setAttribute('aria-pressed', 'true')
+      const old = part(root, '[aria-pressed="true"]')
+      mark(old, target, () => {
+        old.setAttribute('aria-pressed', 'false')
+        target.setAttribute('aria-pressed', 'true')
+      })
     }, { signal })
   },
 }

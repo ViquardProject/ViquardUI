@@ -1,0 +1,186 @@
+#lab-showcase,#lab-explore {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border-radius: 24px;
+  white-space: nowrap;
+  padding: 0 14px;
+  height: 36px;
+  color: var(--vq-accent);
+  font-size: .875rem;
+  font-weight: 540;
+  background: var(--lab-toolbar-fill,var(--lab-float));
+  box-shadow: var(--lab-shadow), var(--lab-toolbar-shine,0 0 transparent), 0 0 0 .65px var(--lab-toolbar-rim,var(--lab-line));
+}
+#lab-explore { display: none; }
+@media (max-width:1130px) {
+  #lab-showcase { display:none; }
+  #lab-explore { display:flex; width:100%; margin-bottom:12px; height:40px; }
+}
+#lab-main[data-scene] #lab-showcase { display:none; }
+html:has(#lab-viewer[open]) { overflow: hidden; }
+#lab-viewer {
+  --inset: clamp(16px,3vw,56px);
+  --pad-y: clamp(16px,4.7vh,56px);
+  --disc: clamp(26px,4.5vmin,46px);
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 0;
+  background: #0a234c;
+  color: #fff;
+  font-size: clamp(.875rem,1.16vw,1.06rem);
+}
+#lab-viewer::backdrop { background: #05071239; }
+html[data-theme=dark] #lab-viewer { background:#171820; }
+#lab-viewer #lab-hero {
+  --lab-diameter: clamp(110px,min(39vh,32vw),306px);
+  --lab-stage: 94vh;
+  --lab-stage: 94dvh;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  user-select: none;
+  background: #0a234c;
+}
+#lab-viewer :is(.lab-tools,#lab-copy) { display:none; }
+#lab-viewer .lab-type {
+  font-family: -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  letter-spacing: -.048em;
+  font-weight: 650;
+}
+#lab-viewer #lab-lens { touch-action: none; }
+#lab-viewer #lab-art, #lab-viewer .lab-field img { object-fit: cover; }
+#lab-duo {
+  --vq-union-size: clamp(72px,15vmin,120px);
+  --vq-union-gap: calc(var(--vq-union-size)*.25);
+  --vq-union-width: calc(var(--vq-union-size)*2.08);
+  --union-rgb: 23 36 62;
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  translate: -50% -50%;
+  color: #fff;
+  filter: drop-shadow(0 5px 13px #0003);
+}
+#lab-duo button svg { width: 48%; height: 48%; filter:drop-shadow(0 1px 3px #03132b66); }
+#lab-viewer:not([data-mode="2"]) #lab-duo { display:none; }
+#lab-viewer[data-mode="2"] #lab-lens { visibility:hidden; pointer-events:none; }
+#lab-viewer[data-mode="1"] .lab-zoom[data-warp] { filter:url(#lab-curve) blur(10px); }
+#lab-viewer[data-mode="1"] .lab-lens-skin:not(:has(canvas)) { overflow:hidden; }
+#lab-detail { padding:0 16px; font-size:.86em; min-height:36px; }
+#lab-hint:has(+ #lab-detail:not([hidden])) { display:none; }
+.ex-head,.ex-controls,.ex-bottom,.ex-pane,.ex-pane button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ex-head,.ex-bottom { position:absolute; z-index:4; pointer-events:none; }
+.ex-head {
+  top: max(var(--pad-y),env(safe-area-inset-top));
+  inset-inline: var(--inset);
+  justify-content: space-between;
+}
+.ex-pane {
+  min-height: 44px;
+  border-radius: 100px;
+  background: #1729514d;
+  box-shadow: inset .45px 1.05px .7px #ffffff96, inset -.5px -1px .65px #f2f3ff63,
+              inset 0 3px 6px #cbd6ff17, 0 0 0 .65px #0a163435, 0 4px 17px #04042524;
+  color: white;
+  pointer-events: auto;
+  font-weight: 500;
+}
+:root:is([data-tier=L1],[data-tier=L2]) .ex-pane {
+  -webkit-backdrop-filter: blur(11px) saturate(1.32);
+  backdrop-filter: blur(11px) saturate(1.32) var(--vq-bend,);
+}
+#lab-exit { gap:4px; padding: 0 19px 0 12px; }
+.ex-modes { position:relative; padding: 4px; isolation:isolate; }
+.ex-modes::before {
+  content:'';
+  pointer-events:none;
+  position:absolute;
+  z-index:-1;
+  left:4px;
+  top:4px;
+  bottom:4px;
+  width:calc((100% - 8px)/3);
+  border-radius:99px;
+  background:#ffffff38;
+  box-shadow:inset 0 .6px .8px #fff7,0 1px 5px #101c5026;
+}
+#lab-viewer[data-mode="1"] .ex-modes::before { transform:translateX(100%); }
+#lab-viewer[data-mode="2"] .ex-modes::before { transform:translateX(200%); }
+.ex-modes button {
+  height: 38px;
+  min-width: clamp(54px,5.8vw,90px);
+  border-radius: 99px;
+}
+
+.ex-bottom {
+  bottom: max(var(--pad-y),env(safe-area-inset-bottom));
+  left: 0;
+  width: 100%;
+  flex-direction:column;
+  gap: clamp(10px,2.1vh,20px);
+}
+#lab-hint { font-size: .92em; font-weight:450; color:white; text-shadow:0 1px 5px #02072799; }
+.ex-controls { gap: clamp(10px,1.6vw,21px); }
+.ex-controls > button {
+  width: max(44px,calc(var(--disc) + 12px));
+  height: calc(var(--disc) + 12px);
+}
+#lab-letter { font-size: 1.28em; letter-spacing: -.03em; font-family: -apple-system,Arial,sans-serif; }
+#lab-letter:is(:disabled,[aria-pressed=false]) { color:#fffb; text-decoration:line-through; }
+#lab-letter:disabled { opacity:.55; }
+.ex-plates { padding: 6px 10px; gap: clamp(0px,.36vw,7px); }
+.ex-plates button { border-radius:50%; width:calc(var(--disc) + 12px); height:calc(var(--disc) + 12px); }
+.ex-plates span {
+  width:var(--disc);
+  height:var(--disc);
+  border-radius:50%;
+  background-size: cover;
+  box-shadow: inset 0 0 0 .8px #fff5;
+}
+.ex-plates button[aria-pressed=true] span { outline:2px solid white; outline-offset:2px; }
+#lab-viewer button:focus-visible { outline:2px solid white; outline-offset:3px; }
+#lab-viewer button:not(:disabled):active span { transform:scale(.9); }
+#lab-viewer .vq-union-menu { color:var(--vq-ink); }
+@media (hover:hover) {
+  .ex-modes button[aria-pressed=false]:hover { background:#fff1; }
+  .ex-plates button:hover span { transform:scale(1.07); }
+}
+@media (max-aspect-ratio: 4/5) {
+  #lab-viewer #lab-hero { --lab-diameter: min(43vw,32vh); }
+}
+@media (max-width:420px) {
+  #lab-exit span { display:none; }
+  #lab-exit { width:44px; padding:0; }
+}
+@media (max-height:450px) {
+  #lab-hint { display:none; }
+  #lab-viewer { --pad-y:10px; }
+}
+:root[data-tier=L0] .ex-pane { background:#172951; box-shadow:none; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .ex-modes::before {
+    transition: transform 288ms cubic-bezier(.264,0,.337,1);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .ex-modes button {
+    transition: background-color 160ms cubic-bezier(.169,0,.214,1);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .ex-plates span {
+    transition: transform 194ms cubic-bezier(.264,0,.337,1);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .ex-plates button:active span {
+    transition: transform 104ms cubic-bezier(.183,0,.316,1);
+  }
+}

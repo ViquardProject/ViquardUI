@@ -16,7 +16,7 @@ function searchByKey(items: HTMLElement[], key: string, index: number, prefix: s
   if (!prefix) return undefined
   for (let i = 1; i <= items.length; i++) {
     const item = items[(index + i) % items.length]!
-    if ((item.textContent || '').trim().toLowerCase().startsWith(prefix)) return item
+    if (item.textContent!.trim().toLowerCase().startsWith(prefix)) return item
   }
   return undefined
 }
@@ -64,6 +64,7 @@ function directory(panel: HTMLElement, layer: Anchor, motion: ReturnType<typeof 
     alignDestinations(rows)
     if (layer.isOpen()) layer.place()
     else layer.open(at)
+    columns.layout()
     const list = items()
     panel.scrollTop = restore ? restore.scroll : 0
     const first = list.find(item => !returning(item)) || list[0]
@@ -76,7 +77,6 @@ function directory(panel: HTMLElement, layer: Anchor, motion: ReturnType<typeof 
     columns.start(keyboard)
     history.length = 0
     show('', root, keyboard, undefined, end, point)
-    columns.layout()
   }
   function back(keyboard: boolean) {
     if (columns.back()) return true
@@ -92,8 +92,8 @@ function directory(panel: HTMLElement, layer: Anchor, motion: ReturnType<typeof 
     if (!next || level === next || !commands().some(child => child.dataset.vqLevel === next && enabled(child))) return false
     const siblings = items()
     const previous = siblings.slice(0, siblings.indexOf(item))
-    history.push({ level, title: panel.getAttribute('aria-label') ?? root, item, scroll: panel.scrollTop, previous })
-    show(next, item.getAttribute('aria-label') ?? (item.textContent || '').trim(), keyboard)
+    history.push({ level, title: panel.getAttribute('aria-label') || root, item, scroll: panel.scrollTop, previous })
+    show(next, item.getAttribute('aria-label') || item.textContent!.trim(), keyboard)
     return true
   }
   return { items, start, back, enter, returning }

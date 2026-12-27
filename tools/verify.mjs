@@ -15,7 +15,7 @@ function digest() {
       hash.update(readFileSync(path))
     }
   }
-  for (const path of ['README.md', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json',
+  for (const path of ['README.md', 'viquard.config.json', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json',
     'docs', 'assets', 'apps', 'packages', 'spec', 'tests', 'tools']) walk(path)
   return hash.digest('hex')
 }

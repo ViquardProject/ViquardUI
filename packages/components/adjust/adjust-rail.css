@@ -1,9 +1,5 @@
 /* One inherited color feeds the physical fill and both ends of the lens. */
 .vq-adjust-range { --vq-adjust-ink: var(--vq-slider-ink,var(--vq-accent)); }
-[data-theme='dark'] .vq-adjust-range .vq-adjust-thumb::after {
-  background: linear-gradient(#0003,transparent 40% 70%,#ffffff04);
-  box-shadow: 0 5px 9px #0002, inset .48px .15px .5px #fff2, inset -.4px -.54px .5px #fff5;
-}
 [data-contrast='true'] .vq-adjust-range {
   --vq-adjust-ink: var(--vq-accent);
 }
@@ -30,14 +26,15 @@
 [data-adjust='range']:dir(rtl) .vq-adjust-fill { transform-origin: right center; }
 [data-adjust='slider']:dir(rtl) .vq-adjust-fill { transform: scaleX(-1); }
 .vq-adjust-range .vq-adjust-bend {
-  --vq-cap-start: clamp(0px, (var(--vq-ink-span, 0px) - 14px) * 1.8, 7px);
+  --vq-cap-start: clamp(0px, (var(--vq-ink-span, 0px) - 14px) * 1.8, 5.25px);
   --vq-cap-end: clamp(0px, (var(--vq-to, 0px) - 14px) * 1.5, 6px);
   border-radius: inherit;
   overflow: hidden;
   background:
-    radial-gradient(ellipse var(--vq-cap-start) 7px at -1px 50%,var(--vq-adjust-ink) 23%,transparent 85%),
+    radial-gradient(ellipse var(--vq-cap-start) .75px at var(--vq-cap-ray,var(--vq-lens-ray,37%)) 0%,var(--vq-adjust-ink),transparent),
+    radial-gradient(ellipse var(--vq-cap-start) calc(4 * var(--vq-track-r, 2px)) at -.5px 50%,var(--vq-adjust-ink) 48%,transparent 90%),
     radial-gradient(ellipse var(--vq-cap-end) 7px at 100% 50%,var(--vq-adjust-rail) 18%,transparent 82%),
-    var(--vq-surface);
+    linear-gradient(#15152533,transparent 39%,transparent 70%,#ffffff17), var(--vq-surface);
 }
 .vq-adjust-range .vq-adjust-bend::before,
 .vq-adjust-range .vq-adjust-bend::after {
@@ -55,8 +52,7 @@
   right: calc(50% - var(--vq-tip, 0px));
   background: var(--vq-adjust-ink);
 }
-.vq-adjust-range [data-reversed='true'] .vq-adjust-bend { transform: scaleX(-1); }
-.vq-adjust-range .vq-adjust-thumb::after {
-  background: linear-gradient(180deg,#33313429,transparent 39%,transparent 63%,#ffffff40);
-  box-shadow: 0 6px 7px -1px #1818201c, inset .4px .4px .5px #1818205e, inset -.4px -.45px .35px #fff9;
+.vq-adjust-range [data-reversed='true'] .vq-adjust-bend {
+  transform: scaleX(-1);
+  --vq-cap-ray: calc(100% - var(--vq-lens-ray,37%));
 }

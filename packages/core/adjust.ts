@@ -5,7 +5,7 @@ export { clamp }
 
 // 将十进制步长和原点对齐到整数刻度，避免 0.1 + 0.2 的误差泄露到表单。
 function precision(value: number) {
-  const [base = '', exponent = 0] = String(value).split('e');
+  const [base = '', exponent = '0'] = String(value).split('e');
   return (base.split('.')[1] || '').length - Number(exponent);
 }
 

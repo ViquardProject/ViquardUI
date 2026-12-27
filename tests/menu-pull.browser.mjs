@@ -74,7 +74,7 @@ async function main(page) {
 
 async function options(page) {
   const city = page.locator('#vq-city-picker')
-  await page.locator('#C23 [aria-haspopup]').click()
+  await page.locator('#C23 .lab-stage [aria-haspopup]').click()
   const row = city.getByRole('button',{name:'北京'})
   const pull = await contact(page,row)
   await pull(48)

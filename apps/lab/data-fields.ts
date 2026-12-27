@@ -1,8 +1,9 @@
 import {
   bindAutoSize, bindFileSelection, bindLocalRange, bindPassword, bindSuggestions, bindTask, listen,
 } from '../../packages/components/data.js'
-import { choiceField, mountField } from './data-picker.js'
+import { choiceField, mountField, statusLine } from './data-picker.js'
 import { icon } from './icons.js'
+import { copyAttr } from '../../packages/components/shared/copy.js'
 import { bindCalendar } from '../../packages/components/data.js'
 import type { Demo } from './types.js'
 
@@ -102,7 +103,12 @@ const dates: Demo = {
     </div>
     <small role="status" id="vq-range-status" class="vq-muted">使用本地时间</small>
   </form>
-  <dialog class="vq-calendar" id="vq-range-calendar" aria-labelledby="vq-range-title">
+  <dialog ${copyAttr({
+    today:'今天',start:'开始日期',end:'结束日期',peerStart:'，开始日期',peerEnd:'，结束日期',
+    day0:'日',day1:'一',day2:'二',day3:'三',day4:'四',day5:'五',day6:'六',
+    shortDay:'周{day}',weekday:'星期{day}',year:'{year}年',period:'{year}年{month}月',month:'{month}月',
+    fullDate:'{year}年{month}月{day}日 星期{weekday}',prevYear:'上一年',nextYear:'下一年',prevMonth:'上个月',nextMonth:'下个月'
+  })} class="vq-calendar" id="vq-range-calendar" aria-labelledby="vq-range-title">
     <div class="vq-calendar-head">
       <button type="button" data-period aria-expanded="false" aria-controls="vq-range-days">
         <span aria-live="polite"></span>${icon('chevron-right', 15)}
@@ -162,10 +168,11 @@ const files: Demo = {
   </div>`,
   mount(root, signal) {
     const input = root.querySelector('input')!
-    const status = root.querySelector<HTMLElement>('[role=status]')!
+    const status = statusLine(root.querySelector<HTMLElement>('[role=status]')!, signal)
     const upload = root.querySelector('button')!
     const cancel = root.querySelector<HTMLButtonElement>('button:last-child')!
     const filename = root.querySelector<HTMLSpanElement>('.vq-data-file span')!
+    const showFile = statusLine(filename, signal)
     bindFileSelection({
       input, zone: root.querySelector('label')!, multiple: '一次仅可选一张图片',
       accept: file => {
@@ -174,19 +181,19 @@ const files: Demo = {
         return undefined
       },
       accepted: file => {
-        filename.textContent = file.name
+        showFile(file.name)
         upload.disabled = false
-        status.textContent = '已选择 · 仅本地演示'
+        status('已选择 · 仅本地演示')
       },
-      rejected: message => { status.textContent = message },
+      rejected: message => status(message, -1),
     }, signal)
     const stop = bindTask(filename, upload, signal, (task, done) => {
       input.disabled = true
-      status.textContent = '模拟上传中…'
+      status('模拟上传中…')
       cancel.setAttribute('aria-disabled', 'false')
       const timer = window.setTimeout(() => {
         done()
-        status.textContent = '模拟完成，文件仍仅在本地'
+        status('模拟完成，文件仍仅在本地')
       }, 1600)
       task.addEventListener('abort', () => {
         window.clearTimeout(timer)
@@ -197,7 +204,7 @@ const files: Demo = {
     listen(signal, cancel, 'click', () => {
       if (!input.disabled) return
       stop()
-      status.textContent = '已取消，保留已选图片'
+      status('已取消，保留已选图片', -1)
     })
   },
 }

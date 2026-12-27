@@ -46,7 +46,7 @@ async function surfaces(page) {
     }
     return { cards:cards.length, cramped, flat, canvases:document.querySelectorAll('.lab-card canvas').length }
   })
-  assert.deepEqual(result,{ cards:37, cramped:[], flat:[], canvases:0 })
+  assert.deepEqual(result,{ cards:72, cramped:[], flat:[], canvases:0 })
 }
 
 async function changeDuringDrag(page,bar) {

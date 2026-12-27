@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { folderMotion } from './nav-disclosure.js'
 
 /** Keys are unique across the entire tree, including lazily supplied subtrees. */
@@ -152,6 +153,7 @@ class TreeView {
     const request = item.request = new AbortController()
     group.hidden = true
     item.el.setAttribute('aria-expanded','true')
+    item.el.firstElementChild!.setAttribute('data-vq-status',word(item.el,'loadingTree'))
     item.el.setAttribute('aria-busy','true')
     item.el.removeAttribute('aria-description')
     try {
@@ -166,7 +168,9 @@ class TreeView {
     } catch {
       if (request.signal.aborted) return
       this.expand(item.el,false)
-      item.el.setAttribute('aria-description','加载失败，展开重试')
+      const message=word(item.el,'failedTree')
+      item.el.firstElementChild!.setAttribute('data-vq-status',message)
+      item.el.setAttribute('aria-description',message)
     } finally {
       if (item.request === request) {
         delete item.request

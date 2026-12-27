@@ -4,7 +4,9 @@ import { travel } from './travel.js'
 import { wallpaper } from './art.js'
 import { loader, type Model, type Snapshot } from './bridge.js'
 import { editTitle, fit } from './lettering.js'
-import { createCurve } from './curve.js'
+import { createCurve, returnScale } from './curve.js'
+import { showcase } from './showcase.js'
+import { paper } from './planes.js'
 import { lift } from './lift.js'
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max))
@@ -18,7 +20,7 @@ function scrollLight(frame: Snapshot, signal: AbortSignal, update: () => void) {
   let pending = 0
   function paint() {
     pending = 0
-    const tilt = !motionAllowed() ? 0 :
+    const tilt = !motionAllowed() || document.documentElement.dataset.theme==='dark' ? 0 :
       clamp(window.scrollY / Math.max(1, frame.height), 1)
     if (frame.tilt === tilt || document.hidden || art.hidden) return
     frame.tilt = tilt
@@ -32,7 +34,7 @@ function scrollLight(frame: Snapshot, signal: AbortSignal, update: () => void) {
   }
   window.addEventListener('scroll', schedule, { signal, passive: true })
   const observer = new MutationObserver(schedule)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tier'] })
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tier','data-theme'] })
   signal.addEventListener('abort', () => {
     cancelFrame(pending)
     observer.disconnect()
@@ -40,13 +42,24 @@ function scrollLight(frame: Snapshot, signal: AbortSignal, update: () => void) {
 }
 
 function project(frame: Snapshot, zoom: HTMLElement, reflection: HTMLElement) {
-  const { diameter } = frame
-  const scale = zoom.parentElement!.hasAttribute('data-warp') ? 1 + frame.lift * .035 : 1
-  const tx = frame.x * scale + diameter / 2 * (scale - 1)
-  const ty = frame.y * scale + diameter / 2 * (scale - 1)
-  zoom.style.transform = `translate3d(${-tx}px,${-ty}px,0) scale(${scale})`
-  const ry = diameter * 1.055 + frame.y * .29
-  reflection.style.transform = `translate3d(${-frame.x}px,${ry}px,0) scale(1,-.29)`
+  const r = frame.diameter/2
+  const [a,b,c] = frame.strain
+  const det = a*c-b*b
+  // Keep both sources registered to the backdrop when the shell stretches.
+  const move = `translate(${r}px,${r}px) matrix(${c/det},${-b/det},${-b/det},${a/det},0,0)`
+  const origin = `translate3d(${-frame.x-r}px,${-frame.y-r}px,0)`
+  zoom.style.transform = move + ' ' + origin
+  reflection.style.transform = move + ' scale(' + returnScale + ') ' + origin
+}
+
+function contact(frame: Snapshot, signal: AbortSignal) {
+  const {host} = frame
+  host.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button) return
+    const box = host.getBoundingClientRect()
+    frame.contact = [(e.clientX-box.left)/box.width*2-1,(e.clientY-box.top)/box.height*2-1]
+  }, {signal})
+  host.addEventListener('keydown', () => { frame.contact = [0,0] }, {signal})
 }
 
 function position(frame: Snapshot, signal: AbortSignal, update: () => void) {
@@ -54,9 +67,8 @@ function position(frame: Snapshot, signal: AbortSignal, update: () => void) {
   const zoom = host.querySelector<HTMLElement>('.lab-field')!
   const warp = createCurve(signal)
   const art = image.parentElement!
-  const reflection = host.querySelector<HTMLElement>('.lab-return .lab-type')!
-  let u = .694, v = .387
-  let originX = 0, originY = 0
+  const reflection = host.querySelector<HTMLElement>('.lab-return .lab-field')!
+  let u = .694, v = .387, originX = 0, originY = 0
   // Between interactions CSS owns the percentage anchor, including the
   // resize frame before ResizeObserver fires. Pointer moves only transform.
   function park() {
@@ -92,13 +104,14 @@ function position(frame: Snapshot, signal: AbortSignal, update: () => void) {
     const enhanced = document.documentElement.dataset.tier !== 'L0'
     if (!enhanced) warp.clear()
     zoom.parentElement!.toggleAttribute('data-warp', enhanced && warp.resize(d))
-    zoom.style.width = w + 'px'
-    zoom.style.height = h + 'px'
+    zoom.style.width = reflection.style.width = w + 'px'
+    zoom.style.height = reflection.style.height = h + 'px'
     if (frame.detached) return
     draw(u * w - d / 2, v * h - d / 2)
     park()
   }
-  keyboard(frame, signal, travel(frame, draw, update, park, signal))
+  keyboard(frame, signal, travel(frame, draw, update, park, signal,focus))
+  contact(frame,signal)
   lift(frame, signal, () => {
     warp.focus(frame.lift)
     focus()
@@ -107,6 +120,7 @@ function position(frame: Snapshot, signal: AbortSignal, update: () => void) {
     host.addEventListener(event, park, { signal })
   }
   observe(frame, resize, signal)
+  return (x:number,y:number) => { u = x; v = y; resize() }
 }
 
 function observe(frame: Snapshot, resize: () => void, signal: AbortSignal) {
@@ -115,7 +129,7 @@ function observe(frame: Snapshot, resize: () => void, signal: AbortSignal) {
   const change = new MutationObserver(resize)
   change.observe(art, { attributes: true, attributeFilter: ['hidden'] })
   change.observe(frame.title, { childList: true, subtree: true, characterData: true })
-  change.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tier'] })
+  change.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tier','data-theme'] })
   signal.addEventListener('abort', () => change.disconnect(), { once: true })
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(resize)
@@ -145,13 +159,18 @@ export function installLens(signal: AbortSignal) {
   const title = document.querySelector<HTMLElement>('#lab-hero h2')!
   const skin = host.querySelector<HTMLElement>('.lab-lens-skin')!
   const frame: Snapshot = { host, skin, image, title, revision: 0, detached: false,
-    width: 0, height: 0, x: 0, y: 0, diameter: 0, tilt: 0, lift: 0 }
+    width: 0, height: 0, x: 0, y: 0, diameter: 0, tilt: 0, lift: 0, strain: [1,0,1], diffusion: 0, contact: [0,0] }
   let index = 0, revision = 0
   let model: Model | undefined
+  function setImage(url: string) {
+    if (image.src === url) return
+    image.src = url
+    for (const img of host.querySelectorAll('img')) img.src = image.src
+    host.querySelector('canvas')?.remove()
+  }
   function change() {
     image.parentElement!.toggleAttribute('data-grid', index % 4 === 3)
-    image.src = host.querySelector('img')!.src = wallpaper(index++,hero.clientWidth / Math.max(1,hero.clientHeight))
-    host.querySelector('canvas')?.remove()
+    setImage(wallpaper(index++,hero.clientWidth / Math.max(1,hero.clientHeight)))
   }
   const draw = () => model?.draw(frame)
   image.addEventListener('load', draw, { signal })
@@ -162,7 +181,8 @@ export function installLens(signal: AbortSignal) {
   })
   visibility.observe(hero, { attributes: true, attributeFilter: ['hidden'] })
   signal.addEventListener('abort', () => visibility.disconnect(), { once: true })
-  position(frame, signal, draw)
+  const locate = position(frame, signal, draw)
+  const open = showcase(frame,signal,setImage,draw,locate)
   editTitle(frame, signal)
   scrollLight(frame, signal, draw)
   function release() {
@@ -171,18 +191,19 @@ export function installLens(signal: AbortSignal) {
     model = undefined
   }
   signal.addEventListener('abort', release, { once: true })
-  return async (enable: boolean, failure: () => void) => {
+  const enableLens = async (enable: boolean, failure: () => void) => {
     if (!enable) return release()
     if (model) return draw()
     const request = ++revision
     try {
       const open = await load()
       if (request !== revision || signal.aborted) return
-      model = open(failure)
+      model = open(failure,paper())
       draw()
     } catch (error) {
       console.warn('Lens preview unavailable', error)
       if (request === revision) failure()
     }
   }
+  return { enableLens, open }
 }

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "theme": "system",
+  "palette": "system",
+  "tier": "auto",
+  "holdOptics": true,
+  "navigation": "compact",
+  "tint": 50,
+  "tokens": {},
+  "light": {},
+  "dark": {},
+  "components": {}
+}

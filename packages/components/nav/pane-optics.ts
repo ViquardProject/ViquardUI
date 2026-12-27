@@ -1,3 +1,5 @@
+import { prepareMenuCurves } from './nav-menu-curves.js'
+import { prepareMenuOptics } from './nav-menu-ink.js'
 import { glassAllowed } from '../../dom/preferences.js'
 
 // The normalized maps contain offsets, never page pixels. Round icons have a
@@ -48,7 +50,10 @@ function install(id: string, property: string, circle: boolean) {
 /** Blink composites an SVG displacement in a backdrop filter. WebKit and Gecko
  * accept the syntax but can drop the whole blur chain, so retain CSS diffusion there. */
 export function prepareOptics() {
-  if (!glassAllowed() || !/Chrome\//.test(navigator.userAgent) ||
+  prepareMenuCurves()
+  if (!glassAllowed()) return
+  if (document.documentElement.dataset.tier==='L2') prepareMenuOptics()
+  if (!/Chrome\//.test(navigator.userAgent) ||
     !CSS.supports('backdrop-filter', 'url(#vq-pane-bevel)')) return
   if (document.documentElement.dataset.tier === 'L2') install('vq-pane-bevel','--vq-bend',false)
   if (document.getElementById('vq-icon-bevel')) return

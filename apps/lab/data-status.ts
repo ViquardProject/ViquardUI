@@ -1,5 +1,6 @@
+import { flipGroup } from '../../packages/dom/morph.js'
 import { bindRowMarker, bindTask, bindUndo, listen } from '../../packages/components/data.js'
-import { choiceField, mountField } from './data-picker.js'
+import { choiceField, mountField, statusLine } from './data-picker.js'
 import { icon } from './icons.js'
 import type { Demo } from './types.js'
 
@@ -24,14 +25,14 @@ const progress: Demo = {
     const fill = meter.nextElementSibling as HTMLElement
     const start = root.querySelector('button')!
     const cancel = root.querySelector<HTMLButtonElement>('button + button')!
-    const status = root.querySelector('small')!
+    const status = statusLine(root.querySelector('small')!, signal)
     const thumbnails = Array.from(root.querySelectorAll('.vq-data-strip > i'))
     const stop = bindTask(region, start, signal, (task, done) => {
       thumbnails.forEach(item => item.removeAttribute('data-ready'))
       meter.value = 0
       fill.style.removeProperty('--vq-unfilled')
       value.textContent = '0 / 5'
-      status.textContent = '生成中…'
+      status('生成中…')
       cancel.setAttribute('aria-disabled', 'false')
       const render = () => {
         thumbnails[meter.value]?.setAttribute('data-ready', '')
@@ -40,7 +41,7 @@ const progress: Demo = {
         value.textContent = meter.value + ' / 5'
         if (meter.value === meter.max) {
           done()
-          status.textContent = '已完成'
+          status('已完成')
         } else timer = window.setTimeout(render, 360)
       }
       let timer = window.setTimeout(render, 360)
@@ -52,7 +53,7 @@ const progress: Demo = {
     listen(signal, cancel, 'click', () => {
       if (cancel.getAttribute('aria-disabled') === 'true') return
       stop()
-      status.textContent = '已取消'
+      status('已取消', -1)
     })
   },
 }
@@ -97,6 +98,9 @@ const retry: Demo = {
     const button = root.querySelector<HTMLButtonElement>('.vq-data-query button')!
     const input = root.querySelector('input')!
     const status = root.querySelector<HTMLElement>('[role=status]')!
+    const file = status.parentElement!
+    const transfer = flipGroup(file, signal)
+    const update = statusLine(status, signal)
     const messages: Record<string, string> = {
       empty: '没有匹配的文件，请调整关键词',
       failed: '读取失败，请检查连接后重试',
@@ -104,9 +108,12 @@ const retry: Demo = {
       offline: '已离线，恢复连接后重试',
     }
     function show(message: string, offline = false, response = false): void {
-      status.textContent = message
-      status.toggleAttribute('data-response', response)
-      root.querySelector('.vq-data-file svg')?.classList.toggle('vq-data-hidden', !offline)
+      if (status.textContent === message && status.hasAttribute('data-response') === response) return
+      transfer(() => [...file.children], () => {
+        update(message, offline ? -1 : 1)
+        status.toggleAttribute('data-response', response)
+        file.querySelector('svg')?.classList.toggle('vq-data-hidden', !offline)
+      })
     }
     const stop = bindTask(input, button, signal, (task, done) => {
       show('模拟重新连接…')

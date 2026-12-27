@@ -4,11 +4,12 @@ import { intent } from '../../core/adjust.js';
 export interface Session {
   input: HTMLInputElement;
   move(x: number, timeMs: number): void;
+  pause?(): void;
   rebase(x: number): void;
   finish(action: 'tap' | 'drag' | 'cancel'): void;
 }
 
-type Start = (x: number, timeMs: number) => Session | undefined;
+type Start = (x: number, timeMs: number, y: number, touch: boolean) => Session | undefined;
 
 export function notify(input: HTMLInputElement, type: 'input' | 'change') {
   input.dispatchEvent(new Event(type, { bubbles: true }));
@@ -33,31 +34,23 @@ export function onReset(input: HTMLInputElement, signal: AbortSignal, cancel: ()
 
 // 仅拖动期间绑定环境事件。输入所属的指针不随装饰层位置、材质或档位变化。
 function watch(host: HTMLElement, session: Session, cancel: () => void, invalidate: () => void) {
-  const visibility = () => { if (document.hidden) cancel(); };
-  const keyboard = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' || event.key === 'Tab' || event.key.startsWith('Arrow')
-      || [' ', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) cancel();
-  };
+  const scope = new AbortController(), { signal } = scope;
   const observer = new MutationObserver(() => {
     if (!session.input.isConnected || session.input.matches(':disabled')) cancel();
   });
   observer.observe(host, { attributes: true, subtree: true, attributeFilter: ['disabled'], childList: true });
-  window.addEventListener('blur', cancel);
-  window.addEventListener('pagehide', cancel);
-  window.addEventListener('resize', invalidate);
-  window.addEventListener('scroll', invalidate, true);
-  document.addEventListener('visibilitychange', visibility);
-  document.addEventListener('keydown', keyboard, true);
-  host.addEventListener('focusout', cancel);
+  window.addEventListener('blur', cancel, {signal});
+  window.addEventListener('pagehide', cancel, {signal});
+  window.addEventListener('resize', invalidate, {signal});
+  window.addEventListener('scroll', invalidate, {capture:true,signal});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancel() }, {signal});
+  document.addEventListener('keydown', event => {
+    if (/^(Escape|Tab|Arrow.*| |Home|End|PageUp|PageDown)$/.test(event.key)) cancel();
+  }, {capture:true,signal});
+  host.addEventListener('focusout', cancel, {signal});
   return () => {
     observer.disconnect();
-    window.removeEventListener('blur', cancel);
-    window.removeEventListener('pagehide', cancel);
-    window.removeEventListener('resize', invalidate);
-    window.removeEventListener('scroll', invalidate, true);
-    document.removeEventListener('visibilitychange', visibility);
-    document.removeEventListener('keydown', keyboard, true);
-    host.removeEventListener('focusout', cancel);
+    scope.abort();
   };
 }
 
@@ -111,7 +104,12 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
       if (frame) cancelFrame(frame);
       paint();
       finish(dragging ? 'drag' : 'tap');
-    } else if (dragging && !frame) frame = requestFrame(paint);
+    } else if (dragging && !frame) {
+      // A live sample owns this frame. Its draw also advances the lift
+      // and deformation, superseding any queued free-running spring tick.
+      frame = requestFrame(paint);
+      if (session.pause) session.pause();
+    }
   }
 
   return { id: start.pointerId, update, cancel: () => finish('cancel') };
@@ -136,7 +134,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
   function down(event: PointerEvent) {
     if (active || !event.isPrimary || event.button !== 0) return;
     suppress = false;
-    const session = begin(event.clientX, performance.now());
+    const session = begin(event.clientX, performance.now(), event.clientY, event.pointerType === 'touch');
     if (!session) return;
     suppress = true;
     event.preventDefault();
@@ -164,7 +162,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
   }
   const update = (event: PointerEvent) => active && active.update(event);
   const lost = (event: PointerEvent) => { if (active && event.pointerId === active.id) active.cancel(); };
-  const cancel = () => active && active.cancel();
+  const cancel = () => { if (active) active.cancel(); };
   host.addEventListener('pointerdown', down, { signal });
   host.addEventListener('pointermove', update, { signal });
   host.addEventListener('pointerup', update, { signal });

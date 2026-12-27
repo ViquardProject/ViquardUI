@@ -82,6 +82,7 @@
 .vq-union > .vq-union-film:has(canvas) {
   --union-frost: none;
   --union-bend: ;
+  --union-material: none;
   --union-opacity: 1;
   box-shadow: none;
 }
@@ -95,24 +96,9 @@
   background: var(--union-material,none);
   border-radius: inherit;
 }
-/* Keep the same rim on the shared path and on both free caps. The
-   detached surface no longer gains a second shadow at the handoff. */
-@supports (mask-composite:exclude) {
-  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    border-radius: inherit;
-    padding: .85px;
-    background: var(--union-rim);
-    mask: linear-gradient(white,white) content-box,linear-gradient(white,white);
-    mask-composite: exclude;
-  }
-}
-@supports not (mask-composite:exclude) {
-  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::after { box-shadow: var(--union-shadow,none); }
-}
+/* The canvas follows the same field through contact and separation. The
+   fallback path supplies a rim only when no registered cover is available. */
+.vq-union > .vq-union-film:not([data-union-end]):has(canvas) ~ .vq-union-edge { display: none; }
 .vq-union > .vq-union-edge { background: var(--union-rim,var(--union-shade)); }
 
 .vq-union > button:is([data-primary],[aria-haspopup=menu]) {

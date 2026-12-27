@@ -1,6 +1,14 @@
 import { motion } from '../../tokens/index.js'
-import { interruption } from '../../dom/preferences.js'
+import { interruption, watchMotion } from '../../dom/preferences.js'
 import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
+// Optional material installs a reversible reveal for fine pointers.
+export const desktopMenu: {
+  enter: (node: HTMLElement) => void
+  leave?: (node: HTMLElement, ghost: HTMLElement) => Animation
+} = {
+  enter: node => watchMotion(node.animate([{ opacity: 0 }, { opacity: 1 }], motion.fade.ms))
+}
+
 /** Copy only displayed command labels and local line icons. No live controls or IDs leave their host. */
 function label(button: HTMLElement) {
   const row = document.createElement('span')
@@ -25,9 +33,10 @@ function label(button: HTMLElement) {
       if (part.hasAttribute(attr)) svg.setAttribute(attr, part.getAttribute(attr)!)
     }
     if (part.style.visibility === 'hidden' || button.matches('[data-location]:not([aria-current])')) svg.style.visibility = 'hidden'
-    const href = part.querySelector('use')?.getAttribute('href')
+    const symbol = part.querySelector('use')
+    const href = symbol && symbol.getAttribute('href')
     if (href && /^#[a-z][a-z0-9-]*$/i.test(href) &&
-      document.getElementById(href.slice(1))?.localName === 'symbol') {
+      document.querySelector('symbol'+href)) {
       const use = document.createElementNS(svg.namespaceURI,'use')
       use.setAttribute('href',href)
       svg.setAttribute('fill','currentColor')
@@ -38,12 +47,13 @@ function label(button: HTMLElement) {
     svg.setAttribute('stroke', 'currentColor')
     svg.setAttribute('fill', 'none')
     const path = document.createElementNS(svg.namespaceURI, 'path')
-    path.setAttribute('d', part.querySelector('path')?.getAttribute('d') || '')
+    const source = part.querySelector('path')
+    if (source) path.setAttribute('d',source.getAttribute('d') || '')
     svg.append(path)
     row.append(svg)
   }
   if (button.matches('[aria-expanded=true]')) row.setAttribute('data-parent', '')
-  else if (button.matches(':focus-visible,[data-chosen],.vq-menu-column>:focus')) row.setAttribute('data-lit', '')
+  else if (button.matches(':focus-visible,[data-chosen],[data-hover] button:hover:not([data-passing])')) row.setAttribute('data-lit', '')
   return row
 }
 
@@ -86,7 +96,7 @@ function copyInk(panel: HTMLElement, closing: boolean) {
   const end = top + panel.clientHeight
   const strip = panel.querySelector<HTMLElement>(':scope > .vq-parent-preview')
   if (closing && strip && !top) ink.append(strip.cloneNode(true))
-  if (rows[0]) ink.style.opacity = getComputedStyle(rows[0]).opacity
+  if (rows[0] && panel.dataset.flow) ink.style.opacity = getComputedStyle(rows[0]).opacity
   for (const row of rows) {
     if (row.offsetTop + row.offsetHeight <= top || row.offsetTop >= end) continue
     const copy = label(row)
@@ -119,6 +129,7 @@ export function menuTrail(signal: AbortSignal) {
     ghost.classList.toggle('vq-commands',panel.classList.contains('vq-commands'))
     ghost.toggleAttribute('data-fine', panel.hasAttribute('data-fine'))
     ghost.dataset.depart = type
+    if (panel.dataset.vqSpread) ghost.dataset.vqSpread = panel.dataset.vqSpread
     ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`
     for (const property of ['--vq-environment', '--vq-stack-height']) {
       ghost.style.setProperty(property, panel.style.getPropertyValue(property))
@@ -130,15 +141,12 @@ export function menuTrail(signal: AbortSignal) {
     owner.append(ghost)
     ghosts.add(ghost)
     watcher.start()
-    const departure = ghost.animate(frames, { duration: ms, fill: 'both' })
+    const fine = type !== 'inline' && panel.hasAttribute('data-fine') && motionAllowed()
+    const departure = fine && desktopMenu.leave && desktopMenu.leave(panel, ghost) || ghost.animate(frames, { duration: ms, fill: 'both' })
     if (type === 'touch') {
       const opacity = getComputedStyle(ink).opacity
       ink.animate([{ opacity }, { opacity, offset: .57 }, { opacity: 0 }],
         { duration: ms * .61, easing: 'linear', fill: 'both' })
-      // Switch the cached corner only once, at the narrowest part of the retreat.
-      ghost.animate([{ borderRadius: '34px' }, { borderRadius: '50%' }], {
-        duration: ms * .49, easing: 'steps(1, end)', fill: 'forwards',
-      })
     }
     const end = () => { ghost.remove(); ghosts.delete(ghost); if (!ghosts.size) watcher.disconnect() }
     departure.onfinish = departure.oncancel = end

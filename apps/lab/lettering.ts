@@ -75,12 +75,16 @@ export function paintType(frame: Snapshot, width: number, height: number) {
     ctx.setTransform(scaleX, 0, 0, scaleY, x * scaleX, y * scaleY - top)
     ctx.font = font
     if ('letterSpacing' in ctx) ctx.letterSpacing = spacing
-    ctx.textBaseline = 'middle'
+    ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
-    const actual = ctx.measureText(text).width
+    const metrics = ctx.measureText(text)
+    const actual = metrics.width
+    // DOM line boxes centre the font box, not the ink or the em square.
+    const baseline = (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent)/2
     if (actual > 0) ctx.scale(box.width / actual, 1)
-    ctx.fillText(text, 0, 0)
+    if (!Number.isFinite(baseline)) ctx.textBaseline = 'middle'
+    ctx.fillText(text, 0, baseline || 0)
     ctx.restore()
   }
 }

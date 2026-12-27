@@ -4,4 +4,8 @@ import { navigation } from './nav.js'
 import { data } from './data.js'
 import { pairDemo } from './pair.js'
 
-export const demos = [...basic, ...adjust, ...navigation, pairDemo, ...data]
+import { fields } from './fields.js'
+import { surfaces } from './surfaces.js'
+import { collection } from './collection.js'
+
+export const demos = [...basic, ...adjust, ...navigation, pairDemo, ...data, ...fields, ...surfaces, ...collection]

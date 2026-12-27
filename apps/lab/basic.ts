@@ -1,4 +1,7 @@
 import { bindChecks, bindChips, bindStepper, bindToggle, stepperMarkup } from '../../packages/components/basic.js'
+import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { contentMotion } from '../../packages/dom/transitions.js'
+import { contactCurve, seatCurve } from '../../packages/tokens/timing.js'
 import { motion } from '../../packages/tokens/index.js'
 import { navIconMarkup } from '../../packages/components/nav.js'
 import { icon } from './icons.js'
@@ -6,24 +9,44 @@ import type { Demo } from './types.js'
 
 function buttons(root: HTMLElement, signal: AbortSignal) {
   bindToggle(root, signal)
+  const heart=root.querySelector<HTMLButtonElement>('button[aria-pressed]')!
+  const shape=heart.querySelector('svg')!
+  let change:Animation|undefined
+  heart.addEventListener('click',()=>{
+    if(!shape.animate || !motionAllowed())return
+    const on=heart.getAttribute('aria-pressed')==='true'
+    const from=getComputedStyle(shape).scale
+    change?.cancel()
+    change=shape.animate([{scale:from==='none'? '1':from,easing:contactCurve},
+      {scale:on?'1.19 1.12':'.79 .86',offset:.4,easing:seatCurve},{scale:'1'}],
+      {duration:on?282:208})
+    change.id='vq-favorite'
+    watchMotion(change)
+  },{signal})
+  signal.addEventListener('abort',()=>change?.cancel(),{once:true})
   const add = root.querySelector<HTMLButtonElement>('.vq-primary')!
   const status = root.querySelector('output')!
+  const arrival=contentMotion(signal)
+  function feedback(message:string,direction=1){
+    status.textContent=message
+    arrival(status,direction,6)
+  }
   let count = 0
   let timer = 0
   add.addEventListener('click', () => {
     if (add.getAttribute('aria-busy') === 'true') return
     add.setAttribute('aria-busy', 'true')
-    status.textContent = '正在添加'
+    feedback('正在添加')
     timer = window.setTimeout(() => {
       add.removeAttribute('aria-busy')
-      status.textContent = `已添加 ${++count} 项`
+      feedback(`已添加 ${++count} 项`)
     }, motion.present.ms)
   }, { signal })
   root.querySelector('[data-clear]')!.addEventListener('click', () => {
     window.clearTimeout(timer)
     add.removeAttribute('aria-busy')
     count = 0
-    status.textContent = '已清空'
+    feedback('已清空',-1)
   }, { signal })
   signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
 }

@@ -1,3 +1,6 @@
+import { flipGroup } from '../../dom/morph.js'
+import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { seatCurve } from '../../tokens/timing.js'
 import { orderedLocalTimes } from '../../core/data.js'
 import { listen } from './data-events.js'
 

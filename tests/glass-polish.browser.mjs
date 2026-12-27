@@ -148,7 +148,7 @@ async function sidebars(page) {
   await page.setViewportSize({width:390,height:790})
   const card = page.locator('#C13')
   await card.evaluate(el => el.scrollIntoView({block:'center'}))
-  const trigger = card.locator('[aria-haspopup=dialog]')
+  const trigger = card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]')
   await trigger.click()
   const box = card.locator('dialog')
   await settle(box)
@@ -171,7 +171,7 @@ async function sidebars(page) {
     if (i) assert(state[i - 1][0] > edge)
   }
   await box.waitFor({state:'hidden'})
-  await page.waitForFunction(() => document.activeElement === document.querySelector('#C13 [aria-haspopup=dialog]'))
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#C13 [aria-controls=vq-sidebar][aria-haspopup=dialog]'))
   await trigger.click()
   await page.keyboard.press('Escape')
   await box.waitFor({state:'hidden'})

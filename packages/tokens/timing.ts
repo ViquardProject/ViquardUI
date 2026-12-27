@@ -9,3 +9,13 @@ export const menu = { column: 98, reveal: 109, exit: 238, touchExit: 508 } as co
 export const union = { split: 298, join: 322, enter: 119, exit: 244, touchEnter: 418, touchExit: 321 } as const
 export const folder = { enter: 285, exit: 295, expand: 219, touchExpand: 298 } as const
 export const stack = { base: 150, distance: 245 } as const
+
+// Normalised displacement fits. See docs/research/glass-curves.md for the
+// source frames, held-out points and the distinction between light and travel.
+export const rimCurve = 'cubic-bezier(.697,0,.345,1)'
+export const seatCurve = 'cubic-bezier(.264,0,.337,1)'
+export const expandCurve = 'cubic-bezier(.305,.93,.716,1)'
+export const morphCurve = 'cubic-bezier(.19,0,.106,1)'
+export const glideCurve = 'cubic-bezier(.188,0,.14,1)'
+export const revealCurve = 'cubic-bezier(.169,0,.214,1)'
+export const contactCurve = 'cubic-bezier(.183,0,.316,1)'

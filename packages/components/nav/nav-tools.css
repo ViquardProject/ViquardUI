@@ -102,7 +102,7 @@
 [data-theme=dark] .vq-commands [data-danger]:not(:hover,:focus-visible,[data-lit]) { color: #ff7068; }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tools button {
-    transition: background-color .13s ease;
+    transition: background-color .13s cubic-bezier(.183,0,.316,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tools button {
     --tool-release: .24s;

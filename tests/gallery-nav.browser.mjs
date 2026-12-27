@@ -101,7 +101,7 @@ async function searchRow(page) {
   assert(await input.evaluate(el => el === document.activeElement))
   await input.fill('C11')
   await cancel.click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 37)
+  assert.equal(await page.locator('.lab-card:visible').count(), 72)
   assert((await page.locator('#lab-title').boundingBox()).width > 1)
 }
 

@@ -134,3 +134,12 @@
   .lab-pin { min-height:44px; }
   .lab-heading h3 { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
+
+/* Hidden positions remain available without JS. Only the live shell moves. */
+#lab-studio #doc-stage #doc-inspector[data-flight],
+#lab-studio #pjt :is(#pjt-tree,#pjt-canvas,.pjt-console-body)[data-flight] {
+  transition:none;
+  transform:none;
+  visibility:visible;
+  overflow:clip;
+}

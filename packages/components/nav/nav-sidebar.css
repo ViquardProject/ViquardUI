@@ -89,12 +89,12 @@
 }
 .vq-nav-split button[data-fold-rail] svg { width: 18px; height: 18px; }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split [data-dock] {
-  transition: transform 285ms cubic-bezier(.22,.73,.22,1), visibility 285ms;
+  transition: transform 285ms cubic-bezier(.22,.73,.22,1), visibility 285ms linear;
 }
 .vq-nav-split [data-dock] nav button {
   border-radius: 9px;
   font-size: var(--vq-body);
-  transition: background-color var(--vq-fade) ease;
+  transition: background-color var(--vq-fade) cubic-bezier(.27,.06,.2,1);
 }
 .vq-nav-split [data-dock] nav svg { flex: none; }
 .vq-nav-split [data-dock] nav [aria-current] { background: var(--vq-depth); color: var(--vq-ink); }
@@ -236,7 +236,7 @@
     .vq-nav-side [data-depart]::after { content: attr(data-label); }
     .vq-nav-side:not([data-from-back]) [data-depart]::after {
       transform: scale(1.1);
-      animation: vq-folder-lift var(--vq-side-delay,0s) ease-out;
+      animation: vq-folder-lift var(--vq-side-delay,0s) cubic-bezier(.19,.67,.24,1);
     }
     .vq-nav-side[open] [data-arrow] {
       display: var(--vq-arrow,none);

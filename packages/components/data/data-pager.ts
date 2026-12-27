@@ -181,7 +181,7 @@ function navigation(config: Pages, view: Controller, signal: AbortSignal) {
       cancel = undefined
       const held = stop?.()
       suppress = dragged || !end || Boolean(held)
-      if (dragged) gesture.finish(end)
+      if (dragged || gesture.caught) gesture.finish(dragged ? end : undefined)
     })
   }
   if (dots) {
@@ -232,28 +232,34 @@ function projection(config: Pages, view: Controller, down: PointerEvent, area: H
   const current = view.current()
   const origin = !points && view.strip ? sign * (rect.x - view.strip.getBoundingClientRect().x) / width : current
   const side = sign * (down.clientX - rect.left - width / 2) / width - current
-  let initial = points && down.pointerType === 'touch' && Math.abs(side) < .25
+  const touch = down.pointerType === 'touch'
   function position(x: number, preview = false) {
     const raw = points
       ? sign * (x - rect.left - width / 2) / width
       : origin + sign * (down.clientX - x) / width
     const bounded = clamp(raw, 0, last)
-    if (initial && raw === bounded && Math.abs(x - down.clientX) < width * .9) return current
-    initial = false
     if (!motionAllowed()) return bounded
     const excess = raw - bounded
     if (preview) pull?.(sign * excess * width)
     return points ? bounded : bounded + .085 * excess / (.28 + Math.abs(excess))
   }
   const velocity = releaseSpeed(down)
+  // Pin the painted offset before pointer slop. A tap resumes the return.
+  const caught = !points && Math.abs(origin-current) > .001 && motionAllowed()
+  function start() {
+    view.track(true,!points)
+    if (!points) view.paint(origin)
+  }
+  if (caught) start()
   return {
+    caught,
     tap: points ? clamp(current + (Math.abs(side) < .25 ? 0 : Math.sign(side)), 0, last) : undefined,
     sample: points ? undefined : velocity,
-    start: () => view.track(true, !points),
+    start,
     draw(x: number) {
       const raw = position(x, true)
       const progress = reduced() ? Math.round(raw) : raw
-      view.paint(progress, points ? clamp(Math.round(progress), 0, last) : progress)
+      view.paint(progress, points && !touch ? clamp(Math.round(progress), 0, last) : progress)
     },
     finish(end?: PointerEvent) {
       view.track(false)
@@ -290,7 +296,7 @@ function swipePage(current: number, value: number, distance: number, speed: numb
   return Math.abs(value - current) > .33 ? current + Math.sign(value - current) : current
 }
 
-// 横向锁定后才捕获。只合并最新坐标，最终位置永远取抬起事件。
+// 横向锁定后才捕获。位移直接跟随最新坐标，最终位置永远取抬起事件。
 function follow(
   down: PointerEvent, area: HTMLElement,
   gesture: NonNullable<ReturnType<typeof projection>>,
@@ -300,12 +306,10 @@ function follow(
   const scope = new AbortController()
   const { signal } = scope
   let locked = false
-  let frame: number | undefined
   let latest = down.clientX
   function finish(end?: PointerEvent) {
     if (signal.aborted) return
     scope.abort()
-    if (frame !== undefined) cancelFrame(frame)
     if (area.hasPointerCapture?.(id)) area.releasePointerCapture(id)
     done(locked, end)
   }
@@ -325,10 +329,7 @@ function follow(
     }
     if (event.type === 'pointerup') return finish(event)
     gesture.sample?.(event)
-    if (locked && frame === undefined) frame = requestFrame(() => {
-      frame = undefined
-      gesture.draw(latest)
-    })
+    if (locked) gesture.draw(latest)
   }
   const cancel = () => finish()
   listen(signal, document, 'pointermove', sample)

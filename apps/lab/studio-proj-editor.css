@@ -99,7 +99,6 @@
   position:absolute; inset-inline:0; bottom:0; height:var(--pjt-log-height);
   display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;
   background-color:var(--pjt-surface);
-  transition:var(--pjt-slide), visibility var(--pjt-duration,0s);
 }
 #pjt-console[inert] .pjt-console-body { transform:translateY(100%); visibility:hidden; }
 #pjt-console .pjt-bar { background:var(--pjt-subtle); }
@@ -155,4 +154,58 @@
   .pjt-code { display:none; }
   .pjt-source textarea, .pjt-source textarea::selection { color:CanvasText; }
   #pjt :is([aria-selected=true],[aria-current]) { outline:2px solid Highlight; outline-offset:-2px; }
+}
+
+/* Both the editor file strip and the document chooser use the same measured
+   overlay. It scrolls with its native buttons and never receives clicks. */
+.pjt-tabs, .doc-choice nav { position:relative; isolation:isolate; }
+.pjt-tabs[data-file-travel] > [aria-selected=true],
+.doc-choice nav[data-file-travel] > [aria-pressed=true] {
+  background:transparent;
+  box-shadow:none;
+}
+.studio-file-lens {
+  --vq-active-map: initial;
+  display:block;
+  position:absolute;
+  z-index:2;
+  transform-origin:0 0;
+  pointer-events:none;
+  border-radius:8px;
+  background-color:color-mix(in srgb,var(--vq-surface) 29%,transparent);
+  background-image:
+    radial-gradient(ellipse 26% 54% at 50% 0%,#fffb,transparent),
+    radial-gradient(ellipse 35% 47% at 52% 104%,#fff8,transparent);
+  background-size:165% 100%;
+  box-shadow:inset 0 .8px .6px #ffffffd6,inset 0 -.8px .5px #fff8,
+    inset 0 0 0 .6px #1529492e,0 1px 3px #10243621;
+  -webkit-backdrop-filter:saturate(1.16);
+  backdrop-filter:var(--vq-active-map,) saturate(1.16);
+}
+[data-theme=dark] .studio-file-lens {
+  background-color:#fff1;
+  background-image:
+    radial-gradient(ellipse 26% 52% at 50% 0%,#fff6,transparent),
+    radial-gradient(ellipse 35% 38% at 52% 105%,#fff3,transparent);
+  box-shadow:inset 0 .8px .6px #fff8,inset 0 -.8px .5px #fff4,
+    inset 0 0 0 .5px #fff2,0 2px 4px #0003;
+}
+
+@media (prefers-reduced-motion:no-preference) and (not (prefers-reduced-transparency:reduce)) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    #pjt .pjt-tabs:not([data-file-travel]) > [aria-selected=true] {
+    border-radius:8px;
+    background-color:color-mix(in srgb,var(--pjt-surface) 81%,transparent);
+    background-image:var(--vq-spark,none),linear-gradient(155deg,#ffffff12,transparent);
+    box-shadow:inset 0 .8px .6px #ffffff96,inset 0 -.6px .5px #fff3,0 1px 3px #1522361c;
+  }
+  #pjt [data-vq-shell][data-vq-shine],
+  #doc-stage [data-vq-shell][data-vq-shine] {
+    background-image:var(--vq-spark,none);
+    background-size:100% 100%;
+  }
+  #pjt :is(.pjt-filters,.pjt-bar,.pjt-status)[data-vq-shine=bevel],
+  #doc-stage :is(header,footer)[data-vq-shine=bevel] {
+    backdrop-filter:var(--vq-active-map,) saturate(1.12);
+  }
 }

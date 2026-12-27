@@ -25,7 +25,7 @@ async function host(card, width, compact, font = 16) {
     document.documentElement.style.fontSize = font === 16 ? '' : font + 'px'
     // Allow layout, the ResizeObserver notification and the shared frame to finish.
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
-    const visible = selector => root.querySelector(selector).getClientRects().length > 0
+    const visible = selector => stage.querySelector(selector).getClientRects().length > 0
     return [root.querySelectorAll('nav').length, !!root.querySelector('dialog nav'),
       visible('[data-dock]'), visible('[data-fold-rail]'), visible('[aria-haspopup=dialog]')]
   }, [width, font])
@@ -33,7 +33,7 @@ async function host(card, width, compact, font = 16) {
 }
 
 async function container(card) {
-  const trigger = card.locator('[aria-haspopup=dialog]')
+  const trigger = card.locator('.lab-stage [aria-haspopup=dialog]')
   const toggle = card.locator('[data-fold-rail]')
   const dock = card.locator('[data-dock]')
   const panel = card.locator('dialog')
@@ -91,7 +91,7 @@ async function reset(card) {
 
 async function compact(page, card) {
   await page.setViewportSize({ width: 402, height: 874 })
-  const trigger = card.locator('[aria-haspopup=dialog]')
+  const trigger = card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]')
   await trigger.waitFor()
   const panel = card.locator('dialog')
   const button = await trigger.boundingBox()
@@ -122,7 +122,7 @@ async function compact(page, card) {
 }
 
 async function travel(page,card) {
-  const trigger = card.locator('[aria-haspopup=dialog]')
+  const trigger = card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]')
   const dialog = card.locator('dialog')
   await selectTier(page,'L0','C13 static')
   await trigger.click()
@@ -132,7 +132,7 @@ async function travel(page,card) {
   await dialog.waitFor({state:'hidden'})
   await selectTier(page,'L1','C13 travel')
   const points = await card.evaluate(root => {
-    root.querySelector('[aria-haspopup=dialog]').click()
+    root.querySelector('[aria-controls=vq-sidebar][aria-haspopup=dialog]').click()
     const panel = root.querySelector('dialog')
     const previous = panel.querySelector('[data-depart]')
     const index = panel.querySelector('[data-index]')
@@ -160,7 +160,7 @@ async function travel(page,card) {
 
 async function resize(page, card) {
   await page.locator('#lab-theme').click()
-  await card.locator('[aria-haspopup=dialog]').click()
+  await card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]').click()
   await page.setViewportSize({ width: 960, height: 720 })
   await card.locator('[data-dock] nav').waitFor()
   assert.equal(await card.locator('nav').count(), 1)
@@ -173,7 +173,7 @@ async function resize(page, card) {
     document.documentElement.dir = 'rtl'
     document.documentElement.style.fontSize = '200%'
   })
-  await card.locator('[aria-haspopup=dialog]').click()
+  await card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]').click()
   const side = card.locator('dialog')
   assert(await side.evaluate(el => {
     const index = el.querySelector('[data-index]')

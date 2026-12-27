@@ -16,6 +16,18 @@ export interface Projection {
   yy: number
 }
 
+// Reserve the largest joined film, including 1.5 radii of travel. Keep
+// this pitch from full contact through separation. The observer on the
+// pair invalidates the texture when the group size or column gap changes.
+function filmDensity(pair: HTMLElement, fine: boolean) {
+  const style = getComputedStyle(pair)
+  const h = parseFloat(style.height), w = parseFloat(style.width)
+  const widest = Math.max(w+.75*h,2*h+(parseFloat(style.columnGap) || 0))
+  // Leave a row for rounding both axes up in the canvas allocator.
+  const rows = Math.floor(Math.sqrt(localPixels.toolbar*h/widest)) - 1
+  return Math.min(fine ? 2 : 1.25,devicePixelRatio || 1,rows/h)
+}
+
 // Only the explicitly supplied cover is eligible. Decode once per source /
 // resize, with no page capture or pixel readback in an input frame.
 function texture(pair: HTMLElement, image: HTMLImageElement) {
@@ -26,24 +38,39 @@ function texture(pair: HTMLElement, image: HTMLImageElement) {
   const [left,top] = style.objectPosition.split(' ')
   if (!left?.endsWith('%') || !top?.endsWith('%')) return
   const fine = document.documentElement.dataset.tier === 'L2'
-  const density = Math.min(fine ? 2 : 1.25,devicePixelRatio || 1)
-  const scale = Math.min(density,Math.sqrt(localPixels.highlight / (box.width * box.height)))
-  const w = Math.floor(box.width * scale), h = Math.floor(box.height * scale)
-  if (w < 2 || h < 2) return
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d',{willReadFrequently:true})
-  if (!ctx) return
+  const density = filmDensity(pair,fine)
+  if (!(density > 0)) return
   const fit = Math.max(box.width / image.naturalWidth,box.height / image.naturalHeight)
-  const sw = box.width / fit, sh = box.height / fit
+  const ox = (image.naturalWidth-box.width/fit)*parseFloat(left)/100
+  const oy = (image.naturalHeight-box.height/fit)*parseFloat(top)/100
+  function crop(l: number, top: number, right: number, bottom: number, budget: number) {
+    const width = right-l, height = bottom-top
+    const scale = Math.min(density,Math.sqrt(budget/(width*height)))
+    const w = Math.floor(width*scale), h = Math.floor(height*scale)
+    if (!(w>=2 && h>=2)) return
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d',{willReadFrequently:true})
+    if (!ctx) return
+    ctx.drawImage(image,ox+l/fit,oy+top/fit,width/fit,height/fit,0,0,w,h)
+    return {pixels:ctx.getImageData(0,0,w,h).data,w,h,l,top,right,bottom,sx:w/width,sy:h/height}
+  }
   try {
-    ctx.drawImage(image,(image.naturalWidth-sw)*parseFloat(left)/100,
-      (image.naturalHeight-sh)*parseFloat(top)/100,sw,sh,0,0,w,h)
     const rtl = getComputedStyle(pair).direction === 'rtl'
-    const x = (rtl ? group.left + group.height/2 : group.right - group.height/2) - box.left
-    const y = group.top + group.height/2 - box.top
-    return { pixels: ctx.getImageData(0,0,w,h).data, w,h,x,y,density, sx:w/box.width, sy:h/box.height }
+    const d = group.height
+    const x = (rtl ? group.left+d/2 : group.right-d/2) - box.left
+    const y = group.top + d/2 - box.top
+    // A full-screen plate would lose fine lines on downsampling. Reserve
+    // most texels for the controls and the rest for long pulls and echoes.
+    const budget = localPixels.highlight
+    const local = box.width*box.height > budget*2 ? budget*.75 : 0
+    const screen = crop(0,0,box.width,box.height,budget-local)
+    if (!screen) return
+    const focus = local ? crop(Math.max(0,group.left-box.left-d*(rtl ? .25 : .8)),Math.max(0,y-d*.77),
+      Math.min(box.width,group.right-box.left+d*(rtl ? .8 : .25)),Math.min(box.height,y+d*.77),local) : undefined
+    tables ??= transferTables()
+    return { ...tables,screen,focus,x,y,density,fine }
   } catch {
     // A tainted or undecodable cover keeps the ordinary CSS material.
     return
@@ -52,87 +79,144 @@ function texture(pair: HTMLElement, image: HTMLImageElement) {
 
 type Texture = NonNullable<ReturnType<typeof texture>>
 
-function sample(t: Texture, dest: Uint8ClampedArray, i: number, x: number, y: number, light: number) {
-  const u = clamp(x*t.sx - .5,0,t.w-1.001), v = clamp(y*t.sy - .5,0,t.h-1.001)
-  const l = Math.floor(u), row = Math.floor(v)
-  const fx = u-l, fy = v-row, a = (row*t.w+l)*4, b = a+t.w*4
-  const src = t.pixels
-  for (let c=0; c<3; c++) {
-    const upper = src[a+c]!*(1-fx) + src[a+c+4]!*fx
-    const lower = src[b+c]!*(1-fx) + src[b+c+4]!*fx
-    dest[i+c] = upper*(1-fy) + lower*fy + light
+// One transfer table shared by all visible pairs. Keep the cover in sRGB
+// bytes and interpolate samples in linear light, including the reflection.
+function transferTables() {
+  const linear = new Float32Array(256), encoded = new Uint8ClampedArray(4097)
+  for (let i=0; i<linear.length; i++) {
+    const x = i / 255
+    linear[i] = x <= .04045 ? x / 12.92 : ((x+.055)/1.055)**2.4
   }
-  dest[i+3] = 255
+  for (let i=0; i<encoded.length; i++) {
+    const x = i / 4096
+    encoded[i] = 255 * (x <= .0031308 ? x*12.92 : 1.055*x**(1/2.4)-.055)
+  }
+  return {linear,encoded}
+}
+let tables: ReturnType<typeof transferTables> | undefined
+
+type Plane = Texture['screen']
+
+function sample(t: Plane, linear: Float32Array, x: number, y: number, c: number) {
+  const u = clamp((x-t.l)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.top)*t.sy - .5,0,t.h-1.001)
+  const l = Math.floor(u), row = Math.floor(v)
+  const fx = u-l, fy = v-row, a = (row*t.w+l)*4+c, b = a+t.w*4
+  const {pixels} = t
+  const upper = linear[pixels[a]!]!*(1-fx) + linear[pixels[a+4]!]!*fx
+  const lower = linear[pixels[b]!]!*(1-fx) + linear[pixels[b+4]!]!*fx
+  return upper*(1-fy) + lower*fy
 }
 
-// Values are device-independent. Only reuse a column under the exact same
-// projection of the same source, including tilt and RTL orientation.
-function samePlane(a: Projection, b: Projection) {
-  return a.width === b.width && a.field.radius === b.field.radius &&
-    a.x === b.x && a.y === b.y && a.xx === b.xx && a.xy === b.xy && a.yx === b.yx && a.yy === b.yy
+// In the centre the three rays converge to a fraction of a texel. Share
+// bilinear coefficients there instead of sampling each channel separately.
+function center(t: Plane, linear: Float32Array, encoded: Uint8ClampedArray,
+  data: Uint8ClampedArray, i: number, x: number, y: number) {
+  const u = clamp((x-t.l)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.top)*t.sy - .5,0,t.h-1.001)
+  const l = Math.floor(u), row = Math.floor(v), src = t.pixels
+  const fx = u-l, fy = v-row, a = (row*t.w+l)*4, b = a+t.w*4
+  const tl=(1-fx)*(1-fy), tr=fx*(1-fy), bl=(1-fx)*fy, br=fx*fy
+  for (let c=0; c<3; c++) {
+    const value = tl*linear[src[a+c]!]! + tr*linear[src[a+c+4]!]!
+      + bl*linear[src[b+c]!]! + br*linear[src[b+c+4]!]!
+    data[i+c] = encoded[Math.round(value*4096)]!
+  }
+  data[i+3] = 255
 }
 
-function keyLight(edge: number, cosine: number) {
-  const c2 = cosine*cosine
-  return edge * (edge * (18 + 79*c2*c2*c2) - 20)
+// R points out of the lens. Two broad lights in screen space give short,
+// unequal glints on the curved wall, including while the pair rotates.
+function softbox(rx: number, ry: number, rz: number) {
+  const key = Math.max(0,-.28*rx-.42*ry-.863*rz)
+  const fill = Math.max(0,.32*rx+.42*ry-.849*rz)
+  const k4 = (key*key)**2, f4 = (fill*fill)**2
+  return .052 + 2.9*(k4*k4)**2 + 1.52*f4*f4*f4
 }
 
-// The wall, its normal and the reflected key light all use the same field.
-// The fold is confined to the rim. A zero gradient at pinch has no ray offset.
-function refract(t: Texture, image: ImageData, view: Projection, previous?: Projection) {
+// Trace the orthographic view through the sloped cap. For N=(sx,sy,1)*cos,
+// Snell gives T.xy/-T.z = -(sx,sy)*q/(1+q), q=cos*(n*cosT-cos).
+// The same normal gives the reflection R = 2*cos*N - (0,0,1).
+function shade(t: Texture, data: Uint8ClampedArray, i: number, x: number, y: number,
+  sx: number, sy: number, height: number) {
+  const n2 = 1.49**2, cos2 = 1/(1+sx*sx+sy*sy), cos = Math.sqrt(cos2)
+  const wave = Math.sqrt(n2-1+cos2), q = cos*(wave-cos)
+  const bend = height*q/(1+q)
+  const px = x-sx*bend, py = y-sy*bend
+  const rz = 2*cos2-1
+  const {screen,focus,linear} = t
+  // Feather the high-resolution inset on long pulls across its boundary.
+  const inset = focus ? Math.min(px-focus.l,focus.right-px,py-focus.top,focus.bottom-py) : 0
+  const plane = inset>0 ? focus! : screen
+  const far = inset>0 && inset<10 ? 1-inset/10 : 0
+  if (rz >= -.28 && !far) return center(plane,linear,t.encoded,data,i,px,py)
+  const rx = 2*cos2*sx, ry = 2*cos2*sy
+  const rs = (cos-wave)/(cos+wave), rp = (n2*cos-wave)/(n2*cos+wave)
+  // Fade the screen intersection near the horizon and the cover boundary.
+  const fade = clamp((-rz-.28)/.42)
+  const weight = .5*(rs*rs + rp*rp)*fade*fade*(3-2*fade)
+  const path = height/Math.max(-rz,.28)
+  const ex = x+rx*path, ey = y+ry*path
+  const margin = Math.min(ex*screen.sx,screen.w-ex*screen.sx,ey*screen.sy,screen.h-ey*screen.sy)
+  const reflection = weight*clamp((margin-1)/3)
+  const glint = weight*softbox(rx,ry,rz)
+  // The reflected image is highly minified. Average along its radial footprint.
+  const dx = 3*rx/t.density
+  const dy = 3*ry/t.density
+  // First-order wavelength shift of the transmitted ray for n +/- .004.
+  const split = t.fine && rz < -.28 ? .004*height*cos*1.49 / (wave*(1+q)*(1+q)) : 0
+  for (let c=0; c<3; c++) {
+    const delta = (1-c)*split
+    let through = sample(plane,linear,px+sx*delta,py+sy*delta,c)
+    if (far) through += far*(sample(screen,linear,px,py,c)-through)
+    let light = (1-weight)*through + glint
+    if (reflection) {
+      const echo = sample(screen,linear,ex,ey,c)
+      const blurred = t.fine ? .25*(2*echo + sample(screen,linear,ex+dx,ey+dy,c) + sample(screen,linear,ex-dx,ey-dy,c)) : echo
+      light += reflection*blurred
+    }
+    data[i+c] = t.encoded[Math.min(4096,Math.round(light*4096))]!
+  }
+  data[i+3] = 255
+}
+
+// The normal is the derivative of a shallow dome with a cubic shoulder
+// over the outer 36%. f = rho²-1 is the same field as the clip. Its gradient
+// vanishes at pinch, so the two paths meet without a singularity or an inner rim.
+function refract(t: Texture, image: ImageData, view: Projection) {
   const { width:w, height:h, data } = image
   const { field, width, xx,xy,yx,yy } = view
   const { radius:r, a } = field
-  const before = previous && samePlane(view,previous) ? previous.field : undefined
   const ox = t.x + view.x, oy = t.y + view.y
-  const lx = .55*xx + .835*yx, ly = .55*xy + .835*yy
-  // At one or two pixels per CSS pixel the opposite row has exactly -y.
-  // Fractional scales can round asymmetrically, so evaluate those rows directly.
-  const paired = h === 2*r || h === 4*r
-  const rows = paired ? Math.ceil(h/2) : h
-  let first = w, last = -1
+  const det = xx*yy - xy*yx
+  data.fill(0)
   for (let j=0; j<w; j++) {
     const x = (j+.5)*width/w - width + r
     const { value,normal:nx } = column(field,x+a)
     if (value > r*2) continue
-    if (before) {
-      const old = column(before,x+before.a)
-      if (old.value === value && old.normal === nx) continue
-    }
-    if (j < first) first = j
-    last = j
-    for (let row=0; row<rows; row++) {
+    for (let row=0; row<h; row++) {
       const y = (row+.5)*2*r/h - r
       const d = value + y*y
       if (d > r*2) continue
-      const edge = clamp(1 + d / (.74*r*r))
-      const inv = edge ? 1 / Math.sqrt(nx*nx+y*y+.08) : 0
-      // A shallow convex centre, then a stronger, narrow return at the rim.
-      const offset = .048 + inv * edge*edge*.71 * r
-      const dx = x - nx*offset, dy = y - y*offset
-      const u = ox+xx*dx, v = oy+yx*dx
-      const light = keyLight(edge,(lx*nx + ly*y)*inv)
-      sample(t,data,4*(row*w+j),u+xy*dy,v+yy*dy,light)
-      const other = h-1-row
-      if (paired && other !== row) {
-        const reflected = keyLight(edge,(lx*nx - ly*y)*inv)
-        sample(t,data,4*(other*w+j),u-xy*dy,v-yy*dy,reflected)
-      }
+      const rho2 = clamp(1 + d/(r*r))
+      const rho = Math.sqrt(rho2), u = Math.max(0,(rho-.64)/.36)
+      const z = Math.sqrt(1-.91*u*u*u)
+      const height = r*(1.12 - .055*rho2 - (1.2*.36/.91)*(1-z))
+      const slope = (.11 + (u ? 1.8*u*u/(rho*z) : 0))/(r*det)
+      // Positions transform with the film. Gradients use its inverse transpose.
+      const sx = (yy*nx-yx*y)*slope, sy = (xx*y-xy*nx)*slope
+      shade(t,data,4*(row*w+j),ox+xx*x+xy*y,oy+yx*x+yy*y,sx,sy,height)
     }
   }
-  return {first,last}
 }
 
 // One output per visible surface. During a merge there is just one, even
 // when the outline has already pinched. A distant stationary cap is cached.
 function output(plate: HTMLElement) {
   let buffer: ImageData | undefined, ctx: CanvasRenderingContext2D | null = null
-  let previous: Projection | undefined
   let fixed = false
   function clear() {
     ctx?.canvas.remove()
     ctx = null
-    buffer = previous = undefined
+    buffer = undefined
     fixed = false
   }
   function draw(t: Texture, view: Projection, stationary: boolean) {
@@ -146,14 +230,12 @@ function output(plate: HTMLElement) {
       plate.append(canvas)
     }
     if (!buffer || w !== buffer.width || h !== buffer.height) {
-      if (ctx.canvas.width !== w) ctx.canvas.width = w
-      if (ctx.canvas.height !== h) ctx.canvas.height = h
-      previous = undefined
+      ctx.canvas.width = w
+      ctx.canvas.height = h
       buffer = ctx.createImageData(w,h)
     }
-    const {first,last} = refract(t,buffer,view,previous)
-    if (last >= first) ctx.putImageData(buffer,0,0,first,0,last-first+1,h)
-    previous = view
+    refract(t,buffer,view)
+    ctx.putImageData(buffer,0,0)
     fixed = stationary
   }
   return { draw,clear }
@@ -162,12 +244,11 @@ function output(plate: HTMLElement) {
 export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElement,
   image: HTMLImageElement, signal: AbortSignal) {
   const main = output(film), cap = output(other)
-  let source: Texture | undefined, pending = 0, revision = 0
+  let source: Texture | undefined, pending = 0, idle = 0, revision = 0
   let visible = typeof IntersectionObserver === 'undefined'
   let current: Projection | undefined, end: Projection | undefined
   function show(first?: Projection, second?: Projection) {
-    current = first
-    end = second
+    current = first; end = second
     if (!source || !first) return
     main.draw(source,first,false)
     if (second) cap.draw(source,second,true)
@@ -175,28 +256,32 @@ export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElem
   function clear() {
     revision++
     cancelFrame(pending)
+    if (idle) window.cancelIdleCallback(idle)
+    idle = 0
     source = undefined
     pending = 0
     main.clear()
     cap.clear()
   }
-  async function invalidate() {
+  function paint() {
+    idle = pending = 0
+    if (!visible || signal.aborted || !glassAllowed()) return
+    source = texture(pair,image)
+    show(current,end)
+  }
+  async function decode(defer:boolean) {
     clear()
     if (!visible || signal.aborted || !glassAllowed() || !image.complete || !image.naturalWidth) return
-    // A loaded image can still draw transparent pixels in WebKit. Do not
-    // cache that frame or publish a decode superseded by a new cover.
-    const request = revision
+    const request=revision
     try { await image.decode() } catch { return }
-    if (request !== revision) return
-    pending = requestFrame(() => {
-      pending = 0
-      source = texture(pair,image)
-      show(current,end)
-    })
+    if(request!==revision || signal.aborted || !glassAllowed()) return
+    if (defer && typeof window.requestIdleCallback==='function') idle=window.requestIdleCallback(paint,{timeout:125})
+    else pending=requestFrame(paint)
   }
+  const invalidate=()=>decode(false)
   const intersection = visible ? undefined : new IntersectionObserver(entries => {
     visible = entries[entries.length-1]!.isIntersecting
-    invalidate()
+    void decode(true)
   })
   intersection?.observe(pair)
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(invalidate)

@@ -98,7 +98,7 @@ function sample(size: Size) {
     segmentsMarkup({ label:name + '滤镜', name:'var-tone-' + key, items:tones }),
     picker('var-placement-' + key,name + '标题对齐方式',alignments),
     stepperMarkup({label:name+'字号',min:11,max:24,value:15,decrease:'减小字号',increase:'增大字号'}),
-    `<div class="var-zoom">${sliderMarkup({ label:name + '缩放', value:100, min:100, max:200,
+    `<div class="var-zoom">${sliderMarkup({ label:name + '缩放', entryLabel:'数值', value:100, min:100, max:200,
       unit:'%', compact:true, trackAction:'seek' })}<span>100%</span></div>`,
     `<div class="vq-checks"><label><input type="checkbox" class="vq-choice" checked>显示标题</label></div>`,
   ]
