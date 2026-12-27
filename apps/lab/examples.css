@@ -20,7 +20,8 @@
   border-radius: inherit;
 }
 .lab-example:is([data-active],:hover)::before { opacity: .15; }
-.lab-example[data-active]::before { outline: 1px solid currentColor; }
+.lab-example[data-active]::before { opacity: .22; }
+:root[data-contrast=true] .lab-example[data-active]::before { outline: 1px solid currentColor; }
 .lab-stage[data-example] { width: min(100%, 650px); align-self: center; overflow-wrap: anywhere; }
 @media (forced-colors:active) {
   .lab-example[data-active]::before { opacity: 1; background: transparent; outline: 2px solid Highlight; }
@@ -43,7 +44,7 @@
 .lab-disconnect .vq-choice { flex-shrink: 0; width: 20px; height: 20px; }
 @keyframes lab-spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .lab-retry .lab-activity {
+  :root[data-tier]:not([data-motion=reduce]) .lab-retry .lab-activity {
     animation: lab-spin .8s steps(8) infinite;
   }
 }

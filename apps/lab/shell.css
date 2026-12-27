@@ -6,6 +6,7 @@
 @import "./palette.css";
 @import "./pair.css";
 @import "./examples.css";
+@import "./shell-frost.css";
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -88,6 +89,13 @@ svg { flex-shrink: 0; }
   border: 1px solid transparent;
   padding: 10px clamp(15px, 1.5vw, 24px) 16px;
   scroll-margin-block-start: 14px;
+}
+/* A fragment targets a section, not a control. Mark its title without
+   outlining the entire example or interfering with focus inside it. */
+:is(.lab-card,.lab-stage)[tabindex="-1"]:focus-visible { outline: none; }
+.lab-card:is(:focus-visible,:has(> .lab-stage:focus-visible)) .lab-heading h3 {
+  text-decoration: underline 2px var(--vq-accent);
+  text-underline-offset: .24em;
 }
 .lab-heading { gap: 4px; margin-inline-end: -6px; justify-content: space-between; }
 .lab-heading h3 {

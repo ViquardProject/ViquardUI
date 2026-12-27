@@ -1,6 +1,6 @@
 import { grip, momentum, recoilMs, releaseSkin, type Skin } from '../../core/elastic.js'
 import { bindPull } from '../../dom/point.js'
-import { glassAllowed, interruption } from '../../dom/preferences.js'
+import { glassAllowed, interruption, motionAllowed } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 
 // Paint the contact once on the glass. Only transforms change while pulling.
@@ -28,7 +28,7 @@ function eligible(target: EventTarget | null, panel: HTMLElement) {
 // Each open surface keeps its own pose and spring, including on regrabs.
 export function menuFlex(panel: HTMLElement, signal: AbortSignal) {
   let pose: Skin | undefined, frame = 0
-  const prefs = interruption(reset, glassAllowed)
+  const prefs = interruption(reset)
   function draw(next: Skin) {
     pose = next
     const {x,y,xx,yy} = next
@@ -55,8 +55,8 @@ export function menuFlex(panel: HTMLElement, signal: AbortSignal) {
   }
   const cancel = bindPull(panel, event => {
     if (!eligible(event.target,panel)) return
-    // Keep the drag threshold without scheduling decorative frames in L0.
-    if (!glassAllowed()) return { end: clear }
+    // Keep the drag threshold when motion is reduced.
+    if (!motionAllowed()) return { end: clear }
     cancelFrame(frame)
     const strain = grip(panel.offsetWidth,panel.offsetHeight,false,pose)
     const velocity = momentum(performance.now(),pose)
@@ -65,7 +65,7 @@ export function menuFlex(panel: HTMLElement, signal: AbortSignal) {
     return {
       move(dx,dy) {
         if (panel.hasAttribute('data-flow')) return
-        fade ??= contact(panel,event)
+        if (glassAllowed()) fade ??= contact(panel,event)
         const next = strain(dx,dy,0)
         velocity.track(next,performance.now())
         draw(next)

@@ -7,7 +7,11 @@
   gap: 0;
   isolation: isolate;
 }
-.vq-nav-edge.vq-nav-edge-top { --vq-bar-h: max(52px, 3.25rem); --vq-port: 9.6em; --vq-port-align: end; }
+.vq-nav-edge.vq-nav-edge-top {
+  --vq-bar-h: max(52px, 3.25rem);
+  --vq-port: 9.6em;
+  --vq-port-align: end;
+}
 .vq-nav-edge.vq-nav-audio { --vq-bar-h: max(102px, 5.5rem); }
 .vq-nav-edge > :is(header, nav, section), .vq-nav-edge > .vq-nav-scroll {
   grid-area: 1 / 1;
@@ -19,7 +23,10 @@
   height: calc(var(--vq-port) + var(--vq-bar-h));
   padding-block-end: var(--vq-bar-h);
   scroll-padding-block-end: var(--vq-bar-h);
-  mask-image: linear-gradient(black calc(var(--vq-port) - 4px), transparent calc(var(--vq-port) + 12px));
+  /* The padded row can be taller than the dock. Only attenuate content
+     already behind the dock so the last exposed line stays at full contrast. */
+  mask-image: linear-gradient(black calc(var(--vq-port) + 10px),
+    var(--vq-under-bar,transparent) calc(var(--vq-port) + 18px), transparent calc(var(--vq-port) + 52px));
 }
 /* Both scrollports have an explicit height and a stretched grid column.
    Replacing their rows cannot resize the grid or the neighbouring controls. */
@@ -29,7 +36,7 @@
 .vq-nav-edge-top > .vq-nav-scroll {
   padding-block: var(--vq-bar-h) 0;
   scroll-padding-block: var(--vq-bar-h) 0;
-  mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 10px), black calc(var(--vq-bar-h) + 4px));
+  mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 15px), black var(--vq-bar-h));
 }
 /* A mask clips the scroller's own outline. Surround the exposed rows in
    the same grid cell, keeping focus off the floating controls. */

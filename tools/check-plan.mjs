@@ -170,7 +170,10 @@ function checkBudgets(b, body) {
     assert(values.every(v => Number.isInteger(v) && v >= 0), level)
     assert.deepEqual(row[0].split('|').slice(2, -1).map(s => s.trim()), values.map(String), level)
   }
-  assert(Object.values(b.tiers.L0).every(v => v === 0), 'L0 must not allocate')
+  // CSS blur shares the L1 pane footprint ledger. L0 owns no optical resources.
+  const { liveBlurPx, ...resources } = b.tiers.L0
+  assert(liveBlurPx > 0 && liveBlurPx === b.tiers.L1.liveBlurPx, 'L0 must use the soft pane budget')
+  assert(Object.values(resources).every(v => v === 0), 'L0 must not allocate optical resources')
   for (const [key, word] of Object.entries({
     baseCss: '基础 CSS', baseJs: 'JS', extraMotion: '增强动效增量', extraOptics: '局部光学增量',
   })) {

@@ -2,11 +2,11 @@
 /* Only the lifted capsule changes. Keep its shadow, refraction and hit
    area local, so each neighbouring chip keeps a distinct silhouette. */
 .vq-liquid .vq-chip[data-vq-flex] { z-index: 5; }
-.vq-liquid .vq-chip[data-vq-flex]::before {
+:root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-chip[data-vq-flex]::before {
   background: var(--vq-contact-face);
-  box-shadow: var(--vq-rim-shadow), 0 0 0 .5px var(--vq-shade), 0 5px 13px -4px var(--vq-depth);
+  box-shadow: var(--vq-rim-shadow), 0 5px 13px -4px var(--vq-depth);
 }
-.vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true])::before {
+:root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true])::before {
   background: var(--vq-graze),color-mix(in srgb,var(--vq-tint) 52%,transparent);
 }
 /* Some WebKit and Gecko compositors leave moving backdrops sharp.
@@ -31,7 +31,7 @@
 }
 .vq-liquid .vq-chip[data-vq-flex] > button[data-remove] { background-color: transparent; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  :root[data-tier]:not([data-motion=reduce])
     .vq-liquid .vq-chip:not([hidden]) button { touch-action: pan-y pinch-zoom; }
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-chip[data-vq-local][data-vq-flex]::before {
     -webkit-backdrop-filter: saturate(1.34) blur(1.9px);

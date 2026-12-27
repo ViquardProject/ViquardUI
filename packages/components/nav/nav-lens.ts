@@ -1,5 +1,5 @@
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
-import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
+import { glassAllowed, motionAllowed, watchPreferences } from '../../dom/preferences.js'
 import { step, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
 import { tab, dock } from '../../tokens/geometry.js'
@@ -98,7 +98,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     bar.style.setProperty('--vq-lifted', String(lift))
     bar.style.setProperty('--vq-stretch', String(stretch))
     if (again || edge.busy()) frame = requestFrame(draw)
-    else if (state.dock) bar.removeAttribute('data-vq-moving')
+    else bar.removeAttribute('data-vq-moving')
   }
   const stop = () => {
     cancelFrame(frame)
@@ -122,7 +122,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     if (frame) advance(now)
     else {
       last = now
-      if (state.dock) bar.toggleAttribute('data-vq-moving', true)
+      bar.toggleAttribute('data-vq-moving', true)
       painted = lensPose(state, edge, pitch, now)
       bar.style.setProperty('--vq-position', String(painted.x))
       frame = requestFrame(draw)
@@ -165,19 +165,19 @@ function initialState(bar: HTMLElement, lastSlot: number): State {
 function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): Lens {
   const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect, intersect, add') && mountLens(bar, items, signal)
   let approved = sync && sync()
-  let selected: number | undefined
-  let tracking: number | undefined
-  let active = false
+  let selected: number | undefined, tracking: number | undefined
+  let active = false, moving = false
   const state = initialState(bar, items.length - 1)
   const { run, hold, hit } = travel(bar, state, signal)
   let pending = 0
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
   const refresh = () => {
-    active = approved && glassAllowed() && !bar.matches('[data-compact],[data-collapsed]')
+    moving = motionAllowed() && !bar.matches('[data-compact],[data-collapsed]')
+    active = moving && approved && glassAllowed()
     bar.toggleAttribute('data-vq-liquid', active)
     if (!active || document.hidden) {
       const current = tracking ?? selected ?? 0
-      run(false, current)
+      if (!moving) run(false, current)
       bar.style.setProperty('--vq-index', String(current))
     }
   }
@@ -189,7 +189,7 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
   const move = (goal: number, down = false, width = 0, beyond?: number) => {
     if (pending) { cancelFrame(pending); pending = 0 }
     tracking = width > 0 ? goal : undefined
-    run(active, goal, down, width, beyond)
+    run(moving, goal, down, width, beyond)
     if (!down || (!active && width > 0)) bar.style.setProperty('--vq-index', String(goal))
   }
   return {
@@ -203,7 +203,7 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
       move(slot)
     },
     press(slot, point, width) {
-      const x = active ? hit(point) : undefined
+      const x = moving ? hit(point) : undefined
       if (x !== undefined) {
         move(Math.max(0, Math.min(state.lastSlot, x)), true, width)
         hold()

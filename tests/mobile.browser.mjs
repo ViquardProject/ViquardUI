@@ -180,6 +180,11 @@ export async function check(page) {
     assert(!(await input.isChecked()))
     await axis.tap()
     assert(await input.isChecked())
+    const save = page.locator('#C21 .lab-stage button')
+    const previous = await save.getAttribute('aria-pressed')
+    await save.tap()
+    assert.notEqual(await save.getAttribute('aria-pressed'),previous)
+    assert(await page.locator('#C21 [role=tooltip]').isHidden())
   }
   await page.setViewportSize({ width: 320, height: 750 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })

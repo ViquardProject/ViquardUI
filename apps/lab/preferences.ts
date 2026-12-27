@@ -51,7 +51,9 @@ function panel(signal: AbortSignal) {
 function glass(signal: AbortSignal) {
   const tint = get('tint') as HTMLInputElement
   const compare = get('compare') as HTMLAnchorElement
-  if (location.protocol === 'file:') compare.href = 'artifacts/compare.html'
+  compare.hidden = !root.hasAttribute('data-recording')
+  if (!compare.hidden) compare.href = 'compare.html'
+  get('no-recording').hidden = !compare.hidden
   let pending = 0
   function paint() {
     pending = 0
@@ -69,12 +71,16 @@ function glass(signal: AbortSignal) {
   }, { signal })
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
   return (tier: Tier) => {
+    const opaque = root.dataset.solid === 'true' || root.dataset.contrast === 'true' ||
+      matchMedia('(forced-colors: active)').matches ||
+      !(CSS.supports('backdrop-filter','blur(1px)') || CSS.supports('-webkit-backdrop-filter','blur(1px)'))
     tint.disabled = tier === 'L0'
     get('material').textContent = {
-      L0: '基础材质，关闭动态折射和实时模糊',
-      L1: '背景柔化，停下时保留边缘折射',
+      L0: opaque ? '实色轮廓，关闭透明效果和折射' : '仅模糊控件背景，保留清晰边界',
+      L1: '背景柔化，底色随强调色和浓度变化',
       L2: '背景柔化，拖动时增强局部折射',
     }[tier]
+    return opaque
   }
 }
 
@@ -139,11 +145,13 @@ function diagnosis(reason: string, frame: PressureFrame) {
 
 export function preferences(signal: AbortSignal, lens: (on: boolean, failure: () => void) => Promise<void>) {
   const scenery = get('scenery') as HTMLInputElement
-  scenery.checked = new URLSearchParams(location.search).get('glass') === '1'
+  const params = new URLSearchParams(location.search)
+  scenery.checked = params.get('glass') === '1'
   const preview = () => root.toggleAttribute('data-scenery', scenery.checked)
   preview()
   scenery.addEventListener('change', preview, { signal })
-  let requested: Tier = scenery.checked ? 'L2' : 'L1'
+  const tier = params.get('tier')
+  let requested: Tier = tier === 'L0' || tier === 'L1' || tier === 'L2' ? tier : scenery.checked ? 'L2' : 'L1'
   const describe = glass(signal)
   const buttons = Array.from(get('tiers').querySelectorAll<HTMLElement>('[data-grade]'))
   const move = navigationLens(get('tiers'), buttons, signal)
@@ -154,7 +162,7 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     const assist = motion === 'reduce' || solid === 'true' || contrast === 'true'
     const active = assist ? 'L0' : tier
     root.dataset.tier = active
-    describe(active)
+    const opaque = describe(active)
     buttons.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.grade === active)))
     move(Number(active[1]))
     const optical = active === 'L2'
@@ -163,7 +171,7 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     button.setAttribute('aria-pressed', String(optical))
     button.querySelector('span')!.textContent = assist ? '辅助模式' : optical ? '关闭增强' : '增强光学'
     button.setAttribute('aria-label', assist ? '查看辅助显示设置' : button.querySelector('span')!.textContent!)
-    const descriptions = { L0: '低负载模式', L1: '轻量玻璃', L2: '增强光学' }
+    const descriptions = { L0: opaque ? '清晰轮廓' : '基础模糊', L1: '轻量玻璃', L2: '增强光学' }
     get('state').removeAttribute('title')
     get('state').textContent = active + ' · ' + (assist ? '辅助显示生效' : reason || descriptions[active])
     void lens(optical, () => {
@@ -181,7 +189,7 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     else get('options').click()
   }, { signal })
   const status = get('state')
-  const detailMessage = '绘制压力较高，暂时简化边缘柔化与开关投影'
+  const detailMessage = '绘制压力较高，暂时简化开关投影'
   monitor(signal, (base, frame) => {
     if (requested === 'L0') return
     select(base || requested === 'L1' ? 'L0' : 'L1', '已自动降档')

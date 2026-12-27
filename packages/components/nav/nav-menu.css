@@ -17,7 +17,7 @@
   z-index: -1;
   pointer-events: none;
   border-radius: inherit;
-  background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+  background: var(--vq-fill,rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1)));
   box-shadow: var(--vq-pane-shadow);
 }
 .vq-nav .vq-menu-source[aria-expanded="true"]:not([data-vq-context],[data-fine]) { opacity: 0; }
@@ -202,7 +202,7 @@
   z-index: -1;
   inset: var(--vq-stack-height) 0 0;
   border-radius: 32px;
-  background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
+  background: var(--vq-fill,rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1)));
   box-shadow: var(--vq-pane-shadow);
 }
 .vq-nav-menu[data-stack][data-flow]::after,

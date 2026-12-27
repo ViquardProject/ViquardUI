@@ -133,30 +133,30 @@
   .vq-page-content:active { cursor: grabbing; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control {
+  :root[data-tier]:not([data-motion=reduce]) .vq-page-control {
     --vq-page-lift: transform 183ms cubic-bezier(.32,.04,.34,1);
     --vq-dot-fade: 133ms;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control[data-tracking] {
+  :root[data-tier]:not([data-motion=reduce]) .vq-page-control[data-tracking] {
     --vq-dot-fade: 250ms;
   }
   .vq-page-control::before, .vq-page-control .vq-page-dot::before {
     transition: var(--vq-page-lift, none);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  :root[data-tier]:not([data-motion=reduce])
   .vq-page-control:is([data-holding],[data-tracking]):not([data-panning])::before {
     transform: scale(1.045);
     background-image: var(--vq-graze, none);
     box-shadow: var(--vq-sheen, none);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  :root[data-tier]:not([data-motion=reduce])
   .vq-page-control:is([data-holding],[data-tracking]):not([data-panning]) .vq-page-dot::before {
     transform: translateX(calc(var(--vq-dot-offset, 0) * var(--vq-direction, 1) * .8px)) scale(1.045);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control .vq-page-dot:not([data-page-on])::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-page-control .vq-page-dot:not([data-page-on])::before {
     transition: var(--vq-page-lift), background-color var(--vq-dot-fade) ease-out;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-strip:not([data-tracking]) {
+  :root[data-tier]:not([data-motion=reduce]) .vq-page-strip:not([data-tracking]) {
     transition: transform var(--vq-morph) cubic-bezier(.2,.76,.27,1);
   }
 }

@@ -93,11 +93,11 @@
   .vq-nav-work .vq-tools button { padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-tools[data-edit] > .vq-btn {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-tools[data-edit] > .vq-btn {
     animation: vq-tool-focus .21s cubic-bezier(.3,.78,.22,1);
   }
 }
-@keyframes vq-tool-focus { from { filter: blur(1.4px); } to { filter: blur(0); } }
+@keyframes vq-tool-focus { from { opacity: .55; transform: translateY(2px); } }
 .vq-nav input[readonly] { background: transparent; border-color: transparent; text-align: center; }
 .vq-nav-folders { width: min(100%,410px); gap: 0; }
 .vq-nav-list { display: grid; gap: 2px; }

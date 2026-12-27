@@ -35,7 +35,6 @@
   --vq-day-h: 27px;
   --vq-heading-h: 24px;
   --vq-card: #fafafd;
-  --vq-cal-edge: #16161e18;
   --vq-cal-key: #fff;
   --vq-cal-active: #dddde1;
   --vq-cal-side: 7px;
@@ -52,9 +51,9 @@
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: var(--vq-menu-radius);
-  border: 1px solid var(--vq-cal-edge);
+  border: 1px solid transparent;
   background: linear-gradient(155deg, var(--vq-cal-key), transparent 33%),var(--vq-card);
-  box-shadow: inset 0 1px 0 var(--vq-cal-key), 0 12px 34px -9px #1314263d, 0 3px 7px -3px #11122317;
+  box-shadow: 0 12px 34px -9px #1314263d, 0 3px 7px -3px #11122317;
   transform-origin: var(--vq-tip-x, 50%) 0;
   color: var(--vq-ink);
   font-family: var(--vq-font, inherit);
@@ -82,16 +81,15 @@
 .vq-calendar::backdrop { background: #10101a0f; opacity: inherit; }
 [data-theme=dark] .vq-calendar {
   --vq-card: #242426;
-  --vq-cal-edge: #ffffff26;
   --vq-cal-key: #ffffff09;
-  box-shadow: inset 0 1px 0 #ffffff0b, 0 14px 36px #0007;
+  box-shadow: 0 14px 36px #0007;
 }
 [data-theme=dark] .vq-calendar::backdrop { background: #0002; }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
     animation: vq-calendar-shade-in 180ms ease-out;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open][data-closing]::backdrop {
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar[data-touch][open][data-closing]::backdrop {
     animation: vq-calendar-shade-out 230ms ease-in-out both;
   }
 }
@@ -256,7 +254,7 @@
 [data-theme=dark] .vq-calendar:not([data-touch]) { --vq-cal-active: #464648; --vq-card: #1f1f21; }
 .vq-calendar-line[data-calendar-side] .vq-local-time {
   background: var(--vq-surface);
-  box-shadow: 0 0 0 1px var(--vq-line);
+  box-shadow: var(--vq-glass-shadow);
 }
 .vq-calendar-line[data-calendar-side] .vq-field,
 .vq-calendar-line[data-calendar-side] .vq-local-time input + span { background: transparent; }
@@ -271,19 +269,19 @@
 
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-body:not([data-dragging]) {
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar-body:not([data-dragging]) {
     transition: transform var(--vq-travel);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  :root[data-tier]:not([data-motion=reduce])
   :is(.vq-calendar-open svg,.vq-calendar-head svg,.vq-calendar-actions button),
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-body button::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar-body button::before {
     transition: transform var(--vq-release), background-color 112ms linear;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce])
+  :root[data-tier]:not([data-motion=reduce])
   .vq-calendar-open:active { --calendar-press: scale(.93); }
   .vq-calendar-open svg { transform: var(--calendar-press,none); }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-actions button:active { transform: scale(.93); }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-body button[data-aim]::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar-actions button:active { transform: scale(.93); }
+  :root[data-tier]:not([data-motion=reduce]) .vq-calendar-body button[data-aim]::before {
     transform: scale(1.12);
   }
 }

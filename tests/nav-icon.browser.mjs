@@ -127,7 +127,9 @@ async function preferences(page) {
       data[key] = v
       return previous
     },[name,value])
-    assert.equal(await material(item),'none')
+    const supported = await page.evaluate(()=>CSS.supports('backdrop-filter','blur(1px)') ||
+      CSS.supports('-webkit-backdrop-filter','blur(1px)'))
+    assert.equal(await material(item), value === 'L0' && supported ? 'blur(4px)' : 'none')
     await page.evaluate(([key,v]) => { document.documentElement.dataset[key] = v },[name,old])
   }
   await selectTier(page,'L1','icon controls')

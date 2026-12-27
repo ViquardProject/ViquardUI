@@ -122,22 +122,20 @@ async function compact(page, card) {
 }
 
 async function travel(page,card) {
-  const trigger = card.locator('[aria-haspopup=dialog]')
-  const dialog = card.locator('dialog')
-  await selectTier(page,'L0','C13 static')
-  await trigger.click()
-  assert.equal(await dialog.locator('[data-depart]').isVisible(),false)
-  assert.equal(await dialog.locator('[data-index]').evaluate(el=>el.getBoundingClientRect().left),0)
-  await page.keyboard.press('Escape')
-  await dialog.waitFor({state:'hidden'})
-  await selectTier(page,'L1','C13 travel')
+  for (const tier of ['L0','L1']) {
+    await selectTier(page,tier,'C13 travel')
+    await sampleTravel(card)
+  }
+}
+
+async function sampleTravel(card) {
   const points = await card.evaluate(root => {
     root.querySelector('[aria-haspopup=dialog]').click()
     const panel = root.querySelector('dialog')
     const previous = panel.querySelector('[data-depart]')
     const index = panel.querySelector('[data-index]')
     const motion = [previous, index].map(el => el.getAnimations().find(a=>a.effect.getTiming().duration>0))
-    if (motion.some(effect=>!effect)) throw Error('Expected both C13 travel animations at L1')
+    if (motion.some(effect=>!effect)) throw Error('Expected both C13 travel animations')
     const at = time => {
       for (const effect of motion) {
         effect.pause()

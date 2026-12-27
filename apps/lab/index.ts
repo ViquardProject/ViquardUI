@@ -142,7 +142,7 @@ function directory(close: () => void, reveal: () => void) {
     if (card.hidden || get('main').dataset.scene) reveal()
     card.focus({ preventScroll: true })
   }, { signal })
-  window.addEventListener('hashchange', mark, { signal })
+  for (const event of ['hashchange', 'popstate', 'vq-route']) window.addEventListener(event, mark, { signal })
   mark()
 }
 

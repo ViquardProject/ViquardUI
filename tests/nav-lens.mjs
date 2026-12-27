@@ -129,6 +129,7 @@ export async function lens(page, card, selectors) {
   const y = first.y + first.height / 2
   const step = second.x - first.x
   const rim = glass.locator('.vq-nav-rim')
+  assert.equal(await page.locator('filter[id^=vq-lens-map] feGaussianBlur').count(),0)
   assert.equal(await rim.evaluate(node => getComputedStyle(node).opacity), '0')
   assert.equal(await glass.locator('.vq-nav-echo').count(), 0)
   await pullEndpoint(page, card, x, y, step)

@@ -303,19 +303,19 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet.vq-callout[open] {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-sheet.vq-callout[open] {
     animation: vq-callout-in 320ms cubic-bezier(.34,.06,.22,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-confirm[open] {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-confirm[open] {
     animation: vq-confirm-in 350ms cubic-bezier(.38,.04,.32,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-modal[open]::backdrop {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-modal[open]::backdrop {
     animation: vq-pane-veil var(--vq-present,220ms) ease-out;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet[data-enter] {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-sheet[data-enter] {
     animation: vq-sheet-in 490ms cubic-bezier(.32,.04,.21,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-sheet[data-landing]:not([data-grab]) {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-sheet[data-landing]:not([data-grab]) {
     transition: transform var(--vq-morph,210ms) var(--vq-sheet-ease,cubic-bezier(.2,.82,.28,1));
   }
   .vq-nav-modal[data-leaving]::backdrop { animation: vq-pane-out 255ms ease-out both !important; }

@@ -64,6 +64,23 @@ async function installedVariants() {
   console.log('Verified installed component exports and variant CSS')
 }
 
+// Exercise the packed modules with three local, in-memory workflows.
+// Keep the proposal readable on its own and its original script-src policy.
+async function installedHosts() {
+  const fixture = 'docs/design/fixtures/hosts.'
+  const bindings = `
+    import { bindAutoSize, bindTask, bindToolbar } from '@viquard/ui/components/data'
+    import { toolbar } from '@viquard/ui/components/nav'
+    const hostComponents = { bindAutoSize, bindTask, bindToolbar, toolbar }
+  `
+  const result = await build({
+    absWorkingDir:folder, stdin:{contents:bindings + readFileSync(fixture+'js','utf8'),resolveDir:folder},
+    bundle:true, minify:true, target:'es2017', charset:'utf8', write:false,
+  })
+  writeFileSync('dist/hosts.js',result.outputFiles[0].contents)
+  copyFileSync(fixture+'html','dist/hosts.html')
+}
+
 const size = txt => gzipSync(txt, { level: 9 }).length
 async function bundle(contents, optics = false) {
   const result = await build({
@@ -92,6 +109,7 @@ async function controls(name, tabs) {
 try {
   install()
   await installedVariants()
+  await installedHosts()
   const basic = await controls('base','baseTabs')
   const enhanced = await controls('enhanced','tabs')
   assert(basic <= limits.baseJs * 1024)

@@ -89,6 +89,8 @@ function nearest(state: State, ratio: number) {
   const [low, high] = state.handles;
   if (!low || !high) return low;
   if (low.ratio() === high.ratio()) {
+    if (low.input.matches(':disabled')) return high;
+    if (high.input.matches(':disabled')) return low;
     if (ratio === low.ratio()) return high.slide.dataset.top ? high : low;
     return ratio < low.ratio() ? low : high;
   }
@@ -183,7 +185,7 @@ export function bindRange(host: HTMLElement, signal: AbortSignal) {
     const edit = (event: Event) => {
       event.stopPropagation();
       if (event.type !== 'change') return;
-      if (Number.isFinite(entry.valueAsNumber)) {
+      if (!input.matches(':disabled') && Number.isFinite(entry.valueAsNumber)) {
         const next = clamp(state.domain.snap(entry.valueAsNumber), +input.min, +input.max);
         if (next !== input.valueAsNumber) {
           write(state, input, next);
@@ -198,7 +200,18 @@ export function bindRange(host: HTMLElement, signal: AbortSignal) {
     };
     input.addEventListener('focus', show, { signal });
     for (const type of ['input', 'change', 'vq-sync']) input.addEventListener(type, native, { signal });
-    if (entry !== input) for (const type of ['input', 'change']) entry.addEventListener(type, edit, { signal });
+    if (entry === input) continue;
+    for (const type of ['input', 'change']) entry.addEventListener(type, edit, { signal });
+    // The numeric editor is an alternative input for the same handle.
+    const disabled = entry.disabled && !input.disabled;
+    const mirror = () => { entry.disabled = disabled || input.disabled; };
+    const observer = new MutationObserver(mirror);
+    observer.observe(input, { attributeFilter: ['disabled'] });
+    signal.addEventListener('abort', () => {
+      observer.disconnect();
+      entry.disabled = disabled;
+    }, { once: true });
+    mirror();
   }
   sync(state);
 }

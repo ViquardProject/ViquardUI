@@ -9,7 +9,7 @@ import type { Demo } from './types.js'
 const inputs: Demo = {
   id: 'C24', title: '文本输入', name: 'Text Fields',
   html: `<div class="vq-stack vq-data">
-    <label class="vq-data-field">昵称<input class="vq-field" autocomplete="nickname"
+    <label class="vq-data-field">昵称<input class="vq-field" autocomplete="nickname" required
       aria-describedby="vq-name-hint" placeholder="输入昵称" maxlength="20" value="Lin"></label>
     <div class="vq-data-field"><label for="vq-password">密码</label>
       <div class="vq-password">
@@ -28,15 +28,21 @@ const inputs: Demo = {
     const password = root.querySelector<HTMLInputElement>('input[type=password]')!
     bindPassword(password, root.querySelector('button')!, signal)
     bindAutoSize(root.querySelector('textarea')!, signal)
+    let composing = false
     const validate = () => {
-      const valid = Boolean(name.value.trim())
+      if (composing) return
+      const valid = name.readOnly || name.disabled || Boolean(name.value.trim())
       name.setAttribute('aria-invalid', String(!valid))
       hint.textContent = valid ? '昵称最多 20 个字符' : '请填写昵称'
     }
-    listen(signal, name, 'blur', validate)
-    listen(signal, name, 'input', () => {
+    const repair = () => {
       if (name.getAttribute('aria-invalid') === 'true' && name.value.trim()) validate()
-    })
+    }
+    listen(signal, name, 'compositionstart', () => { composing = true })
+    listen(signal, name, 'compositionend', () => { composing = false; repair() })
+    listen(signal, name, 'blur', validate)
+    listen(signal, name, 'input', repair)
+    listen(signal, name, 'change', repair)
   },
 }
 

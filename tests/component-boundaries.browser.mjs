@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+
+async function disabled(page) {
+  for (const selector of ['#C01 [aria-pressed]', '#C02 [aria-pressed]', '#C02 [data-remove]']) {
+    const button = page.locator(selector).first()
+    const before = await button.getAttribute('aria-pressed')
+    await button.evaluate(el => el.setAttribute('aria-disabled','true'))
+    await button.press('Enter')
+    await button.press('Space')
+    await button.evaluate(el => el.click())
+    assert.equal(await button.getAttribute('aria-pressed'),before)
+    assert.equal(await page.locator('#C02 .vq-chip').count(),3)
+    await button.evaluate(el => el.removeAttribute('aria-disabled'))
+  }
+  const add = page.locator('#C01 .vq-primary')
+  await add.evaluate(el=>el.setAttribute('aria-disabled','true'))
+  await add.press('Enter')
+  assert.equal(await add.getAttribute('aria-busy'),null)
+  const chips = page.locator('#C02 .vq-chip')
+  await chips.nth(1).evaluate(el=>el.hidden = true)
+  await chips.last().locator('[aria-pressed]').evaluate(el=>el.setAttribute('aria-disabled','true'))
+  await chips.first().locator('[data-remove]').press('Enter')
+  assert(await page.locator('#C02 [role=group]').evaluate(el=>el===document.activeElement))
+  await page.locator('#C02 .lab-reset').click()
+  for (let i=0; i<3; i++) await chips.first().locator('[data-remove]').press('Enter')
+  const restore = page.locator('#C02').getByRole('button',{name:'恢复默认标签'})
+  await restore.waitFor()
+  assert(await restore.evaluate(button=>{
+    const group = button.closest('[role=group]')
+    return group === document.activeElement && group.clientWidth >= button.clientWidth && group.clientHeight >= button.clientHeight
+  }))
+  await restore.press('Enter')
+  assert.equal(await chips.count(),3)
+  assert(await chips.first().locator('[aria-pressed]').evaluate(el => el === document.activeElement))
+}
+
+async function checks(page) {
+  const card = page.locator('#C07')
+  const all = card.locator('[data-all]')
+  const choices = card.locator('[data-choice]')
+  const state = () => all.evaluate(el => [el.checked,el.indeterminate,el.disabled])
+  await choices.last().evaluate(el => {el.disabled=true})
+  assert.deepEqual(await state(),[true,false,false])
+  await all.press('Space')
+  assert.deepEqual(await state(),[false,false,false])
+  await all.press('Space')
+  assert.equal(await choices.last().isChecked(),false)
+  await choices.last().evaluate(el => el.closest('label').remove())
+  assert.deepEqual(await state(),[true,false,false])
+  await choices.first().evaluate(el => {
+    const label = el.closest('label')
+    const copy = label.cloneNode(true)
+    copy.querySelector('input').checked = false
+    label.after(copy)
+  })
+  assert.deepEqual(await state(),[false,true,false])
+  await choices.last().press('Space')
+  assert.deepEqual(await state(),[true,false,false])
+  await choices.evaluateAll(inputs => inputs.forEach(input => input.disabled = true))
+  assert.deepEqual(await state(),[false,false,true])
+  await choices.last().evaluate(el => {el.disabled=false})
+  assert.deepEqual(await state(),[true,false,false])
+  await card.locator('.lab-reset').click()
+  assert.deepEqual(await state(),[false,true,false])
+}
+
+export async function check(page) {
+  await disabled(page)
+  await checks(page)
+  await linkedHistory(page)
+}
+
+async function linkedHistory(page) {
+  const current = selector => page.locator(selector+' [aria-current=page]').getAttribute('href')
+  const directory = () => page.locator('.lab-directory [aria-current]').getAttribute('href')
+  const focus = () => page.evaluate(() => document.activeElement.closest('.lab-card')?.id)
+  const heading = page.locator('#C17 h4')
+  await page.locator('#C10 [data-key=heart]').click()
+  assert.equal(await directory(),'#C10')
+  await page.locator('#C17 nav a').first().click()
+  assert.equal(await directory(),'#C17')
+  await page.locator('#C33 .vq-page-dot').nth(1).press('Enter')
+  assert.equal(await current('#C33'),'#C33-2')
+  assert.equal(await directory(),'#C33')
+  assert.equal(await current('#C10'),'#C10-heart')
+  assert.equal(await heading.innerText(),'松林')
+  await page.goBack()
+  assert.equal(await focus(),'C17')
+  assert.equal(await current('#C33'),'#C33-1')
+  assert.equal(await current('#C10'),'#C10-heart')
+  await page.goBack()
+  assert.equal(await focus(),'C10')
+  assert.equal(await heading.innerText(),'旅行笔记')
+  await page.goForward()
+  assert.equal(await focus(),'C17')
+  assert.equal(await heading.innerText(),'松林')
+  await page.goForward()
+  assert.equal(await focus(),'C33')
+  assert.equal(await current('#C33'),'#C33-2')
+  assert.equal(await current('#C10'),'#C10-heart')
+  assert.equal(await heading.innerText(),'松林')
+}

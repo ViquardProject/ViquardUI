@@ -30,15 +30,16 @@ export function reduced(fresh = false) {
     (fresh ? matchMedia(reduceQuery) : preferences().reduce).matches
 }
 
-export function motionAllowed(fade = false, fresh = false) {
-  const { tier } = document.documentElement.dataset
-  return !document.hidden && !reduced(fresh) && (tier === 'L1' || tier === 'L2' || fade && tier === 'L0')
+// A material change must not finish an in-flight transition. Only motion
+// preferences and visibility stop the timeline. Projection is independent.
+export function motionAllowed(fresh = false) {
+  return !document.hidden && !reduced(fresh)
 }
 
-export function glassAllowed(fade = false) {
-  const { solid, contrast } = document.documentElement.dataset
+export function glassAllowed() {
+  const { tier, solid, contrast } = document.documentElement.dataset
   const flags = preferences()
-  return motionAllowed(fade) && solid !== 'true' && contrast !== 'true' &&
+  return (tier === 'L1' || tier === 'L2') && motionAllowed() && solid !== 'true' && contrast !== 'true' &&
     !flags.forced.matches && !flags.contrast.matches && !flags.solid.matches
 }
 

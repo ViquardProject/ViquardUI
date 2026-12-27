@@ -133,7 +133,8 @@ const toolbar: Demo = {
         end.setAttribute('aria-haspopup', 'menu')
         end.setAttribute('aria-controls', 'vq-edit')
         end.setAttribute('aria-expanded', 'false')
-        start.focus()
+        const target = [start, share, end].find(item => item.isConnected && !item.matches(':disabled,[aria-disabled=true]'))
+        ;(target ?? field).focus({ preventScroll: true })
       }
     })
     bindToolbar(bar, signal)

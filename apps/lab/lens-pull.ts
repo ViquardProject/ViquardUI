@@ -1,6 +1,6 @@
 import { grip, momentum, recoilMs, releaseSkin, type Skin } from '../../packages/core/elastic.js'
 import { round } from '../../packages/core/fusion.js'
-import { glassAllowed, interruption } from '../../packages/dom/preferences.js'
+import { motionAllowed, interruption } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import type { Snapshot } from './bridge.js'
 
@@ -9,12 +9,12 @@ import type { Snapshot } from './bridge.js'
 // with the finger. Re-grabbing retains the original resting coordinates.
 export function lensPull(scene: Snapshot, draw: (x:number,y:number) => void, park: () => void, signal: AbortSignal) {
   const host = scene.host
-  const prefs = interruption(reset,glassAllowed)
+  const prefs = interruption(reset)
   let frame = 0, pose: Skin | undefined, homeX = 0, homeY = 0, unit = 1
   function render(next: Skin) {
     pose = next
     const {xx,xy,yy,x,y} = next
-    if (glassAllowed()) {
+    if (motionAllowed()) {
       host.style.setProperty('--vq-strain','matrix(' + [xx,xy,xy,yy,0,0].map(round).join(',') + ')')
       host.style.setProperty('--vq-tilt',round((x + y*.5)*1.6)+'deg')
     }
@@ -47,7 +47,7 @@ export function lensPull(scene: Snapshot, draw: (x:number,y:number) => void, par
       render(next)
     }
     function end(cancel: boolean) {
-      if (!pose || cancel || !glassAllowed()) return reset()
+      if (!pose || cancel || !motionAllowed()) return reset()
       const from = pose, time = performance.now()
       const {vx,vy} = velocity.lift(time)
       function step(now: number) {

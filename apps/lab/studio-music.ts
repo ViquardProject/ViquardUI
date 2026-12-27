@@ -137,6 +137,7 @@ function playback(root: HTMLElement, signal: AbortSignal, state: Library, error:
     else audio.volume(level)
   })
   function failed() {
+    if (signal.aborted) return
     running = false
     refresh()
     error()

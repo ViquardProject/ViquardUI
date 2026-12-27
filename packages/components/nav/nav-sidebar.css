@@ -3,7 +3,6 @@
   --vq-folder-page: #fdfdfd;
   --vq-folder-rule: #e6e6e7;
   --vq-folder-face: linear-gradient(#fdfdfd,#f7f7f7 18%,hsl(240 2% calc(100% - 3.2% * var(--vq-glass-tint,.5))) 42%);
-  --vq-folder-rim: linear-gradient(#e1e1e2,#aeaeaf 47%,#dfdfe0);
   --vq-folder-shadow: inset 0 1px 1px #fff, 0 7px 12px #00000007;
   --vq-folder-label: #404042;
   --vq-folder-offset: 0px;
@@ -24,7 +23,6 @@
   --vq-folder-page: #050505;
   --vq-folder-rule: #343436;
   --vq-folder-face: linear-gradient(#27272a,#222224 18%,hsl(240 3% calc(13.5% + 6% * var(--vq-glass-tint,.5))) 42%);
-  --vq-folder-rim: linear-gradient(#69696c,#47474a 47%,#59595d);
   --vq-folder-shadow: inset 0 1px 1px #ffffff1a, inset 0 -1px 1px #ffffff0e, 0 7px 13px #0003;
   --vq-folder-label: var(--vq-ink);
 }
@@ -71,7 +69,8 @@
 .vq-nav-file > span { display: block; margin-top: 8px; }
 .vq-nav-split:not([data-compact]) {
   overflow: hidden;
-  border: 1px solid var(--vq-folder-rule);
+  border: 1px solid transparent;
+  box-shadow: 0 3px 10px -4px var(--vq-depth);
   border-radius: 22px;
   display: grid;
   grid-template-columns: 40% 1fr;
@@ -88,7 +87,7 @@
   color: var(--vq-accent);
 }
 .vq-nav-split button[data-fold-rail] svg { width: 18px; height: 18px; }
-:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split [data-dock] {
+:root[data-tier]:not([data-motion=reduce]) .vq-nav-split [data-dock] {
   transition: transform 285ms cubic-bezier(.22,.73,.22,1), visibility 285ms;
 }
 .vq-nav-split [data-dock] nav button {
@@ -159,7 +158,7 @@
   place-items: center;
   box-sizing: border-box;
   border: .5px solid transparent;
-  background: var(--vq-folder-face) padding-box, var(--vq-folder-rim) border-box;
+  background: var(--vq-folder-face);
   box-shadow: var(--vq-folder-shadow), var(--vq-folder-glint,0 0 transparent);
   border-radius: 99px;
 }
@@ -173,7 +172,7 @@
   color: var(--vq-folder-label);
 }
 .vq-nav-file [aria-haspopup]:active, .vq-nav-side:not([data-from-back]) [data-depart]::after {
-  background: linear-gradient(var(--vq-folder-page),var(--vq-folder-page)) padding-box, var(--vq-folder-rim) border-box;
+  background: linear-gradient(var(--vq-folder-page),var(--vq-folder-page));
 }
 .vq-nav-file button[data-back], .vq-nav-side [data-arrow] {
   position: absolute;
@@ -196,20 +195,20 @@
 :root[data-tier=L0] .vq-nav-file button:not(.vq-nav-icon):active { background: var(--vq-press-fill); }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split {
+  :root[data-tier]:not([data-motion=reduce]) .vq-nav-split {
     --vq-folder-press: 128ms cubic-bezier(.33,0,.58,.94);
   }
   .vq-nav-split [data-dock] nav:focus-within [aria-current] svg {
     animation: vq-folder-mark var(--vq-folder-press,0s);
   }
-  :is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon) {
+  [data-tier]:not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon) {
     transition: transform var(--vq-folder-press);
   }
-  :is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon):active {
+  [data-tier]:not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon):active {
     transform: scale(.975);
   }
   @media (max-width: 700px) {
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-side[open] {
+    :root[data-tier]:not([data-motion=reduce]) .vq-nav-side[open] {
       --vq-folder-turn: 400ms cubic-bezier(.226,.97,.371,1) var(--vq-side-delay,0s) backwards;
       --vq-depart: block;
       --vq-arrow: grid;
@@ -246,7 +245,7 @@
       animation: vq-folder-dismiss 168ms linear var(--vq-side-delay,0s) backwards;
     }
     .vq-nav-side[open] [data-arrow] svg {
-      animation: vq-folder-defocus 168ms linear var(--vq-side-delay,0s) backwards;
+      animation: vq-folder-recede 168ms linear var(--vq-side-delay,0s) backwards;
     }
   }
 }
@@ -258,9 +257,8 @@
 }
 @keyframes vq-folder-lift { from { transform: scale(var(--vq-file-lift,1)); } }
 @keyframes vq-folder-dismiss { 0%, 20% { opacity: 1; } 50% { opacity: .66; } }
-@keyframes vq-folder-defocus {
-  0%, 18% { filter: none; }
-  40% { filter: blur(2px); }
-  to { filter: blur(5.5px); }
+@keyframes vq-folder-recede {
+  0%, 18% { transform: scale(1); }
+  to { transform: scale(.84); }
 }
 @keyframes vq-folder-mark { from { transform: scale(.85); } 65% { transform: scale(1.065); } }

@@ -1,0 +1,42 @@
+/* Blur follows the painted face. Keep the fixed hit area and its ink clear. */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  @media (not (forced-colors:active)) and (not (prefers-contrast:more)) and (not (prefers-reduced-transparency:reduce)) {
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) {
+      --vq-rest: #fdfdff96;
+    }
+    :root[data-tier=L0][data-theme=dark]:not([data-solid=true],[data-contrast=true]) {
+      --vq-rest: #38383ca6;
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) {
+      --vq-frost: blur(4px) saturate(1.18);
+      --vq-control-mix: calc(26% + 40% * clamp(0,var(--vq-glass-tint,.5),1));
+      --vq-fill: color-mix(in srgb,var(--vq-rest) var(--vq-control-mix),transparent);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) :is(.vq-liquid,.vq-nav,.vq-adjust) {
+      --vq-material: color-mix(in srgb,var(--vq-rest) 97%,var(--vq-accent));
+      --vq-fill: color-mix(in srgb,var(--vq-material) var(--vq-control-mix,46%),transparent);
+    }
+    :where(:root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true]))
+      :is(.vq-btn:where(:not(.vq-primary,.vq-nav-icon)),.vq-chip,.vq-step,.vq-field) {
+      background-color: var(--vq-fill,var(--vq-rest));
+    }
+    :root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true]) {
+      & :is(.vq-field,.vq-adjust-thumb,:is(.vq-btn:not(.vq-primary,.vq-nav-icon),.vq-chip,.vq-step):not(.vq-liquid *)),
+      & .vq-liquid :is(.vq-btn:not(.vq-primary,.vq-nav-icon),.vq-chip,.vq-step)::before,
+      & .vq-adjust-segments::before, & .vq-nav-rail[role=tablist]::after {
+        -webkit-backdrop-filter: var(--vq-frost,blur(4px));
+        backdrop-filter: var(--vq-frost,blur(4px));
+      }
+      & .vq-adjust-thumb {
+        --vq-adjust-idle: #ffffffbf;
+      }
+      & .vq-nav-rail[role=tablist]::after {
+        background: color-mix(in srgb,var(--vq-tab-rail) var(--vq-control-mix,62%),transparent);
+      }
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .vq-nav-icon::before {
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+  }
+}

@@ -1,6 +1,8 @@
 /* A continuous colour field on the cards, with alternate crops of the same source. */
 :root[data-scenery]:not([data-solid=true],[data-contrast=true]) .lab-card {
   background-image: var(--lab-paper);
+  background-origin: border-box;
+  background-repeat: no-repeat;
   background-size: 135% 100%;
   background-position: 52% 0;
 }

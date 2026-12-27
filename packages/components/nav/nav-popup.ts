@@ -58,13 +58,26 @@ function hidePanel(panel: HTMLElement) {
   panel.inert = false
 }
 
+function triggerFocus(trigger: HTMLElement, panel: HTMLElement) {
+  const group = trigger.closest<HTMLElement>('[tabindex="-1"],article,section,[role="group"]')
+  const options = { preventScroll: true }
+  return () => {
+    if (trigger.isConnected) trigger.focus(options)
+    if (!group?.isConnected || (!panel.contains(document.activeElement) && document.activeElement !== document.body)) return
+    const temporary = !group.hasAttribute('tabindex')
+    if (temporary) group.tabIndex = -1
+    group.focus(options)
+    if (temporary) group.removeAttribute('tabindex')
+  }
+}
+
 export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
   const hint = panel.getAttribute('role') === 'tooltip'
   let scope: AbortController | undefined, point: MenuPoint | undefined
   const contains = (e: Event) => e.target instanceof Node && (trigger.contains(e.target) || panel.contains(e.target))
   const place = align ?? (() => placement(trigger, panel, point))
-  const hide = () => hidePanel(panel)
+  const restoreFocus = triggerFocus(trigger, panel)
   const close = (restore = false) => {
     if (!scope) return
     scope.abort()
@@ -73,16 +86,16 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     trigger.removeAttribute('data-vq-context')
     trigger.removeAttribute('data-vq-open')
     panel.removeAttribute('data-hover')
-    if (restore && trigger.isConnected && !signal.aborted) trigger.focus({ preventScroll: true })
-    if (motion || signal.aborted) hide()
+    if (restore && !signal.aborted) restoreFocus()
+    if (motion || signal.aborted) hidePanel(panel)
     else if (animate) {
       panel.inert = true
-      animate(panel, hint ? 'hint' : 'panel', false, hide)
+      animate(panel, hint ? 'hint' : 'panel', false, () => hidePanel(panel))
     }
     if (!hint) trigger.setAttribute('aria-expanded', 'false')
   }
   const open = (at?: MenuPoint) => {
-    if (scope || signal.aborted) return
+    if (scope || signal.aborted || !trigger.isConnected || !trigger.getClientRects().length) return
     point = at
     if (at) trigger.setAttribute('data-vq-context', '')
     trigger.setAttribute('data-vq-open', '')
@@ -115,7 +128,7 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     }
   }
   panel.setAttribute('popover', 'manual')
-  signal.addEventListener('abort', () => { close(); stopSurface(panel); hide() }, { once: true })
+  signal.addEventListener('abort', () => { close(); stopSurface(panel); hidePanel(panel) }, { once: true })
   return { open, close, isOpen: () => !!scope, place }
 }
 
@@ -135,7 +148,7 @@ export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
 export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): void {
   const layer = anchor(trigger, panel, signal, undefined, travel)
   let timer = 0
-  let hovered = false
+  let hovered = false, touch = false
   const cancel = () => window.clearTimeout(timer)
   for (const node of [trigger, panel]) {
     node.addEventListener('pointerenter', event => {
@@ -150,12 +163,17 @@ export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
       if (!trigger.matches(':focus-visible')) timer = window.setTimeout(() => layer.close(), 120)
     }, { signal })
   }
+  trigger.addEventListener('pointerdown', event => {
+    touch = event.pointerType === 'touch'
+    if (touch) { cancel(); layer.close() }
+  }, { signal })
   trigger.addEventListener('focus', () => {
     cancel()
-    layer.open()
+    if (!touch || trigger.matches(':focus-visible')) layer.open()
+    touch = false
   }, { signal })
   trigger.addEventListener('blur', () => { if (!hovered) layer.close() }, { signal })
-  trigger.addEventListener('keydown', event => { if (event.key === 'Escape') cancel() }, { signal })
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') cancel() }, { signal })
   signal.addEventListener('abort', cancel, { once: true })
 }
 

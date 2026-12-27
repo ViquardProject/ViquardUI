@@ -21,6 +21,8 @@ button{border:0;border-radius:24px;padding:9px 18px;background:#eef2f8;min-heigh
 button:not(:disabled):active,a:active{filter:brightness(.93)}
 button:disabled{color:#6e7989;background:#eff2f6;cursor:default}
 button[aria-disabled=true]{opacity:.72}
+#quick{flex-wrap:wrap;margin:1rem 0}
+#quick [aria-pressed=true]{color:white;background:var(--blue)}
 button.primary{background:var(--blue);color:white}
 :focus-visible{outline:3px solid #1a72d4;outline-offset:3px}
 :focus:not(:focus-visible){outline:none}
@@ -154,7 +156,7 @@ dialog{padding:16px}
           <label>调整金额（元）<input id="amount" required inputmode="decimal" maxlength="12" aria-describedby="amountError" placeholder="如 350.00"><span id="amountError" class="error"></span></label>
           <label class="full">调整说明（选填）<textarea id="memo" rows="3" maxlength="180" placeholder="补充调整原因">项目津贴</textarea></label>
         </div>
-        <div class="actions"><p id="payState" class="status" role="status">草稿仅在本页保留</p><button id="send" class="primary" type="submit">检查并提交</button></div>
+        <div class="actions"><p id="payState" class="status" role="status">草稿仅在本页保留</p><button id="cancelPayment" hidden type="button">取消提交</button><button id="send" class="primary" type="submit">检查并提交</button></div>
       </form>
     </div>
     <aside class="side">
@@ -180,6 +182,7 @@ dialog{padding:16px}
     </div>
     <aside class="side">
       <h2>试一次中途切题</h2>
+      <label class="row"><input id="courseOffline" type="checkbox">模拟断线</label>
       <ol class="guide"><li>在第一题输入中文。回车可换行，组字时答题条保持原位。</li><li>切换题目语言，检查已输入的回答。</li><li>转到第二题后再回来。每题保留各自的草稿和光标位置。</li></ol>
       <hr><h3>写作边界</h3><p>按钮只操作当前题。保存只改变本页状态，不上传或评分。</p>
     </aside>
@@ -190,6 +193,7 @@ dialog{padding:16px}
   <div class="deck">
     <div class="paper">
       <div class="line"><strong>画布预览</strong><button id="open" class="primary" aria-haspopup="dialog" aria-controls="palette">搜索命令</button></div>
+      <div class="row" role="toolbar" aria-label="快速排版" id="quick" hidden></div>
       <article id="shell" tabindex="0" aria-label="示例画布"><h2>山间漫步</h2><p>雨刚停，松林里还留着水汽。沿石阶往上走，越过旧木桥，眼前是一片平缓的草甸。</p><p>山风吹动树枝，日光从叶片间落在小径上。</p></article>
       <div class="line"><p id="receipt" class="status" role="status">当前已授权，可调整画布显示。</p><button id="revokePending" hidden>撤销授权</button></div>
     </div>

@@ -82,11 +82,11 @@ type Button = HTMLButtonElement
 const actions = (node: HTMLElement) => Array.from(node.querySelectorAll<Button>('button'))
 
 function arrows(bar: HTMLElement, signal: AbortSignal) {
-  const enabled = () => actions(bar).filter(b => !b.disabled && !b.closest('[hidden]'))
+  const enabled = () => actions(bar).filter(b => !b.closest(':disabled,[hidden],[inert],[aria-disabled=true]'))
   const mark = (focus?: Element | null) => {
     const buttons = enabled()
     const active = buttons.find(b => b === focus) ?? buttons.find(b => !b.tabIndex) ?? buttons[0]
-    for (const b of buttons) b.tabIndex = b === active ? 0 : -1
+    for (const b of actions(bar)) b.tabIndex = b === active ? 0 : -1
   }
   bar.addEventListener('focusin', e => { if (e.target instanceof HTMLButtonElement) mark(e.target) }, { signal })
   bar.addEventListener('keydown', e => {
@@ -101,6 +101,9 @@ function arrows(bar: HTMLElement, signal: AbortSignal) {
     e.preventDefault()
     buttons[next[e.key as keyof typeof next]]?.focus()
   }, { signal })
+  const observer = new MutationObserver(() => mark(document.activeElement))
+  observer.observe(bar,{subtree:true,childList:true,attributeFilter:['disabled','hidden','inert','aria-disabled']})
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true})
   mark()
   return mark
 }
@@ -119,7 +122,7 @@ function overflowMenu(groups: HTMLElement[], more: Button, panel: HTMLElement, s
         row.type = 'button'
         row.tabIndex = -1
         row.setAttribute('role','menuitem')
-        row.disabled = btn.disabled
+        row.disabled = btn.matches(':disabled,[aria-disabled=true]')
         row.dataset.value = String(buttons.size)
         row.textContent = btn.getAttribute('aria-label') || btn.textContent
         if (btn.firstElementChild instanceof SVGElement) row.prepend(btn.firstElementChild.cloneNode(true))

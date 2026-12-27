@@ -88,9 +88,10 @@ async function staticToolbar(photo) {
   assert.equal(await photo.locator('button:visible').count(),4)
   assert(await photo.locator('.vq-toolgroup').evaluate(group => {
     const style = getComputedStyle(group)
+    const supported = CSS.supports('backdrop-filter','blur(1px)') || CSS.supports('-webkit-backdrop-filter','blur(1px)')
     return style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-      (style.backdropFilter || style.webkitBackdropFilter || 'none') === 'none'
-  }), 'The L0 photo toolbar needs a visible surface without live blur')
+      (style.backdropFilter || style.webkitBackdropFilter || 'none') === (supported ? 'blur(5px)' : 'none')
+  }), 'L0 should keep a blurred toolbar without the photo lens')
 }
 
 async function safety(page, photo) {

@@ -11,7 +11,7 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
   let count = 0
   let timer = 0
   add.addEventListener('click', () => {
-    if (add.getAttribute('aria-busy') === 'true') return
+    if (add.closest(':disabled,[aria-disabled=true],[aria-busy=true]')) return
     add.setAttribute('aria-busy', 'true')
     status.textContent = '正在添加'
     timer = window.setTimeout(() => {
@@ -19,7 +19,9 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
       status.textContent = `已添加 ${++count} 项`
     }, motion.present.ms)
   }, { signal })
-  root.querySelector('[data-clear]')!.addEventListener('click', () => {
+  const clear = root.querySelector('[data-clear]')!
+  clear.addEventListener('click', () => {
+    if (clear.closest(':disabled,[aria-disabled=true]')) return
     window.clearTimeout(timer)
     add.removeAttribute('aria-busy')
     count = 0
@@ -35,6 +37,19 @@ function chip(name: string, checked: boolean) {
   </span>`
 }
 
+function chips(root: HTMLElement, signal: AbortSignal) {
+  bindChips(root, signal)
+  const group = root.querySelector<HTMLElement>('[role=group]')!
+  const empty = root.querySelector<HTMLElement>('[data-empty]')!
+  group.addEventListener('click', () => {
+    empty.hidden = !!group.querySelector('.vq-chip')
+  }, { signal })
+  empty.querySelector('button')!.addEventListener('click', () => {
+    root.closest('.lab-card')!.querySelector<HTMLButtonElement>('.lab-reset')!.click()
+    root.querySelector<HTMLButtonElement>('[aria-pressed]')!.focus()
+  }, { signal })
+}
+
 export const basic: Demo[] = [
   {
     id: 'C01', title: '按钮', name: 'Button', mount: buttons,
@@ -46,9 +61,13 @@ export const basic: Demo[] = [
     </div>`
   },
   {
-    id: 'C02', title: '筛选标签', name: 'Chips', mount: bindChips,
+    id: 'C02', title: '筛选标签', name: 'Chips', mount: chips,
     html: `<div class="vq-row" role="group" aria-label="内容筛选" tabindex="-1">
       ${chip('设计', true)}${chip('开发', false)}${chip('灵感', false)}
+      <div hidden class="vq-row" data-empty>
+        <span class="vq-muted" role="status">暂无筛选标签</span>
+        <button class="vq-btn" type="button">恢复默认标签</button>
+      </div>
     </div>`
   },
   {

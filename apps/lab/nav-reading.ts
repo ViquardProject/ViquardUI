@@ -34,22 +34,29 @@ function chime(index: number): Blob {
   return new Blob([bytes], { type: 'audio/wav' })
 }
 
-function player(root: HTMLElement, signal: AbortSignal) {
-  const control = part(root, '[data-play]')
-  const media = part<HTMLAudioElement>(root, 'audio')
-  const slider = part<HTMLInputElement>(root, 'input')
-  let url = '', current = 0
-  const elapsed = part(root, 'output [data-elapsed]')
-  const update = () => {
-    const value = '0:0' + Math.floor(Number(slider.value))
-    if (elapsed.textContent !== value) elapsed.textContent = value
-  }
+function bindPlaybackIcon(control: HTMLElement, media: HTMLAudioElement, signal: AbortSignal) {
   const iconState = () => {
     const label = media.paused ? '播放' : '暂停'
     if (control.getAttribute('aria-label') === label) return
     control.setAttribute('aria-label', label)
     control.innerHTML = glyph(media.paused ? 'play-fill' : 'pause-fill',23)
   }
+  media.addEventListener('play', iconState, { signal })
+  media.addEventListener('pause', iconState, { signal })
+  return iconState
+}
+
+function player(root: HTMLElement, signal: AbortSignal) {
+  const control = part(root, '[data-play]')
+  const media = part<HTMLAudioElement>(root, 'audio')
+  const slider = part<HTMLInputElement>(root, 'input')
+  let url = '', current = 0, attempt = 0
+  const elapsed = part(root, 'output [data-elapsed]')
+  const update = () => {
+    const value = '0:0' + Math.floor(Number(slider.value))
+    if (elapsed.textContent !== value) elapsed.textContent = value
+  }
+  const iconState = bindPlaybackIcon(control, media, signal)
   media.addEventListener('timeupdate', () => {
     if (root.querySelector('[data-holding]')) return
     const before = slider.value
@@ -57,28 +64,32 @@ function player(root: HTMLElement, signal: AbortSignal) {
     if (before !== slider.value) slider.dispatchEvent(new Event('vq-sync'))
     update()
   }, { signal })
-  media.addEventListener('play', iconState, { signal })
-  media.addEventListener('pause', iconState, { signal })
   function play() {
+    const request = ++attempt
+    update()
     if (!url) {
       url = URL.createObjectURL(chime(current))
       media.src = url
       media.currentTime = Number(slider.value)
     }
     media.play().catch(error => {
-      if (signal.aborted || error instanceof DOMException && error.name === 'AbortError') return
+      if (request !== attempt || signal.aborted || error instanceof DOMException && error.name === 'AbortError') return
       iconState()
       elapsed.textContent = '无法播放'
     })
   }
-  control.addEventListener('click', () => media.paused ? play() : media.pause(), { signal })
+  function pause() {
+    attempt++
+    media.pause()
+  }
+  control.addEventListener('click', () => media.paused ? play() : pause(), { signal })
   slider.addEventListener('input', () => {
     if (url) media.currentTime = Number(slider.value)
     update()
   }, { signal })
   function release() {
     if (!url) return
-    media.pause()
+    pause()
     media.removeAttribute('src')
     media.load()
     URL.revokeObjectURL(url)
@@ -95,7 +106,7 @@ function player(root: HTMLElement, signal: AbortSignal) {
   }
 }
 
-const album = ['白昼', '漂浮', '远帆', '深海', '微风', '岛屿', '晨光', '回声']
+export const album = ['白昼', '漂浮', '远帆', '深海', '微风', '岛屿', '晨光', '回声']
 const trackViews = ['曲目', '收藏', '发现']
 const songs = [...album, '落日', '码头', '晚风', '花火', '山谷', '初雪', '月光', '星河']
 const covers = ['sun','coast','homeward','night','motion','hour']
@@ -227,7 +238,7 @@ const mini: Demo = {
   },
 }
 
-const entries = [
+export const entries = [
   { name: '松林', detail: '沿着溪水走过针叶林，薄雾散开，松针上还挂着水珠。' },
   { name: '河谷', detail: '顺着河谷向北，风把山坡上的野花吹向同一个方向。' },
   { name: '海岸', detail: '夜色降临前，潮水在礁石边留下一道银色的光。' },

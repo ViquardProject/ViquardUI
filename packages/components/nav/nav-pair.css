@@ -34,8 +34,6 @@
 :root[data-theme=dark] .vq-union-menu {
   --vq-pane-rgb: 54 54 56;
   --vq-pane-depth: #0005;
-  --vq-sky: #ffffff31;
-  --vq-return: #ffffff1f;
   --answer: #ff6967;
 }
 .vq-union-menu[data-desktop] {

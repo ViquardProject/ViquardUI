@@ -151,7 +151,7 @@ export function edgeScroll(view: HTMLElement, row: HTMLElement, preview: Preview
   }
   function advance(now: number) {
     frame = 0
-    if (!view.isConnected) return
+    if (!row.isConnected || !view.contains(row)) return restore()
     const rate = edgeSpeed(point, port.box)
     const before = view.scrollTop
     const top = rate ? step(view,before,rate,last,now) : before
@@ -169,9 +169,11 @@ export function edgeScroll(view: HTMLElement, row: HTMLElement, preview: Preview
     if (!frame) frame = requestFrame(advance)
   }
   function restore() {
+    stop()
     pin?.clear()
     preview.cancel()
-    view.scrollTop = origin
+    // The host may have replaced the list before lostpointercapture.
+    if (view.contains(row)) view.scrollTop = origin
   }
   return {
     show, coalesced: true,
@@ -181,7 +183,6 @@ export function edgeScroll(view: HTMLElement, row: HTMLElement, preview: Preview
       return true
     },
     cancel() {
-      stop()
       // Restoring the scroll offset synchronously must not send the held
       // row off-screen for the first frames of the return animation.
       if (row.isConnected && row.hasAttribute('data-dragging') &&

@@ -78,7 +78,10 @@ export function player(signal: AbortSignal, progress: (at: number) => void, end:
     }
     const own = generation
     const clock = ctx ??= new AudioContext()
-    if (clock.state === 'suspended') await clock.resume()
+    // A denial may arrive after the user has paused or changed tracks.
+    if (clock.state === 'suspended') await clock.resume().catch(error => {
+      if (!signal.aborted && own === generation) throw error
+    })
     if (signal.aborted || own !== generation) return
     bus = clock.createGain()
     bus.gain.value = level

@@ -1,3 +1,4 @@
+import { motionAllowed } from '../../packages/dom/preferences.js'
 import { motion } from '../../packages/tokens/index.js'
 import { sliderMarkup } from '../../packages/components/adjust.js'
 import { layoutMotion, popover } from '../../packages/components/nav.js'
@@ -88,8 +89,7 @@ export function details(bar: HTMLElement, signal: AbortSignal) {
       bar.toggleAttribute('data-expanded',expanded)
     }
     if (!animate || expanded === bar.hasAttribute('data-expanded')) return apply()
-    const { tier, motion: mode } = document.documentElement.dataset
-    if (expanded || tier === 'L0' || mode === 'reduce' || document.hidden) return morph(apply)
+    if (expanded || !motionAllowed()) return morph(apply)
     // Retire the second row before changing grid tracks. A second tap cancels
     // the fold, without cloning controls or restarting an active audio clock.
     bar.dataset.folding = ''

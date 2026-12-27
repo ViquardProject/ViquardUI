@@ -1,5 +1,4 @@
 import { glassAllowed } from '../../dom/preferences.js'
-import { limitDetail } from '../../dom/pressure.js'
 
 const ns = 'http://www.w3.org/2000/svg'
 let serial = 0
@@ -31,40 +30,11 @@ function normals(width: number, height: number, tab: boolean) {
       const amount = 127 * t * t * (1.5 - .5 * t) / (length || 1)
       image.data[i] = 127.5 - dx * amount / aspect
       image.data[i + 1] = 127.5 - y * amount
-      image.data[i + 2] = 255 * t * t
       image.data[i + 3] = 255
     }
   }
   ctx.putImageData(image,0,0)
   return canvas.toDataURL()
-}
-
-// Use the unused blue channel for the loss of focus at grazing angles.
-// Mix premultiplied samples so the centre stays sharp and the softened
-// silhouette cannot double the opacity of a half-covered stroke.
-function soften(filter: SVGFilterElement, tab: boolean) {
-  const blur = document.createElementNS(ns,'feGaussianBlur')
-  blur.setAttribute('stdDeviation',tab ? '.55' : '.9')
-  blur.setAttribute('result','soft')
-  const mask = document.createElementNS(ns,'feColorMatrix')
-  mask.setAttribute('in','normal')
-  mask.setAttribute('values','0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0')
-  mask.setAttribute('result','edge')
-  filter.append(blur,mask)
-  for (const part of ['soft','sharp']) {
-    const layer = document.createElementNS(ns,'feComposite')
-    layer.setAttribute('in',part)
-    layer.setAttribute('in2','edge')
-    layer.setAttribute('operator',part === 'soft' ? 'in' : 'out')
-    layer.setAttribute('result',part + 'Part')
-    filter.append(layer)
-  }
-  const mix = document.createElementNS(ns,'feComposite')
-  mix.setAttribute('in2','softPart')
-  mix.setAttribute('operator','arithmetic')
-  mix.setAttribute('k2','1')
-  mix.setAttribute('k3','1')
-  filter.append(mix)
 }
 
 type Texture = { width: number, height: number, data: string }
@@ -102,27 +72,16 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean, 
   warp.setAttribute('in2','normal')
   warp.setAttribute('xChannelSelector','R')
   warp.setAttribute('yChannelSelector','G')
-  warp.setAttribute('result','sharp')
   filter.append(image,warp)
-  // At the first pressure warning keep the displacement and omit only
-  // the five extra passes that soften the very edge. Select the graph
-  // before showing the lens, never in the middle of a grab or reversal.
-  const detail = (enabled: boolean) => {
-    if (!enabled) while (warp.nextSibling) warp.nextSibling.remove()
-    else if (!warp.nextSibling) soften(filter,tab)
-  }
-  // Build the graph while it is detached. The first pointer frame only
-  // connects the prepared filter and adjusts its displacement.
-  detail(!limitDetail())
   svg.append(filter)
   const host = scope instanceof ShadowRoot ? scope : document.body
   host.append(svg)
-  return { svg, warp, detail, texture:{width,height,data}, url:'url(#' + id + ')' }
+  return { svg, warp, texture:{width,height,data}, url:'url(#' + id + ')' }
 }
 
-// A fine highlight follows the contour. Paint it once at the local scale.
+// Paint a broad wash above and below the ink, leaving the centre clear.
 // CSS moves it with the lens, so no per-frame pixel loop or readback.
-function contour(width: number, height: number, tab: boolean) {
+function highlight(width: number, height: number) {
   const canvas = document.createElement('canvas')
   const density = Math.min(2,Math.max(1.5,window.devicePixelRatio))
   canvas.width = Math.ceil(width * 1.42 * density)
@@ -131,15 +90,15 @@ function contour(width: number, height: number, tab: boolean) {
   const ctx = canvas.getContext('2d')
   if (!ctx?.roundRect) return
   ctx.scale(canvas.width / width, canvas.height / height)
-  const light = ctx.createLinearGradient(0,0,width,height)
-  for (const [stop, color] of [[0,'#fff5'],[.28,'#ffce9436'],[.53,'#fff4'],[.73,'#82cbff38'],[1,'#fff5']] as const) {
-    light.addColorStop(stop,color)
-  }
-  ctx.strokeStyle = light
-  ctx.lineWidth = tab ? .85 : 1
+  const light = ctx.createLinearGradient(0,0,0,height)
+  light.addColorStop(0,'#ffffff30')
+  light.addColorStop(.32,'#ffffff00')
+  light.addColorStop(.72,'#ffffff00')
+  light.addColorStop(1,'#ffffff1c')
+  ctx.fillStyle = light
   ctx.beginPath()
-  ctx.roundRect(.65,.65,width - 1.3,height - 1.3,height / 2)
-  ctx.stroke()
+  ctx.roundRect(0,0,width,height,height / 2)
+  ctx.fill()
   return canvas
 }
 
@@ -178,7 +137,7 @@ export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
     if (!width && saved && folded(bar)) compact = saved
     if (width < 42 || width > 165 || height < 24 || height > 64 || !bar.hasAttribute('data-vq-liquid')) return
     try {
-      canvas = contour(width,height,tab)
+      canvas = highlight(width,height)
       map = field(shell!,width,height,tab,saved)
     } catch { return clear() }
     if (active) render(active)
@@ -195,13 +154,12 @@ export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
     if (!canvas.parentNode) {
       rim!.append(canvas)
       shell!.dataset.prism = ''
-      if (map) {
-        map.detail(!limitDetail())
-        face!.style.filter = map.url
-      }
+      if (map) face!.style.filter = map.url
     }
     if (!face!.style.filter) return
-    const scale = String((tab ? 5.5 : 10.5) * Math.min(1,1.45 * lift))
+    // Keep the displaced copy close to the stationary ink as a cap crosses
+    // a symbol. The displacement map uses at most half the scale per axis.
+    const scale = String((tab ? 4 : 5) * Math.min(1,1.45 * lift))
     if (map && map.warp.getAttribute('scale') !== scale) map.warp.setAttribute('scale',scale)
   }
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => resize(entries[0]!.contentRect))

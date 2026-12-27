@@ -8,9 +8,6 @@
   --union-open: calc(2 * var(--vq-union-size) + var(--union-gap));
   --union-rgb: 252 252 254;
   --union-shade: #14172420;
-  --union-edge: #ffffffeb;
-  --union-base: #ffffff94;
-  --union-side: #ffffff54;
   position: relative;
   box-sizing: border-box;
   display: inline-flex;
@@ -25,9 +22,6 @@
 :root[data-theme=dark] .vq-union {
   --union-rgb: 74 75 78;
   --union-shade: #0004;
-  --union-edge: #ffffff43;
-  --union-base: #ffffff26;
-  --union-side: #ffffff18;
 }
 @media (max-width:700px), (pointer:coarse) {
   .vq-union {
@@ -37,9 +31,6 @@
   }
   :root[data-theme=dark] .vq-union {
     --union-rgb: 49 49 51;
-    --union-edge: #ffffff2d;
-    --union-base: #ffffff23;
-    --union-side: #ffffff12;
   }
 }
 
@@ -54,7 +45,7 @@
   border-radius: 999px;
   background-color: rgb(var(--union-rgb));
   background-image: var(--union-material,none);
-  box-shadow: var(--union-shadow,inset 0 0 0 .6px var(--union-shade));
+  box-shadow: var(--union-shadow,0 3px 9px -3px var(--union-shade));
 }
 .vq-union > .vq-union-edge, .vq-union > .vq-union-film[data-union-end] { display: none; }
 .vq-union:is([data-split],[data-union-free]) > .vq-union-film { display: block; width: var(--vq-union-size); }
@@ -95,25 +86,8 @@
   background: var(--union-material,none);
   border-radius: inherit;
 }
-/* Keep the same rim on the shared path and on both free caps. The
-   detached surface no longer gains a second shadow at the handoff. */
-@supports (mask-composite:exclude) {
-  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    border-radius: inherit;
-    padding: .85px;
-    background: var(--union-rim);
-    mask: linear-gradient(white,white) content-box,linear-gradient(white,white);
-    mask-composite: exclude;
-  }
-}
-@supports not (mask-composite:exclude) {
-  .vq-union:not([data-union-blend]) > .vq-union-film:has(canvas)::after { box-shadow: var(--union-shadow,none); }
-}
-.vq-union > .vq-union-edge { background: var(--union-rim,var(--union-shade)); }
+/* The clip already defines the joined silhouette. Only contrast mode draws an edge. */
+.vq-union > .vq-union-edge { background: transparent; }
 
 .vq-union > button:is([data-primary],[aria-haspopup=menu]) {
   box-sizing: border-box;
@@ -185,9 +159,7 @@
 @media (forced-colors:none) and (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-union {
     --union-material: linear-gradient(165deg,#ffffff12,transparent 30%,transparent 73%,#ffffff0b);
-    --union-rim: linear-gradient(175deg,var(--union-edge),var(--union-side) 43%,var(--union-side) 67%,var(--union-base));
-    --union-shadow: inset 0 .85px .8px var(--union-edge), inset 0 -.7px .8px var(--union-base),
-      inset 0 0 0 .5px var(--union-side), 0 0 0 .6px var(--union-shade), 0 3px 9px -3px var(--union-shade);
+    --union-shadow: 0 3px 9px -3px var(--union-shade);
     --union-frost: blur(3px) saturate(1.28);
     --union-opacity: calc(.23 + .48 * var(--vq-glass-tint,.5));
     --union-contact: transform 240ms cubic-bezier(.18,.9,.25,1.25);

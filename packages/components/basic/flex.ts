@@ -83,7 +83,7 @@ function gesture(skin: ReturnType<typeof surface>, node: HTMLElement, start: Poi
     if (local && !skin.read()) group.setAttribute('data-vq-local','')
     x = dx
     y = dy
-    illuminate(node,{clientX:start.clientX+dx,clientY:start.clientY+dy},box)
+    if (glassAllowed()) illuminate(node,{clientX:start.clientX+dx,clientY:start.clientY+dy},box)
     paint(performance.now())
   }
   function end(cancelled: boolean, moved: boolean) {
@@ -104,7 +104,7 @@ function gesture(skin: ReturnType<typeof surface>, node: HTMLElement, start: Poi
 export function contactFlex(root: HTMLElement, signal: AbortSignal, illuminate: Light, reset: () => void) {
   let skin: ReturnType<typeof surface> | undefined
   let stop: (()=>void) | undefined, block: HTMLElement | undefined
-  const settings = interruption(clear,glassAllowed)
+  const settings = interruption(clear)
   function clear() {
     stop?.()
     skin?.clear()

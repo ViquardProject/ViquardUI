@@ -1,0 +1,30 @@
+/* Use the actual rounded backgrounds, leaving the toolbar gaps clear. */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  @media (not (forced-colors:active)) and (not (prefers-contrast:more)) and (not (prefers-reduced-transparency:reduce)) {
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) :is(.lab-display,.lab-search,.lab-rail-toggle,#lab-open) {
+      background: var(--vq-rest);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+    }
+    :root[data-tier=L1]:not([data-solid=true],[data-contrast=true])
+      .lab-toolbar:not(:has(> [data-tool-glass])) :is(.lab-display,.lab-search,.lab-rail-toggle,#lab-open) {
+      -webkit-backdrop-filter: var(--vq-frost);
+      backdrop-filter: var(--vq-frost);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .doc-count {
+      background: #39393ab8;
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) #lab-settings {
+      background-color: rgb(var(--lab-panel) / .73);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .song-panel {
+      background: color-mix(in srgb,var(--music-paper) 64%,transparent);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) :is(#lab-settings,.song-panel) {
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+  }
+}

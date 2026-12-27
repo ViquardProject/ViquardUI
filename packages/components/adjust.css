@@ -141,7 +141,7 @@
   opacity: var(--vq-lens-glow, 0);
   background: radial-gradient(ellipse 49% 27% at var(--vq-lens-ray, 32%) 0%, #33334111, transparent),
     linear-gradient(180deg,#50505814,transparent 33% 80%,#ffffff75);
-  box-shadow: 0 5px 8px -2px #2340551c, inset 0 .6px .6px #15151e20, inset 0 -.7px .6px #ffffffb3;
+  box-shadow: 0 5px 8px -2px #2340551c;
 }
 .vq-adjust-bend { display: none; background: var(--vq-surface); }
 [data-tier='L1'] .vq-adjust-range .vq-adjust-bend,
@@ -201,10 +201,10 @@
 }
 .vq-adjust-switch .vq-adjust-thumb::after {
   background: none;
-  box-shadow: 0 7px 9px -1px #26262a21, inset 0 .6px .6px #fff5;
+  box-shadow: 0 7px 9px -1px #26262a21;
 }
 [data-theme='dark'] .vq-adjust-switch .vq-adjust-thumb::after {
-  box-shadow: 0 5px 8px #0002, inset .4px .4px .5px #fff2, inset -.4px -.55px .45px #ffffff34;
+  box-shadow: 0 5px 8px #0002;
 }
 .vq-adjust[data-equal='true'] .vq-adjust-slide[data-top]::after {
   content: '‹  ›';
@@ -276,11 +276,11 @@
 .vq-adjust-segments .vq-adjust-thumb::before { background: var(--vq-adjust-select); }
 .vq-adjust-segments .vq-adjust-thumb::after {
   background: linear-gradient(#5147521c,transparent 27%,transparent 75%,#fff8);
-  box-shadow: 0 6px 8px -2px #20202c23, inset 0 0 0 .65px #ffffffc7;
+  box-shadow: 0 6px 8px -2px #20202c23;
 }
 [data-theme='dark'] .vq-adjust-segments .vq-adjust-thumb::after {
   background: linear-gradient(#0002,transparent 30% 70%,#0002);
-  box-shadow: 0 4px 8px -2px #0003, inset 0 0 0 .7px #ffffff52;
+  box-shadow: 0 4px 8px -2px #0003;
 }
 .vq-adjust-segments .vq-adjust-glyphs {
   position: absolute;
@@ -312,12 +312,8 @@
 .vq-adjust-slot input:focus-visible + span { border-radius: 4px; }
 .vq-adjust-segments:is([data-holding], [data-pointing]) .vq-adjust-slot input:focus-visible + span,
 .vq-adjust-axis:is([data-holding], [data-pointing]) input:focus-visible ~ .vq-adjust-path::before { outline: none; }
-[data-tier='L0'] .vq-adjust-slide[data-direct='false'] {
-  transition: transform var(--vq-select, 160ms) var(--vq-adjust-ease);
-}
-[data-tier='L0'] .vq-adjust-thumb { transition: transform var(--vq-lift, 120ms) var(--vq-adjust-ease); }
-[data-tier='L0'] .vq-adjust-thumb::before,
-[data-tier='L0'] .vq-adjust-thumb::after { transition: opacity var(--vq-lift, 120ms) linear; }
+/* The thumb and slide share one spring across material changes. CSS
+   interpolation of each sampled position would introduce a second delay. */
 [data-solid='true'] .vq-adjust-thumb, [data-contrast='true'] .vq-adjust-thumb {
   background: var(--vq-surface);
   outline: 1px solid var(--vq-ink);

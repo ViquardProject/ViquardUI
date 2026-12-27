@@ -1,7 +1,7 @@
 import { union as msFor } from '../../tokens/timing.js'
 import { softPixels } from '../../tokens/budget.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
-import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
+import { glassAllowed, motionAllowed, watchPreferences } from '../../dom/preferences.js'
 import { bindPull } from '../../dom/point.js'
 import { pinch } from '../../core/fusion.js'
 import { clamp } from '../../core/geometry.js'
@@ -96,7 +96,7 @@ function movie(pair: HTMLElement, surface: ReturnType<typeof surfaces>) {
     const from = pose
     target = next
     pair.toggleAttribute('data-split',target > pinch)
-    if (!box || !from || !pair.isConnected || !path || !glassAllowed() || pair.hasAttribute('data-menu-origin')) return rest()
+    if (!box || !from || !pair.isConnected || !path || !motionAllowed() || pair.hasAttribute('data-menu-origin')) return rest()
     const to = endpoint(box,target)
     if (from.progress === target && from.x === to.x && !from.y) return rest()
     if (!pair.matches('[data-union-blend],[data-union-free]')) draw(box,from,true)
@@ -241,7 +241,7 @@ function observe(pair: HTMLElement, controls: ReturnType<typeof movie>, cancel: 
     // A tier change changes paint, not geometry. Resize and direction are
     // already observed above. Do not force document layout on a downgrade.
     if (!pair.hasAttribute('data-union-hold')) {
-      if (size) controls.sync(size)
+      if (size && (!motionAllowed() || !pair.hasAttribute('data-union-moving'))) controls.sync(size)
       return
     }
     if (size && pose && !glassAllowed()) controls.draw(size,{...pose,vx:0,vy:0},true)

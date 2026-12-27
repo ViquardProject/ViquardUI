@@ -26,17 +26,14 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
     --vq-graze: linear-gradient(to bottom,#ffffff29,transparent 7px,transparent calc(100% - 6px),#ffffff12);
-    --vq-rim-shadow: inset 0 1px .85px -.25px var(--vq-sky), inset 0 -1px .85px -.25px var(--vq-return);
     --vq-pane-alpha: calc(.955 + .045 * var(--vq-glass-tint,.5));
-    --vq-frost-alpha: calc(.51 + .41 * var(--vq-glass-tint,.5));
+    --vq-frost-alpha: calc(.44 + .36 * var(--vq-glass-tint,.5));
     border-color: transparent;
   }
   :root[data-theme=dark]:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
     --vq-pane-rgb: 82 82 85;
     --vq-pane-depth: #0007;
-    --vq-sky: #ffffff48;
-    --vq-return: #ffffff4a;
     --vq-graze: linear-gradient(to bottom,#ffffff21,transparent 9px,transparent calc(100% - 5px),#ffffff19);
   }
   @supports (-webkit-backdrop-filter:blur(1px)) or (-moz-appearance:none) {
@@ -44,16 +41,6 @@
       :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine])[data-vq-pane] {
       --vq-frost-alpha: var(--vq-pane-alpha);
     }
-  }
-  /* On a tall menu only the small sampling strip is live. Fade the filter
-     inside the rim and carry the background across the centre by projection. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
-    :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine])[data-rim]::before {
-    top: 1.5px;
-    mask-image: linear-gradient(transparent,#0009 4px,transparent);
-  }
-  :is(:root[data-tier=L1] [data-soft-rim]:not([data-small]),:root[data-tier=L2] [data-rim]:not([data-frost])):is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
-    --vq-coat: linear-gradient(rgb(var(--vq-pane-rgb) / .74),rgb(var(--vq-pane-rgb) / calc(.9 + .1 * var(--vq-glass-tint,.5))) 8px);
   }
 }
 @media (forced-colors:active) {

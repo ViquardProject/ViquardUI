@@ -59,7 +59,7 @@ export function selection(shell: HTMLElement, update: Position) {
 }
 
 function lighting(element: HTMLElement, kind: Kind) {
-  return { element, kind, value: 0, active: false, claim: false, reversed: false,
+  return { element, kind, large: false, value: 0, active: false, claim: false, reversed: false,
     thin: 1, shift: 0, tip: 0, lift: 0, focus: 1, fill: 0, scaleX: 1, scaleY: 1 };
 }
 type Light = ReturnType<typeof lighting>;
@@ -80,8 +80,13 @@ function property(element: HTMLElement, name: string, value: string | number) {
 
 function shade(light: Light, lift: number, strain: number, speed: number, decorate?: Decorate, settled = false) {
   const { element, value, kind } = light;
-  const segment = kind === 'segments', toggle = kind === 'switch', full = animated();
-  const progress = clamp(lift / (toggle ? .95 : 1));
+  // Keep the lift amplitude until the shell has returned to rest. The
+  // optical layer may be released immediately without resizing the thumb.
+  if (light.scaleX === 1) light.large = glassAllowed()
+  const segment = kind === 'segments', toggle = kind === 'switch', full = light.large;
+  // Finish the base tint before the last small spring oscillations. Only
+  // the shell should rebound. The background must not pulse during a hold.
+  const progress = clamp(lift / (toggle || !full ? .95 : 1));
   const blend = progress * progress * (3 - 2 * progress);
   // Opacity is bounded. The physical shell is allowed to overshoot.
   const heightGain = clamp(lift, toggle ? -.035 : 0, 1.19);
@@ -110,7 +115,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     const full = animated();
     const { x, h, fill, busy, speed, held, stretch, focus } = state.sample(now, !full);
     const height = full ? h : Number(held);
-    const active = (held || height > .02) && full;
+    const active = (held || height > .02) && glassAllowed();
     // After a pressure warning keep the CSS projection in motion and
     // refine the stable hold once, rather than racing every new position.
     // Resolve inherited colors before changing the shell's inline styles.
@@ -126,7 +131,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     const projected = project?.(x, light.scaleX, light.scaleY, fill, focus);
     // WebGL can move to a different thumb or reject a non-opaque
     // palette without a new input. Keep the CSS path ready for handoff.
-    if (height > 0 && full && !projected) {
+    if (height > 0 && active && !projected) {
       // The inner rail reaches both curved ends only near the middle of travel.
       const overlap = 1 - clamp(Math.abs(2 * x - 1));
       property(thumb, 'arc-left', clamp((x - .15) * 4));
@@ -144,7 +149,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.reversed = rtl;
     if (phase === 'press' || phase === 'tap') light.claim = true;
     shell.dataset.direct = String(phase === 'drag' || phase === 'sync');
-    const full = animated(false, phase !== 'drag' && phase !== 'sync');
+    const full = animated(phase !== 'drag' && phase !== 'sync');
     state.update(phase, x, checked, now, !full);
     if (phase === 'drag' && full) request();
     else paint(now);
@@ -164,7 +169,6 @@ function rail(light: Light, shift: number, focus: number) {
     else if (path.style.getPropertyValue('--vq-thin')) path.style.removeProperty('--vq-thin');
   }
   if (target) target.style.transform = shift ? 'translateX(' + shift + 'px)' : '';
-  property(light.element, 'rail-blur', (1 - focus) * 2.4 + 'px');
 }
 
 // Invert the shell transform once, never measure a moving thumb in layout.
@@ -220,7 +224,7 @@ function railGeometry(light: Light, stretch?: ReturnType<typeof edgePull>) {
     light.tip = tip - (light.reversed ? -shift : shift) * (1 - margin);
     light.thin = full ? 1 - Math.min(.32, Math.abs(pull) * glow / 36) : 1;
     rail(light, shift, focus);
-    if (full && glow) projectRail(light, start, end);
+    if (full && glow && glassAllowed()) projectRail(light, start, end);
   }
   return geometry;
 }
@@ -250,7 +254,7 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
       lift.set(0, travel ? 'settle' : 'sliderLower', Math.min(now, settleAt));
       settleAt = 0;
     }
-    const pull = edge ? edge.tick(now, !glassAllowed()) : 0;
+    const pull = edge ? edge.tick(now, !full) : 0;
     const velocity = travel ? travel.tick(now, pull) : 0;
     const height = lift.tick(now, !full);
     if (!full) speed = 0;

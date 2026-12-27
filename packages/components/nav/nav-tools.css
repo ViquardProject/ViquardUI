@@ -18,7 +18,7 @@
   --tool-size: .84375rem;
   --tool-selected: #0000000e;
   --tool-tint: #f8f8fa;
-  --tool-shadow: inset 0 .8px 1px #fffe, inset 0 -.65px .65px #ffffffad, 0 0 0 .55px #14182e1a, 0 2px 6px #1a264310;
+  --tool-shadow: 0 3px 8px -2px var(--vq-depth);
   font: 500 var(--tool-size)/1.25 var(--vq-font);
   width: 100%;
   min-width: 0;
@@ -28,7 +28,6 @@
 :root[data-theme=dark] .vq-tools {
   --tool-selected: #ffffff19;
   --tool-tint: #414244;
-  --tool-shadow: inset 0 1px 1px #ffffff3b, inset 0 -.6px .5px #ffffff26, 0 0 0 .6px #0005, 0 2px 5px #0001;
 }
 .vq-tools[data-size=small] { --tool-h: 28px; --tool-pad: 2px; --tool-icon: 16px; --tool-size: .78125rem; gap: 7px; }
 .vq-tools[data-size=large] { --tool-h: 46px; --tool-pad: 4px; --tool-icon: 23px; --tool-size: .9375rem; }
@@ -101,17 +100,17 @@
 .vq-commands [data-danger]:not(:hover,:focus-visible,[data-lit]) { color: #d52b28; }
 [data-theme=dark] .vq-commands [data-danger]:not(:hover,:focus-visible,[data-lit]) { color: #ff7068; }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tools button {
+  :root[data-tier]:not([data-motion=reduce]) .vq-tools button {
     transition: background-color .13s ease;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tools button {
+  :root[data-tier]:not([data-motion=reduce]) .vq-tools button {
     --tool-release: .24s;
   }
   .vq-tools button > svg {
     transform: var(--tool-contact,none);
     transition: transform var(--tool-release,0s) cubic-bezier(.23,1.42,.3,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tools button:active:enabled {
+  :root[data-tier]:not([data-motion=reduce]) .vq-tools button:active:enabled {
     --tool-contact: scale(.93);
     --tool-release: .075s;
   }

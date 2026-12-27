@@ -91,7 +91,7 @@
   corner-shape: superellipse(1.25);
   overflow: hidden;
   background-color: var(--pair-well,var(--vq-soft));
-  box-shadow: inset 0 0 0 .5px var(--pair-line);
+  box-shadow: 0 2px 6px -3px var(--pair-line);
 }
 .lab-pair [data-thread-body] strong {
   display: block;
@@ -146,18 +146,14 @@
   --pair-remove: currentColor;
 }
 
-/* Keep the cover legible without asking the low tier for any live blur or
-   sampled pixels. Solid and high contrast retain the opaque button faces. */
+/* Darken the static, blurred L0 cover behind the white icons. */
 @media (forced-colors:none) {
   :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .lab-pair-head .vq-union-film {
     background: rgb(20 48 76 / .46);
-    --union-shadow: inset 0 0 0 1px #ffffff82;
+    --union-shadow: 0 3px 9px -3px #15294b30;
   }
   :root[data-tier=L0] .lab-pair-head .vq-union { --union-shade: #ffffff70; }
   :root[data-theme] .lab-pair-head .vq-union {
     --union-rgb: 27 53 77;
-    --union-edge: #ffffffed;
-    --union-side: #ffffff58;
-    --union-base: #ffffffa3;
   }
 }

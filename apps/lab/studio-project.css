@@ -124,7 +124,7 @@
 }
 #pjt .pjt-shade { z-index:3; }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) #pjt { --pjt-duration: .285s; }
+  :root[data-tier]:not([data-motion=reduce]) #pjt { --pjt-duration: .285s; }
 }
 @media (hover:hover) and (pointer:fine) {
   #pjt .pjt-file:not(:hover,:focus-within) [data-tool=menu]:not([aria-expanded=true]) { opacity:0; }

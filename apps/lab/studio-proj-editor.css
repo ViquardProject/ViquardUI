@@ -120,7 +120,7 @@
 .pjt-sample {
   --vq-switch-on: var(--vq-accent);
   --vq-wash: color-mix(in srgb,var(--vq-accent) 18%,var(--vq-surface));
-  box-shadow:0 0 0 .5px var(--pjt-divider),0 5px 14px #0000000c;
+  box-shadow:0 5px 14px #0000000c;
   overflow:hidden; background:var(--pjt-surface);
   transition:border-radius var(--pjt-duration,0s) var(--pjt-ease);
 }

@@ -101,7 +101,7 @@
   border: 1px solid var(--vq-edge);
   border-radius: 18px;
   background: var(--vq-panel);
-  box-shadow: inset 0 0 0 1px var(--vq-depth), 0 5px 16px var(--vq-depth);
+  box-shadow: 0 5px 16px var(--vq-depth);
 }
 .vq-options { list-style: none; max-height: 155px; overflow-y: auto; }
 .vq-options li { padding: 10px 14px; cursor: pointer; border-radius: 12px; min-height: 44px; }

@@ -176,24 +176,23 @@
 /* Only the backing lifts. Text, the grip and the insertion slot retain
    their measured size, including when the pointer changes direction. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  /* Keep row layout local without clipping focus rings or the lifted shadow.
-     Let the compositor move the same backing through a reversal. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-long-order .vq-order li {
+  /* Leave resting rows on the scroll surface. Only the grabbed row
+     needs a dedicated layer while neighbours move through their slots. */
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-long-order .vq-order li {
     contain: layout style;
-    transform: translate3d(0,var(--vq-row-shift,0px),0);
   }
   /* The measured reorder settles in 210ms. A page spring would move the
      label past the insertion point before the neighbours have cleared it. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-long-order {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-long-order {
     --vq-travel: var(--vq-morph) cubic-bezier(.22,.08,.44,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-long-order
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-long-order
     .vq-order li:is([data-dragging],[data-placing=front])::before {
     box-shadow: 0 4px 15px var(--vq-depth), 0 1px 4px var(--vq-depth), inset 0 1px var(--vq-glint,#fff4);
     transform: scale(1.006,1.035);
     transition: transform var(--vq-select) var(--vq-ease);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-long-order
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-long-order
     .vq-order li:not([data-dragging],[data-placing])::before {
     transition: transform var(--vq-travel), opacity var(--vq-fade) linear calc(var(--vq-morph) - var(--vq-fade));
   }
@@ -252,7 +251,7 @@
 .vq-board [data-paper] path[data-bold] { stroke-width: 6px; }
 .vq-board [data-paper] path[data-active] { outline: 1px dashed var(--vq-accent); outline-offset: 5px; }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-library [data-window] li[data-selecting]::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-library [data-window] li[data-selecting]::before {
     transition: background-color var(--vq-select) ease;
   }
 }

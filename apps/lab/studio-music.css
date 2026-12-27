@@ -46,7 +46,7 @@
   color: white;
   opacity: 0;
   transform: scale(.87);
-  box-shadow: inset 0 0 0 .5px #fff4,0 2px 9px #0002;
+  box-shadow: 0 2px 9px #0002;
 }
 .song-cover:is(:hover,[data-playing],:focus-within) .cover-play { opacity: 1; transform: none; }
 .song-cover[data-playing] .cover-play { background: var(--music-accent); }

@@ -72,6 +72,9 @@ async function edge(page) {
   }, nav)
   assert.deepEqual(await link.boundingBox(), original, 'Moving the glass must not move the link')
   assert.equal(await page.locator(strip).evaluate(el => el.style.getPropertyValue('--vq-page')), '0')
+  await page.locator('[data-grade=L0]').evaluate(el=>el.click())
+  assert(await page.locator(nav).evaluate(root=>parseFloat(getComputedStyle(root,'::before').translate)<-10))
+  assert.deepEqual(await link.boundingBox(), original)
   const release = page.locator(nav).evaluate(root => new Promise(resolve => {
     let over = 0
     const start = performance.now()
@@ -87,6 +90,7 @@ async function edge(page) {
   assert(await release, 'A resisted endpoint should return through home, then stop')
   assert.equal(page.url(), hash)
   await committed(page, 1)
+  await page.locator('[data-grade=L1]').evaluate(el=>el.click())
 }
 
 async function swipe(page) {

@@ -130,7 +130,7 @@ async function split(page) {
     button.click()
     const after = read()
     return { before, after, suspended, resumed: !pane.inert && !pane.hidden,
-      enabled: document.documentElement.dataset.tier !== 'L0' && document.documentElement.dataset.motion !== 'reduce',
+      enabled: document.documentElement.dataset.motion !== 'reduce',
       moving: !!exit }
   })
   assert.ok(reversal.suspended && reversal.resumed)
@@ -210,7 +210,7 @@ export async function reorder(page) {
     window.addEventListener('keydown',()=>{ top = row.getBoundingClientRect().top },{capture:true,once:true})
     window.addEventListener('keydown',()=>{
       const {tier,motion} = document.documentElement.dataset
-      const animated = tier !== 'L0' && motion !== 'reduce' && !matchMedia('(prefers-reduced-motion:reduce)').matches
+      const animated = motion !== 'reduce' && !matchMedia('(prefers-reduced-motion:reduce)').matches
       el.returnFrame = { jump:row.getBoundingClientRect().top-top, animated }
     },{once:true})
   })
@@ -325,7 +325,7 @@ export async function reorderFromEnd(page) {
       const top = row.getBoundingClientRect().top
       window.addEventListener('pointerup',()=>{
         const {tier,motion} = document.documentElement.dataset
-        const animated = tier !== 'L0' && motion !== 'reduce' && !matchMedia('(prefers-reduced-motion:reduce)').matches
+        const animated = motion !== 'reduce' && !matchMedia('(prefers-reduced-motion:reduce)').matches
         el.dropFrame = {slot, actual:Array.from(list.children).indexOf(row), jump:row.getBoundingClientRect().top-top, animated}
       },{once:true})
     },{capture:true,once:true})

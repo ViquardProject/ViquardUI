@@ -1,6 +1,5 @@
 import { union as msFor } from '../../tokens/timing.js'
-import { interruption } from '../../dom/preferences.js'
-import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
+import { interruption, motionAllowed } from '../../dom/preferences.js'
 
 type Box = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>
 const ease = 'cubic-bezier(.2,.64,.28,1)'
@@ -59,12 +58,11 @@ function desktopFrames(entering: boolean, up: boolean, rtl: boolean) {
     [{ opacity: 1 }, { opacity:.93,offset:.15 }, { opacity: .34, offset:.49 }, { opacity:0 }]
 }
 
-function inkFrames(entering: boolean, rich: boolean): Keyframe[] {
-  const soft = rich ? 'blur(3px)' : 'none'
-  const clear = { opacity: 1, filter: 'none', transform:'none' }
-  const hidden = { opacity:0, filter:soft, transform:'scale(1.21,1.16)' }
+function inkFrames(entering: boolean): Keyframe[] {
+  const clear = { opacity: 1, transform:'none' }
+  const hidden = { opacity:0, transform:'scale(1.21,1.16)' }
   return entering ? [hidden, { ...hidden,offset:.165 },
-    { opacity: .48, filter:soft, transform:'scale(1.142,1.09)',offset:.30,easing:ease },
+    { opacity: .48, transform:'scale(1.142,1.09)',offset:.30,easing:ease },
     { ...clear,offset:.6 }, clear] :
     [clear, { ...clear,offset:.14 }, { ...hidden,offset:.57 }, hidden]
 }
@@ -85,9 +83,8 @@ function transfers(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement, 
   const dest = measure(panel)
   if (!dest.width || !dest.height || !source.width || !source.height) return []
   const radius = parseFloat(getComputedStyle(panel).borderTopLeftRadius)
-  const rich = document.documentElement.dataset.tier === 'L2' && panel.hasAttribute('data-frost')
   const outline = panel.animate(mobileFrames(source,button,dest,radius,enter,up),timing)
-  const ink = menu.animate(inkFrames(enter,rich),timing)
+  const ink = menu.animate(inkFrames(enter),timing)
   // Bring back the original glyphs while the last trace of the droplet
   // is still visible. Only lend the ellipsis when the buttons are apart.
   const sourceNodes = pair.hasAttribute('data-split') ? pair.querySelectorAll('[data-union-end]') : [pair]

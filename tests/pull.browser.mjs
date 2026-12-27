@@ -37,8 +37,8 @@ async function flex(page, target, skin, pseudo) {
   await page.locator('[data-vq-flex]').waitFor({state:'detached'})
   assert(Math.abs((await read()).y)<.2)
   if (!pseudo) return
-  // The ink returns immediately on interruption. The glass must follow
-  // it on the same paint, even if a tier change interrupts the release.
+  // A material change must keep the current pointer capture and spring.
+  // A button's blur travels with its painted face, never the fixed target.
   for (const released of [false,true]) {
     await selectTier(page,'L1','interrupted pull')
     await page.mouse.move(x,y)
@@ -48,8 +48,17 @@ async function flex(page, target, skin, pseudo) {
     await page.evaluate(()=>document.documentElement.dataset.tier='L0')
     await waitPaint(page)
     const state = await read()
-    assert(!state.moving && Math.abs(state.y)<.2,JSON.stringify({released,state}))
+    assert(state.moving && (released || state.y < -6),JSON.stringify({released,state}))
+    assert(await skin.evaluate(el=>{
+      const filter = pseudo => {
+        const style = getComputedStyle(el,pseudo)
+        return style.backdropFilter || style.webkitBackdropFilter || 'none'
+      }
+      return filter(null)==='none' && filter('::before')==='blur(4px)' && !el.hasAttribute('data-vq-lit')
+    }))
     if (!released) await page.mouse.up()
+    await page.locator('[data-vq-flex]').waitFor({state:'detached'})
+    assert(Math.abs((await read()).y)<.2)
     await waitPaint(page)
     assert.equal(await page.locator('[data-vq-reset]').count(),0)
   }

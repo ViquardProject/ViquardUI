@@ -19,6 +19,15 @@ export function followAnchor(trigger: HTMLElement, signal: AbortSignal, place: (
       else place()
     })
   }, { signal, capture: true, passive: true })
-  signal.addEventListener('abort', () => cancelFrame(frame), { once: true })
+  // A trigger can disappear without scrolling, e.g. a row removed by a
+  // filter. Observe only the live trigger and release it with the layer.
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    if (!trigger.isConnected || !trigger.getClientRects().length) close()
+  })
+  observer?.observe(trigger)
+  signal.addEventListener('abort', () => {
+    observer?.disconnect()
+    cancelFrame(frame)
+  }, { once: true })
 }
 

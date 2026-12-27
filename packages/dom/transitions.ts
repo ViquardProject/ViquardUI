@@ -1,6 +1,5 @@
 import { stack as msFor } from '../tokens/timing.js'
-import { interruption } from './preferences.js'
-import { motionAllowed as enabled } from './preferences.js'
+import { interruption, motionAllowed as enabled, watchMotion } from './preferences.js'
 import { motion } from '../tokens/index.js'
 
 // One bounded group per transition. Never wait for playback to change focus,
@@ -30,12 +29,15 @@ function group(signal: AbortSignal) {
 /** A tab changes its panel in place. A quick reversal should not dim
  * the new page as much as a fresh selection. */
 export function tabMotion(signal: AbortSignal) {
-  const run = group(signal)
+  let current: Animation | undefined
+  signal.addEventListener('abort', () => current?.cancel(), {once:true})
   return (panel: HTMLElement) => {
-    const progress = run.progress()
-    run.stop()
+    const progress = current?.effect?.getComputedTiming().progress ?? 1
+    current?.cancel()
     if (signal.aborted || !panel.animate || !enabled()) return
-    run.play(panel, { opacity: .9 - .18 * progress }, { opacity: 1 })
+    current = panel.animate([{ opacity: .9 - .18 * progress }, { opacity: 1 }],
+      { duration: motion.morph.ms, easing: 'cubic-bezier(.2,.76,.27,1)' })
+    watchMotion(current)
   }
 }
 

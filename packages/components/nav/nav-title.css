@@ -17,7 +17,7 @@
   padding: 0;
   color: var(--vq-ink);
   background: var(--vq-panel);
-  box-shadow: 0 2px 10px var(--vq-depth), 0 0 0 .5px var(--vq-depth), inset 0 0 0 .5px var(--vq-edge);
+  box-shadow: 0 2px 10px var(--vq-depth);
 }
 .vq-nav-crumbs > .vq-btn:not(.vq-nav-icon)::before { background: transparent; }
 .vq-nav-crumbs > .vq-btn:first-child { grid-column: 1; }
@@ -65,7 +65,6 @@
 .vq-nav-crumbs [data-vq-path] button:is(:active,:focus-visible) { color: var(--vq-accent); }
 .vq-nav-edge-top > .vq-nav-scroll {
   padding-inline: 5px;
-  mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 15px), #0004 calc(var(--vq-bar-h) - 6px), black calc(var(--vq-bar-h) + 5px));
 }
 .vq-nav-edge-top .vq-nav-scroll > [data-vq-heading] {
   color: var(--vq-ink);

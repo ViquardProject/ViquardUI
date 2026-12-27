@@ -147,8 +147,10 @@ async function pullSegments(page) {
   await page.mouse.move(left - 80, y);
   await waitAt(true);
   await page.locator('[data-grade=L0]').evaluate(node => node.click());
-  await waitAt(false);
+  await waitAt(true);
+  assert.equal(await page.locator('#C08 canvas').count(), 0);
   await page.mouse.up();
+  await waitAt(false);
   assert.deepEqual(await checked(page, 'C08'), ['日']);
   await page.locator('[data-grade=L1]').evaluate(node => node.click());
 }

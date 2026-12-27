@@ -4,7 +4,7 @@ import { albumIcon } from './icons.js'
 import { part, routeLinks } from './nav-parts.js'
 import type { Demo } from './types.js'
 
-const places = [
+export const places = [
   { key: 'home', name: '首页', rows: ['最近浏览', '海岸日记', '山间漫步', '晨雾', '松林', '潮汐', '晚霞'] },
   { key: 'heart', name: '喜欢', rows: ['收藏夹', '候鸟', '白沙滩', '蓝调时刻', '温室', '秋风', '倒影'] },
   { key: 'user', name: '我的', rows: ['个人空间', '我的相册', '已下载', '最近添加', '分享记录', '草稿', '偏好'] },

@@ -101,8 +101,7 @@
   box-shadow: var(--vq-glass-shadow);
   background: var(--vq-surface);
 }
-.vq-liquid .vq-drop { border-color: var(--vq-accent); }
-.vq-liquid .vq-drop:is([data-over], :focus-within) { background-color: var(--vq-wash); }
+.vq-liquid .vq-drop:is([data-over], :focus-within) { border-color: var(--vq-accent); background-color: var(--vq-wash); }
 .vq-liquid .vq-data-meter progress { box-shadow: inset 0 1px 1px var(--vq-recess), 0 1px 0 var(--vq-rim); }
 .vq-liquid .vq-data-meter progress::-webkit-progress-value {
   background: var(--vq-accent);
@@ -140,7 +139,7 @@
   pointer-events: none;
   border-radius: 14px;
   background: var(--vq-surface);
-  box-shadow: 0 3px 12px var(--vq-depth), inset 0 0 0 1px var(--vq-line);
+  box-shadow: 0 3px 12px var(--vq-depth);
 }
 .vq-liquid .vq-order li:is([data-dragging],[data-placing=front]) { z-index: 1; }
 .vq-liquid .vq-order li:is([data-dragging],[data-placing=front])::before { opacity: 1; }
@@ -165,7 +164,7 @@
   border-radius: inherit;
   transform: scaleX(var(--vq-pane-scale, 1));
   background: linear-gradient(142deg, var(--vq-rim), transparent), var(--vq-fill);
-  box-shadow: inset 0 0 0 1px var(--vq-line), 0 3px 8px -4px var(--vq-depth);
+  box-shadow: 0 3px 8px -4px var(--vq-depth);
 }
 .vq-liquid .vq-split > div:first-child::before { background-color: var(--vq-tint); }
 .vq-liquid .vq-split .vq-divider { z-index: 1; }
@@ -198,41 +197,41 @@
         1.064, 1.049, 1.031, 1.016, 1.005, .998, .996, .995, 1);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
   :is(.vq-options[data-enter], .vq-data-file [data-response]) {
     animation: vq-field-in var(--vq-select) var(--vq-ease);
     transform-origin: top;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-strip [data-ready]::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-data-strip [data-ready]::before {
     animation: vq-ready var(--vq-morph) var(--vq-ease);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
   :is(.vq-data-action, .vq-password button, .vq-order button, .vq-drop) svg,
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
   :is(.vq-table [aria-sort] svg, .vq-order li:not([data-dragging]) [data-name]) {
     transition: transform var(--vq-travel);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
   :is(.vq-data-action, .vq-password button, .vq-order button)[data-vq-pulse] svg {
     transform: var(--vq-icon-press);
     transition-duration: var(--vq-press);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-drop[data-over] svg {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-drop[data-over] svg {
     transform: translateY(-3px) scale(1.07);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-list svg:last-child {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-data-list svg:last-child {
     visibility: visible;
     opacity: 0;
     transform: scale(.64);
     transition: opacity var(--vq-fade) linear, transform var(--vq-release);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-list input:checked ~ svg:last-child {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-data-list input:checked ~ svg:last-child {
     opacity: 1;
     transform: scale(1);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-live-sort tbody tr:not([data-placing]) {
+  :root[data-tier]:not([data-motion=reduce]) .vq-live-sort tbody tr:not([data-placing]) {
     transition: transform 285ms cubic-bezier(.23,.67,.24,1);
   }
   .vq-live-sort tr[data-placing] { transform: translateY(var(--vq-row-shift)); }
@@ -241,18 +240,18 @@
     --vq-press: 145ms;
     --vq-ease: cubic-bezier(.15,.63,.39,1.12);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-format:has([data-vq-pulse],button:active:hover)::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-format:has([data-vq-pulse],button:active:hover)::before {
     transform: scale(1.065);
     transition: transform 145ms cubic-bezier(.15,.63,.39,1.12);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-format::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-format::before {
     transition: transform var(--vq-release);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
     .vq-order li:not([data-dragging],[data-placing]) {
     transition: transform var(--vq-travel), z-index var(--vq-morph) step-end;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid
     .vq-order li:not([data-dragging],[data-placing])::before {
     transition: opacity var(--vq-fade) linear calc(var(--vq-morph) - var(--vq-fade));
   }
@@ -275,16 +274,20 @@
   :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid .vq-page-mark { --vq-compress: scale(1.06, .89); }
   :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid .vq-data-list { --vq-compress: scale(.988, .94); }
 }
+/* Keep the native progress element in exactly the animated track's slot.
+   Switching material must not reflow the controls below this meter. */
+.vq-data-meter .vq-meter-track {
+  display: block;
+  margin: 14px 0;
+  position: relative;
+  border-radius: 8px;
+  height: 4px;
+  overflow: hidden;
+  background: var(--vq-line);
+}
+.vq-data-meter .vq-meter-track progress { display: block; height: 100%; margin: 0; }
 @media (forced-colors:none) and (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-    .vq-meter-track {
-    display: block;
-    margin: 14px 0;
-    position: relative;
-    border-radius: 8px;
-    height: 4px;
-    overflow: hidden;
-    background: var(--vq-line);
+  :root[data-tier]:not([data-motion=reduce]) .vq-meter-track {
     --vq-meter-alpha: 0;
     --vq-meter-display: block;
   }
@@ -322,7 +325,7 @@
 }
 
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-format[data-vq-flex] {
+  :root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-format[data-vq-flex] {
     transform: var(--vq-pull);
     transition: none;
   }

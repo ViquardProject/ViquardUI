@@ -1,7 +1,7 @@
 import { filteredSpeed, spring } from '../core/adjust-motion.js'
 import { stretchMatrix, round } from '../core/fusion.js'
 import { motion } from '../tokens/index.js'
-import { glassAllowed, watchPreferences } from './preferences.js'
+import { motionAllowed, watchPreferences } from './preferences.js'
 import { requestFrame, cancelFrame } from './scheduler.js'
 
 /** Decorate a freely translated glass surface. The host owns translation and
@@ -41,11 +41,11 @@ export function dragStrain(host: HTMLElement, signal: AbortSignal) {
     x = left
     y = top
     time = now
-    if (!glassAllowed() || vx*vx+vy*vy<900) return clear()
+    if (!motionAllowed() || vx*vx+vy*vy<900) return clear()
     render(1)
     if (!frame) frame = requestFrame(settle)
   }
-  watchPreferences(() => { if (!glassAllowed()) clear() },signal)
+  watchPreferences(() => { if (!motionAllowed()) clear() },signal)
   signal.addEventListener('abort',clear,{once:true})
   return {start,move,clear}
 }

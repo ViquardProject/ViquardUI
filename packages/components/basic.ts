@@ -1,10 +1,11 @@
+import { afterReset } from './basic/checks.js'
+export { bindChecks } from './basic/checks.js'
 import { repeatButton } from './basic/stepper.js'
 import { contactFlex } from './basic/flex.js'
 import { registerChips } from './basic/chips.js'
 import { localPixels } from '../tokens/budget.js'
 import { requestFrame, cancelFrame } from '../dom/scheduler.js'
-import { interruption } from '../dom/preferences.js'
-import { glassAllowed as allowLight } from '../dom/preferences.js'
+import { interruption, motionAllowed, glassAllowed as allowLight } from '../dom/preferences.js'
 import { motion } from '../tokens/index.js'
 
 function button(root: HTMLElement, action: string) {
@@ -17,6 +18,7 @@ export function bindToggle(root: HTMLElement, signal: AbortSignal) {
   const buttons = root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
   for (const item of buttons) {
     item.addEventListener('click', () => {
+      if (item.closest(':disabled,[aria-disabled=true]')) return
       item.setAttribute('aria-pressed', String(item.getAttribute('aria-pressed') !== 'true'))
     }, { signal })
   }
@@ -27,6 +29,7 @@ export function bindChips(root: HTMLElement, signal: AbortSignal) {
   bindToggle(root, signal)
   for (const remove of root.querySelectorAll<HTMLButtonElement>('[data-remove]')) {
     remove.addEventListener('click', () => {
+      if (remove.closest(':disabled,[aria-disabled=true]')) return
       const chip = remove.parentElement
       if (!chip) return
       const group = chip.closest<HTMLElement>('[role=group]') ?? root
@@ -47,23 +50,6 @@ export function bindChips(root: HTMLElement, signal: AbortSignal) {
       group.focus()
     }, { signal })
   }
-}
-
-// reset 发生在原生值恢复之前，成功后也不发 change。表单归属可在挂载后改变。
-function afterReset(inputs: HTMLInputElement[], signal: AbortSignal, sync: () => void) {
-  inputs[0]?.getRootNode().addEventListener('reset', event => {
-    const owns = () => inputs.some(input => input.form === event.target)
-    if (!owns()) return
-    const restore = () => {
-      if (!event.defaultPrevented && !signal.aborted && owns()) sync()
-    }
-    // A scripted reset finishes before the next microtask. A native reset
-    // button can run that checkpoint while the reset is still dispatching.
-    queueMicrotask(() => {
-      if (event.eventPhase === Event.NONE) restore()
-      else setTimeout(restore, 0)
-    })
-  }, { capture: true, signal })
 }
 
 // 原生输入保留键盘和组字。宿主可为指针显式开启长按连调。
@@ -114,31 +100,7 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
   input.addEventListener('input', sync, { signal })
   input.addEventListener('change', commit, { signal })
   input.addEventListener('blur', commit, { signal })
-  afterReset([input], signal, commit)
-  sync()
-}
-
-export function bindChecks(root: HTMLElement, signal: AbortSignal) {
-  const all = root.querySelector<HTMLInputElement>('input[data-all]')
-  if (!all) throw new Error('Missing group control')
-  const list = Array.from(root.querySelectorAll<HTMLInputElement>('input[data-choice]'))
-  const sync = () => {
-    const count = list.filter(item => item.checked).length
-    all.checked = count === list.length && count > 0
-    all.indeterminate = count > 0 && count < list.length
-  }
-  all.addEventListener('change', () => {
-    const checked = all.checked
-    for (const item of list) {
-      if (item.disabled || item.checked === checked) continue
-      item.checked = checked
-      item.dispatchEvent(new Event('input', { bubbles: true }))
-      item.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-    sync()
-  }, { signal })
-  for (const item of list) item.addEventListener('change', sync, { signal })
-  afterReset([all, ...list], signal, sync)
+  afterReset(input, signal, commit)
   sync()
 }
 
@@ -150,8 +112,8 @@ const surfaces = [
 ].join(',')
 
 // 只在仍有接触或高光时关注档位变化，避免空闲时响应页面上别的属性变更。
-function watchSettings(reset: () => void) {
-  const observer = interruption(reset,allowLight)
+function watchSettings(reset: () => void, enabled = allowLight) {
+  const observer = interruption(reset,enabled)
   return {
     start() {
       observer.start()
@@ -234,8 +196,8 @@ export function bindSpecular(root: HTMLElement, signal: AbortSignal): void {
     // Sliders, list grips and dividers own their drag feedback. Never
     // queue a second animation frame or read their geometry here.
     target = hit(event, root)
+    if (target && event.type === 'pointerdown' && motionAllowed()) flex.press(target,event)
     if (!target || !allowLight()) return reset()
-    if (event.type === 'pointerdown') flex.press(target,event)
     sample = event
     if (frame === undefined) frame = requestFrame(paint)
   }
@@ -294,7 +256,7 @@ function bindPulse(root: HTMLElement, signal: AbortSignal): void {
   let target: HTMLElement | null = null
   let timer: number | undefined
   let contact: AbortController | undefined
-  const settings = watchSettings(clear)
+  const settings = watchSettings(clear,motionAllowed)
   function clear() {
     settings.stop()
     contact?.abort()
@@ -305,7 +267,7 @@ function bindPulse(root: HTMLElement, signal: AbortSignal): void {
     target = null
   }
   function pulse(event: PointerEvent | KeyboardEvent) {
-    if (!allowLight() || !(event.target instanceof Element)) return
+    if (!motionAllowed() || !(event.target instanceof Element)) return
     if (event.target.closest(':disabled,[aria-disabled=true],[aria-busy=true]')) return
     const node = event.target.closest<HTMLElement>(
       compact + ',.vq-btn, .vq-chip, .vq-checks label, .vq-step button, .vq-pages a[href], .vq-format button, ' +

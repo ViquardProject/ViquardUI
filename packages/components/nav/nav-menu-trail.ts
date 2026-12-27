@@ -1,6 +1,4 @@
-import { motion } from '../../tokens/index.js'
-import { interruption } from '../../dom/preferences.js'
-import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
+import { interruption, motionAllowed } from '../../dom/preferences.js'
 /** Copy only displayed command labels and local line icons. No live controls or IDs leave their host. */
 function label(button: HTMLElement) {
   const row = document.createElement('span')
@@ -99,7 +97,7 @@ function copyInk(panel: HTMLElement, closing: boolean) {
 
 export function menuTrail(signal: AbortSignal) {
   const ghosts = new Set<HTMLElement>()
-  const watcher = interruption(clear, () => motionAllowed(true))
+  const watcher = interruption(clear)
   function clear() {
     watcher.disconnect()
     for (const ghost of ghosts) ghost.remove()
@@ -108,8 +106,7 @@ export function menuTrail(signal: AbortSignal) {
   signal.addEventListener('abort', clear, { once: true })
   function leave(panel: HTMLElement, type: 'side' | 'inline' | 'desktop' | 'touch', frames: Keyframe[], ms: number,
     current?: DOMRect) {
-    if (!motionAllowed(true) || !panel.animate || signal.aborted || panel.hidden) return
-    if (!motionAllowed()) { frames = [{ opacity: 1 }, { opacity: 0 }]; ms = motion.fade.ms }
+    if (!motionAllowed() || !panel.animate || signal.aborted || panel.hidden) return
     const box = current || panel.getBoundingClientRect()
     const ghost = document.createElement('div')
     ghost.setAttribute('aria-hidden', 'true')

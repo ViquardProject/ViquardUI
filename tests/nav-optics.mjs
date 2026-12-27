@@ -70,8 +70,8 @@ export async function landingInk(page, rail) {
 }
 
 // Use the actual selected lettering, capsule and backdrop in every shot.
-// Zeroing just the displacement retains the filter's rasterization and
-// grazing blur. Removing the filter separately gives us the original ink.
+// Zeroing just the displacement retains the filter's rasterization.
+// Removing the filter separately gives us the original ink.
 async function frames(page, face) {
   const clip = await face.boundingBox()
   const snap = async () => (await paintedFrame(page, { clip, scale: 'css' })).toString('base64')
@@ -81,6 +81,7 @@ async function frames(page, face) {
   const warp = page.locator('#' + id + ' feDisplacementMap')
   const scale = await warp.getAttribute('scale')
   assert(Number(scale) > 0, 'No displacement on the lifted face')
+  assert(Number(scale) <= 5, 'Excessive displacement across glyphs')
   const bent = await snap()
   try {
     await warp.evaluate(el => el.setAttribute('scale', '0'))

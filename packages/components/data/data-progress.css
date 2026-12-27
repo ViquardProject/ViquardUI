@@ -13,7 +13,7 @@
 .vq-jobs .vq-drop input:disabled { cursor: default; }
 .vq-jobs .vq-drop[data-over] { border-style: solid; outline: 2px solid var(--vq-accent); }
 .vq-liquid .vq-jobs .vq-drop[data-over] { background-color: var(--vq-fill); }
-:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-jobs .vq-drop[data-over] svg {
+:root[data-tier]:not([data-motion=reduce]) .vq-liquid .vq-jobs .vq-drop[data-over] svg {
   transform: none;
 }
 
@@ -42,7 +42,7 @@
   border-radius: 28px;
   background: var(--vq-panel);
   color: var(--vq-ink);
-  border: 1px solid var(--vq-line);
+  border: 1px solid transparent;
   font-weight: 550;
   max-width: 100%;
   text-align: center;
@@ -125,7 +125,7 @@
 @keyframes vq-job-wait { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
 @keyframes vq-preview-in { from { transform: translateY(3px); } }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-job[data-waiting] .vq-job-track::after {
+  :root[data-tier]:not([data-motion=reduce]) .vq-job[data-waiting] .vq-job-track::after {
     content: '';
     position: absolute;
     inset: 0 auto 0 0;
@@ -134,7 +134,7 @@
     background: var(--vq-accent);
     animation: vq-job-wait 1.1s ease-in-out infinite;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-preview[data-documents] > div {
+  :root[data-tier]:not([data-motion=reduce]) .vq-preview[data-documents] > div {
     animation: vq-preview-in var(--vq-select,160ms) var(--vq-ease,ease-out);
   }
 }

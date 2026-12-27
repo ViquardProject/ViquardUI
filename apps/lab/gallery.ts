@@ -54,7 +54,7 @@ function sidebar(lookup: Map<number, Demo>) {
       <div id="lab-tiers" class="vq-nav-rail" role="group" aria-labelledby="lab-quality-label">
         ${['基础', '动效', '光学'].map((name, i) => `<button data-grade="L${i}" aria-pressed="${!i}"><span data-vq-sample>${name}</span></button>`).join('')}
       </div>
-      <p id="lab-state" role="status">L0 · 低负载模式</p>
+      <p id="lab-state" role="status">L0 · 基础模糊</p>
     </div></div>
   </aside><button id="lab-backdrop" aria-label="收起侧栏" tabindex="-1"></button>`
 }
@@ -93,7 +93,8 @@ function header() {
       <label>彩色衬底<input class="vq-choice" type="checkbox" id="lab-scenery" aria-controls="lab-main"></label>
       <label>文字折射测试<input class="vq-choice" type="checkbox" id="lab-specimen" aria-controls="lab-hero"></label>
       </div><div class="lab-setting-links"><button class="vq-action" type="button" id="lab-system">跟随系统</button>
-        <a class="vq-action" href="compare.html" id="lab-compare">原生与网页逐帧对照</a></div></div>
+        <a class="vq-action" id="lab-compare" hidden>原生与网页逐帧对照</a>
+        <small class="vq-muted" id="lab-no-recording">逐帧对照需本地录屏</small></div></div>
     </div>
   </header>`
 }
@@ -128,7 +129,7 @@ function hero() {
   </section>`
 }
 
-function card(demo: Demo) {
+function card(demo: Demo, native: (id: string) => string) {
   return `<article id="${demo.id}" tabindex="-1" aria-labelledby="title-${demo.id}" class="lab-card${demo.wide ? ' lab-wide' : ''}">
     <div class="lab-heading">
       <h3 id="title-${demo.id}">${demo.title} <span lang="en">${demo.name}</span></h3>
@@ -137,20 +138,22 @@ function card(demo: Demo) {
         <button class="lab-more vq-action" data-vq-elastic="inline" aria-label="${demo.title}的操作" title="更多操作" aria-keyshortcuts="Shift+F10">${glyph('dots-three',20)}</button>
       </div>
     </div>
-    <div class="lab-stage" tabindex="-1">${demo.html}</div>
+    <div class="lab-stage" tabindex="-1">${demo.html}</div>${native(demo.id)}
   </article>`
 }
 
-export function gallery(demos: Demo[]) {
+export function gallery(demos: Demo[], native: (id: string) => string) {
   const lookup = new Map(demos.map(d => [Number(d.id.slice(1)), d]))
   const ids = groups.flatMap(g => g.ids)
   if (lookup.size !== ids.length || ids.some(id => !lookup.has(id)) || new Set(ids).size !== demos.length) throw new Error('Incomplete component index')
   const body = groups.map((g, index) => `<section class="lab-section" data-set="${index}">
     <h2>${g.title}<small>${g.ids.length}</small></h2>${index ? '' : palette('lab-color')}
-    <div class="lab-grid">${g.ids.map(id => card(lookup.get(id)!)).join('')}</div>
+    <div class="lab-grid">${g.ids.map(id => card(lookup.get(id)!,native)).join('')}</div>
   </section>`)
   return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至组件</a>
     ${sidebar(lookup)}<main id="lab-main">
+      <noscript><h1>组件画廊</h1><p>浏览器未启用脚本。可以浏览内容、选择和填写，修改仅在本页有效。</p>
+        <details><summary>组件目录</summary><nav class="lab-native">${demos.map(d=>`<a href="#${d.id}">${d.title}</a>`).join('')}</nav></details></noscript>
       ${header()}<section id="lab-studio" aria-labelledby="lab-title" hidden></section>${hero()}
       <p id="lab-results" role="status" hidden></p>
       ${body.join('')}

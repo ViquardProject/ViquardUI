@@ -7,9 +7,8 @@
   color: var(--vq-ink);
   touch-action: pan-y;
   --vq-icon-rgb: 255 255 255;
-  --vq-icon-edge: #1b253122;
 }
-[data-theme=dark] .vq-nav-icon { --vq-icon-rgb: 99 99 108; --vq-icon-edge: #ffffff21; }
+[data-theme=dark] .vq-nav-icon { --vq-icon-rgb: 99 99 108; }
 :is(button,a).vq-nav-icon.vq-btn[aria-label] {
   box-sizing: border-box;
   display: inline-grid;
@@ -38,7 +37,7 @@
   border-radius: inherit;
   z-index: -1;
   background: var(--vq-rest);
-  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  box-shadow: 0 3px 8px -3px var(--vq-depth);
 }
 .vq-nav-icon.vq-btn:active:not(:disabled)::before { background: var(--vq-press-fill); }
 .vq-nav-icon[data-vq-lit] { --vq-icon-light: var(--vq-key); }
@@ -49,9 +48,9 @@
     background: radial-gradient(ellipse 75% 85% at var(--vq-light-at,30% -10%),var(--vq-icon-light,#ffffff18),transparent),
       linear-gradient(145deg,#ffffff1c,transparent 27%,transparent 77%,#ffffff0b),
       rgb(var(--vq-icon-rgb) / calc(.09 + .33 * var(--vq-glass-tint,.5)));
-    box-shadow: var(--vq-rim-shadow),0 0 0 .6px var(--vq-icon-edge),0 3px 9px -3px var(--vq-shade);
-    -webkit-backdrop-filter: blur(1px) saturate(1.22);
-    backdrop-filter: blur(1px) saturate(1.22) var(--vq-icon-bend,);
+    box-shadow: var(--vq-sheen);
+    -webkit-backdrop-filter: blur(3px) saturate(1.18);
+    backdrop-filter: blur(3px) saturate(1.18) var(--vq-icon-bend,);
   }
 }
 /* A scrolling list already projects the refracted edge behind each glyph. */

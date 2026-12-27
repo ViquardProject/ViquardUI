@@ -55,14 +55,24 @@ async function pointer(page, card, tier) {
   await panel.locator('[data-branch="archive"]').click()
   const command = panel.getByRole('menuitem', { name: '去年', exact: true })
   if (tier === 'L0') {
-    // Releasing over the same command after a drag would also fire click.
+    // Measure the resting row after the submenu entrance.
+    await command.click({trial:true})
     const box = await command.boundingBox()
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.move(x,y)
     await page.mouse.down()
     await page.mouse.move(x + 30,y,{steps:4})
+    // A drag still suppresses the click. The base panel now follows the
+    // pointer and recoils before its commands reach their resting boxes.
+    await page.waitForFunction(()=>parseFloat(document.querySelector('#C19 [role=menu]').style.translate)>0)
+    const pulled = await command.boundingBox()
+    assert(pulled.x > box.x && pulled.x < box.x + 30)
     await page.mouse.up()
     assert(await command.isVisible(), 'A base-tier drag must not run the menu command')
+    await page.waitForFunction(()=>{
+      const {translate,scale} = document.querySelector('#C19 [role=menu]').style
+      return !translate && !scale
+    })
     assert.deepEqual(await command.boundingBox(),box)
   }
   await command.click()

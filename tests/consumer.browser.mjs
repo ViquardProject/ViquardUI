@@ -15,6 +15,13 @@ async function controls(page, name) {
   assert(await page.locator('#p1').isVisible())
   assert.equal(await page.locator('[data-vq-liquid]').count(), Number(name === 'enhanced'))
   assert.equal(await page.locator('canvas').count(),0)
+  const restored = await page.evaluate(()=>{
+    document.documentElement.dataset.tier='L0'
+    document.querySelector('#second').click()
+    const panel = document.querySelector('#p2')
+    return !panel.hidden && panel.getAnimations().some(a => a.effect.getKeyframes().at(-1).opacity==='1')
+  })
+  assert(restored,name+' must retain the tab panel transition in L0')
 }
 
 export async function check(page) {

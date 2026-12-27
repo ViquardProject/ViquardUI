@@ -1,0 +1,93 @@
+/* Sample only the visible faces. Never filter a whole scrollport or the
+   transparent gaps between groups of controls. */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  @media (not (forced-colors:active)) and (not (prefers-contrast:more)) and (not (prefers-reduced-transparency:reduce)) {
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .vq-nav {
+      --vq-bar-glass: var(--vq-rest);
+    }
+    :root[data-tier=L0][data-theme=dark]:not([data-solid=true],[data-contrast=true]) .vq-nav {
+      --vq-bar-glass: #222225a8;
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) .vq-tools:not([data-style=plain],[data-style=inset]) {
+      --tool-tint: var(--vq-rest);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true]) :is(.vq-nav-table th,.vq-table thead th) {
+      background: var(--vq-rest);
+      box-shadow: inset 0 -1px var(--vq-contour);
+    }
+    :root[data-tier=L0]:not([data-solid=true],[data-contrast=true])
+      :is(.vq-tools:not([data-style=plain],[data-style=inset]) > :is(.vq-toolgroup,button),.vq-union-film),
+    :root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-nav-dock,.vq-playing,.vq-nav-search form > div,
+        .vq-nav-table th,.vq-table thead th),
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-format,.vq-notice,.vq-toast:not(:empty),.vq-checks label,.vq-drop,.vq-options:not([data-vq-pane]),.vq-calendar-open,
+        .vq-select,.vq-search-field,.vq-list-marker,.vq-nav-split [data-dock]),
+    :root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true]) .vq-page-control::before,
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-split > div::before,
+    :root[data-tier=L2]:not([data-solid=true],[data-contrast=true]) .vq-field {
+      -webkit-backdrop-filter: var(--vq-frost,blur(5px));
+      backdrop-filter: var(--vq-frost,blur(5px));
+    }
+
+    /* A little local colour in the neutral surface, a stronger wash for
+       selection. Text, primary actions and status colours stay opaque. */
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-liquid,.vq-nav,.vq-tools,.vq-adjust) {
+      --vq-indicator: color-mix(in srgb,var(--vq-surface) 95%,var(--vq-accent));
+      --vq-selection: color-mix(in srgb,var(--vq-accent) 16%,var(--vq-surface));
+      --vq-tint: color-mix(in srgb,var(--vq-selection) calc(48% + var(--vq-control-mix) * .5),transparent);
+    }
+    :root:is([data-tier=L1],[data-tier=L2])[data-theme=dark]:not([data-solid=true],[data-contrast=true])
+      :is(.vq-nav,.vq-adjust) {
+      --vq-indicator: color-mix(in srgb,var(--vq-material) 76%,var(--vq-ink));
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-tools {
+      --tool-tint: var(--vq-material,var(--vq-rest));
+      --tool-selected: var(--vq-tint);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-adjust-segments {
+      --vq-adjust-track: color-mix(in srgb,var(--vq-ink) 10%,transparent);
+      --vq-adjust-select: var(--vq-indicator);
+    }
+    :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-nav-rail[role=tablist] {
+      --vq-tab-paper: var(--vq-indicator);
+      --vq-tab-rail: color-mix(in srgb,var(--vq-soft) 86%,var(--vq-ink));
+    }
+    /* Let scrolling colour travel under the bar, fading it before the
+       far edge. Without backdrop blur the short mask still hides glyphs. */
+    :root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-nav-browse,.vq-nav-audio) {
+      --vq-under-bar: #000b;
+    }
+    /* Keep scroll text legible. Only the sticky header samples its rows. */
+    :root[data-tier=L1]:not([data-solid=true],[data-contrast=true]) :is(.vq-nav-table th,.vq-table thead th) {
+      background-color: color-mix(in srgb,var(--vq-material) calc(34% + var(--vq-control-mix) * .75),transparent);
+    }
+    :root:is([data-tier=L0],[data-tier=L1]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-nav-route.vq-nav,.vq-nav-split [data-dock]) {
+      background-color: color-mix(in srgb,var(--vq-rest) var(--vq-control-mix,100%),transparent);
+    }
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-data-scroll,.vq-library [data-window],.vq-long-order [data-scroll],.vq-board [data-paper],
+          .vq-note-menu,.vq-edit-sheet [data-fields] :is(input,textarea)) {
+      border-color: transparent;
+    }
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true])
+      :is(.vq-table tbody td,.vq-library [data-window],.vq-long-order [data-scroll]) {
+      background: var(--vq-fill,var(--vq-rest));
+    }
+    /* Sticky row labels need stronger coverage over horizontally scrolling cells. */
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-table tbody th {
+      background: color-mix(in srgb,var(--vq-surface) 76%,var(--vq-fill));
+    }
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-nav-dock {
+      --vq-dock-ink: color-mix(in srgb,var(--vq-accent) 78%,var(--vq-ink));
+      --vq-dock-selection: color-mix(in srgb,var(--vq-accent) 12%,#19193208);
+      --vq-dock-clear: var(--vq-fill);
+    }
+    :root:is([data-tier=L0],[data-tier=L1],[data-tier=L2])[data-theme=dark]:not([data-solid=true],[data-contrast=true]) .vq-nav-dock {
+      --vq-dock-selection: color-mix(in srgb,var(--vq-accent) 14%,#ffffff0d);
+    }
+  }
+}

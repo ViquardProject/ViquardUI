@@ -5,7 +5,7 @@ import { statusExamples } from './data-status.js'
 import { icon } from './icons.js'
 import type { Demo } from './types.js'
 
-const records = [
+export const records = [
   ['手记', 8, '03/18'], ['素材', 12, '03/14'], ['提案', 3, '03/10'],
   ['草稿', 6, '03/09'], ['图集', 15, '03/08'], ['规范', 7, '03/02'],
 ]
@@ -50,7 +50,7 @@ const table: Demo = {
   },
 }
 
-const pages = [1, 2, 3].map(page => {
+export const pages = [1, 2, 3].map(page => {
   const names = records.slice((page - 1) * 2, page * 2).map(row => row[0])
   return '第 ' + page + ' 页　' + names.join('、')
 })

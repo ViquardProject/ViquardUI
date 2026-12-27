@@ -120,8 +120,19 @@ async function tabs(page) {
   assert.equal(await tabs.first().getAttribute('aria-selected'), 'true')
   await page.waitForFunction(() => !document.querySelector('#C09 canvas'))
   const current = page.locator('#C10 .vq-nav-face .vq-nav-print svg').first()
-  const dark = await current.evaluate(el => getComputedStyle(el).color)
-  assert.equal(dark, 'rgb(32, 167, 255)')
+  // Read the resolved colour in sRGB, independent of CSS serialization.
+  // Selected icons use 78% of the theme accent and 22% of the text colour.
+  async function checkInk(accent, ink) {
+    const rgba = await current.evaluate(el => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.fillStyle = getComputedStyle(el).color
+      ctx.fillRect(0,0,1,1)
+      return [...ctx.getImageData(0,0,1,1).data]
+    })
+    assert.equal(rgba[3],255)
+    accent.forEach((v,i) => assert(Math.abs(rgba[i] - (v*.78 + ink[i]*.22)) <= 1, 'Dock icon colour ' + rgba))
+  }
+  await checkInk([100,184,255], [247,247,248])
   await tabs.first().hover()
   await page.mouse.down()
   await rail.locator('canvas').waitFor()
@@ -129,6 +140,7 @@ async function tabs(page) {
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light')
   await page.mouse.up()
   await rail.locator('canvas').waitFor({ state: 'detached' })
+  await checkInk([0,98,201], [28,28,30])
 }
 
 export async function check(page) {

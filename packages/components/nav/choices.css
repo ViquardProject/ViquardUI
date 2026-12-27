@@ -52,18 +52,18 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) input.vq-choice {
+  :root[data-tier]:not([data-motion=reduce]) input.vq-choice {
     transition: background-color .14s, box-shadow .16s, transform .23s cubic-bezier(.22,1.4,.32,1);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-choice::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-choice::before {
     transition: transform .18s cubic-bezier(.21,.83,.25,1), opacity .115s, clip-path .18s;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-choice:is(:checked,:indeterminate)::before {
+  :root[data-tier]:not([data-motion=reduce]) .vq-choice:is(:checked,:indeterminate)::before {
     transition: transform .26s cubic-bezier(.19,1.48,.34,1), opacity .11s, clip-path .18s;
   }
   input.vq-choice:active:not(:disabled) { transform: scale(.87); }
   @media (pointer: coarse) {
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-choice:is(:checked,:indeterminate)::before {
+    :root[data-tier]:not([data-motion=reduce]) .vq-choice:is(:checked,:indeterminate)::before {
       transition-duration: .32s,.14s,.21s;
     }
   }

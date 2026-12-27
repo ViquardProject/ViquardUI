@@ -127,8 +127,8 @@ export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: Abo
   }
   function dismiss(point?: MenuPoint) {
     const start = current()
-    if (start?.width && enabled(true) && !signal.aborted) {
-      const compact = enabled() && !point && !panel.hasAttribute('data-fine') && trigger.classList.contains('vq-menu-source')
+    if (start?.width && enabled() && !signal.aborted) {
+      const compact = !point && !panel.hasAttribute('data-fine') && trigger.classList.contains('vq-menu-source')
       const frames = exitFrames(start, source(trigger, point), compact)
       const ghost = trail.leave(panel, compact ? 'touch' : 'desktop', frames, compact ? msFor.touchExit : msFor.exit, start)
       columns.dismiss()

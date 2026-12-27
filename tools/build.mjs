@@ -7,6 +7,7 @@ import { dock, tab, rail } from '../dist/packages/tokens/geometry.js'
 import { motion } from '../dist/packages/tokens/index.js'
 import { gallery } from '../dist/apps/lab/gallery.js'
 import { demos } from '../dist/apps/lab/demos.js'
+import { nativeCard, nativeStyle } from './native.mjs'
 import { packageLibrary } from './package.mjs'
 
 const limits = JSON.parse(readFileSync('spec/budgets.json', 'utf8')).entryGzipKiB
@@ -49,7 +50,7 @@ async function styles(name, inputs, limit) {
 
 const library = ['packages/tokens/theme', 'packages/components/basic', 'packages/components/adjust',
   'packages/components/nav', 'packages/components/data', 'packages/components/basic/chips',
-  'packages/components/basic/contact']
+  'packages/components/basic/contact', 'packages/components/basic/frost', 'packages/components/frost']
 // Inert data is decoded only when an application example requests its cover.
 const studio = path => readFileSync('assets/studio/' + path)
 const covers = ['coast.webp','night.webp','sun.webp','hour.svg','motion.svg','homeward.svg'].map(file => {
@@ -57,7 +58,7 @@ const covers = ['coast.webp','night.webp','sun.webp','hour.svg','motion.svg','ho
   const mime = ext === 'svg' ? 'svg+xml' : 'webp'
   return `<script type="application/octet-stream" id="art-${key}">data:image/${mime};base64,${studio(file).toString('base64')}</script>`
 })
-const html = `<!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos)}${covers.join('')}`
+const html = `<!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos, nativeCard)}${covers.join('')}`
 const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero'])
 const interaction = await script('gallery.js', 'apps/lab/index.ts')
 const engine = await script('optics', 'apps/lab/optical.ts', limits.extraOptics)
@@ -67,7 +68,7 @@ const page = `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <title>组件画廊 · Viquard UI</title>
-<style>${shell}</style></head><body>${html}
+<style>${shell}</style>${nativeStyle}</head><body>${html}
 <script type="application/octet-stream" id="lab-engine">${Buffer.from(engine).toString('base64')}</script>
 <script>${interaction}</script></body></html>`
 measure('index.html', page)
@@ -82,17 +83,17 @@ const template = readFileSync('tools/replay-view.html', 'utf8')
   .replace('<!-- SHARED SEEK -->', () => seek)
 writeFileSync('dist/replay-template.html', template)
 writeFileSync('dist/base.css', await styles('base.css',
-  [...library.slice(0, 3), 'packages/components/nav/nav-base'], limits.baseCss))
+  [...library.slice(0, 3), 'packages/components/nav/nav-base', 'packages/components/basic/frost'], limits.baseCss))
 packageLibrary()
 const dockDemo = demos.find(demo => demo.id === 'C10')
-const dockStyle = await styles('dock.css', [library[0], library[1], library[3], 'apps/lab/dock'])
+const dockStyle = await styles('dock.css', [library[0], library[1], library[3], 'packages/components/basic/frost', 'packages/components/frost', 'apps/lab/dock'])
 const dockScript = await script('dock.js', 'apps/lab/dock.ts', limits.baseJs)
 const preview = `<!doctype html><html lang="zh-CN" data-tier="L0"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>底部导航 · Viquard UI</title><link rel="icon" href="data:,">
-<style>${dockStyle}</style></head><body>
-<header><a class="vq-action" href="../index.html#C10">组件画廊</a><a class="vq-action" id="replay" href="controls-replay.html?component=dock">逐帧对照</a></header>
-<main id="C10">${dockDemo.html}</main><script>${dockScript}</script></body></html>`
+<style>${dockStyle}</style>${nativeStyle}</head><body>
+<header><a class="vq-action" href="../index.html#C10">组件画廊</a><a class="vq-action" id="replay" hidden>逐帧对照</a></header>
+<main id="C10">${dockDemo.html}${nativeCard('C10')}</main><script>${dockScript}</script></body></html>`
 measure('dock.html', preview)
 writeFileSync('dist/dock.html', preview)
 writeFileSync('index.html', page)

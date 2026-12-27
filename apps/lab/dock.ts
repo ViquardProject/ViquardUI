@@ -8,8 +8,10 @@ const { signal } = lifetime
 const root = document.documentElement
 const theme = new URLSearchParams(location.search).get('theme')
 monitor(signal, systemAppearance(signal, theme))
-if (location.protocol === 'file:') {
-  document.getElementById('replay')!.setAttribute('href', '../artifacts/controls-replay.html?component=dock')
+const replay = document.querySelector<HTMLAnchorElement>('#replay')!
+if (root.hasAttribute('data-recording')) {
+  replay.href = 'controls-replay.html?component=dock'
+  replay.hidden = false
 }
 bindSpecular(document.body, signal)
 bottomBar.mount?.(document.getElementById('C10')!, signal)

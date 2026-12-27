@@ -2,7 +2,7 @@
   "status": "proposed",
   "entryGzipKiB": { "baseCss": 10, "baseJs": 24, "extraMotion": 12, "extraOptics": 36 },
   "tiers": {
-    "L0": { "liveBlurPx": 0, "opticalPx": 0, "maxScale": 0, "maxShapes": 0, "gpuContexts": 0, "managedMiB": 0, "uploadKiB": 0 },
+    "L0": { "liveBlurPx": 96000, "opticalPx": 0, "maxScale": 0, "maxShapes": 0, "gpuContexts": 0, "managedMiB": 0, "uploadKiB": 0 },
     "L1": { "liveBlurPx": 96000, "opticalPx": 0, "maxScale": 0, "maxShapes": 0, "gpuContexts": 0, "managedMiB": 2, "uploadKiB": 0 },
     "L2": { "liveBlurPx": 160000, "opticalPx": 96000, "maxScale": 2, "maxShapes": 4, "gpuContexts": 1, "managedMiB": 8, "uploadKiB": 256 }
   },

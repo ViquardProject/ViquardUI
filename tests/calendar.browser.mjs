@@ -61,15 +61,13 @@ async function keyboard(page) {
 }
 
 async function desktopDismissal(page) {
-  await selectTier(page,'L0','C26 static dismissal')
-  await page.locator(startButton).click()
-  const instant = await page.locator(popup).evaluate(panel => {
-    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    return !panel.isConnected || !panel.getClientRects().length
-  })
-  assert(instant,'L0 dismissal should be synchronous')
-  await closed(page)
+  await selectTier(page,'L0','C26 background-only dismissal')
+  await dismissalFrames(page)
   await selectTier(page,'L1','C26 dismissal frames')
+  await dismissalFrames(page)
+}
+
+async function dismissalFrames(page) {
   await page.locator(startButton).click()
   const frames = await page.locator(popup).evaluate(async panel => {
     await Promise.all(panel.getAnimations().map(a => a.finished))

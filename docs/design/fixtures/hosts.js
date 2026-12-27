@@ -1,4 +1,7 @@
 'use strict'
+// The standalone proposal also works without the installed package.
+const components = typeof hostComponents === 'undefined' ? null : hostComponents
+const lifetime = new AbortController()
 const $ = id => document.getElementById(id)
 const buttons = [...document.querySelectorAll('.mode a')]
 const palette = $('palette')
@@ -37,7 +40,8 @@ function status(id, message, kind='') {
 
 // Each simulated host owns its own data and callbacks.
 const payForm = $('payForm')
-let payment = 0, validated = false
+let payment = 0, validated = false, releasePayment
+const cancelPayment = $('cancelPayment')
 function validate() {
   const idOK = /^T-\d{3}$/.test($('staff').value.trim())
   const sum = $('amount').value.trim()
@@ -70,6 +74,10 @@ function validate() {
 function endPayment() {
   clearTimeout(payment)
   payment = 0
+  releasePayment?.()
+  releasePayment = undefined
+  if (document.activeElement === cancelPayment) $('send').focus()
+  cancelPayment.hidden = true
   $('send').removeAttribute('aria-disabled')
   $('send').removeAttribute('aria-busy')
 }
@@ -85,15 +93,17 @@ payForm.addEventListener('input',event => {
   status('payState','草稿已修改，尚未提交。')
   if (validated && !event.isComposing) validate()
 })
-payForm.onsubmit = event => {
-  event.preventDefault()
-  if (payment || payForm.hidden) return
+function submitPayment(done) {
+  if (payment || payForm.hidden) return done?.()
   validated = true
   if (!validate()) {
     status('payState','请先修正上方字段。','error')
+    done?.()
     $('errors').focus()
     return
   }
+  releasePayment = done
+  cancelPayment.hidden = false
   const fail = $('offline').checked
   $('offline').checked = false
   $('send').setAttribute('aria-disabled','true')
@@ -106,6 +116,17 @@ payForm.onsubmit = event => {
     if (fail) status('payState','模拟连接中断，未提交。可保留原值重试。','error')
     else status('payState','已收到本地模拟回执，未发送真实数据。','ok')
   },700)
+}
+cancelPayment.onclick = interruptPayment
+if (components) {
+  components.bindTask(payForm,$('send'),lifetime.signal,(_,done)=>submitPayment(done))
+  $('send').addEventListener('click',event => event.preventDefault())
+  components.bindAutoSize($('memo'),lifetime.signal)
+}
+payForm.onsubmit = event => {
+  event.preventDefault()
+  if (components) $('send').click()
+  else submitPayment()
 }
 $('backList').onclick = () => {
   interruptPayment()
@@ -129,6 +150,11 @@ const drafts = questions.map(() => ({text:'',start:0,end:0,saved:false}))
 const answer = $('answer')
 const numbers = [...document.querySelectorAll('.question')]
 let q = 0, en = false, writing = false
+if (components) {
+  components.bindAutoSize(answer,lifetime.signal)
+  $('answerBar').setAttribute('aria-label','答题操作')
+  components.toolbar($('answerBar'),lifetime.signal)
+}
 function snapshot() {
   const draft = drafts[q]
   if (draft.text !== answer.value) draft.saved = false
@@ -151,8 +177,8 @@ function showQuestion() {
     else item.removeAttribute('aria-current')
   })
 }
-answer.oncompositionstart = () => { writing = true }
-answer.oncompositionend = () => { writing = false; snapshot(); describeDraft() }
+answer.addEventListener('compositionstart', () => { writing = true })
+answer.addEventListener('compositionend', () => { writing = false; snapshot(); describeDraft() })
 answer.oninput = e => {
   if (writing || e.isComposing) return
   const clean = drafts[q].saved || !drafts[q].text
@@ -178,6 +204,10 @@ $('finish').onclick = () => {
     answer.focus()
     return
   }
+  if ($('courseOffline').checked) {
+    status('courseState','模拟断线，草稿已保留。恢复后请再次保存。','error')
+    return
+  }
   drafts[q].saved = true
   describeDraft()
 }
@@ -192,12 +222,19 @@ const commands = [
   {key:'guide',label:'显示参考线'}
 ]
 let granted = true, ticket = 0, pending = false, active = 0, filtered = [], composing = false
+let refreshCommands
+function updateQuick() {
+  $('quick').hidden = !granted || !components
+  $('quick').setAttribute('aria-disabled',String(pending))
+  refreshCommands?.()
+}
 const query = $('query')
 const results = $('results')
 function stopCommand() {
   if (!pending) return
   ++ticket
   pending = false
+  updateQuick()
   $('revokePending').hidden = true
   $('open').disabled = !granted
   status('receipt','已离开编辑器，旧回执失效。')
@@ -206,6 +243,7 @@ function authorize(value) {
   granted = value
   ticket++
   pending = false
+  updateQuick()
   $('revokePending').hidden = true
   if (palette.open) palette.close()
   $('open').disabled = !granted
@@ -219,11 +257,12 @@ function authorize(value) {
   }
   $('access').focus()
 }
-function apply(command) {
-  if (!palette.open || !granted || !command || pending || composing) return
+function apply(command, quick = false) {
+  if (current !== 'command' || (!quick && !palette.open) || !granted || !command || pending || composing) return
   const version = ++ticket
   palette.close()
   pending = true
+  updateQuick()
   $('revokePending').hidden = false
   $('open').disabled = true
   $('shell').focus({preventScroll:true})
@@ -233,10 +272,26 @@ function apply(command) {
     const on = $('shell').toggleAttribute('data-' + command.key)
     status('receipt',command.label + (on ? '已开启。' : '已关闭。'),'ok')
     pending = false
+    updateQuick()
     $('open').disabled = false
     if ($('revokePending') === document.activeElement) $('open').focus()
     $('revokePending').hidden = true
   },2400)
+}
+if (components) {
+  const bar = $('quick')
+  for (const command of commands) {
+    const button = document.createElement('button')
+    button.dataset.command = command.key
+    button.textContent = command.label
+    bar.append(button)
+  }
+  updateQuick()
+  refreshCommands = components.bindToolbar(bar, {
+    active: key => $('shell').hasAttribute('data-'+key),
+    run: key => apply(commands.find(command=>command.key === key),true),
+    close: () => $('shell').focus()
+  },lifetime.signal)
 }
 function select(i) {
   if (!filtered.length) return
@@ -273,8 +328,8 @@ $('open').onclick = () => {
   search()
   query.focus()
 }
-query.oncompositionstart = () => { composing = true }
-query.oncompositionend = () => { composing = false; search() }
+query.addEventListener('compositionstart', () => { composing = true })
+query.addEventListener('compositionend', () => { composing = false; search() })
 query.oninput = event => { if (!composing && !event.isComposing) search() }
 query.onkeydown = e => {
   if (composing || e.isComposing || e.keyCode === 229) return

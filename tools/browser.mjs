@@ -16,10 +16,11 @@ const hosted = process.env.RUNNER_ENVIRONMENT === 'github-hosted'
 const selected = requested.find(arg => arg.startsWith('--case='))?.slice(7)
 if (pressure) assert(!selected && !requested.includes('--visual'), 'Run real-time pressure checks separately')
 if (selected) assert(cases.includes(selected + '.browser.mjs'), 'Unknown test group')
-const consumer = ['continuity', 'consumer']
-if (!worker && !batchPlan && !pressure && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js'].some(name =>
+const consumer = ['continuity', 'consumer', 'hosts']
+if (!worker && !batchPlan && !pressure && (!selected || consumer.includes(selected)) && ['base.html','enhanced.html','optics.js','hosts.html','hosts.js'].some(name =>
   !(statSync('dist/' + name, { throwIfNoEntry: false })?.mtimeMs >=
-    Math.max(...['dist/package.json','tests/fixtures/consumer.mjs','tools/consumer.mjs'].map(path => statSync(path).mtimeMs))))) {
+    Math.max(...['dist/package.json','tests/fixtures/consumer.mjs','tools/consumer.mjs',
+      'docs/design/fixtures/hosts.html','docs/design/fixtures/hosts.js'].map(path => statSync(path).mtimeMs))))) {
   execFileSync(process.execPath, ['tools/consumer.mjs'], { stdio: 'inherit' })
 }
 for (const group of [...consumer, 'accessibility', 'adjust', 'base-rendering', 'basic', 'data', 'interrupt', 'lettering', 'mobile', 'nav', 'optics', 'timing',

@@ -159,6 +159,21 @@ function output(plate: HTMLElement) {
   return { draw,clear }
 }
 
+function watchCover(image: HTMLImageElement, signal: AbortSignal, invalidate: () => void, clear: () => void) {
+  const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(invalidate)
+  resize?.observe(image)
+  const changes = new MutationObserver(invalidate)
+  changes.observe(image,{attributeFilter:['src','srcset','style','class']})
+  image.addEventListener('load',invalidate,{signal})
+  image.addEventListener('error',clear,{signal})
+  window.addEventListener('resize',invalidate,{signal})
+  watchPreferences(invalidate,signal)
+  signal.addEventListener('abort',() => {
+    changes.disconnect()
+    resize?.disconnect()
+  },{once:true})
+}
+
 export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElement,
   image: HTMLImageElement, signal: AbortSignal) {
   const main = output(film), cap = output(other)
@@ -189,9 +204,15 @@ export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElem
     try { await image.decode() } catch { return }
     if (request !== revision) return
     pending = requestFrame(() => {
-      pending = 0
-      source = texture(pair,image)
-      show(current,end)
+      // Reading the cover and drawing the first refracted frame are both
+      // expensive on a cold canvas. Keep the CSS surface visible until the
+      // next frame and project the latest pose, even after a reversal.
+      const cover = texture(pair,image)
+      pending = cover ? requestFrame(() => {
+        pending = 0
+        source = cover
+        show(current,end)
+      }) : 0
     })
   }
   const intersection = visible ? undefined : new IntersectionObserver(entries => {
@@ -199,18 +220,9 @@ export function unionGlass(pair: HTMLElement, film: HTMLElement, other: HTMLElem
     invalidate()
   })
   intersection?.observe(pair)
-  const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(invalidate)
-  resize?.observe(image)
-  const changes = new MutationObserver(invalidate)
-  changes.observe(image,{attributeFilter:['src','srcset','style','class']})
-  image.addEventListener('load',invalidate,{signal})
-  image.addEventListener('error',clear,{signal})
-  window.addEventListener('resize',invalidate,{signal})
-  watchPreferences(invalidate,signal)
+  watchCover(image,signal,invalidate,clear)
   signal.addEventListener('abort',() => {
     clear()
-    changes.disconnect()
-    resize?.disconnect()
     intersection?.disconnect()
   },{once:true})
   if (visible) invalidate()

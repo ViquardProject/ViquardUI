@@ -9,13 +9,17 @@ async function touchSheet(page) {
   await phone.evaluate(node => Promise.all(node.getAnimations().map(anim => anim.finished)))
   await pickerHeader(phone, 2)
   // A cold jump to C23 can trigger the real load guard on a 3× display.
-  // Exercise the solid fallback, then verify the live edge on this same open sheet.
+  // A sheet over budget must never blur a strip across the first row.
   if (await page.locator('html').getAttribute('data-tier') === 'L0') {
     const solid = await material(phone)
     assert.equal(solid.blur, 'none')
-    assert.equal(await phone.evaluate(el => getComputedStyle(el, '::before').content), 'none')
+    const strip = await phone.evaluate(el => {
+      const style = getComputedStyle(el,'::before')
+      return style.backdropFilter || style.webkitBackdropFilter || 'none'
+    })
+    assert.equal(strip,'none')
     assert(!await phone.evaluate(el => el.style.getPropertyValue('--vq-environment')))
-    await selectTier(page,'L1','high-density picker edge')
+    await selectTier(page,'L1','high-density picker background')
   }
   assert.equal(await page.locator('html').getAttribute('data-tier'),'L1')
   const half = await phone.boundingBox()
@@ -23,13 +27,8 @@ async function touchSheet(page) {
   assert(Math.abs(half.height + half.y - page.viewportSize().height + 8) < 1)
   assert.equal((await material(phone)).blur, 'none', 'high-DPR sheet must skip a full-surface blur')
   assert(!(await phone.evaluate(node => node.hasAttribute('data-small') || node.hasAttribute('data-frost'))))
-  const rim = await phone.evaluate(node => {
-    const css = getComputedStyle(node, '::before')
-    return { height: css.height, blur: css.backdropFilter || css.webkitBackdropFilter, content: css.content }
-  })
-  assert.equal(await phone.getAttribute('data-soft-rim'), 'thin')
-  assert.notEqual(rim.content, 'none')
-  assert.equal(rim.height, '12px')
+  assert.equal(await phone.evaluate(node=>getComputedStyle(node,'::before').content),'none')
+  assert.equal(await phone.getAttribute('data-soft-rim'),null)
   const image = () => phone.evaluate(el => el.style.getPropertyValue('--vq-environment'))
   await page.waitForFunction(() => document.querySelector('#C23 dialog').style.getPropertyValue('--vq-environment'))
   const neutral = await image()
@@ -37,8 +36,7 @@ async function touchSheet(page) {
   await page.locator('#lab-scenery').evaluate(el => el.click())
   await page.waitForFunction(prev => document.querySelector('#C23 dialog').style.getPropertyValue('--vq-environment') !== prev, neutral)
   assert.match(await image(), /data:image\/png/)
-  assert.match(rim.blur, /blur\(2px\)/)
-  assert((half.width + 12) * (12 + 12) * 3 ** 2 <= 96000)
+  assert((half.width + 36) * (half.height + 36) * 3 ** 2 > 96000)
   const expand = sheet.locator('[data-expand]')
   await expand.click()
   assert.equal(await expand.getAttribute('aria-expanded'), 'true')
@@ -186,7 +184,9 @@ async function glass(page) {
     const tinted = await material(layer)
     if (active === 'L0') {
       assert.equal(clear.color, tinted.color)
-      assert.equal(clear.blur, 'none')
+      const supports = await page.evaluate(() => CSS.supports('backdrop-filter','blur(1px)') ||
+        CSS.supports('-webkit-backdrop-filter','blur(1px)'))
+      assert.equal(clear.blur, supports ? 'blur(4px)' : 'none')
     } else {
       assert.notEqual(clear.color, tinted.color)
       if (await page.evaluate(() => CSS.supports('backdrop-filter', 'blur(1px)') ||
@@ -263,7 +263,7 @@ async function menuSettings(page) {
   assert.notEqual((await material(layer)).color, lit.color)
   for (const name of ['solid', 'reduce', 'contrast']) {
     await toggle(name)
-    assert.equal((await material(layer)).blur, 'none')
+    assert.equal((await material(layer)).blur, name === 'reduce' && lit.blur !== 'none' ? 'blur(4px)' : 'none')
     assert(await layer.isVisible())
     await toggle(name)
   }

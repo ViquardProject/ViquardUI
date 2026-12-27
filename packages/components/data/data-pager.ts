@@ -1,5 +1,6 @@
+import { pushRoute, routeTarget } from '../shared/route.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
-import { glassAllowed, interruption, motionAllowed, reduced } from '../../dom/preferences.js'
+import { interruption, motionAllowed, reduced } from '../../dom/preferences.js'
 import { clamp, intent } from '../../core/adjust.js'
 import { edgePull } from '../../core/elastic.js'
 import { listen } from './data-events.js'
@@ -80,7 +81,7 @@ export function bindPager(config: Pages, signal: AbortSignal): void {
   function render(page: number, focus: boolean) {
     view.paint(page)
     if (page === current) {
-      if (focus && nav.contains(document.activeElement)) links[page]?.focus()
+      if (focus) links[page]?.focus()
       return
     }
     current = page
@@ -95,16 +96,18 @@ export function bindPager(config: Pages, signal: AbortSignal): void {
   }
   function commit(page: number, focus: boolean) {
     if (!links[page]) return
-    if (page !== current) location.hash = href(page)
+    if (page !== current) pushRoute(hashPrefix, String(page + 1), String(current + 1))
     render(page, focus)
   }
   const control = { ...view, current: () => current, commit }
   const cancel = navigation(config, control, signal)
-  listen(signal, window, 'hashchange', () => {
-    const target = index()
-    if (target === current) return
+  listen(signal, window, 'popstate', () => {
+    const target = routeTarget(hashPrefix)
+    if (!target) return
+    const page = Number(target.value) - 1
+    if (!links[page]) return
     cancel()
-    render(Math.max(0, target), target >= 0 || nav.contains(document.activeElement))
+    render(page, target.focus)
   })
   const first = index()
   render(Math.max(0, first), first >= 0)
@@ -118,7 +121,7 @@ function modified(event: MouseEvent | KeyboardEvent) {
 // coordinates and content in place even while the lens passes through home.
 function dotPull(nav: HTMLElement, signal: AbortSignal) {
   const edge = edgePull()
-  const watch = interruption(reset, glassAllowed)
+  const watch = interruption(reset)
   let frame: number | undefined
   function reset() {
     if (frame !== undefined) cancelFrame(frame)
@@ -138,7 +141,7 @@ function dotPull(nav: HTMLElement, signal: AbortSignal) {
     if (edge.busy()) frame = requestFrame(draw)
   }
   return (distance?: number) => {
-    if (signal.aborted || !glassAllowed()) return
+    if (signal.aborted || !motionAllowed()) return
     edge.set(distance, 15, performance.now())
     if (edge.busy() && frame === undefined) {
       watch.start()

@@ -49,7 +49,7 @@
   width: calc(var(--doc-page) * var(--doc-zoom));
   background-color: #fff;
   margin-inline: auto;
-  box-shadow: 0 0 0 .5px #0002, 0 1px 7px #0003;
+  box-shadow: 0 1px 7px #0003;
   color-scheme: light;
   color: #161616;
   container-type: inline-size;
@@ -177,7 +177,7 @@
   #doc-toolbar { gap: 5px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) #doc-stage {
+  :root[data-tier]:not([data-motion=reduce]) #doc-stage {
     --doc-turn: .275s;
     --doc-leave: .205s;
   }

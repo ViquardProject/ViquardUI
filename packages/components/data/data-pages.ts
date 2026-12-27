@@ -1,3 +1,4 @@
+import { pushRoute, routeTarget } from '../shared/route.js'
 import { contentMotion } from '../../dom/transitions.js'
 import { listen } from './data-events.js'
 
@@ -65,34 +66,26 @@ function pageHistory(root: HTMLElement, prefix: string, initial: number) {
     return source instanceof HTMLElement && root.contains(source) ?
       source.dataset.origin ?? source.dataset.page : undefined
   }
-  function append(page: number, key: string | undefined) {
-    if (current() === page) return
-    const hash = '#' + prefix + page
-    try {
-      history.replaceState({...history.state, vqPage:{prefix,key}},'')
-      history.pushState(null,'',hash)
-    } catch {
-      location.hash = hash
-    }
-  }
   function restore() {
-    const saved = history.state?.vqPage
-    if (!saved || saved.prefix !== prefix || !saved.key) return
+    const target = routeTarget(prefix)
+    if (!target?.focus) return
     const controls = root.querySelectorAll<HTMLElement>('[data-origin],[data-page]')
     for (const element of controls) {
-      if ((element.dataset.origin ?? element.dataset.page) === saved.key && element.offsetWidth) {
+      if ((element.dataset.origin ?? element.dataset.page) === target.origin && element.offsetWidth) {
         element.focus({preventScroll:true})
-        break
+        return
       }
     }
+    const selected = root.querySelector<HTMLElement>('[aria-current=page]')
+    const fallback = selected?.offsetWidth ? selected : root.querySelector<HTMLInputElement>('[data-jump]')
+    fallback?.focus({preventScroll:true})
   }
   // Other gallery cards own their anchors. A popstate for a different
   // control must not cancel this pager's request or reset its page.
   function target() {
-    if (location.hash.startsWith('#'+prefix) || history.state?.vqPage?.prefix === prefix) return current()
-    return 0
+    return Number(routeTarget(prefix)?.value ?? 0)
   }
-  return {current, origin, append, restore, target}
+  return {current, origin, restore, target}
 }
 
 function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: number, back?: boolean, key?: string) => void,
@@ -154,7 +147,7 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     if (signal.aborted || !Number.isSafeInteger(page) || page < 1 || page > total) return
     input.removeAttribute('aria-invalid')
     error('')
-    if (page === current) return
+    if (page === current) return back ? history.restore() : undefined
     restoring = back
     const draft = edits
     const task = active = new AbortController()
@@ -171,7 +164,7 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     }
     if (task.signal.aborted || signal.aborted) return
     active = undefined
-    if (!back) history.append(page,key)
+    if (!back) pushRoute(prefix,String(page),String(current || initial),key)
     show(page,data)
     pages(page,current ? page-current : 0)
     current = page
