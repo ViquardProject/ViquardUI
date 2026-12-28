@@ -129,7 +129,28 @@ async function largeText(page) {
   await searchRow(page)
 }
 
+// Scrolling from the directory or tabbing must not leave a fixed panel
+// trapped inside a paint-containing offscreen section.
+async function distantSection(page) {
+  const section = page.locator('.lab-section').last()
+  const first = page.locator('.lab-section').first()
+  const scroll = async node => {
+    await node.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+    await page.waitForFunction(el=>!el.hasAttribute('data-distant') &&
+      el.getBoundingClientRect().top < innerHeight,await node.elementHandle())
+  }
+  const height = () => page.evaluate(()=>document.documentElement.scrollHeight)
+  const before = await height()
+  await scroll(section)
+  assert.equal(await section.evaluate(el=>getComputedStyle(el).contentVisibility ?? 'visible'),'visible')
+  await scroll(first)
+  assert.ok(Math.abs(await height()-before)<=1,'Returning to the first section changed the page height')
+  assert.equal(await page.locator('.lab-card:visible').count(),72)
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+}
+
 export async function check(page) {
+  await distantSection(page)
   await tint(page)
   await directory(page)
   await compact(page)

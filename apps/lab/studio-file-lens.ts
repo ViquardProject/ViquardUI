@@ -70,8 +70,7 @@ export function fileLens(port:HTMLElement,signal:AbortSignal) {
     node.style.width=to.w+'px'
     node.style.height=to.h+'px'
     port.append(node)
-    const budget=document.documentElement.dataset
-    if(budget.tier==='L2' && !budget.opticsBudget && to.w*to.h*devicePixelRatio**2<=localPixels.highlight) {
+    if(document.documentElement.dataset.tier==='L2' && to.w*to.h*devicePixelRatio**2<=localPixels.highlight) {
       release=backdropLens(node,node.getBoundingClientRect())
     }
     guard.start()

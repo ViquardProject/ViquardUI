@@ -201,6 +201,21 @@ function exportDesign(signal:AbortSignal,design:Design,hold:HTMLInputElement,tie
   },{signal})
 }
 
+// Fixed quality needs no pressure markers, trailing frames or profiler.
+// Detach on re-lock so an earlier warning cannot affect the next lens.
+function pressurePolicy(signal: AbortSignal, hold: HTMLInputElement, cancel: () => void, drop: (base: boolean) => void) {
+  let adaptive: AbortController | undefined
+  function refresh() {
+    cancel()
+    adaptive?.abort()
+    adaptive = hold.checked ? undefined : new AbortController()
+    if (adaptive) monitorOptics(adaptive.signal, () => hold.checked, drop)
+  }
+  signal.addEventListener('abort', () => adaptive?.abort(), { once:true })
+  hold.addEventListener('change', refresh, {signal})
+  refresh()
+}
+
 export function preferences(signal: AbortSignal, lens: (on: boolean, failure: () => void) => Promise<void>, design:Design) {
   const scenery = get('scenery') as HTMLInputElement
   scenery.checked = document.documentElement.hasAttribute('data-components') || new URLSearchParams(location.search).get('glass') === '1'
@@ -250,9 +265,8 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
   const hold = get('hold-optics') as HTMLInputElement
   hold.checked=design.holdOptics ?? true
   exportDesign(signal,design,hold,()=>requested)
-  hold.addEventListener('change', () => { if (hold.checked) fallback.cancel() }, {signal})
-  monitorOptics(signal, () => hold.checked, base => {
-    if (requested === 'L1' && !hold.checked) fallback.request()
+  pressurePolicy(signal, hold, fallback.cancel, base => {
+    if (requested === 'L1') fallback.request()
     else if (requested === 'L2') select(base ? 'L0' : 'L1', '已自动降档')
   })
 }

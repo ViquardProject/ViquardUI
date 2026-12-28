@@ -127,7 +127,8 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.focus = focus;
     const blend = shade(light, height, stretch, speed * dimensions.travel);
     const active = (held || height > .02) && full;
-    const projected = projection(active,focus)?.(x,light.scaleX,light.scaleY,fill,focus);
+    const project = projection(active,focus);
+    const projected = project && project(x,light.scaleX,light.scaleY,fill,focus,!busy);
     if (height > 0 && full && !projected) {
       // The inner rail reaches both curved ends only near the middle of travel.
       const overlap = 1 - clamp(Math.abs(2 * x - 1));

@@ -183,4 +183,4 @@ function mountGlass(host: HTMLElement, image: HTMLCanvasElement, signal: AbortSi
 - 常规表面按照圆角距离场计算入射方向和菲涅耳反射，中心透明，单张边缘图最多 42,000 像素。卡片进入视口后按空闲时间处理，离屏时清理。手势高光跟随指针位置和速度。关闭光学或启用辅助显示时撤掉相关图层。
 - 图片对比仅采样把手附近的横向条带。画布无法读取外域图片时，仍能使用原生范围输入和 CSS 分界线。滑块、分段选择、开关沿用各自的 WebGL 绘制。组件库不截取整个宿主页面。
 - `bindGlassBackdrop` 管理控件底图。`bindOptics` 与 `createRenderer` 负责活动镜片，单独接入见[实现说明](../implementation.md)。画廊的浮层背景投影由应用提供。普通宿主仍可使用原生对话框和合成器支持的背景滤镜。
-- `@viquard/ui/dom/pressure` 的 `monitorOptics(signal, hold, drop)` 读取宿主的 L2 保持选项。开启时，慢帧不触发降档，优先削减后续镜片的采样密度与可选高光成本。浏览器失去上下文仍需宿主处理。离线画廊默认开启，显示设置可关闭。
+- `@viquard/ui/dom/pressure` 的 `monitorOptics(signal, hold, drop)` 读取宿主的保持选项。开启时，长帧不会降低 L1 或 L2 的档位与光学细节。画廊默认保持，关闭保持选项才开始测量负载。重新开启时清除旧的慢帧记录和待执行的降档请求。浏览器失去上下文仍需宿主处理。

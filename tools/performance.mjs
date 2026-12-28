@@ -1,16 +1,32 @@
 // Local diagnostics only. Browser callback intervals are not presentation times.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { pressureSource } from './pressure-source.mjs'
 import limits from '../spec/budgets.json' with { type: 'json' }
 
-const url = path => new URL('../' + path, import.meta.url)
-const sha = path => createHash('sha256').update(readFileSync(url(path))).digest('hex')
-const launch = () => chromium.launch({ args: ['--disable-gpu', '--disable-webgl'] })
-const browser = await launch()
-const report = { channel: browser.version(), platform: process.platform, cpuSlowdown: 4,
-  webgl: false, purpose: 'rAF diagnostic, not display or hardware certification', cases: [] }
+const start = performance.now()
+const local = process.argv.includes('--loopback')
+const serial = process.argv.includes('--serial')
+const source = await pressureSource(local)
+const launch = () => chromium.launch({
+  executablePath: local ? process.env.CHROMIUM_PATH : undefined,
+  args: ['--disable-gpu', '--disable-webgl']
+})
+const report = { platform: process.platform, cpuSlowdown: 4, webgl: false, cases: [],
+  purpose: 'rAF diagnostic, not display or hardware certification',
+  source: local ? 'loopback' : 'file', schedule: serial ? 'serial' : 'parallel', stages: {} }
+
+async function timed(name, run) {
+  const before = performance.now()
+  try { return await run() }
+  catch (error) { console.error('Failed stage:', name, error); throw error }
+  finally {
+    const ms = Math.round(performance.now() - before)
+    report.stages[name] = { startMs: Math.round(before - start), ms }
+    console.log(name, ms, 'ms')
+  }
+}
 
 async function baseContract(page) {
   const toggle = page.locator('[role=switch]')
@@ -62,6 +78,7 @@ async function instrument(page) {
     }).observe(document,{subtree:true,attributeFilter:['data-tier']})
     const observe = time => {
       if (!sample.recording) return
+      if (document.hidden) sample.hidden = true
       const last = sample.times.at(-1)
       if (Math.round((time - last) * 100) >= threshold * 100) sample.late.push({
         frame: sample.times.length, previousMs: Math.round(last - sample.start),
@@ -113,17 +130,18 @@ async function interaction(page, path) {
   const final = await input.inputValue()
   assert.equal(await input.getAttribute('data-changes'), '1')
   if (!isNative) assert.equal(final, '40')
-  const result = { path, sha256: sha(path), startTier, endTier: await root.getAttribute('data-tier'),
+  const result = { path, sha256: source.sha(path), startTier, endTier: await root.getAttribute('data-tier'),
     final, changes: 1, ...stats.summary }
   console.log(result)
   report.cases.push({ ...result, gaps: stats.gaps })
 }
 
 async function finish(page) {
-  const { times, tasks, tiers, late } = await page.evaluate(() => {
+  const { times, tasks, tiers, late, hidden } = await page.evaluate(() => {
     window.observation.recording = false
     return window.observation
   })
+  assert(!hidden,'Every active sample must be visible')
   const gaps = times.slice(1).map((t, i) => Math.round((t - times[i]) * 100) / 100)
   const sorted = [...gaps].sort((a, b) => a - b)
   assert(sorted.length > 0)
@@ -134,8 +152,6 @@ async function finish(page) {
 }
 
 async function segments(page, key = 'segments') {
-  // Separate navigation keeps the slider's sampling, tier history and idle check independent.
-  await page.reload()
   await page.waitForSelector('html[data-ready=true][data-tier=L1]')
   const slots = page.locator('#C08 .vq-adjust-slot')
   const root = page.locator('html')
@@ -172,13 +188,13 @@ async function segments(page, key = 'segments') {
 }
 
 async function toggle(page, key = 'toggle') {
-  if (key === 'toggle') await page.reload()
   await page.waitForSelector('html[data-ready=true][data-tier=L1]')
   const axis = page.locator('#C03 .vq-adjust-axis').first()
   const input = axis.locator('input')
   const track = axis.locator('.vq-adjust-path')
   const root = page.locator('html')
   const startTier = await root.getAttribute('data-tier')
+  await track.scrollIntoViewIfNeeded()
   const box = await track.boundingBox()
   const y = box.y + box.height / 2
   await input.evaluate(n => {
@@ -221,7 +237,6 @@ async function toggle(page, key = 'toggle') {
 }
 
 async function dock(page, key = 'dock') {
-  await page.reload()
   const root = page.locator('html')
   await page.waitForSelector('html[data-ready=true][data-tier=L1]')
   const rail = page.locator('#C10 nav')
@@ -302,30 +317,47 @@ async function measurePage(browser, narrow = false) {
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()) })
+  page.on('request', req => { if (!source.accepts(req)) errors.push(req.url()) })
   await instrument(page)
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setCPUThrottlingRate', { rate: report.cpuSlowdown })
   return { page, errors }
 }
 
-// Keep the slider page visible in its own browser for the entire idle
-// interval. All six active interactions still run serially, with identical
-// throttling, in a second process that cannot steal focus or issue rAFs here.
-async function controls() {
+// Each interaction starts with its own fresh document. Desktop and 3×
+// each keep the original order. Separate processes keep both visible.
+async function controls(narrow) {
   const browser = await launch()
   try {
-    for (const narrow of [false, true]) {
-      const { page, errors } = await measurePage(browser, narrow)
-      await page.goto(url('index.html').href)
-      if (narrow) {
-        await toggle(page, 'toggle3x')
-        await segments(page, 'segments3x')
-        await dock(page, 'dock3x')
-      } else {
-        await segments(page)
-        await toggle(page)
-        await dock(page)
+    const { page, errors } = await measurePage(browser, narrow)
+    for (const run of (narrow ? [toggle,segments,dock] : [segments,toggle,dock])) {
+      const key = run.name + (narrow ? '3x' : '')
+      await timed(key, async () => {
+        await page.goto(source.url('index.html'))
+        await run(page,key)
+        assert.equal(report[key].endTier,'L1')
+      })
+    }
+    assert.deepEqual(errors, [])
+  } finally { await browser.close() }
+}
+
+async function sliders() {
+  const browser = await launch()
+  report.channel = browser.version()
+  try {
+    for (const [path, fallback] of [['dist/native.html'],['dist/base.html'],['index.html',true],['index.html',false]]) {
+      const { page, errors } = await measurePage(browser)
+      await timed('slider' + report.cases.length, async () => {
+        await page.goto(source.url(path))
+        if (path === 'dist/base.html') await baseContract(page)
+        if (fallback) await noGpu(page)
+        if (fallback === false) await page.waitForSelector('html[data-tier=L1]')
+        await interaction(page, path)
+      })
+      if (fallback === false) {
+        const monitor = process.argv.includes('--short') ? undefined : timed('idle',()=>idle(page))
+        await Promise.all([monitor, serial ? controls(false).then(()=>controls(true)) : undefined])
       }
       assert.deepEqual(errors, [])
       await page.close()
@@ -334,22 +366,14 @@ async function controls() {
 }
 
 try {
-  for (const [path, fallback] of [['dist/native.html'], ['dist/base.html'], ['index.html', true], ['index.html', false]]) {
-    const { page, errors } = await measurePage(browser)
-    await page.goto(url(path).href)
-    if (path === 'dist/base.html') await baseContract(page)
-    if (fallback) await noGpu(page)
-    if (fallback === false) await page.waitForSelector('html[data-tier=L1]')
-    await interaction(page, path)
-    if (fallback === false) {
-      const monitor = process.argv.includes('--short') ? undefined : idle(page)
-      await Promise.all([monitor, controls()])
-    }
-    assert.deepEqual(errors, [])
-    await page.close()
-  }
+  const jobs = [sliders()]
+  if (!serial) jobs.push(controls(false),controls(true))
+  const results = await Promise.allSettled(jobs)
+  for (const result of results) if (result.status === 'rejected') throw result.reason
 } finally {
-  await browser.close()
+  source.close()
+  report.elapsedMs = Math.round(performance.now() - start)
   mkdirSync('artifacts', { recursive: true })
   writeFileSync('artifacts/pressure.json', JSON.stringify(report, null, 2) + '\n')
+  console.log('Total:', report.elapsedMs, 'ms')
 }

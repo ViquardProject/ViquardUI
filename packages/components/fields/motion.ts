@@ -13,8 +13,7 @@ export function illuminate(node:HTMLElement) {
   const box=node.getBoundingClientRect()
   const cost=box.width*box.height*devicePixelRatio**2
   const busy=Array.from(lenses.values()).reduce((sum,px)=>sum+px,0)
-  const flags=document.documentElement.dataset
-  const mapped=glassAllowed() && flags.tier==='L2' && !flags.opticsBudget &&
+  const mapped=glassAllowed() && document.documentElement.dataset.tier==='L2' &&
     busy+cost<=localPixels.highlight && lenses.size<opticsLimits.maxShapes-1
   const release=mapped ? backdropLens(node,box) : undefined
   if(release) lenses.set(node,cost)

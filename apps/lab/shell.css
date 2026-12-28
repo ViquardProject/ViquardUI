@@ -50,6 +50,12 @@ svg { flex-shrink: 0; }
 #lab-results { font-size: var(--vq-subhead); color: var(--vq-muted); font-variant-numeric: tabular-nums; }
 #lab-empty { display: grid; justify-items: center; padding: 70px 0; gap: 16px; }
 .lab-section { margin-top: 34px; }
+/* Visible sections keep their normal containing block for menus and fixed panels. */
+@media screen {
+  .lab-section[data-distant]:not(:focus-within, :has(:target, dialog[open], [data-holding], :popover-open)) {
+    content-visibility: auto;
+  }
+}
 /* Regular glass protects the title across the entire scroll edge.
    Optical highlights are confined to the actual button groups. */
 :root:not([data-solid=true],[data-contrast=true]) #lab-main .lab-toolbar::before {

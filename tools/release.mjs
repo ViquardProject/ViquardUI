@@ -17,11 +17,16 @@ const target=resolve('artifacts/release/v'+version)
 mkdirSync(target,{recursive:true})
 const catalog=read('dist/components.json')
 const config=parseDesign(read('viquard.config.json'),new Set(catalog.map(c=>c.id)))
+// Each HTML file can be downloaded on its own. Keep the complete notice
+// with the embedded icon set, even when packaging outside the zip.
+const notice=readFileSync('assets/studio/LICENSE-Phosphor','utf8')
+assert.match(notice,/Copyright \(c\) 2023 Phosphor Icons/)
 const assets=['Liquid-Glass-Components.html','Liquid-Glass.html','components.json','viquard.config.json']
 for (const name of assets) {
   const path=name==='viquard.config.json' ? name : 'dist/'+name
   if (name.endsWith('.html')) {
     const html=readFileSync(path,'utf8')
+    assert(html.includes('<!-- '+notice+' -->'),name+' is missing the Phosphor MIT notice')
     const match=html.match(/<script type="application\/json" id="lab-design">([^<]*)<\/script>/)
     assert.deepEqual(JSON.parse(match[1]),config)
     assert.equal((html.match(/<article id="C\d+"/g)||[]).length,catalog.length)

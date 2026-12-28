@@ -9,7 +9,7 @@ function observe() {
   const failure = text => { if (/自动降档|光学不可用/.test(text)) failures.push(text) }
   failure(status.textContent)
   if (status.title) warnings.push(status.title)
-  let limited = Number(status.hasAttribute('data-limited'))
+  let limited = Number(status.hasAttribute('data-limited')) + Number(root.hasAttribute('data-optics-budget'))
   const trace = []
   let context = 'load'
   const input = event => {
@@ -30,7 +30,9 @@ function observe() {
     const titles = entries.filter(entry => entry.attributeName === 'title')
     let index = 0
     for (const entry of entries) {
-      if (entry.target === root) push(entry.oldValue)
+      if (entry.attributeName === 'data-optics-budget') {
+        if (entry.oldValue == null) limited++
+      } else if (entry.target === root) push(entry.oldValue)
       else if (entry.type === 'childList') {
         for (const node of entry.addedNodes) failure(node.textContent)
       } else if (entry.attributeName === 'data-limited') {
@@ -45,7 +47,7 @@ function observe() {
     push(root.dataset.tier)
   }
   const observer = new MutationObserver(record)
-  observer.observe(root, { attributeFilter: ['data-tier'], attributeOldValue: true })
+  observer.observe(root, { attributeFilter: ['data-tier','data-optics-budget'], attributeOldValue: true })
   observer.observe(status, { childList: true, attributeFilter: ['title','data-limited'], attributeOldValue: true })
   window.endTierHistory = () => {
     record(observer.takeRecords())

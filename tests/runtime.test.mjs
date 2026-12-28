@@ -100,8 +100,8 @@ test('multiple blur surfaces share a tier budget and release hidden reservations
   assert(next.attrs.has('data-small') && next.attrs.has('data-clear'))
 })
 
-import { monitor, limitDetail } from '../dist/packages/dom/pressure.js'
-function pressureClock(t, onDetail) {
+import { monitor, monitorOptics, limitDetail } from '../dist/packages/dom/pressure.js'
+function pressureClock(t, onDetail, hold) {
   const events = [], reports = [], tasks = new Map()
   let id = 0, clock = 0
   const ctl = new AbortController()
@@ -117,7 +117,9 @@ function pressureClock(t, onDetail) {
     delete globalThis.requestAnimationFrame
     delete globalThis.cancelAnimationFrame
   })
-  monitor(ctl.signal,(base, report) => { events.push(base); reports.push(report) },onDetail)
+  const drop = (base, report) => { events.push(base); reports.push(report) }
+  if (hold) monitorOptics(ctl.signal,hold,drop)
+  else monitor(ctl.signal,drop,onDetail)
   function tick(time, scroll = false) {
     if (scroll) document.dispatchEvent(new Event('scroll'))
     assert.equal(tasks.size,1)
@@ -127,6 +129,36 @@ function pressureClock(t, onDetail) {
   }
   return {events,reports,tick,ctl,tasks,work: ms => { clock += ms }}
 }
+
+test('locked optics preserves detail and schedules no pressure tails on either glass tier', t => {
+  const {events,tick,tasks}=pressureClock(t,undefined,()=>true)
+  for (const [index,tier] of ['L2','L1'].entries()) {
+    document.documentElement.dataset.tier=tier
+    for (const time of [1,30,60,120,245]) {
+      document.dispatchEvent(new Event('scroll'))
+      assert.equal(tasks.size,0)
+      requestFrame(()=>{})
+      tick(index*300+time)
+      assert.equal(limitDetail(),false)
+    }
+  }
+  assert.deepEqual(events,[])
+})
+
+test('opting out restores detail and emergency warnings, re-locking clears pending pressure', t => {
+  let locked=false
+  const {events,tick,tasks}=pressureClock(t,undefined,()=>locked)
+  for (const time of [1,30,60]) tick(time,true)
+  assert.equal(limitDetail(),true)
+  locked=true
+  tick(200)
+  assert.equal(limitDetail(),false)
+  assert.equal(tasks.size,0)
+  assert.deepEqual(events,[])
+  locked=false
+  for (const time of [400,525]) tick(time,true)
+  assert.deepEqual(events,[true])
+})
 
 test('pressure ignores idle gaps, sheds on active stalls and cancels trailing work', t => {
   const {events,tick,ctl,tasks,work}=pressureClock(t)
