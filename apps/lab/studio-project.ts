@@ -321,6 +321,6 @@ function listen(root: HTMLElement, signal: AbortSignal, choose: (key: string) =>
 /** The workspace persists edits across scene changes only for the lifetime of the page. */
 export function project(): () => Scene {
   const model = workspace()
-  return () => ({ title:'ViquardKit', tools:topBar(), html:layout(model),
+  return () => ({ title:'主题示例', tools:topBar(), html:layout(model),
     bind: (root,signal) => connect(root,model,signal) })
 }

@@ -1,10 +1,10 @@
 # 音乐资料库
 
-[打开场景](../../index.html?theme=dark#music) · [四个应用](studio.md) · [迷你播放器](../../index.html#C16) · [复用索引](sources.md#studio-tests)
+[文档](../README.md) · [打开场景](../../index.html?theme=dark#music) · [四个应用](README.md) · [迷你播放器](../../index.html#C16) · [复用索引](../design/sources.md#studio-tests)
 
 资料库把封面、收藏、待播清单与播放控制组合成一项任务。它复用 C04、C16、C19、C20、C31 的操作方式，队列与播放状态留在示例。六段本地合成内容在用户操作后播放，无远程媒体请求。离开场景停止，返回时保留进度和设置，刷新清空。
 
-[Apple 音乐待播清单](https://support.apple.com/guide/music/queue-your-songs-musb1e6d1c76/mac)与[播客播放顺序](https://support.apple.com/guide/podcasts/choose-which-podcasts-play-next-pod64adbf9aa/mac)用于核对插到队首和放入队尾两种任务。下文的顺序优先级、尺寸及动效以本项目[控制逻辑](../../apps/lab/studio-music-controls.ts)为准。
+[播放控制源码](../../apps/lab/studio-music-controls.ts) · [场景实现](../../apps/lab/studio-music.ts)
 
 ## 从一张封面到待播
 

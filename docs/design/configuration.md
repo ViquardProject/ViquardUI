@@ -1,5 +1,7 @@
 # 自定义与发行检查
 
+[文档](../README.md)
+
 ## 在画廊里调整
 
 在任意卡片点编辑图标，修改控件文字或附注。切换到变体、联动后可单独编辑，卡片的重置只重置交互状态。要清除文案，点「恢复原文」后点「完成」。在「显示设置」里选择「导出配置」，将下载的文件替换仓库根目录的 [viquard.config.json](../../viquard.config.json)，再运行 `pnpm build`。离线 HTML 内嵌同一份配置，不需要请求额外的 JSON 文件。
@@ -40,7 +42,7 @@
 
 所有选项和范围见 [类型与校验](../../packages/tokens/config.ts)。颜色接受十六进制六位或八位，字体使用逗号分隔的无引号名称，字号按 16px 基准换算 rem，圆角为 px，字距为 em，行高与透明度为数值。自定义文字长度、背景反差和不同字体仍需在实际产品中检查。尺寸和材质只影响使用该变量的部位，手势阈值、物理曲线和渲染预算由组件实现维护。
 
-## 接入其他项目
+## 为单个组件应用主题
 
 ```ts
 import '@viquard/ui/style.css'
@@ -63,9 +65,10 @@ bindSurface(host, scope.signal)
 
 宿主可以向 parseDesign 传入第二个参数 Set 限定自有组件名。applyDesign 绑定根节点和当前已标记的后代，观察主题与辅助设置，返回清理函数。新增节点后再次调用即可。同一根节点上的新绑定会先清理旧绑定。整页主题可传 document.documentElement。宿主自己选择可用的光学引擎、档位和文案来源，画廊的配色预设和示例翻译由应用层负责。各组件工厂接受数据与标签，写入用户内容时请使用工厂提供的转义路径。
 
-## GitHub 发行
+<a id="release"></a>
+## 打包与发布
 
 1. 使用 package.json 指定的 Node 与 pnpm 版本。运行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm release:pack`。后者依次运行边界检查、构建、契约测试、离线安装验证与打包。
-2. 候选文件在 `artifacts/release/v<版本>/`，含离线组件页、玻璃体验页、目录、配置、私有安装包、[MIT 许可证](../../LICENSE) 和 SHA256SUMS。两个离线页面都内嵌项目许可和 Phosphor 图标的原始许可。在该目录执行 `sha256sum -c SHA256SUMS`。应用可用 `pnpm add ./viquard-ui-1.0.0.tgz` 安装。
-3. 依照 [仓库合并流程](../engineering/github.md) 核对两个必需状态。在合并后的提交重建，核对版本、校验和及发行说明，再将该提交作为 GitHub Release 的标签目标。带 rc 的版本使用预发行标记。打包不会自动打标签或上传，包保留 private 标志。
+2. 候选文件在 `artifacts/release/v<版本>/`，含离线组件页、玻璃体验页、目录、配置、本地安装包、[MIT 许可证](../../LICENSE) 和 SHA256SUMS。两个离线页面都内嵌项目许可和 Phosphor 图标的原始许可。在该目录执行 `sha256sum -c SHA256SUMS`。安装方法见[组件包用法](../usage.md)。
+3. 依照 [仓库合并流程](../engineering/github.md) 核对两个必需状态。在合并后的提交重建，核对版本、校验和及发行说明，再将该提交作为 GitHub Release 的标签目标。带 rc 的版本使用预发行标记。打包不会自动打标签或上传，包保留 `private: true` 以防误发到 npm。
 4. 自动化不能代替 iPhone、iPad 和 Mac 真机检查。发行说明应区分已跑的浏览器、模拟触控、真实硬件和仍待确认的表现。需要撤回时可切回已验证的安装包或上一版标签，配置回滚与包版本一起进行。

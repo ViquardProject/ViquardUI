@@ -1,5 +1,7 @@
 # 动效与输入规范
 
+[文档](../README.md)
+
 **状态**　已按 UIKit 模拟器录屏校准主要控件，目标实机待测。本文定义组件可观察的行为、逻辑时间和回放方法。时间、阻尼、距离与容差均为网页的实现参数。
 
 设计参考为 Apple 的 [按下、抬升与形变演示](https://developer.apple.com/videos/play/wwdc2025/219/?time=185)、[工具栏与菜单连续变化](https://developer.apple.com/videos/play/wwdc2025/219/?time=282)、[共享玻璃容器](https://developer.apple.com/videos/play/wwdc2025/323/?time=1191) 和 [滚动时的环境适应](https://developer.apple.com/videos/play/wwdc2025/219/?time=386)。实现以 Web 的事件、布局和可访问性约束为准。

@@ -1,5 +1,7 @@
 # 尺寸与样式
 
+[文档](../README.md)
+
 在画廊打开「应用场景 → 尺寸与样式」，或直接访问 [#variants](../../index.html#variants)。初始并列三组封面编辑工具，依次修改标题、滤镜、位置、字号、缩放和标题可见性，再打开预览。每组独立保留设置。同一张封面的收藏状态在三组之间共享。切换封面时标题回到对应名称，保留本组排版与滤镜。切换场景可继续编辑，刷新后复位。
 
 ## 检查封面工具栏
@@ -8,19 +10,18 @@
 
 仅从当前示例已登记的本地封面裁剪。按实际显示比例、位置和缩放求出取样范围，沿胶囊边缘法线偏移，中心维持图案位置。L1 每组最多 9,000 个输出像素，L2 最多 20,000 个。普通页面滚动不会改变工具栏和封面的相对位置。只有相对位置、内容、材质或几何变化才需要更新。降到 L0、降低透明度、增强对比度或减少动态效果时撤掉采样。验证见 `tests/studio-var-glass.browser.mjs`。
 
-## 对照与取舍
+## 操作检查
 
-| 原生参考 | 在网页中检查的行为 |
+| 控件 | 预期行为 |
 | --- | --- |
-| [Apple Music 收藏](https://support.apple.com/en-gb/guide/music/musf33a29ebf/1.7/mac/27) 与 [上下文菜单](https://developer.apple.com/design/human-interface-guidelines/context-menus) | 收藏可直接点，也可从菜单操作。对封面右键、长按、聚焦工具栏后按 Shift+F10，或点更多，都指向当前封面。标题输入框保留浏览器文本菜单。 |
-| [照片的滤镜](https://support.apple.com/en-euro/guide/photos/phte0af949f0/12.0/mac/27) 与 [分段控件](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) | 等宽三段互斥，调整后直接更新封面和预览。旁边的缩放按百分比显示，点轨道、拖动和方向键都能改变画面。 |
-| [Pages 字号](https://support.apple.com/en-ae/guide/pages/tane4dc5cd05/mac)、[步进器](https://developer.apple.com/design/human-interface-guidelines/steppers) 与 [文本输入](https://developer.apple.com/design/human-interface-guidelines/text-fields) | 数字、加减和键入处于同一组。标题直接编辑并按文字方向显示，长标题在小图省略、预览折行。标题收起时保留编辑面板的位置。 |
-| 用户提供的 Xcode、Pages 工具栏截图与 [工具栏](https://developer.apple.com/design/human-interface-guidelines/toolbars) | 一组操作共用一层外沿，按下和选中只改变组内局部状态。窗口变窄时把整组尺寸与重置命令收到更多菜单，保留可访问名称。 |
-| [WWDC25 AppKit 尺寸与形状](https://developer.apple.com/videos/play/wwdc2025/310/?time=931)、[按钮](https://developer.apple.com/design/human-interface-guidelines/buttons) 与 [排印](https://developer.apple.com/design/human-interface-guidelines/typography) | 小号圆角矩形适合紧凑布局，大号按钮使用胶囊。字段、菜单用更小的圆角保持文字边线整齐。预览采用强调色，还原靠中性底区分。 |
+| 封面工具栏 | 右键、长按、Shift+F10 和「更多」打开当前封面的操作菜单。点心形按钮或使用菜单都能切换收藏 |
+| 滤镜与缩放 | 三段滤镜互斥，缩放可用鼠标、触屏和方向键操作。封面与预览同步更新 |
+| 字号与标题 | 字号支持加减和直接输入。长标题在缩略图中省略，在预览中换行 |
+| 窄屏 | 尺寸和重置命令整组收起，保留当前尺寸的编辑状态 |
 
 ## 尺寸和材质
 
-以下数值是这个网页的设计选择，基于默认 16 px 根字号。Apple 的 pt、Web 的 CSS px 和显示屏物理像素不能直接等同。原生参考支持设计方向，本页未测量原生逐帧动画或调用 AppKit。
+以下数值基于 16 px 根字号，单位为 CSS 像素。
 
 | 容器 | 桌面按钮最小高度 | 控件字号 | 图标 | 字段圆角 |
 | --- | ---: | ---: | ---: | ---: |

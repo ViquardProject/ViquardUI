@@ -1,6 +1,6 @@
-# 连续输入、画质与原生画面
+# 连续输入与画质检查
 
-[示例操作](component-variants.md) · [画廊](../../index.html) · [独立用例](../../tests/variant-pressure.mjs) · [画质历史](../../tests/tier-history.mjs)
+[文档](../README.md) · [示例操作](component-variants.md) · [画廊](../../index.html) · [独立用例](../../tests/variant-pressure.mjs) · [画质历史](../../tests/tier-history.mjs)
 
 ## 四轮复测
 
@@ -11,7 +11,7 @@ pnpm build
 pnpm test:pressure
 ```
 
-四轮按引擎串行执行。每项重新打开完整的 37 组画廊，切到对应变体。每轮包括下表的四条路径。记录浏览器和版本、视口、设备像素比、合成方式以及是否有硬件加速。实机还要记录刷新率和辅助显示状态。
+四轮按引擎串行执行。每项重新打开包含 72 组组件的画廊，切到对应变体。每轮包括下表的四条路径。记录浏览器和版本、视口、设备像素比、合成方式以及是否有硬件加速。实机还要记录刷新率和辅助显示状态。
 
 | 组件 | 操作 | 额外功能回归 |
 | --- | --- | --- |
@@ -32,10 +32,8 @@ pnpm test:pressure
 - [C31](../../packages/components/data/data-collections.ts) 用稳定键保存数据。当首尾跳转正好替换整个可见窗口时，保留原有列表节点并更新内容、选择和辅助功能属性。键盘跳转同步还焦，随后相同窗口的滚动事件无需重复绘制。
 - [工具栏背景](../../apps/lab/setting-watch.ts) 只需要私有变体外部的公开标题和几何边界。内部内容变化不触发背景重采样，尺寸变化、公开内容变化和页面滚动仍会刷新。
 
-## 原生样本
+## 回弹和落位
 
-[原生面板示例](https://github.com/software-mansion/react-native-screens/issues/3920) 的 [4.24.0 版 UIKit 接入源码](https://raw.githubusercontent.com/software-mansion/react-native-screens/4.24.0/ios/RNSScreen.mm) 第 987 到 996 行 使用系统 `UISheetPresentationController`。维护者在[两段录屏](https://github.com/software-mansion/react-native-screens/issues/3920#issuecomment-4304068050)中对照 iOS 18 和 26。按悬浮外观推断[本段](https://github.com/user-attachments/assets/08e4130a-4a62-428d-b8e9-7112618958fc)为新版。1206 × 2622 录屏中，半高和全高的顶边约为 1380 与 185 像素，单侧边距由 24 变到 0。F18 顶边到 171，F55–57 回到 1394，两个方向的越界均约占行程 1.17%。F152 起的短距离回位未见显著越界。网页以此选择长行程轻微回弹和短行程平缓收敛。时长与弹簧参数是网页实现值。
-
-[OneBusAway 的重排演示](https://github.com/OneBusAway/onebusaway-ios/issues/922) 使用 UIKit 表格控件。[修复后录屏](https://github.com/user-attachments/assets/46d23e48-1880-4a9e-83c4-69e9b88f5dc5)中，F208 至 F221 文字中心约从 304 到 284 像素，历时约 210 毫秒。邻行让位，抓起的行只有一层，握把和文字保持原比例。沿用翻页弹簧时，约 80 毫秒就会越过目标。仅在长列表中把移动曲线改为 `cubic-bezier(.22,.08,.44,1)`，保留原有的 210 毫秒时长。按 F208 至 F221 的显示时间和文字中心拟合，录屏上不到 1 像素的误差只代表这条轨迹。实际网页另用 [落位回归](../../tests/example-gallery.browser.mjs) 检查真实行在 0、50、100、150、200、210 毫秒的位移。
-
-这两组视频由第三方开发者录制，列表录屏未标精确系统版本。录屏没有触点或原始速度。按显示时间戳核对轮廓和可见回落，无法判断所有反向是否由手指主动发起，或从单色背景反推折射率。Linux WebKitGTK 验证不能代替 iOS 设备上的 Safari。
+- C23 长行程允许轻微回弹，短行程平缓收敛。按住仍在移动的手柄时，面板从当前可见位置接续。
+- C35 重排时抓起的行只有一层。邻行按 `cubic-bezier(.22,.08,.44,1)` 移动 210 毫秒。[落位回归](../../tests/example-gallery.browser.mjs)检查 0、50、100、150、200、210 毫秒的位移。
+- 浏览器回放可核对轨迹和交互结果。设备端的输入延迟、帧间隔和温升需[单独测量](../verification.md)。

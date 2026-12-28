@@ -1,6 +1,6 @@
 # 玻璃被拉开、回弹和重新融合时发生了什么
 
-[试用 C37](../../index.html?theme=dark#C37) · [接入说明](../implementation.md) · [既有原生控件测量](interaction-evidence.md)
+[文档](../README.md) · [试用 C37](../../index.html?theme=dark#C37) · [接入说明](../usage.md) · [既有原生控件测量](interaction-evidence.md)
 
 C37 默认分开。按住波形，沿船尾的白色水纹向左下移动，松手后查看波形恢复原位。向右推也只改变间距。需要检查分合实验时，先点「融合」或调节滑块。可把滑块依次停在 0%、45%、65%、67%、75% 和 100%，单独检查轮廓。
 

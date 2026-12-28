@@ -1,8 +1,8 @@
 # 材质、轮廓与采样规范
 
-[总览](../../README.md) · [动效](motion.md) · [组件](components.md) · [渲染器](../engineering/architecture.md) · [像素用例](../verification.md)
+[文档](../README.md) · [动效](motion.md) · [组件](components.md) · [渲染器](../engineering/architecture.md) · [像素用例](../verification.md)
 
-首轮校准目标按重要性排序为读得清、位置准、变化连续、轮廓干净、最后才是光学复杂度。数值均为 ViquardUI 设计起点。产品代码落地时本章的令牌表迁入单一设计变量源并由其生成表格，不允许在各组件复制私有常数。
+首轮校准目标按重要性排序为读得清、位置准、变化连续、轮廓干净、最后才是光学复杂度。数值均为 ViquardUI 设计起点。实际取值见[主题变量](../../packages/tokens/theme.css)和[配置范围](configuration.md)。
 
 ## 1. 一张页面如何分层
 

@@ -1,6 +1,8 @@
 # Mac 与 iPhone 的排版、玻璃和收回动作
 
-使用 `pnpm lab` 打开实操画廊。对照入口为 `/compare.html`，用查询参数 `component` 直接选择 `mac-menu`、`ios-close`、`mac-popover` 或 `mac-date`。
+[文档](../README.md)
+
+运行 `pnpm lab` 打开画廊。可选的 `/compare.html` 需要匹配版本的[本地录屏归档](ios27.md)。通过查询参数 `component` 选择 `mac-menu`、`ios-close`、`mac-popover` 或 `mac-date`。
 
 ## 字体与层级
 
@@ -33,7 +35,7 @@
 
 ## 视觉参考与实现边界
 
-从 [Apple 的 AppKit 介绍](https://developer.apple.com/videos/play/wwdc2026/289/)、[玻璃按钮样式](https://developer.apple.com/documentation/appkit/nsbutton/bezelstyle-swift.enum/glass)和[日期浮层接口](https://developer.apple.com/documentation/appkit/nsdatepicker/presentscalendaroverlay)确定系统控件。对照 [Things 的 Mac 界面](https://culturedcode.com/things/blog/2025/09/things-for-os-26/)、[公开网页菜单](https://liquidglass.onemorethink.dev/docs/dropdown-menu)与[信息浮层](https://liquidglass.onemorethink.dev/docs/popover)检查正文层级、分隔线、菜单缩进和明暗边缘。第三方作品用于设计审查，时间取自独立的系统样例。
+从 [Apple 的 AppKit 介绍](https://developer.apple.com/videos/play/wwdc2026/289/)、[玻璃按钮样式](https://developer.apple.com/documentation/appkit/nsbutton/bezelstyle-swift.enum/glass)和[日期浮层接口](https://developer.apple.com/documentation/appkit/nsdatepicker/presentscalendaroverlay)确定系统控件。检查正文层级、分隔线、菜单缩进和明暗边缘。
 
 内容用稳定底色，浮动操作层采用窄高光、柔和投影和有遮蔽力的底色。只有面积允许时才采样背景，避免底层文字穿透。桌面侧出目录共用实时模糊预算，每个可见列只计费一次。将设备像素比平方、模糊半径与采样边界一并计入，动效档最多 96,000 物理像素，光学档最多 160,000。条件不足时退到局部边沿或实底。文字缩放、着色和折射支持范围见[材质说明](selection-motion.md)。
 

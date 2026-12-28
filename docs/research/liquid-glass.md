@@ -1,19 +1,15 @@
 # Liquid Glass 的光路与交互
 
-这次在 ViquardUI 里重做了玻璃的取样方式。看镜片移过字母时的弧边，再看它靠近一条尚未进入镜片的彩线时发生什么。前一个动作能看见透射光路折回，后一个动作可以单独验证环境反射。两者在静帧里很容易混淆。
+[文档](../README.md) · [打开镜片实验](../../index.html?specimen=glass) · [着色器](../../packages/glass/shader.ts) · [几何计算](../../packages/core/optics.ts) · [像素测试](../../tests/liquid-glass.browser.mjs)
 
-## 先看四个现象
+## 操作与观察
 
-| 操作 | 观察位置 | 这次的实现 |
+| 操作 | 观察位置 | 预期结果 |
 | --- | --- | --- |
 | 拖动通透圆镜越过字母 G | 中央字形与最外侧笔画 | 校准 DOM 与画布的字形基线。透射由同一曲面计算，边缘保留一次自然折回，去掉额外的倒字层 |
 | 切到「标尺」，停在红线左边 | 圆镜右边缘 | 朝向底图的反射光线可以命中轮廓外的红线。拖远以后，反射随入射角和落点改变 |
 | 在「海岸」背景上来回切换「标准」和「通透」 | 细浪、白字与玻璃外沿 | 标准材质降低核心区域的高频细节，保留环境色和边缘变化。通透材质保留更多纹理 |
 | 在「融合」里拖动波形，慢慢靠近省略号 | 两个按钮之间的连接处 | 共享轮廓、法线与背板。两个圆头合为一块，分开后仍保留各自的点击区域 |
-
-### 判断依据
-
-三组研究分别核对 Apple 设计讲座与文档、公开实现与测量、光学模型与曲面连续性。下文保留资料出处、时间点、公式和实验条件。开发者网站在本次环境中直接访问受限，Apple 材料通过公开的讲座字幕、文档镜像和 HIG 图像存档查阅。提供原站链接供回查。
 
 Apple 公开说明了玻璃会折射和反射环境，采样区域可超出自身边界，材质会随内容和操作变化。详见 [WWDC25 · Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) 与 [Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323/?time=1200)。这为检查行为提供了依据。公开资料未提供 Apple 私有渲染器的完整着色器或光学参数。本文使用的剖面、折射率、色散、光源位置、模糊半径和动画调校都属于本项目。
 
@@ -60,26 +56,26 @@ h/r = 0.74 + 0.11L − 0.045ρ² − (0.32/0.91)[1 − z − (0.028/3)(1 − t³
 | --- | --- |
 | `packages/glass/shader.ts`、`packages/core/optics.ts` | 圆镜 L2 做逐像素的曲面光线求交。滑块和开关按各自的轨道几何处理，光程和颜色来源有所不同 |
 | `apps/lab/curve.ts`、`reader.ts`、`lettering.ts` | L1 从同一模型预计算折射与反射两张位移图。镜片拖到卡片上时，受限的文字投影只包含获准且相交的画廊片段，排除口令、输入值、文件名、活动媒体和编辑内容 |
-| `apps/lab/photo-rays.ts` | 相册工具栏分别拟合直边和端帽。对公开模拟器九组分箱数据的样本内均方根误差为 0.163 pt 和 0.104 pt。该数字只描述这两条曲线对已有数据的拟合 |
+| `apps/lab/photo-rays.ts` | 相册工具栏分别拟合直边和端帽。在照片缩放、位移或更换时更新局部底图 |
 | `apps/lab/setting-rim.ts` | 在导航、设置浮层等受控局部来源上分开计算向内的折射和向外的反射，额外取样范围限制为 16 像素 |
 | `packages/components/nav/nav-union-glass.ts` | 两个按钮共用连续隐式曲面的法线。融合采用局部画布，按尺寸和像素预算选择密度，不读取全页 |
 | `apps/lab/showcase.ts`、`apps/lab/plates.ts` | 全屏演示使用相同的镜片和融合组件。四个背景可以替换，文字可以开关，允许用键盘和触屏操作 |
 
 ### 环境与复查
 
-画廊默认使用 L1。打开 Liquid Glass 专页时请求 L2，退出后恢复原来的画廊显示。L2 的圆镜与调节控件共用一个 WebGL2 上下文。图像纹理为 1536 × 800，分成 20 条，每个动画帧最多上传 240 KiB。只有整次修订可用后才切换。纹理包含六级分辨率。质量策略会随负载、WebGL2 能力和系统辅助偏好降档。L1 使用预计算的位移图，L0 保留基本操作。标准材质的完整动态散射依赖 L2。
+源码画廊默认使用 L1，离线组件页请求 L2。打开 Liquid Glass 专页时请求 L2，退出后恢复原来的画廊显示。L2 的圆镜与调节控件共用一个 WebGL2 上下文。图像纹理为 1536 × 800，分成 20 条，每个动画帧最多上传 240 KiB。只有整次修订可用后才切换。纹理包含六级分辨率。取消「保持玻璃档位」后可按负载降档。WebGL2 能力和系统辅助偏好始终优先。L1 使用预计算的位移图，L0 保留基本操作。标准材质的完整动态散射依赖 L2。
 
-运行 `pnpm build` 后可直接打开 `dist/Liquid-Glass.html`，也可运行 `pnpm lab` 并访问 `/?specimen=glass`。数值回归位于 `tests/liquid-optics.test.mjs` 和 `tests/setting-rim.test.mjs`。研究包里的 `research/reproduce/final.mjs` 读取已构建的代码，导出最终光路和拟合误差。后文试验剖面的 Python 脚本保留初始实验参数。
+运行 `pnpm build` 后可直接打开 `dist/Liquid-Glass.html`，也可运行 `pnpm lab` 并访问 `/?specimen=glass`。数值回归见[圆镜光路](../../tests/liquid-optics.test.mjs)和[边缘反射](../../tests/setting-rim.test.mjs)。
 
 成片由 Playwright 在 Chromium 中发送指针事件，逐帧采集浏览器合成结果并编码。脚本控制动画时钟，静止段会复用相同画面。60 帧每秒是成片播放速率。运行测试的云端 Linux 使用软件图形环境，此处没有 iPhone、Mac 或 Safari 真机的帧率或逐像素一致性结论。
 
-**复现边界。** 这是 ViquardUI 的屏幕空间模型。它可以从提供的图像、重新排版的标题、明确提供的轨道和局部画廊内容取色。射向浏览者的光线由模拟光源补足。没有摄像头环境、系统合成器、真实场景深度、多次内反射或任意网页的实时采样。Apple 系统材质还包含原生的内容适配和交互行为。以下三篇研究列出可查证的材料和设计取舍。
+**复现边界。** 这是 ViquardUI 的屏幕空间模型。它可以从提供的图像、重新排版的标题、明确提供的轨道和局部画廊内容取色。射向浏览者的光线由模拟光源补足。没有摄像头环境、系统合成器、真实场景深度、多次内反射或任意网页的实时采样。Apple 系统材质还包含原生的内容适配和交互行为。
 
 ## 一 · Apple 公开的材料与交互行为
 
 **检查折射时看背景的线条，检查反射时看玻璃外的颜色，检查高光时看局部的亮峰。** 三者可以独立验证。照片工具栏应保留背景的色彩和明暗变化，滑块需要在接触时露出精确的值，文字菜单则应抑制后面的细密笔画。给这三种场景套用同一层高透明玻璃，很容易同时丢掉控件的手感和文字的可读性。
 
-本文核对了 WWDC25 的五场讲座、WWDC26 的四场讲座、Apple 设计指南与开发文档，并在九张 HIG 参考图上检查了静止状态和边缘表现。讲座使用公开的英文字幕镜像，文档与原图使用公开存档。文末列出读取方式和限制。下方的时间标记链接到 Apple 对应讲座。验收建议是针对 ViquardUI 设计的实验，和 Apple 公开说明分开列出。
+讲座时间取自英文字幕，图像测量基于当时保存的设计指南插图。下文链接到官方讲座和指南。图片与录屏不随源码分发，单帧数据仅用于解释设计取舍。
 
 ### 1. 从表面到背景
 
@@ -111,7 +107,7 @@ h/r = 0.74 + 0.11L − 0.045ρ² − (0.32/0.91)[1 − z − (0.028/3)(1 − t³
 
 ### 3. 参考图里的亮边究竟有多亮
 
-以下是对 [HIG Materials 图文存档](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/foundations/materials.md) 中三张 466 × 466 PNG 的独立测量。按像素索引 0 到 465 计算，取圆心 (232.5, 232.5)，可见半径约 157 个图像像素。每个方向取正负 8° 的扇区，按一像素宽的同心环分箱。表内是各箱的中值，按下式转换并取整。
+以下是对 HIG Materials 插图中三张 466 × 466 PNG 的独立测量。按像素索引 0 到 465 计算，取圆心 (232.5, 232.5)，可见半径约 157 个图像像素。每个方向取正负 8° 的扇区，按一像素宽的同心环分箱。表内是各箱的中值，按下式转换并取整。
 
 ```text
 Y′ = 0.2126 R′ + 0.7152 G′ + 0.0722 B′
@@ -121,12 +117,12 @@ Y′ = 0.2126 R′ + 0.7152 G′ + 0.0722 B′
 
 | 参考图与方向 | r = 140 | r = 150 | r = 154 | r = 155 | r = 156 | r = 157 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [深底 Regular](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/materials-ios-liquid-glass-over-dark%402x.png) 上 | 27 | 38 | 65 | 114 | 134 | 9 |
+| 深底 Regular 上 | 27 | 38 | 65 | 114 | 134 | 9 |
 | 同图右侧 | 28 | 29 | 37 | 50 | 74 | 36 |
 | 同图下方 | 27 | 38 | 65 | 91 | 109 | 20 |
-| [浅底 Regular](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/materials-ios-liquid-glass-over-light%402x.png) 上 | 185 | 194 | 201 | 218 | 225 | 63 |
+| 浅底 Regular 上 | 185 | 194 | 201 | 218 | 225 | 63 |
 | 同图右侧 | 210 | 209 | 208 | 208 | 203 | 101 |
-| [砖墙 Clear](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/materials-ios-liquid-glass-clear%402x.png) 左上 | 152 | 147 | 167 | 230 | 218 | 94 |
+| 砖墙 Clear 左上 | 152 | 147 | 167 | 230 | 218 | 94 |
 | 同图右上 | 127 | 146 | 142 | 136 | 121 | 90 |
 | 同图右下 | 78 | 77 | 108 | 166 | 169 | 47 |
 
@@ -138,10 +134,10 @@ Y′ = 0.2126 R′ + 0.7152 G′ + 0.0722 B′
 
 | 参考图 | 采样位置 | 结果 |
 | --- | --- | --- |
-| [深色健康应用](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/segmented-controls-activity-charts~dark%402x.png) | 右上角 Add Data 按钮，x = 443–449 | 黑色背景为 0。顶部 y = 74–76 依次为 72、60、36，中心 y = 103 为 26，底部 y = 132 为 65。 |
-| [白底工具栏](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/colors-liquid-glass-usage-correct%402x.png) | 两个图标之间，x = 359–365 | 顶部 y = 83–85 依次为 216、255、255。内部 y = 113 为 243。下方 y = 144–145 为 225、251。 |
+| 深色健康应用 | 右上角 Add Data 按钮，x = 443–449 | 黑色背景为 0。顶部 y = 74–76 依次为 72、60、36，中心 y = 103 为 26，底部 y = 132 为 65。 |
+| 白底工具栏 | 两个图标之间，x = 359–365 | 顶部 y = 83–85 依次为 216、255、255。内部 y = 113 为 243。下方 y = 144–145 为 225、251。 |
 
-[分享按钮](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/color-liquid-glass-overview-clear%402x.png)和[主操作按钮](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/color-liquid-glass-overview-tinted%402x.png)分别展示了环境选色和主动着色。分享图中的花、树枝与蓝天在玻璃里变软，黑色分享图标清晰。[开关](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/toggles-ios-default-color~dark%402x.png)与[滑块示意](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/assets/images/sliders-no-tick-marks%402x.png)则显示了安静、接近实色的静止状态。网页不应将大圆参考图里约两像素的高光宽度硬编码到每个控件上。
+分享按钮和主操作按钮分别展示了环境选色和主动着色。分享图中的花、树枝与蓝天在玻璃里变软，黑色分享图标清晰。开关与滑块示意则显示了安静、接近实色的静止状态。网页不应将大圆参考图里约两像素的高光宽度硬编码到每个控件上。
 
 ### 4. 多个元素如何共享一块玻璃
 
@@ -162,44 +158,17 @@ Y′ = 0.2126 R′ + 0.7152 G′ + 0.0722 B′
 | 菜单、侧栏、播放器 | 在后方滚动密集列表，切换明暗和降低透明度 | 大面板中央不会透出可与前景混淆的字迹，降级后焦点和交互仍可用。 |
 | 分合控件 | 在刚接触的位置连续反向 | 同组轮廓平滑分离和连接，独立按钮不因距离相近就自动融合。 |
 
-### 资料读取与测量边界
+## 二 · 照片工具栏的胶囊位移
 
-- 本次读取了 [WWDC 英文字幕存档](https://github.com/akash-sisodia/WWDC-Transcripts-2000-2026/tree/c840c6e62cf7b522a6bf84b59281be43338ae3ed) 中 2025 年的 219、284、310、323、356，以及 2026 年的 101、102、278、289。逐段核对 219 全文和其余讲座的相关片段。时间点来自字幕，不能据此推出逐帧触摸延迟。
-- HIG 使用 [Materials 图文存档](https://github.com/ApexMene/apple-hig/blob/ac9dcc290a387c58f013707cdd889bedea816b84/foundations/materials.md)、[另一份 Materials 文本](https://github.com/realmaitreal/Human-Interface-Guidelines/blob/a502b92a77096820b4c52c529c74092a35010df4/Foundations/Materials.md)与 [Color](https://github.com/realmaitreal/Human-Interface-Guidelines/blob/a502b92a77096820b4c52c529c74092a35010df4/Foundations/Color.md) 交叉核对。开发资料使用 [Adopting Liquid Glass](https://github.com/Averyy/apple-dev-docs/blob/a3899878284ff9eb4114673b2c30a0bd75293cb6/documentation/TechnologyOverviews/adopting-liquid-glass.md) 和 [Applying Liquid Glass to custom views](https://github.com/Averyy/apple-dev-docs/blob/a3899878284ff9eb4114673b2c30a0bd75293cb6/documentation/SwiftUI/applying-liquid-glass-to-custom-views.md) 的公开镜像。图像按存档的 Git 文件标识核验，统计依据为镜像的像素数据。
-- [2025 年 6 月 9 日 Apple 发布文](https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/) 通过[第三方摘编](https://github.com/incrediblecrab/apple-os-documentation/blob/2f1662ccb3e8121db16a0cf65147785d71e77e2e/liquid-glass/apple-introduces-a-delightful-and-elegant-new-software-design.md)核对发布背景。摘编未完整保留原文。对环境反射、折射和取样范围的判断另有 WWDC 的直接讲解。
-- 研究环境无法直接打开 Apple 讲座站点。本节没有使用 iPhone 或 Mac 实机新录屏，也没有把 Apple 官方视频作为本次网页作品。Apple 的私有实现、折射率、光源分布、色散幅度和弹簧常数均未取得。任何具体计算参数都需要按实际网页与素材独立验证。
-
-## 二 · 公开实现与胶囊位移测量
-
-**最值得观察的是一根直线经过镜片边缘时的轨迹。** 在一组公开的 Clear 胶囊测量中，顶边向内 3–4 pt 处采到的背景比当前像素更靠内约 21.7 pt，向内 13–16 pt 时只差约 1.8 pt。相同距离处，端帽与直边的偏移量也有差异。放大整块底图会让中心失准，均匀模糊会抹掉这段弯折。
-
-本次直接查阅了七个开源仓库的固定版本，另用公开的分段数据做独立数值计算。下文将系统 API、第三方测量、本次拟合、ViquardUI 原版源码分开说明。未运行第三方应用，未从设备提取系统实现。所有数值均有特定上下文。
-
-### 1. 先确定测的是什么
-
-[Callstack 的 iOS 桥接](https://github.com/callstack/liquid-glass/blob/b7fd5abbabcd1dc5233d35c97c3f51bcb407d015/ios/LiquidGlassView.swift#L90-L135)在 iOS 26 及以上使用 `UIGlassEffect`，传入样式、交互标志和着色。其[容器](https://github.com/callstack/liquid-glass/blob/b7fd5abbabcd1dc5233d35c97c3f51bcb407d015/ios/LiquidGlassContainerView.swift#L27-L41)独立设置 `UIGlassContainerEffect.spacing`。可以用这些公开接口建立对照，接口本身没有给出负责折射的函数。
-
-本次选取了 Flutter Liquid Glass 项目中的两套独立对照。
-
-- [A/B 页面](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/lib/pages/glint_ab_page.dart#L8-L100)将原生与 Flutter 控件放在同一位置切换。[iOS 工厂](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/ios/Runner/AppDelegate.swift#L36-L58)确认原生一侧用的是 UIKit 的胶囊形效果。
-- [SwiftUI 测试程序](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/apple_match/apple/Sources/AppleMatchApp.swift#L48-L136)分别建立 `TabView`、玻璃融合容器、普通形状和玻璃按钮。单独的选区镜片、Clear 胶囊、Regular 菜单不能共用一次测量结论。
-
-#### Clear 胶囊的分段数据
-
-[公开 A/B 报告](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/results/glass-research/refraction-ab/report.md#L1-L60)使用 iOS 27 的 iPhone 17 Pro 模拟器、300 × 64 pt 胶囊和周期 120 pt 的黑白锯齿渐变。[解码脚本](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/results/glass-research/refraction-ab/ramp_decode.py#L5-L42)先用内部区域校正明暗，再把灰度还原为源坐标，选最近周期，剔除过暗、过亮像素，分区求中值。下表用正数表示从更靠内的位置取样。前两行来自该报告，其余由本次计算得到，单位均为 pt。
+[尺寸与样式](../gallery/variants.md)中的工具栏需要同时保持中央图案和边缘弯折。用[照片取样实现](../../apps/lab/photo-rays.ts)分别计算直边和端帽的位移。下面的独立脚本以相同的区间中点计算两组数据，单位为 pt。
 
 | 沿外沿向内的距离 | 1–2 | 2–3 | 3–4 | 4–6 | 6–8 | 8–10 | 10–13 | 13–16 | 16–20 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 作者测得的系统顶边 | 35.5 | 27.1 | 21.7 | 15.8 | 10.3 | 6.8 | 4.0 | 1.8 | 0.1 |
-| 作者测得的系统端帽 | 25.5 | 21.2 | 17.7 | 13.9 | 10.0 | 6.7 | 3.8 | 1.6 | 0.3 |
-| 本次折射模型，顶边 | 35.58 | 27.06 | 21.47 | 15.69 | 10.50 | 6.93 | 3.84 | 1.52 | 0.19 |
-| 本次折射模型，端帽 | 25.63 | 21.00 | 17.73 | 13.94 | 9.98 | 6.84 | 3.84 | 1.52 | 0.19 |
+| 折射模型，顶边 | 35.58 | 27.06 | 21.47 | 15.69 | 10.50 | 6.93 | 3.84 | 1.52 | 0.19 |
+| 折射模型，端帽 | 25.63 | 21.00 | 17.73 | 13.94 | 9.98 | 6.84 | 3.84 | 1.52 | 0.19 |
 | 半径归一的四分之一圆，幅度 42.5 | 26.35 | 21.92 | 18.48 | 14.39 | 10.20 | 7.01 | 4.03 | 1.64 | 0.21 |
-| 代入 ViquardUI 原版照片工具栏 L2 曲线 | 24.65 | 20.73 | 17.23 | 12.73 | 7.99 | 4.53 | 1.75 | 0.21 | 0.00 |
 
-**数据边界。** 原报告中四分之一圆近似在端帽处更接近数据。按区间中点计算，距顶边 3.5 pt 时预测 18.48 pt，与对应中值相差 3.22 pt，不能把文中的 0.5 pt 描述推广到整个镜面。锯齿解码在超出半周期时会有歧义，表面高光和模糊也会影响灰度。作者明确称 Regular 的结果不可靠，折射实验没有真机复测。表中 pt 用来比较曲线形状，换到浏览器需先确定逻辑尺寸与输出像素比。
-
-#### 独立计算方法
+### 独立计算方法
 
 令 s 为距外沿向内的距离，b 为弧边带宽，u 从外沿的 1 降至内区的 0。取剖面斜率 `k·u²/√(1−u²)`，它在内区交界处的值和一阶导数都为零。积分后得到下式的等效传播高度 H。以垂直入射光在该表面按斯涅尔定律折射一次，求与背景平面的相交位置。为避免轮廓处的奇点，最外 1.5 pt 做平滑限幅。端帽再按水平方向分量衰减，这一项是经验校正。以下是可用 Python 标准库复算的独立实验。
 
@@ -223,28 +192,11 @@ for nx in (0, 1):
 
 取二维单位外法线 **N**，nx 是它的水平分量，源坐标为 **p − N·D**。沿一条法线，背景的内距是 `s + D(s)`。当其导数变负时，细线局部反转，因此透射本身就能产生压缩倒像。要验证环境反射，需另看光源或观察角变化时的响应。
 
-固定 b = 20、n = 1.47 后，在顶边样本上试算斜率系数、拟合传播高度并取整，再用端帽数据估计方向衰减。九个分箱中点与公开中值之间的均方根误差分别为 0.16 和 0.10 pt。**这是对同一批汇总数据的样本内拟合。** 该误差不能表示交付页面与真机之间的像素差。模型参数并非 Apple 公布的数值，等效高度也无法确定真实玻璃厚度。原版一行仅把高度 64 代入 [`studio-var-glass.ts`](https://github.com/ViquardProject/ViquardUI/blob/0e1b643fef6f53eb2b3ed643d5ed05434efc104e/apps/lab/studio-var-glass.ts#L24-L43) 的数学表达式，不含图像过滤、设备像素比和后续合成。
+参数取 b = 20、n = 1.47。试验剖面用于比较模型，实际页面还要考虑当前几何、图像过滤和设备像素比。
 
-### 2. 六条实现路径各自解决了什么
+### 历史基线与复测方法
 
-| 路径与固定版本 | 从源码核实的行为 | 需要防止的误判 |
-|---|---|---|
-| [Kube 的 CSS 与 SVG 实验](https://github.com/kube/kube.io/blob/bd091c537fd502f2d1d4d60817e6f05626508e6b/app/data/articles/2025_10_04_liquid_glass_css_svg/article.mdx#L98-L114) | [先按截面求导再求光线偏移](https://github.com/kube/kube.io/blob/bd091c537fd502f2d1d4d60817e6f05626508e6b/app/data/articles/2025_10_04_liquid_glass_css_svg/lib/displacementMap.ts#L10-L52)，[将方向编码进 RG](https://github.com/kube/kube.io/blob/bd091c537fd502f2d1d4d60817e6f05626508e6b/app/data/articles/2025_10_04_liquid_glass_css_svg/lib/displacementMap.ts#L126-L143)。凸面中央平坦，边缘向内取样 | 原文假设只有一个折射界面，底面紧贴背景。增加光学厚度会加大横移，无法代替反射 |
-| [Shu Ding 的 SVG 原型](https://github.com/shuding/liquid-glass/blob/a2d2e847f793430e3409a52927af815a23f4d372/liquid-glass.js#L259-L279) | 把局部坐标向中心缩放，[生成位移贴图](https://github.com/shuding/liquid-glass/blob/a2d2e847f793430e3409a52927af815a23f4d372/liquid-glass.js#L210-L245)，拖动时由浏览器重采样背景 | 若使用原始最大位移的一半作为 SVG scale，通道有效范围只有原始最大值的正负四分之一。强位移会被截平，需检查轮廓附近的线条 |
-| [rdev 的 React 组件](https://github.com/rdev/liquid-glass-react/blob/ac48eab18d1f7f444ae30002d240cae29c863a21/src/index.tsx#L55-L124) | 三路不同幅度的位移合成颜色，[文字保留在独立前景](https://github.com/rdev/liquid-glass-react/blob/ac48eab18d1f7f444ae30002d240cae29c863a21/src/index.tsx#L190-L240) | [动态贴图生成器](https://github.com/rdev/liquid-glass-react/blob/ac48eab18d1f7f444ae30002d240cae29c863a21/src/shader-utils.ts#L105-L124)写入的 alpha 恒为 255，滤镜矩阵保留 alpha。只看名为 EDGE_MASK 的节点无法断言中心跳过了三路处理 |
-| [LiquidGlassJS 的 WebGL2 实现](https://github.com/Surdeddd/liquidglassjs/blob/d44712cd66d207488489f37bce8f5426cab79832/packages/core/src/gl/renderer.ts#L95-L185) | 先平滑合并距离场，再按合并梯度向内取样。蓝通道比红通道偏移更大。相邻轮廓只生成一次边界 | [强度曲线](https://github.com/Surdeddd/liquidglassjs/blob/d44712cd66d207488489f37bce8f5426cab79832/packages/core/src/optics.ts#L24-L38)采用指数拟合。[高光](https://github.com/Surdeddd/liquidglassjs/blob/d44712cd66d207488489f37bce8f5426cab79832/packages/core/src/gl/renderer.ts#L206-L215)随二维光向和底色变化，不能据此推断有环境图反射 |
-| [Kyant 的 Compose 实现](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/backdrop/src/commonMain/kotlin/com/kyant/backdrop/effects/Lens.kt#L22-L55) | 参数在上传前改为负号，[着色器](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/Shaders.kt#L63-L84)沿外法线反方向取样。[滑块](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/app/src/commonMain/kotlin/com/kyant/backdrop/catalog/components/LiquidSlider.kt#L145-L208)把按压、轨道显露、模糊和透镜强度放在一起控制 | [色散分支](https://github.com/Kyant0/AndroidLiquidGlass/blob/28df770f7a7b4e5aec58b3a27e4e242c72739625/backdrop/src/commonMain/kotlin/com/kyant/backdrop/internal/Shaders.kt#L118-L157)按象限变号，属于视觉设计。真实透明色散需要和波长相关的折射率及有变化的背景 |
-| [Flutter Liquid Glass](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/lib/assets/shaders/gpu/geometry_fragment.glsl#L88-L98) | 按合并梯度长度减弱连接处折射，使用[限定宽度的圆弧曲线](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/lib/assets/shaders/liquid_glass_final_render_core.glsl#L545-L576)，并[分别处理阴影、表面色与高光](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/lib/assets/shaders/liquid_glass_final_render_core.glsl#L440-L510) | 最薄的连接处可能出现方向抵消，强行归一化会把微小误差放大成闪点。先减弱偏移，再保护零长度法线 |
-
-### 3. 光照与操作应分场景检查
-
-- **高光。** 第三方[设备与模拟器对照](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/results/glass-research/glint-hdr-and-inset/report.md#L66-L96)在灰底 Regular 胶囊顶边的前四个物理像素行测得相对内部亮度增量。iPhone 15 为 55、39、16、13，模拟器为 27、18、9、7。差异集中在很窄的边沿，不能按整圈或整片统一增亮。SDR 视频也不能证明 HDR 峰值。
-- **内阴影。** 同一项目的[方向性内阴影观察](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/results/glass-research/glint-hdr-and-inset/report.md#L125-L151)指向顶壁内侧约 7–12 pt 的暗带，侧边暗带更贴近边缘，底边很弱。阴影主要削弱透射光，局部高光应能盖过它。
-- **底栏与选区。** [底栏测量](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/apple_match/references/ios27-iphone17pro-bottom-bar/README.md#L46-L96)报告按压时整栏约放大 4%，选区保持中心图标大小，折射和色散集中在上下约 3–4 pt 窄带。快速水平滑动主要压低高度。作者对[时间轴](https://github.com/whynotmake-it/flutter_liquid_glass/blob/9292da98aa1b07953cab098b725a988546f22414/packages/liquid_glass_renderer/example/tool/apple_match/references/ios27-iphone17pro-bottom-bar/loupe-dynamics/README.md#L1-L39)重新标定过，单次越过平衡位置比精确时长更值得参考。
-
-### 4. ViquardUI 原版诊断与验收
-
-以下源码链接固定在本次工作开始时的提交 `0e1b643`。验收项是可重复的检查方法，实际通过情况需另见本次运行记录。
+下面的源码链接指向早期版本 `0e1b643`。按同一输入在当前构建复测，并记录实际结果。
 
 | 原版可见风险 | 对照动作 | 看到什么才算有效 |
 |---|---|---|
@@ -272,7 +224,7 @@ for nx in (0, 1):
 
 ### 2. 从同一张曲面出发
 
-沿用页面坐标，x 向右，y 向下，z 朝向观看者。正交视角下，从眼睛指向背景的单位向量为 I=(0,0,−1)。令 p 为当前像素在镜片中的位置，g 为轮廓的二维单位外法线，h 为表面到背景的垂直距离，s 为表面向外下降的坡度。三维法线和两条光线由 [Khronos 的折射定义](https://github.com/KhronosGroup/OpenGL-Refpages/blob/4bdf67a73d040f79bd7b087f5c1e588809e1f329/es3.0/refract.xml)与[反射定义](https://github.com/KhronosGroup/OpenGL-Refpages/blob/4bdf67a73d040f79bd7b087f5c1e588809e1f329/es3.0/reflect.xml)给出。
+沿用页面坐标，x 向右，y 向下，z 朝向观看者。正交视角下，从眼睛指向背景的单位向量为 I=(0,0,−1)。令 p 为当前像素在镜片中的位置，g 为轮廓的二维单位外法线，h 为表面到背景的垂直距离，s 为表面向外下降的坡度。按 GLSL 的 `refract` 与 `reflect` 计算透射和反射方向。
 
 ```text
 N = normalize((s gx, s gy, 1))
@@ -317,7 +269,7 @@ s = −d(h/r)/dρ = 0.09 ρ + 1.60 u / z
 
 ### 3. 反射强度和色散
 
-界面反射率 F 可按 [PBRT 的非偏振介质公式](https://github.com/mmp/pbrt-v4/blob/b606ad9939ba076952c99e3a1a3e0a5d10f37fd9/src/pbrt/util/scattering.h)计算。移动端常用 [Filament 中的 Schlick 近似](https://github.com/google/filament/blob/e617d5e7de692885c60b940c521f4a9c4eb25e39/shaders/src/surface_brdf.fs)。令 c 为视线与法线夹角的余弦，正视时 c=N.z。
+界面反射率 F 可用非偏振菲涅耳公式计算，也可以使用下方的 Schlick 近似。令 c 为视线与法线夹角的余弦，正视时 c=N.z。
 
 ```text
 F₀ = ((n − 1)/(n + 1))²
@@ -327,7 +279,7 @@ F ≈ F₀ + (1 − F₀)(1 − c)⁵
 
 n=1.49、入射角 60° 时，精确值为 8.75%，近似值为 6.88%。80° 时分别为 38.60% 和 40.91%。若已为折射算出透射角余弦，可复用它求精确值。反射中的灯光应随法线、视角或触点改变，同一光源不应再被边框重复叠加。混合前把 sRGB 转到线性光，输出时编码一次。
 
-色散量级另用一款有公开目录数据的玻璃验证。[SCHOTT N-BK7 数据](https://github.com/polyanskiy/refractiveindex.info-database/blob/e6d15e364f70de1cad8a96a20f75689f2fba8b21/database/data/specs/schott/optical/N-BK7.yml)的 Sellmeier 系数给出 656.3、546.1、486.1 nm 处的折射率分别为 1.514321、1.518721、1.522379。把三个数分别代入同一试验剖面，半径 90 CSS px 时，红蓝落点间距在中心为 0，在 0.8r 处仅为 0.019 CSS px，在最外缘达到 0.378 CSS px。短波蓝光反采样更靠中心。均匀灰色背景即使取了三个不同位置也应保持灰色。以上三条谱线只用于估计量级，不能等同于显示器的三种基色。
+红、蓝通道按不同折射率取样。中央位置的色差应接近零，越靠近弧边差异越明显。均匀灰色背景即使取了三个不同位置也应保持灰色。
 
 ### 4. 两块玻璃靠近时的表面
 
@@ -349,11 +301,11 @@ C37 对话工具的 `packages/core/fusion.ts` 已经提供了连续隐式曲面�
 3. **排除伪影。** 测均匀灰、黑白细线、纹理边界和字形。检查彩边是否仅随底图对比出现，边缘是否拉丝或闪烁。关闭透明效果时确认仍能看清选中状态与焦点。
 4. **检查融合。** 在两圆相交、刚断开和重新连接的前后逐帧检查。只应有一条外轮廓，中心不应瞬闪，背景也不应在两块玻璃上重复绘制。
 
-**复算方法**　用 Python 3 运行源代码包中的 `research/reproduce/optics/probe.py`，无需第三方依赖。脚本逐点比较 10,001 个半径样本的向量解与角度解，检查法线、方向和颜色次序，并写出 `profiles.csv`。数值检查衡量的是上面的模型。实际浏览器效果、性能和辅助功能需要分别验证。
+**数值复核**　构建后运行 `node --test tests/liquid-optics.test.mjs tests/setting-rim.test.mjs`。浏览器效果、性能与辅助功能按[验证流程](../verification.md)单独记录。
 
-### 6. 公开原生录屏与实装控件
+### 6. 历史录屏对照
 
-这次对照的旧版是修改前归档的单页。新版取同一批浏览器组件，使用原片展示时间戳，保留 Viquard 图标与中文内容。三组共 544 个时刻，其中 357 个来自底栏拖动，103 个来自滑块，84 个来自触屏菜单。额外保留深色系统菜单连续 40 帧。公开附件及作者说明见配套资料包的 `device-lab/refs/device/sources.md`。
+以下数据对比两次历史构建。两次使用相同的录屏时间戳，包含底栏拖动 357 个时刻、滑块 103 个时刻、触屏菜单 84 个时刻。额外保留深色菜单连续 40 帧。原始视频未随源码分发。
 
 | 实验 | 帧号，从 0 开始 | 旧版 | 新版 | 未消除的差异 |
 | --- | --- | ---: | ---: | --- |
@@ -362,7 +314,7 @@ C37 对话工具的 `packages/core/fusion.ts` 已经提供了连续隐式曲面�
 | 滑块（C04）弧边蓝轨峰厚平均绝对误差 | 127–196 | 18.86 px | 5.09 px | 峰厚中位数 49 px，原片 46 px |
 | 菜单（C19）归一化展开宽度均方根误差 | 3–34 | 4.34% | 1.15% | 原片与控件的行数、图标和背景文字不同 |
 
-底栏为第三方应用嵌入的 UITabBar。作者同时列出真机和模拟器，ReplayKit 与画幅支持 13 Pro Max 的判断。开关静态参照来自作者标注的 iPhone 17 Pro 系统设置。滑块与紫底菜单的录制设备未核实。深色菜单具备真机录屏标记，作者未给型号。局部读数不能外推为整体视觉相似度。
+录制设备与触点信息不完整。局部读数无法换算为整张画面的相似度，也不能用于推算真机性能。
 
 完整组件样例通过 `bindSpecular` 与 `bindRadiance` 绑定触点和移动高光。加载 `viquard.css` 的独立应用在启用 L1、L2 时调用导航包的 `prepareOptics()`，以安装触屏菜单曲线和可用的折射滤镜。只加载 `base.css` 的基础包保留菜单语义、焦点、分栏和轻量渐隐。可登记的底图、图标路径和标签由对应组件采样，未登记的普通 DOM 交给浏览器合成器。未支持该滤镜的浏览器保留静态底图边带与触点照明。文字、表格数据、输入内容和焦点均由原控件持有。
 
@@ -383,7 +335,7 @@ C37 对话工具的 `packages/core/fusion.ts` 已经提供了连续隐式曲面�
 
 两种控件的每个连续输入帧各发送一次镜片状态。旧版 C04 每帧两次，旧版 C08 主要通过字稿和 CSS 绘制，没有这一事件。该计数不能解释为 GPU 绘制次数。手机回放直接核对送达页面的 pointermove，分别使用 390 px 深色增强档、375 px 从右向左中档、320 px 减少动态效果基础档。检查两端、折返、拖动中未提交、松手只提交一次及画布回收。中断测试另行覆盖取消。受控时钟测的是几何和图像，不能用于推断实际响应延迟。
 
-灰底对照取自 [@matinzd 的 SwiftUI Slider 录屏](https://github.com/expo/expo/issues/49075)。原始触点、设备和实际系统版本未核实。取第 122 至 224 帧，按时间戳和蓝轨端点重放，统计可见的第 127 至 196 帧。每帧截取 516 × 192 像素，横坐标 258 对准填色终点。蓝轨弧边厚度取 x 在 [122,230)、y 在 [58,122) 的各列中蓝色减红色超过 90 的最大像素数。上缘色差峰值取 x 在 [226,290)、y 在 [10,69) 的最大蓝色减红色。两项均按合成后画面取值。
+灰底对照使用 SwiftUI 滑块录屏。原始触点、设备和实际系统版本未核实。取第 122 至 224 帧，按时间戳和蓝轨端点重放，统计可见的第 127 至 196 帧。每帧截取 516 × 192 像素，横坐标 258 对准填色终点。蓝轨弧边厚度取 x 在 [122,230)、y 在 [58,122) 的各列中蓝色减红色超过 90 的最大像素数。上缘色差峰值取 x 在 [226,290)、y 在 [10,69) 的最大蓝色减红色。两项均按合成后画面取值。
 
 | 70 帧平均绝对误差 | 修复前 | 修复后 |
 | --- | ---: | ---: |

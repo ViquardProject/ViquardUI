@@ -1,8 +1,10 @@
-# 新组件与玻璃接入
+# C38–C72 表单、面板与内容组件
+
+[文档](../README.md)
 
 ## 文案与实例
 
-从 0.3.0-dev.0 起，`fieldMarkup`、`surfaceMarkup`、`collectionMarkup` 的第二个参数是实例的纯文字词典。可从 `@viquard/ui/components/copy` 导入类型 `Copy`。省略词典时，组件仅使用调用者提供的名称、数据和数值。请为图标按钮、输入框和动态状态提供有意义的名称。完整示例可查看[表单文案](../../apps/lab/fields-copy.ts)、[面板文案](../../apps/lab/surfaces-copy.ts)、[内容文案](../../apps/lab/collection-copy.ts)。每个实例只接收本类型使用的条目。
+`fieldMarkup`、`surfaceMarkup`、`collectionMarkup` 的第二个参数是实例的纯文字词典。可从 `@viquard/ui/components/copy` 导入类型 `Copy`。省略词典时，组件仅使用调用者提供的名称、数据和数值。请为图标按钮、输入框和动态状态提供有意义的名称。完整示例可查看[表单文案](../../apps/lab/fields-copy.ts)、[面板文案](../../apps/lab/surfaces-copy.ts)、[内容文案](../../apps/lab/collection-copy.ts)。每个实例只接收本类型使用的条目。
 
 画廊的铅笔使用示例初始值创建编辑器，支持纯文字和附注。动态模板要保留花括号变量。提交后只重建当前实例，编辑前的临时操作会重置。页面刷新会清除自定义文案。
 
@@ -182,5 +184,5 @@ function mountGlass(host: HTMLElement, image: HTMLCanvasElement, signal: AbortSi
 - 为每个区域添加 `vq-glass-host`，指定同源、不可变的二维画布，每幅最多 1,048,576 像素。切换背景时提供新的画布。采样支持按百分比设置宽度、水平位置和 100% 高度。局部配图可用 `local(surface)` 返回含 canvas 和视口 bounds 的对象。示例见 [control-glass.ts](../../apps/lab/control-glass.ts)。
 - 常规表面按照圆角距离场计算入射方向和菲涅耳反射，中心透明，单张边缘图最多 42,000 像素。卡片进入视口后按空闲时间处理，离屏时清理。手势高光跟随指针位置和速度。关闭光学或启用辅助显示时撤掉相关图层。
 - 图片对比仅采样把手附近的横向条带。画布无法读取外域图片时，仍能使用原生范围输入和 CSS 分界线。滑块、分段选择、开关沿用各自的 WebGL 绘制。组件库不截取整个宿主页面。
-- `bindGlassBackdrop` 管理控件底图。`bindOptics` 与 `createRenderer` 负责活动镜片，单独接入见[实现说明](../implementation.md)。画廊的浮层背景投影由应用提供。普通宿主仍可使用原生对话框和合成器支持的背景滤镜。
+- `bindGlassBackdrop` 管理控件底图。`bindOptics` 与 `createRenderer` 负责活动镜片，单独接入见[安装与使用](../usage.md)。画廊的浮层背景投影由应用提供。普通宿主仍可使用原生对话框和合成器支持的背景滤镜。
 - `@viquard/ui/dom/pressure` 的 `monitorOptics(signal, hold, drop)` 读取宿主的保持选项。开启时，长帧不会降低 L1 或 L2 的档位与光学细节。画廊默认保持，关闭保持选项才开始测量负载。重新开启时清除旧的慢帧记录和待执行的降档请求。浏览器失去上下文仍需宿主处理。

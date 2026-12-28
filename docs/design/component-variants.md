@@ -1,6 +1,6 @@
 # 组内变体的设计与验收
 
-[设计范围](components.md) · [当前示例和测试](../implementation.md#coverage) · [实施顺序](../delivery.md#follow-up) · [共用能力与宿主](compositions.md)
+[文档](../README.md) · [设计范围](components.md) · [当前示例和测试](../implementation.md#coverage) · [实施顺序](../delivery.md#follow-up) · [共用能力与宿主](compositions.md)
 
 [打开全部 18 项](../../index.html?example=all)后，可在同一卡片上往返基础示例与新增示例。圆箭头只重置当前卡片。切换示例或重置会结束该卡片的会话并清除未保存草稿。普通分组筛选保留当前实例。每一项的直达链接和回归入口见[实现表](../implementation.md#coverage)。
 
@@ -19,8 +19,6 @@
 | [排序](../../index.html?example=C35)、[白板](../../index.html?example=C36) | 握住把手拖到滚动区下缘，再反向并取消。白板按下后跨过浮条，抬笔检查新选区，再按 Esc 还焦 | [白板宿主](../../apps/lab/alt-collections-board.ts) · [回归](../../tests/collection-variants.browser.mjs) |
 
 **环境与数据。** 画廊不访问远端服务。异步绑定将取消信号交给宿主，仍须核对每次操作的身份。文件传输只演练进度和恢复，权限变更仅影响当前实例。C31 以固定行高复用可见对象，C35 使用已挂载的列表，C36 使用 SVG 笔迹。接入真实网络、不同高度的虚拟行或原生笔输入，需要针对宿主重新核对。
-
-**参考范围。** [Apple 应用任务索引](../research/apple-app-patterns.md)中的自动操作、查找、App Store、iMovie 和预览分别对应目录与重排、主从切换、下载反馈、分栏调整和标记工具。这些手册支持任务选择，网页的阈值、快捷键与请求规则由本项目定义。原生录屏能对照的动作另见[平台说明](ios27.md)。
 
 **视觉比对。** 参考 Apple 的[按钮](https://developer.apple.com/design/human-interface-guidelines/buttons)、[搜索框](https://developer.apple.com/design/human-interface-guidelines/search-fields)、[警示](https://developer.apple.com/design/human-interface-guidelines/alerts)、[面板](https://developer.apple.com/design/human-interface-guidelines/sheets)和[进度指示器](https://developer.apple.com/design/human-interface-guidelines/progress-indicators)。静态图核对指示器与文字的相对位置、圆角、操作层级和拖把位置。原生导航录屏可观察选区的形变顺序，不能据此推断其他控件的弹簧参数。本页的时长、网络延迟和刹停条件属于 Web 实现。对照其他环境时需记录引擎、输入方式、尺寸和实际档位。
 

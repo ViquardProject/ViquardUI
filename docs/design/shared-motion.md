@@ -1,5 +1,7 @@
 # 深色玻璃和组件之间的过渡
 
+[文档](../README.md)
+
 在[深色画廊](../../index.html?theme=dark&glass=1)中试一下这几组动作。先打开显示设置，展开到一半再按原按钮。接着点侧栏切换分类，在搜索框输入 slider 再清空。最后进入[音乐资料库](../../index.html?theme=dark#music)，切换专辑和列表。
 
 ## 光从哪里来
@@ -30,11 +32,17 @@
 
 ## 接入自定义面板
 
-在按钮仍可测量时登记来源。显示对话框并完成布局后启动过渡。每个面板只绑定一次退出事件。传入的 signal 与组件的装载周期一致。
+在按钮仍可测量时登记来源。显示对话框并完成布局后启动过渡。每个面板只绑定一次退出事件。示例使用打开按钮 `#open`、对话框 `#panel` 和内部关闭按钮 `#close`。卸载时调用 `life.abort()`。
 
 ```ts
 import { anchorMorph } from '@viquard/ui/dom/morph'
 import { dismissModal, modalExit, travel } from '@viquard/ui/dom/presence'
+
+const button = document.querySelector<HTMLButtonElement>('#open')!
+const panel = document.querySelector<HTMLDialogElement>('#panel')!
+const closeButton = panel.querySelector<HTMLButtonElement>('#close')!
+const life = new AbortController()
+const { signal } = life
 
 modalExit(panel, signal)
 button.addEventListener('click', () => {

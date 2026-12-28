@@ -1,6 +1,6 @@
 # 组件转场与边界处理
 
-[动效与输入](motion.md) · [玻璃材质](materials.md) · [组件合同](components.md) · [性能预算](../engineering/performance.md)
+[文档](../README.md) · [动效与输入](motion.md) · [玻璃材质](materials.md) · [组件合同](components.md) · [性能预算](../engineering/performance.md)
 
 当前对照与响应式规则见 [iOS 27.3 平台规范](ios27.md)。下文涉及 26.3 的录像属于历史输入记录，当前播放器读取重新采集的 27.3 素材。
 
@@ -74,7 +74,7 @@
 
 深色对照取自 iPhone 17 模拟器中黑色和分组灰两种背景。白色静止把手抬起后显出底色，端点外透出纸面。关闭状态开关保留弱环境光，色差来自波长不同的反射位置。底栏仅在镜片超出栏体处压暗，并按距弧边的距离衰减回光。切换主题时文字与选择背景同时更新，避免浅底和浅字短时叠合。分组背景的网页卡片与黑底原生画面应分别比较形状、时序和局部对比度。
 
-[画廊和侧栏](gallery-navigation.md) · [三级菜单](menus.md) · [输入与数据](field-motion.md)
+[画廊和侧栏](../gallery/navigation.md) · [三级菜单](menus.md) · [输入与数据](field-motion.md)
 
 ## 预算和验收
 

@@ -1,6 +1,6 @@
 # 菜单、提示与选择面板
 
-[组件行为](components.md) · [动效规则](transitions.md) · [动效与输入](motion.md) · [渲染预算](../engineering/performance.md)
+[文档](../README.md) · [组件行为](components.md) · [动效规则](transitions.md) · [动效与输入](motion.md) · [渲染预算](../engineering/performance.md)
 
 ## 设计依据
 
