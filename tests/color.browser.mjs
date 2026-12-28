@@ -180,6 +180,60 @@ async function drafts(trigger,picker,field) {
   assert.equal(await trigger.getAttribute('aria-expanded'),'false')
 }
 
+async function zoomColors(page) {
+  const zoom = page.locator('#lab-zoom')
+  const expanded = () => zoom.getAttribute('aria-expanded')
+  for (const id of ['C41','C73']) {
+    await page.locator('#lab-sidebar .lab-directory a[href="#'+id+'"]').evaluate(el=>el.click())
+    const root = page.locator('#lab-example #'+id)
+    await root.waitFor()
+    await zoom.click()
+    const inline = id==='C41'
+    const trigger = root.locator(inline ? '.vf-mix button' : '[aria-controls=vq-ink-picker]')
+    const hex = root.locator((inline ? '' : '#vq-ink-picker ')+'[data-hex-editor]')
+    const original = await hex.inputValue()
+    if (inline) {
+      // A collapsed HEX field owns Escape only while it has a pending edit.
+      await hex.fill('#1')
+      await hex.press('Escape')
+      assert.equal(await hex.inputValue(),original)
+      assert.equal(await expanded(),'true')
+      await hex.press('Escape')
+      assert.equal(await expanded(),'false')
+      await zoom.click()
+    }
+    await trigger.click()
+    await hex.fill('#12')
+    await hex.evaluate(el=>{
+      el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}))
+      for (const key of ['Enter','Escape']) {
+        el.dispatchEvent(new KeyboardEvent('keydown',{key,isComposing:true,bubbles:true,cancelable:true}))
+      }
+      el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}))
+    })
+    assert.equal(await trigger.getAttribute('aria-expanded'),'true')
+    assert.equal(await hex.inputValue(),'#12')
+    await hex.press('Escape')
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+    assert.equal(await hex.inputValue(),original)
+    assert(await trigger.evaluate(el=>el===document.activeElement))
+    assert.equal(await expanded(),'true')
+    await page.keyboard.press('Escape')
+    assert.equal(await expanded(),'false')
+    if (!inline) {
+      // A popover may also receive Escape from its anchor via document.
+      await zoom.click()
+      await trigger.click()
+      await trigger.press('Escape')
+      assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+      assert.equal(await expanded(),'true')
+      await page.keyboard.press('Escape')
+      assert.equal(await expanded(),'false')
+    }
+  }
+  await page.locator('#lab-path a').click()
+}
+
 export async function check(page) {
   const picker = page.locator('#C41 .vq-vf[data-vq-field=color]')
   const trigger = picker.locator('.vf-mix button')
@@ -194,5 +248,6 @@ export async function check(page) {
   const card=page.locator('#C73')
   await drafts(card.locator('[aria-controls=vq-ink-picker]'),card.locator('#vq-ink-picker'),
     card.locator('input[type=color]').first())
+  await zoomColors(page)
   await compact(page,trigger,picker)
 }

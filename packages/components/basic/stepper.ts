@@ -26,6 +26,25 @@ export function stepperMarkup({label,min,max,value,step = 1,name,decrease,increa
   </div>`
 }
 
+// A formerly valid value can fall outside the range after the host changes
+// the limits. Let the browser align a new upper bound to the native step.
+export function restoreStep(input: HTMLInputElement, last: number) {
+  input.valueAsNumber = last
+  if (input.validity.rangeUnderflow) input.value = input.min
+  if (input.validity.rangeOverflow) input.value = input.max
+  if (input.validity.stepMismatch) input.stepDown()
+}
+
+// Only recompute on constraint changes. A maximum between two ticks is
+// unreachable, and decimal alignment follows the input's own step base.
+export function stepCeiling(input: HTMLInputElement) {
+  if (!input.max) return Infinity
+  const probe = input.cloneNode(false) as HTMLInputElement
+  probe.value = input.max
+  if (probe.validity.stepMismatch) probe.stepDown()
+  return Number.isFinite(probe.valueAsNumber) ? probe.valueAsNumber : Infinity
+}
+
 /** A tap commits on click. A held pointer commits on ticks, never on release. */
 export function repeatButton(button: HTMLButtonElement, signal: AbortSignal, step: () => void, blocked: () => boolean) {
   let repeated = false

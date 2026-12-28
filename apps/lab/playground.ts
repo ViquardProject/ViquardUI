@@ -130,8 +130,11 @@ function preview(signal: AbortSignal) {
   const close = () => { if (bench.hasAttribute('data-zoom')) expand(false) }
   zoom.addEventListener('click', () => expand(!bench.hasAttribute('data-zoom')), { signal })
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !bench.hasAttribute('data-zoom')) return
-    const layers = document.querySelectorAll('dialog[open], [role=menu]:not([hidden]), [role=listbox]:not([hidden])')
+    if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented || !bench.hasAttribute('data-zoom')) return
+    // Anchored dialog popovers listen on document as well. Let the innermost
+    // open control handle this key, but ignore a panel already fading out.
+    const layers = document.querySelectorAll(
+      'dialog[open], [role=dialog][popover]:not([hidden],[inert]), [role=menu]:not([hidden]), [role=listbox]:not([hidden])')
     if (!Array.from(layers).some(el => el.getClientRects().length)) close()
   }, { signal })
   window.addEventListener('hashchange', () => {

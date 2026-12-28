@@ -71,7 +71,7 @@ export function bindHints(root: HTMLElement, signal: AbortSignal) {
       if (opening) await opening.finished.catch(() => {})
       if (active !== target || !panel.hidden) return
       if (!target.dataset.vqTip || !target.getClientRects().length ||
-        target.matches(':disabled,:active,[aria-expanded=true]')) return hide()
+        target.matches(':disabled,:active,[aria-haspopup][aria-expanded=true],[data-vq-open]')) return hide()
       panel.textContent = target.dataset.vqTip
       panel.hidden = false
       panel.showPopover?.()

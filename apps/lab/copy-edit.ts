@@ -45,8 +45,10 @@ function template(demo:Demo,t:Translate) {
     if (!readable.test(label) || n.parentElement?.closest('svg,output,style,script,textarea,[data-private],code')) continue
     n.textContent=value.replace(label,()=>t(label))
   }
+  const names = ['placeholder','aria-label','data-vq-tip','aria-description','alt','data-expand']
+  const colorNames = [...names,'data-preset','data-hex']
   for (const el of temp.content.querySelectorAll<HTMLElement>('*:not(svg *)')) {
-    for (const name of ['placeholder','aria-label','data-vq-tip','aria-description','alt','data-expand']) {
+    for (const name of el.matches('.vq-color-field input[type=color]') ? colorNames : names) {
       const value=el.getAttribute(name)
       if (value && readable.test(value)) el.setAttribute(name,t(value))
     }

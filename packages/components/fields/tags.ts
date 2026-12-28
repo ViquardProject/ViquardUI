@@ -75,12 +75,31 @@ function append(list: string[], input: HTMLInputElement, limit: number) {
   return long ? 'long' : pending.length ? 'full' : duplicate ? 'duplicate' : ''
 }
 
+function nameError(list: string[], editing: number, name: string) {
+  if (!name) return 'single'
+  if (Array.from(name).length > 36) return 'long'
+  return list.some((s,i) => i !== editing && key(s) === key(name)) ? 'exists' : ''
+}
+
 function tagView(root: HTMLElement, signal: AbortSignal, list: string[], limit: number) {
   const input = root.querySelector('input')!, arrange = reflow(root,signal)
   const items = root.querySelector<HTMLElement>('.vf-tags > div')!
   const save = root.querySelector<HTMLButtonElement>('[data-save-tag]')!
   const cancel = root.querySelector<HTMLButtonElement>('[data-cancel-tag]')!
   const label = root.getAttribute('aria-label') || ''
+  let message = ''
+  function report(editing: number, msg: string) {
+    message = msg
+    input.setAttribute('aria-invalid', String(msg === 'long' || editing >= 0 && !!msg))
+    output(root,word(root,msg || (editing >= 0 ? 'editing' : 'count'),{count:list.length,limit,name:list[editing] || ''}))
+  }
+  // Recheck a rejected draft without replacing the editor or committing tags.
+  function revise(editing: number) {
+    if (!message) return
+    const msg = editing >= 0 ? nameError(list,editing,input.value.trim()) :
+      input.value.split(split).some(name => Array.from(name.trim()).length > 36) ? 'long' : ''
+    if (msg !== message) report(editing,msg)
+  }
   function show(editing: number, msg: string, notify = true) {
     const active = editing >= 0
     arrange(() => {
@@ -90,17 +109,16 @@ function tagView(root: HTMLElement, signal: AbortSignal, list: string[], limit: 
       save.innerHTML = active ? check : plus
       save.setAttribute('aria-label', active ? word(root,'save',{},'✓') : word(root,'add',{label},'{label}'))
       input.placeholder = word(root,save.disabled ? 'full' : 'add')
-      input.setAttribute('aria-invalid', String(msg === 'long' || active && !!msg))
-      output(root,word(root,msg || (active ? 'editing' : 'count'),{count:list.length,limit,name:list[editing] || ''}))
+      report(editing,msg)
     },notify)
     commit(root,JSON.stringify(list),notify)
   }
-  return {input, items, save, cancel, show}
+  return {input, items, save, cancel, show, revise}
 }
 
 export function tags(root: HTMLElement, signal: AbortSignal, initial: readonly string[], limit: number) {
   const list = [...initial]
-  const {input, items, save, cancel, show} = tagView(root, signal, list, limit)
+  const {input, items, save, cancel, show, revise} = tagView(root, signal, list, limit)
   let editing = -1, draft = '', original = ''
   function finish() {
     if (editing < 0) return false
@@ -114,12 +132,15 @@ export function tags(root: HTMLElement, signal: AbortSignal, initial: readonly s
     const name = input.value.trim()
     if (editing < 0) show(editing,append(list,input,limit))
     else if (input.value === original) finish()
-    else if (!name) show(editing,'single')
-    else if (Array.from(name).length > 36) show(editing,'long')
-    else if (list.some((s,i) => i !== editing && key(s) === key(name))) show(editing,'exists')
-    else { list[editing] = name; finish() }
+    else {
+      const error = nameError(list,editing,name)
+      if (error) show(editing,error)
+      else { list[editing] = name; finish() }
+    }
     input.focus()
   }
+  input.addEventListener('input',e=>{ if (!(e instanceof InputEvent && e.isComposing)) revise(editing) },{signal})
+  input.addEventListener('compositionend',()=>revise(editing),{signal})
   bindInput(input,signal,insert,finish,() => {
     if (editing < 0 && list.length) { list.pop(); show(editing,'') }
   }, () => items.querySelectorAll<HTMLButtonElement>('[data-edit-tag]')[list.length - 1]?.focus(),

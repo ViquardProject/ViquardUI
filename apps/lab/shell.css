@@ -165,8 +165,9 @@ svg { flex-shrink: 0; }
 .lab-grid > .lab-card {
   flex: 1 0 calc(var(--span) * var(--cell) - var(--grid-gap) - .1px);
 }
-#lab-results:not([hidden]) ~ .lab-section .lab-card:not(.lab-wide) { max-width: 35rem; }
-#lab-results:not([hidden]) ~ .lab-section .lab-wide { max-width: 52rem; }
+/* Filtering removes siblings, but must not give their space to a result.
+   Keep the same column span when opening it in the editor. */
+#lab-results:not([hidden]) ~ .lab-section .lab-grid > .lab-card { flex-grow: 0; }
 @media (max-width: 900px) {
   html { --rail: min(86vw, 290px); --pad: 24px; }
   #lab-main { margin-inline-start: 0; }

@@ -203,7 +203,13 @@ async function tags(page) {
   const input = root.locator('.vf-tag-editor input')
   const names = async () => JSON.parse(await value(root))
   await center(root)
+  await input.fill('K'.repeat(37))
+  await input.press('Enter')
+  assert.equal(await input.getAttribute('aria-invalid'), 'true')
   await input.fill('修改')
+  assert.equal(await input.getAttribute('aria-invalid'), 'false')
+  assert.doesNotMatch(await root.locator('output').textContent(), /36/)
+  assert.equal(await input.inputValue(), '修改')
   const paste = text => input.evaluate((node, text) => {
     node.select()
     const clipboardData = new DataTransfer()
@@ -221,6 +227,9 @@ async function tags(page) {
   await input.fill('海岸')
   await input.press('Enter')
   assert.equal(await input.getAttribute('aria-invalid'), 'true')
+  assert.deepEqual(await names(), full)
+  await input.fill('新标签')
+  assert.equal(await input.getAttribute('aria-invalid'), 'false')
   assert.deepEqual(await names(), full)
   await input.press('Escape')
   assert.equal(await input.inputValue(), '待确认')
@@ -314,6 +323,21 @@ async function weekly(page) {
     return [...new FormData(el).values()]
   }), ['MO','WE','FR',defaultRule])
   await reset.evaluate(el => el.remove())
+  const weekdays = 'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR'
+  const batch = await form.evaluate(el => {
+    const events = [], rule = el.querySelector('[name=rrule]')
+    const observer = new MutationObserver(() => {})
+    observer.observe(el.querySelector('output'), { childList:true })
+    const record = e => events.push([e.type,e.target.value,rule.value])
+    for (const type of ['input','change']) el.addEventListener(type,record)
+    el.querySelector('[data-weekdays]').click()
+    for (const type of ['input','change']) el.removeEventListener(type,record)
+    const renders = observer.takeRecords().length
+    observer.disconnect()
+    return { events, renders }
+  })
+  assert.equal(batch.renders, 1)
+  assert.deepEqual(batch.events, ['TU','TH'].flatMap(day => [['input',day,weekdays],['change',day,weekdays]]))
 }
 
 async function punctuation(page) {

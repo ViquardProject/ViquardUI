@@ -39,7 +39,7 @@ export function color(root:HTMLElement,signal:AbortSignal,initial:string,colors:
     toggle.setAttribute('aria-expanded','false')
     toggle.focus({preventScroll:true})
   }
-  const editor=colorEditor(root,signal,original,root,choose,close)
+  const editor=colorEditor(root,signal,original,root,choose,close,()=>!panel.hidden)
   toggle.addEventListener('click',()=>{
     editor.begin()
     if(!panel.hidden) return close()
@@ -51,13 +51,6 @@ export function color(root:HTMLElement,signal:AbortSignal,initial:string,colors:
     if(root.offsetHeight<=height && panel.getBoundingClientRect().bottom>height+(viewport?.offsetTop ?? 0)) {
       root.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
     }
-  },{signal})
-  root.addEventListener('keydown',e=>{
-    if(e.isComposing || e.defaultPrevented || e.key!=='Escape') return
-    if(panel.hidden && !(e.target instanceof HTMLInputElement)) return
-    e.preventDefault()
-    editor.clear()
-    close()
   },{signal})
   clicks(row,signal,b=>editor.select(swatches[Number(b.dataset.vfAt)]!))
   close()

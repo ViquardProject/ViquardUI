@@ -108,7 +108,7 @@ function channelKeys(view: ReturnType<typeof colorView>, signal: AbortSignal,
   view.numbers.forEach((input,i) => {
     const [channel,,,max] = channels[i]!
     input.addEventListener('keydown', e => {
-      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return
+      if (e.isComposing || e.keyCode===229 || e.ctrlKey || e.altKey || e.metaKey) return
       const step = Math.round(current()[channel])
       const values: Record<string,number> = {
         Home:0,End:max,PageUp:step+10,PageDown:step-10,ArrowUp:step+1,ArrowDown:step-1,
@@ -150,6 +150,10 @@ function bindInputs(view: ReturnType<typeof colorView>, signal: AbortSignal, cop
     let composing=false
     input.addEventListener('compositionstart',()=>{ composing=true },{signal})
     input.addEventListener('compositionend',()=>{ composing=false; edit(input,true) },{signal})
+    input.addEventListener('keydown',e=>{
+      // Escape and Enter belong to the IME until the composition has ended.
+      if ((composing || e.isComposing || e.keyCode===229) && (e.key==='Escape' || e.key==='Enter')) e.stopPropagation()
+    },{signal})
     input.addEventListener('input',e=>{
       e.stopPropagation()
       if(composing || (e instanceof InputEvent && e.isComposing)) return
@@ -172,7 +176,7 @@ function bindInputs(view: ReturnType<typeof colorView>, signal: AbortSignal, cop
 /** Commit once per gesture. Keep the unrounded HSB values across display
  * updates, even for black or grey, where the HEX string loses the hue. */
 export function colorEditor(root:HTMLElement, signal:AbortSignal, initial:string, copy:Copy|Element,
-  choose:(value:string)=>void, finish:()=>void) {
+  choose:(value:string)=>void, finish:()=>void, expanded:()=>boolean = () => true) {
   const view=colorView(root)
   const restore=root.querySelector<HTMLButtonElement>('[data-original]')!
   let tone=toneOf(initial), original=tone
@@ -204,8 +208,13 @@ export function colorEditor(root:HTMLElement, signal:AbortSignal, initial:string
     finish()
   }
   root.addEventListener('keydown', e => {
-    if (e.isComposing) return
-    if (e.key === 'Escape') return clear()
+    if (e.isComposing || e.keyCode===229 || e.defaultPrevented) return
+    if (e.key === 'Escape') {
+      if (!inputs.pending() && !expanded()) return
+      e.preventDefault()
+      clear()
+      return finish()
+    }
     if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
     e.preventDefault()
     done()

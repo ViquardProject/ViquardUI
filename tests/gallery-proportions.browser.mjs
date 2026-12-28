@@ -9,6 +9,17 @@ async function compare(page, width) {
     const sizes = new Map(Array.from(document.querySelectorAll('.lab-grid .lab-card'),
       card => [card.id,read(card.querySelector('.lab-stage'))]))
     const changed = []
+    const search = document.querySelector('#lab-search')
+    function filter(value) {
+      search.value = value
+      search.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    for (const [id,before] of sizes) {
+      filter(id)
+      const filtered = read(document.querySelector('#' + id + ' .lab-stage'))
+      if (Math.abs(before - filtered) > 1) changed.push({id,before,filtered})
+    }
+    filter('')
     for (const a of document.querySelectorAll('#lab-sidebar .lab-directory a')) {
       const id = a.hash.slice(1)
       const before = sizes.get(id)
@@ -32,6 +43,27 @@ async function compare(page, width) {
     return [...changed,...sizes.keys()]
   })
   assert.deepEqual(changes,[],width + 'px gallery and workbench must agree')
+}
+
+async function expandedHints(page) {
+  const hint = page.locator('.vq-quick-hint')
+  await page.locator('#lab-rail').hover()
+  await hint.waitFor()
+  assert.equal(await hint.innerText(),'收起画廊侧栏')
+  await page.keyboard.press('Escape')
+  await page.locator('#lab-search').fill('C71')
+  const stage = page.locator('#C71 .lab-stage')
+  const before = await stage.boundingBox()
+  await page.locator('#C71 .lab-source').click()
+  await page.locator('#lab-example #C71').waitFor()
+  assert(Math.abs(before.width - (await stage.boundingBox()).width) <= 1)
+  const zoom = page.locator('#lab-zoom')
+  await zoom.click()
+  await page.mouse.move(10,10)
+  await zoom.hover()
+  await hint.waitFor()
+  assert.equal(await hint.innerText(),'退出放大预览')
+  await zoom.click()
 }
 
 async function tallPreview(page) {
@@ -59,5 +91,6 @@ async function tallPreview(page) {
 export async function check(page) {
   await page.emulateMedia({reducedMotion:'reduce'})
   for (const width of [390,1024,1360,1690]) await compare(page,width)
+  await expandedHints(page)
   await tallPreview(page)
 }

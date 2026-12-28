@@ -1,5 +1,5 @@
 import { afterReset, watchState } from './basic/form-state.js'
-import { repeatButton } from './basic/stepper.js'
+import { repeatButton, restoreStep, stepCeiling } from './basic/stepper.js'
 import { flipGroup } from '../dom/morph.js'
 import { roll, pickRadio, shrinkChip } from './basic/swap.js'
 export { bindGlassBackdrop,type GlassSource,type GlassPlane } from './basic/registered.js'
@@ -64,18 +64,19 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
   const down = button(root, 'down')
   const up = button(root, 'up')
   let composing = false
-  const blocked = () => composing || input.matches(':disabled') || input.readOnly
+  const blocked = () => composing || input.matches(':disabled') || input.readOnly || input.step.toLowerCase() === 'any'
+  let upper = stepCeiling(input)
   let last = input.valueAsNumber
   if (!input.validity.valid || !Number.isFinite(last)) throw new RangeError('Invalid initial value')
 
   function sync() {
     const n = input!.valueAsNumber
     down.setAttribute('aria-disabled', String(blocked() || n <= Number(input!.min || -Infinity)))
-    up.setAttribute('aria-disabled', String(blocked() || n >= Number(input!.max || Infinity)))
+    up.setAttribute('aria-disabled', String(blocked() || n >= upper))
   }
 
   function commit() {
-    if (!input!.validity.valid || !Number.isFinite(input!.valueAsNumber)) input!.valueAsNumber = last
+    if (!input!.validity.valid || !Number.isFinite(input!.valueAsNumber)) restoreStep(input!,last)
     last = input!.valueAsNumber
     sync()
   }
@@ -106,7 +107,11 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
   input.addEventListener('input', sync, { signal })
   input.addEventListener('change', commit, { signal })
   input.addEventListener('blur', commit, { signal })
-  watchState([input], signal, sync)
+  watchState([input], signal, () => {
+    upper = stepCeiling(input)
+    if (!composing && input.valueAsNumber === last && !input.validity.valid) commit()
+    else sync()
+  })
   afterReset([input], signal, commit)
   sync()
 }
@@ -116,8 +121,13 @@ export function bindChecks(root: HTMLElement, signal: AbortSignal) {
   const all = root.querySelector<HTMLInputElement>('input[data-all]')
   if (!all) throw new Error('Missing group control')
   const list = Array.from(root.querySelectorAll<HTMLInputElement>('input[data-choice]'))
+  let disabledByGroup = false
+  signal.addEventListener('abort', () => { if (disabledByGroup) all.disabled = false }, {once:true})
   const sync = () => {
     const enabled = list.filter(item => !item.matches(':disabled'))
+    // Restore only the state owned by this group, preserving an explicit host lock.
+    if (!enabled.length && !all.disabled) all.disabled = disabledByGroup = true
+    if (enabled.length && disabledByGroup) all.disabled = disabledByGroup = false
     const count = enabled.filter(item => item.checked).length
     all.checked = count === enabled.length && count > 0
     all.indeterminate = count > 0 && count < enabled.length

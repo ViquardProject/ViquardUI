@@ -156,6 +156,43 @@ async function fields(page) {
   assert(await radio.last().isChecked())
 }
 
+async function limits(page) {
+  const value = page.locator('#C06 input')
+  const available = await value.evaluate(async el=>{
+    el.max = '2'
+    await Promise.resolve()
+    const clamped = el.value
+    el.value = ''
+    el.dispatchEvent(new Event('change'))
+    const restored = el.value
+    el.step = '1.5'
+    await Promise.resolve()
+    return [clamped,restored,el.value,el.validity.valid]
+  })
+  assert.deepEqual(available,['2','2','1.5',true])
+  const up = page.locator('#C06 [data-action=up]')
+  assert(await up.isDisabled(),'The next step would exceed the maximum')
+  await value.evaluate(el=>{ el.max='3' })
+  assert(await up.isEnabled())
+  await value.evaluate(el=>{ el.step='any' })
+  assert(await up.isDisabled())
+  assert(await page.locator('#C06 [data-action=down]').isDisabled())
+  await up.evaluate(el=>el.click())
+  assert.equal(await value.inputValue(),'1.5')
+  await page.locator('#C06 .lab-reset').evaluate(el=>el.click())
+  const all = page.locator('#C07 [data-all]')
+  const choices = page.locator('#C07 [data-choice]')
+  await choices.evaluateAll(items=>items.forEach(item=>{ item.disabled = true }))
+  assert(await all.isDisabled())
+  await choices.first().evaluate(el=>{ el.disabled = false })
+  assert(await all.isEnabled())
+  await all.evaluate(el=>{ el.disabled = true })
+  await choices.first().evaluate(el=>{ el.disabled = true })
+  await choices.evaluateAll(items=>items.forEach(item=>{ item.disabled = false }))
+  assert(await all.isDisabled(),'Preserve a host-disabled master checkbox')
+  await page.locator('#C07 .lab-reset').evaluate(el=>el.click())
+}
+
 async function light(page) {
   await page.locator('[data-grade=L1]').click()
   const button = page.locator('#C01 [data-clear]')
@@ -305,6 +342,7 @@ export async function check(page) {
   await chipFocus(page)
   await fields(page)
   await checkReset(page)
+  await limits(page)
   await light(page)
   await rebound(page)
   await pagerReversal(page)

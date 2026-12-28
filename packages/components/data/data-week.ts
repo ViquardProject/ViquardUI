@@ -50,14 +50,14 @@ export function bindWeekdays(root: HTMLElement, signal: AbortSignal, update: (st
     applying = true
     try {
       for (const field of changed) field.checked = !field.checked
-      // Notify form observers for every changed input, but publish one schedule.
+      // Publish once before observers read the rule in the first input event.
+      render()
       for (const field of changed) {
         field.dispatchEvent(new Event('input', { bubbles:true }))
         field.dispatchEvent(new Event('change', { bubbles:true }))
       }
     } finally {
       applying = false
-      render()
     }
   }, {signal})
   for (const field of fields) field.addEventListener('change',() => { if (!applying) render() },{signal})
