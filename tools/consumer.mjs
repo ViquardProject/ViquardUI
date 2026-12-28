@@ -33,10 +33,11 @@ function install() {
     cwd, env, encoding: 'utf8', timeout: 25000
   })
   const [tar] = JSON.parse(npm('dist', 'pack', '--json', '--pack-destination', folder))
-  assert(tar.files.every(f => /^(packages\/|base\.css|viquard\.css|package\.json)/.test(f.path)))
+  assert(tar.files.every(f => /^(packages\/|base\.css$|viquard\.css$|package\.json$|LICENSE$)/.test(f.path)))
   const filename = join(folder, tar.filename)
   writeFileSync(join(folder, 'package.json'), '{"private":true,"type":"module"}')
   npm(folder, 'install', '--no-audit', '--no-fund', filename)
+  assert.equal(readFileSync(join(folder,'node_modules/@viquard/ui/LICENSE'),'utf8'),readFileSync('LICENSE','utf8'))
   copyFileSync('tests/fixtures/consumer.mjs', join(folder, 'index.mjs'))
   copyFileSync(filename, resolve('dist', tar.filename))
   console.log('Installed private tarball', tar.filename, tar.size, 'bytes', tar.files.length, 'files')

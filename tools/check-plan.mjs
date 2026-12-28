@@ -22,7 +22,7 @@ export function loadPlan() {
   visit('docs')
   visit('spec')
   for (const dir of ['packages', 'apps', 'tests', 'tools']) visit(dir)
-  for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'viquard.config.json']) {
+  for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'viquard.config.json', 'LICENSE']) {
     files.set(file, readFileSync(join(root, file), 'utf8'))
   }
   files.set('README.md', readFileSync(join(root, 'README.md'), 'utf8'))

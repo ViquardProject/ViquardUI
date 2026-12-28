@@ -1,7 +1,7 @@
-import { readdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { copyFileSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 
 export function packageLibrary() {
-  const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'))
+  const { name, version, license } = JSON.parse(readFileSync('package.json', 'utf8'))
   const fields = {
     './style.css': './viquard.css',
     './base.css': './base.css',
@@ -23,12 +23,13 @@ export function packageLibrary() {
   for (const part of ['adjust', 'adjust-motion', 'quality', 'nav', 'data']) {
     fields['./core/' + part] = './packages/core/' + part + '.js'
   }
-  const files = ['base.css', 'viquard.css']
+  copyFileSync('LICENSE', 'dist/LICENSE')
+  const files = ['LICENSE', 'base.css', 'viquard.css']
   for (const file of readdirSync('packages', { recursive: true }).sort()) {
     if (!file.endsWith('.ts')) continue
     const stem = 'packages/' + file.slice(0, -3)
     files.push(stem + '.js', stem + '.d.ts')
   }
-  const manifest = { name, version, private: true, type: 'module', files, exports: fields }
+  const manifest = { name, version, license, private: true, type: 'module', files, exports: fields }
   writeFileSync('dist/package.json', JSON.stringify(manifest, null, 2) + '\n')
 }

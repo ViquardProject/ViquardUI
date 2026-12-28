@@ -83,7 +83,8 @@ svg { flex-shrink: 0; }
   border-radius: 12px;
   background: transparent;
 }
-.lab-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(15px, 1.45vw, 24px); }
+/* Keep each card's offset parent stable as the section enters and leaves containment. */
+.lab-grid { position: relative; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(15px, 1.45vw, 24px); }
 .lab-card {
   display: flex;
   flex-direction: column;

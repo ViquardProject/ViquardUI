@@ -1,62 +1,48 @@
 import { cancelFrame, requestFrame } from '../../packages/dom/scheduler.js'
 
-// Keep scroll offsets from the real layout, including translated labels and
-// expanded examples. Only distant sections can skip rendering. The browser
-// still owns find-in-page, focus navigation and fragment scrolling.
+// Keep normal layout for scrolling, text access, keyboard focus and the
+// very first press after a long jump. Only a captured drag has a stable
+// target and a stationary viewport. Never skip the visible glass.
 export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
-  if (!('IntersectionObserver' in window) || !('ResizeObserver' in window) ||
-      !CSS.supports('contain-intrinsic-block-size', 'auto 1px')) return
+  if (!CSS.supports('contain-intrinsic-block-size', '1px')) return
   const sections = [...main.querySelectorAll<HTMLElement>('.lab-section')]
-  const clear = (section: HTMLElement) => {
-    section.removeAttribute('data-distant')
-    section.style.removeProperty('contain-intrinsic-block-size')
-  }
-  const visibility = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const section = entry.target as HTMLElement
-      const height = entry.boundingClientRect.height
-      if (entry.isIntersecting || !height || section.hidden) clear(section)
-      else {
-        section.style.setProperty('contain-intrinsic-block-size', 'auto ' + height + 'px')
-        section.setAttribute('data-distant', '')
-      }
+  const distant = new Set<HTMLElement>()
+  let frame = 0
+  function restore() {
+    cancelFrame(frame)
+    frame = 0
+    for (const section of distant) {
+      section.removeAttribute('data-distant')
+      section.style.removeProperty('contain-intrinsic-block-size')
     }
-  }, { rootMargin: '320px 0px' })
-  // Relearn sizes after a column, rail, filter or typography change. Never
-  // carry a desktop estimate to the compact layout or a different example.
-  // Removing containment can change the height of main. Batch invalidations
-  // outside ResizeObserver delivery, including ones from nested observers.
-  let pending = 0
-  function refresh() {
-    if (pending || signal.aborted) return
-    pending = requestFrame(() => {
-      pending = 0
-      visibility.disconnect()
-      for (const section of sections) {
-        clear(section)
-        visibility.observe(section)
-      }
+    distant.clear()
+  }
+  function capture(event: PointerEvent) {
+    const owner = event.target
+    if (!(owner instanceof Element) || !event.isPrimary ||
+        !owner.closest('[data-adjust],.vq-nav-rail') || !owner.closest('.lab-section')) return
+    restore()
+    frame = requestFrame(() => {
+      frame = 0
+      if (!owner.hasPointerCapture(event.pointerId)) return
+      // Read the current layout once, including changed fonts, filters
+      // and column widths. Never reuse a previous gesture's heights.
+      const edge = window.innerHeight + 320
+      const boxes = sections.map(section => section.getBoundingClientRect())
+      sections.forEach((section, index) => {
+        const box = boxes[index]!
+        if (!box.height || (box.bottom >= -320 && box.top <= edge) || section.contains(owner)) return
+        section.style.setProperty('contain-intrinsic-block-size', box.height + 'px')
+        section.setAttribute('data-distant', '')
+        distant.add(section)
+      })
     })
   }
-  let width = -1
-  const size = new ResizeObserver(([entry]) => {
-    if (entry && entry.contentRect.width !== width) {
-      width = entry.contentRect.width
-      refresh()
-    }
-  })
-  size.observe(main)
-  const changes = new MutationObserver(records => {
-    if (records.some(r => r.attributeName !== 'hidden' ||
-        (r.target as Element).matches('.lab-card,.lab-section'))) refresh()
-  })
-  changes.observe(main, { subtree:true, attributeFilter:['data-example','data-scene','data-examples','hidden'] })
-  document.fonts?.addEventListener('loadingdone', refresh, { signal })
-  signal.addEventListener('abort', () => {
-    cancelFrame(pending)
-    changes.disconnect()
-    visibility.disconnect()
-    size.disconnect()
-    sections.forEach(clear)
-  }, { once:true })
+  main.addEventListener('gotpointercapture', capture, { signal, capture:true })
+  for (const type of ['pointerdown','lostpointercapture','pointerup','pointercancel','keydown','scroll','resize','blur','pagehide']) {
+    window.addEventListener(type, restore, { signal, capture:true, passive:true })
+  }
+  document.addEventListener('visibilitychange', restore, { signal })
+  document.fonts?.addEventListener('loadingdone', restore, { signal })
+  signal.addEventListener('abort', restore, { once:true })
 }

@@ -1,6 +1,6 @@
 # ViquardUI · Web Liquid Glass
 
-[统一配置与发行](docs/design/configuration.md) · [配置文件](viquard.config.json)
+[统一配置与发行](docs/design/configuration.md) · [配置文件](viquard.config.json) · [MIT 许可证](LICENSE)
 
 [运动中的玻璃与手势接管](docs/design/live-material.md) · [玻璃边缘](index.html?glass=1#C13) · [级联菜单](index.html?glass=1#C19) · [工具坞](index.html?glass=1#C58)
 

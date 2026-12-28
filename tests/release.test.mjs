@@ -18,6 +18,19 @@ test('every standalone gallery keeps the Phosphor notice with its icons', () => 
   }
 })
 
+test('the library and standalone entries ship the project MIT license', () => {
+  const license = read('LICENSE')
+  assert.match(license, /MIT License\s+Copyright \(c\) 2026 ViquardUI contributors/)
+  assert.match(license, /The above copyright notice and this permission notice shall be included/)
+  assert.match(license, /OTHER DEALINGS IN THE\s+SOFTWARE\.\s*$/)
+  for (const file of ['package.json', 'dist/package.json']) assert.equal(JSON.parse(read(file)).license, 'MIT')
+  for (const file of ['index.html', 'dist/Liquid-Glass-Components.html', 'dist/Liquid-Glass.html']) {
+    assert(read(file).includes('<!-- ' + license + ' -->'), file + ' lost the ViquardUI license')
+  }
+  assert.equal(read('dist/LICENSE'), license)
+  assert(JSON.parse(read('dist/package.json')).files.includes('LICENSE'))
+})
+
 test('the installable library stays private and excludes gallery assets', () => {
   const manifest = JSON.parse(read('dist/package.json'))
   const source = JSON.parse(read('package.json'))
@@ -26,6 +39,6 @@ test('the installable library stays private and excludes gallery assets', () => 
   assert.equal(manifest.version, source.version)
   assert(manifest.files.length > 0)
   for (const file of manifest.files) {
-    assert.match(file, /^(?:packages\/.+\.(?:js|d\.ts)|(?:base|viquard)\.css)$/)
+    assert.match(file, /^(?:packages\/.+\.(?:js|d\.ts)|(?:base|viquard)\.css|LICENSE)$/)
   }
 })
