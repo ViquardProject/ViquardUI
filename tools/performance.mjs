@@ -8,6 +8,7 @@ import limits from '../spec/budgets.json' with { type: 'json' }
 const url = path => new URL('../' + path, import.meta.url)
 const sha = path => createHash('sha256').update(readFileSync(url(path))).digest('hex')
 const launch = () => chromium.launch({ args: ['--disable-gpu', '--disable-webgl'] })
+const browser = await launch()
 const report = { channel: browser.version(), platform: process.platform, cpuSlowdown: 4,
   webgl: false, purpose: 'rAF diagnostic, not display or hardware certification', cases: [] }
 
@@ -332,7 +333,6 @@ async function controls() {
   } finally { await browser.close() }
 }
 
-const browser = await launch()
 try {
   for (const [path, fallback] of [['dist/native.html'], ['dist/base.html'], ['index.html', true], ['index.html', false]]) {
     const { page, errors } = await measurePage(browser)
