@@ -93,7 +93,7 @@ export function galleryMotion(root:HTMLElement,signal:AbortSignal) {
   return (change:()=>void,anchor=false)=>{
     if(anchor){cancel();return change()}
     if(inside || !document.documentElement.dataset.ready || !motionAllowed()) return change()
-    const before=slots(root)
+    const before=slots(root), top=scrollY
     const title=root.querySelector('#lab-title')!
     const heading=title.textContent
     const bar=root.querySelector('#lab-scene-tools')!
@@ -102,6 +102,15 @@ export function galleryMotion(root:HTMLElement,signal:AbortSignal) {
     inside=true
     try{change()} finally{inside=false}
     const after=slots(root)
+    // Returning to the top changes the viewport's coordinate space. A card
+    // from the row above the old anchor must not fly across the new buttons.
+    // Keep their hit boxes at the destination throughout the reveal.
+    const jump=Math.abs(scrollY-top)
+    if(jump>1) {
+      const duration=158+54*Math.min(1,jump/innerHeight)
+      for(const [el] of after) play(el,[{opacity:.72},{opacity:1}],duration,revealCurve,'vq-return')
+      return
+    }
     const pool=new Map(before), matches:Slots=new Map()
     // In a category switch the outgoing page may expose a sliver of the
     // next row. Pulling that row through the others would leave an empty

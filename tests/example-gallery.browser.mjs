@@ -137,6 +137,32 @@ async function dropNeighbours(page) {
   await settle()
 }
 
+// A surviving search card used to cross the reset action when returning
+// from the lower rows, even though the category itself had not changed.
+async function returnTargets(page) {
+  const frames = await page.evaluate(() => {
+    document.querySelector('#C23').scrollIntoView({block:'center',behavior:'instant'})
+    const start = scrollY
+    document.querySelector('[data-group="-2"]').click()
+    const animations = document.getAnimations().filter(a=>a.effect?.target instanceof Element && a.effect.target.matches('.lab-card'))
+    const reset = document.querySelector('#C06 .lab-reset')
+    const samples = [0,60,120,175,210].map(time => {
+      for (const a of animations) { a.pause(); a.currentTime=time }
+      const box = reset.getBoundingClientRect()
+      const x = box.x + box.width/2, y = box.y + box.height/2
+      const at = document.elementFromPoint(x,y)
+      return {time,x,y,hit:reset.contains(at),card:at?.closest('.lab-card')?.id}
+    })
+    for (const a of animations) a.finish()
+    return {start,top:scrollY,samples}
+  })
+  assert(frames.start > frames.top, 'The gallery must return from a lower row')
+  const {x,y} = frames.samples[0]
+  for (const sample of frames.samples) {
+    assert(sample.hit && Math.hypot(sample.x-x,sample.y-y)<1, JSON.stringify(frames))
+  }
+}
+
 export async function check(page) {
   const category = page.locator('[data-group="-2"]')
   assert.equal(await page.locator('.lab-stage[data-example]').count(), 0)
@@ -158,6 +184,7 @@ export async function check(page) {
   assert.equal(await page.locator('#C06 input').inputValue(), '17', 'unchanged cards retain state')
   await page.locator('#C06 .lab-reset').click()
   assert.equal(await page.locator('#C06 input').inputValue(), '18')
+  await returnTargets(page)
   await page.locator('[data-group="-1"]').click()
   assert.equal(await page.locator('.lab-card:visible').count(), 72)
   for (const query of ['变体','联动']) {

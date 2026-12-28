@@ -63,10 +63,11 @@ export function watchPreferences(update: () => void, signal?: AbortSignal) {
     document.removeEventListener('visibilitychange', notify)
     stopSystem()
   }
-  if (signal?.aborted) stop()
-  else signal?.addEventListener('abort',stop,{once:true})
+  if (!signal) return stop
+  if (signal.aborted) stop()
+  else signal.addEventListener('abort',stop,{once:true})
   return () => {
-    signal?.removeEventListener('abort', stop)
+    signal.removeEventListener('abort', stop)
     stop()
   }
 }

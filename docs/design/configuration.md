@@ -32,7 +32,7 @@
 | --- | --- |
 | version | 当前格式为 1。未知字段和未知画廊编号会中止构建并给出路径 |
 | theme、palette | 主题选 system、light、dark。画廊配色选 system、blue、green、orange、rose、violet。查询参数 theme、accent 可临时替换 |
-| tier、holdOptics | auto 在常规入口启动 L1，离线增强入口启动 L2。也可选 L0、L1、L2。开启保持玻璃档位时，L1 不因一段长帧切到 L0，L2 优先降低采样成本。关闭后允许按负载降档。系统辅助模式以及光学不可用时保留降级路径 |
+| tier、holdOptics | auto 在常规入口启动 L1，离线增强入口启动 L2。也可选 L0、L1、L2。默认开启「保持玻璃档位」，L1 和 L2 均保持所选档位与光学细节。关闭后允许按负载简化与降档。系统辅助模式和光学不可用时保留降级路径 |
 | navigation、tint | compact 为默认，wide 切换导航的尺寸、拉伸与抬升比例。浓度为 0 到 100 的整数 |
 | tokens、light、dark | 同一作用域先使用 tokens，再合入当前明暗主题。组件局部设置覆盖继承值。高对比度优先于自定义颜色 |
 | components | 画廊按 C01 至 C72 编号。每项可设置 tokens、light、dark、copy、variant。空字符串键代表附注。保留原文中的占位符，按完整原文匹配。构建时输出 dist/components.json |
@@ -66,6 +66,6 @@ bindSurface(host, scope.signal)
 ## GitHub 发行
 
 1. 使用 package.json 指定的 Node 与 pnpm 版本。运行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm release:pack`。后者依次运行边界检查、构建、契约测试、离线安装验证与打包。
-2. 候选文件在 `artifacts/release/v<版本>/`，含离线组件页、玻璃体验页、目录、配置、私有安装包和 SHA256SUMS。在该目录执行 `sha256sum -c SHA256SUMS`。应用可用 `pnpm add ./viquard-ui-0.6.0-rc.1.tgz` 安装。
+2. 候选文件在 `artifacts/release/v<版本>/`，含离线组件页、玻璃体验页、目录、配置、私有安装包、[MIT 许可证](../../LICENSE) 和 SHA256SUMS。两个离线页面都内嵌项目许可和 Phosphor 图标的原始许可。在该目录执行 `sha256sum -c SHA256SUMS`。应用可用 `pnpm add ./viquard-ui-1.0.0.tgz` 安装。
 3. 依照 [仓库合并流程](../engineering/github.md) 核对两个必需状态。在合并后的提交重建，核对版本、校验和及发行说明，再将该提交作为 GitHub Release 的标签目标。带 rc 的版本使用预发行标记。打包不会自动打标签或上传，包保留 private 标志。
 4. 自动化不能代替 iPhone、iPad 和 Mac 真机检查。发行说明应区分已跑的浏览器、模拟触控、真实硬件和仍待确认的表现。需要撤回时可切回已验证的安装包或上一版标签，配置回滚与包版本一起进行。

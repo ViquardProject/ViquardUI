@@ -1,6 +1,6 @@
 # ViquardUI · Web Liquid Glass
 
-[统一配置与发行](docs/design/configuration.md) · [配置文件](viquard.config.json)
+[统一配置与发行](docs/design/configuration.md) · [配置文件](viquard.config.json) · [MIT 许可证](LICENSE)
 
 [运动中的玻璃与手势接管](docs/design/live-material.md) · [玻璃边缘](index.html?glass=1#C13) · [级联菜单](index.html?glass=1#C19) · [工具坞](index.html?glass=1#C58)
 
@@ -43,7 +43,7 @@
 
 画廊默认只展示组件。需要检查字形时，打开右上角“显示设置”里的“文字折射测试”。点“更改文字”输入短标题，打开“自由移动”可以把测试镜片拖到卡片标题上。点“增强光学”，连续三次“切换背景”可在黑白标尺上观察色散。
 
-**发行候选 · 0.6.0-rc.1。** 源码入口默认 L1。[开启彩色衬底和 L2](index.html?glass=1) 可查看全部效果。离线组件展示文件默认启用 L2 并勾选“保持 L2 光学”。基础宿主仍可独立运行 L0。参见[原生交互对照](docs/research/interaction-evidence.md)和[实现范围、接入与实测方法](docs/implementation.md)。尚无 2016 年电脑或低端手机实机验收成绩。
+**首个正式版 · 1.0.0。** 源码入口默认 L1。[开启彩色衬底和 L2](index.html?glass=1) 可查看全部效果。离线组件展示文件默认启用 L2 并勾选“保持玻璃档位”。基础宿主仍可独立运行 L0。参见[原生交互对照](docs/research/interaction-evidence.md)和[实现范围、接入与实测方法](docs/implementation.md)。尚无 2016 年电脑或低端手机实机验收成绩。
 
 ### 新增的 35 组组件
 
@@ -102,7 +102,7 @@ pnpm lab
 | 文件、标签与预览 | [项目导航](docs/design/studio-project.md) |
 | 并排调整控件样式与大小 | [尺寸与样式](docs/design/studio-variants.md) |
 | 第一批做什么、后续能否并行、怎样放行 | [12 个工作包与验收清单](docs/delivery.md) |
-| 旧电脑和手机要达到什么水平、什么时候降档 | [设备、帧预算和动态策略](docs/engineering/performance.md) · [机读预算](spec/budgets.json) |
+| 旧电脑和手机要达到什么水平、什么时候降档 | [设备、帧预算和动态策略](docs/engineering/performance.md) · [压力测试与耗时分析](docs/engineering/pressure.md) · [机读预算](spec/budgets.json) |
 | 72 组组件对应的样式、动效、示例和验收代码 | [源码索引](docs/design/sources.md) |
 | 每个控件的响应、弱机表现与失败情形 | [72 组组件和 4 组联合分镜](docs/design/components.md) |
 | 跟手、打断、滚动、弹簧和焦点如何实现 | [动效与输入规范](docs/design/motion.md) |

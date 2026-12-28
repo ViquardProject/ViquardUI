@@ -129,7 +129,44 @@ async function largeText(page) {
   await searchRow(page)
 }
 
+// Scrolling from the directory or tabbing must not leave a fixed panel
+// trapped inside a paint-containing offscreen section.
+async function distantSection(page) {
+  const section = page.locator('.lab-section').last()
+  const first = page.locator('.lab-section').first()
+  const scroll = async node => {
+    await node.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}))
+    await page.waitForFunction(el=>!el.hasAttribute('data-distant') &&
+      el.getBoundingClientRect().top < innerHeight,await node.elementHandle())
+  }
+  const height = () => page.evaluate(()=>document.documentElement.scrollHeight)
+  const before = await height()
+  // Offscreen text and hit targets must remain live outside a captured drag.
+  const distant = page.locator('.lab-section[data-distant]')
+  assert.equal(await distant.count(),0)
+  const slot = page.locator('#C08 .vq-adjust-slot').nth(1)
+  await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  const box = await slot.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(x+14,y,{steps:4})
+    assert.equal(await slot.evaluate(el=>el.closest('[data-distant]')===null),true)
+    assert.ok(Math.abs(await height()-before)<=1,'Dragging changed the scroll range')
+  } finally { await page.mouse.up() }
+  assert.equal(await distant.count(),0)
+  assert.equal((await page.locator('#C32 [aria-sort]').innerText()).trim(),'修改')
+  await scroll(section)
+  assert.equal(await section.evaluate(el=>getComputedStyle(el).contentVisibility ?? 'visible'),'visible')
+  await scroll(first)
+  assert.ok(Math.abs(await height()-before)<=1,'Returning to the first section changed the page height')
+  assert.equal(await page.locator('.lab-card:visible').count(),72)
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
+}
+
 export async function check(page) {
+  await distantSection(page)
   await tint(page)
   await directory(page)
   await compact(page)

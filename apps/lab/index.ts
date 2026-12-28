@@ -1,3 +1,4 @@
+import { galleryViewport } from './viewport.js'
 import { galleryDesign } from './design.js'
 import { galleryMotion, edgeMotion, searchMotion } from './reflow.js'
 import { seatCurve } from '../../packages/tokens/timing.js'
@@ -331,5 +332,6 @@ const tiers = get('tiers')
 tiers.addEventListener('click', () => tiers.toggleAttribute('data-interactive', true),
   { signal, capture: true, once: true })
 mountGallery(demos, search, signal, design)
+galleryViewport(get('main'), signal)
 window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort() }, { signal })
 document.documentElement.dataset.ready = 'true'

@@ -73,6 +73,13 @@ function prepare(map: ReturnType<typeof field>) {
 }
 
 let lookup: ReturnType<typeof field> | undefined;
+function cachedField() {
+  const density = window.devicePixelRatio > 2 ? 3 : 2;
+  if (!lookup || lookup.w !== 58 * density) lookup = field(density);
+  if (lookup.row >= lookup.h) return lookup;
+  prepare(lookup);
+  return undefined;
+}
 
 function create(bend: HTMLElement, { w, h, table }: ReturnType<typeof field>) {
   const colors = readRail(bend);
@@ -84,8 +91,7 @@ function create(bend: HTMLElement, { w, h, table }: ReturnType<typeof field>) {
   canvas.width = w;
   canvas.height = h;
   const pixels = ctx.createImageData(w, h);
-  const ink = [0, 0, 0], reflection = [0, 0, 0];
-  return { ctx, canvas, cursor: 0, pixels, table, ...colors, ink, reflection };
+  return { ctx, canvas, cursor: 0, pixels, table, ...colors, ink: [] as number[], reflection: [] as number[] };
 }
 type Projection = NonNullable<ReturnType<typeof create>>;
 
@@ -150,14 +156,19 @@ function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean, m
   if (!ready && moved) canvas.remove();
 }
 
+// When the spring rests, finish the private raster in short tasks. Do not
+// wait a full display interval or repaint the shell for each slice. A new
+// pose, palette, context loss or release supersedes the remaining work.
 // Ignore unrelated ancestor mutations so a stationary hold stays asleep
 // and pending slices keep their progress when resolved colors still match.
 export function switchProjection(thumb: HTMLElement, signal: AbortSignal, request: () => void) {
   const bend = thumb.querySelector<HTMLElement>('.vq-adjust-bend')!;
   let p: Projection | undefined;
-  let skipped = false, dirty = false;
-  let lastX = -1, lastW = 0, lastH = 0, lastFill = 0, lastFocus = 0;
+  let skipped = false, dirty = false, task = 0;
+  let lastX = -1, lastW: number, lastH: number, lastFill: number, lastFocus: number;
   function release() {
+    if (!p && !skipped) return;
+    clearTimeout(task);
     if (p) {
       present(bend, p.canvas, false);
       p.canvas.width = p.canvas.height = 0;
@@ -169,17 +180,13 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
   const observer = new MutationObserver(() => { dirty = true; request(); });
   signal.addEventListener('abort', release, { once: true });
   return (active: boolean, focus: number) => {
-    if (!active || document.documentElement.dataset.tier !== 'L1' || !glassAllowed()) {
-      if (p || skipped) release();
-      return;
-    }
+    if (!active || document.documentElement.dataset.tier !== 'L1' || !glassAllowed()) return release();
     if (skipped) return;
     if (!p) {
-      const density = window.devicePixelRatio > 2 ? 3 : 2;
-      if (!lookup || lookup.w !== 58 * density) lookup = field(density);
-      if (lookup.row < lookup.h) { prepare(lookup); request(); return; }
+      const map = cachedField();
+      if (!map) return void request();
       if (focus <= 0) return;
-      p = create(bend, lookup);
+      p = create(bend, map);
       if (!p) { skipped = true; return; }
       lastX = -1;
       p.canvas.addEventListener('contextlost', release, { once: true });
@@ -195,20 +202,21 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     }
     return project;
   };
-  function project(x: number, width: number, height: number, fill: number, focus: number) {
+  function project(x: number, width: number, height: number, fill: number, focus: number, settled?: boolean): boolean | undefined {
+    clearTimeout(task);
     if (!p) return;
     const moved = Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
       || Math.abs(focus - lastFocus) >= .003;
     if (dirty || moved) {
-      p.cursor = 0;
-      dirty = false;
+      p.cursor = 0; dirty = false;
       lastX = x; lastW = width; lastH = height;
       lastFill = fill; lastFocus = focus;
     } else if (!p.cursor && p.canvas.parentNode) return true;
     const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
     present(bend, p.canvas, ready, moved);
-    if (!ready) request();
+    if (!ready && settled) task = setTimeout(() => !dirty && project(lastX, lastW, lastH, lastFill, lastFocus, true));
+    else if (!ready) request();
     return ready;
   }
 }

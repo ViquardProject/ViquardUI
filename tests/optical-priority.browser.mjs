@@ -11,7 +11,10 @@ async function pressure(page,hold,light=false) {
   await page.mouse.move(x,y)
   await page.mouse.down()
   await page.clock.runFor(500)
-  await thumb.evaluate(el=>{el.startCanvas=el.querySelector('canvas')})
+  const original=await thumb.evaluate(el=>{
+    const canvas=el.startCanvas=el.querySelector('canvas')
+    return canvas && [canvas.width,canvas.height]
+  })
   for(let n=0;n<9;n++){
     await page.mouse.move(x-6*(n+1),y)
     await page.clock.fastForward(125)
@@ -20,12 +23,15 @@ async function pressure(page,hold,light=false) {
     const d=document.documentElement.dataset
     const target=el.querySelector('canvas')
     const gl=target?.getContext('webgl2')
-    return {tier:d.tier,budget:d.opticsBudget,steady:target===el.startCanvas && !!gl && !gl.isContextLost()}
+    return {tier:d.tier,budget:d.opticsBudget,steady:target===el.startCanvas && !!gl && !gl.isContextLost(),
+      size:gl && [gl.drawingBufferWidth,gl.drawingBufferHeight]}
   })
   if(hold){
     assert.equal(result.tier,'L2')
-    assert.equal(result.budget,'balanced')
+    assert.equal(result.budget,undefined)
     assert(result.steady,'A long frame must not replace the WebGL canvas')
+    assert.deepEqual(result.size,original,'The active lens must retain its original sampling density')
+    assert(original[0]>=Math.floor(62*1.6) && original[1]>=Math.floor(41*1.6),'Expected the full rail backing')
   } else if(light) {
     assert.equal(result.tier,'L1','A pressure warning must not interrupt a held L1 slider')
   } else {
@@ -35,6 +41,22 @@ async function pressure(page,hold,light=false) {
   await page.mouse.up()
   await page.clock.runFor(920)
   assert.equal(await thumb.locator('canvas').count(),0)
+  if (hold) {
+    // Reacquire before the old six-second pressure window would expire.
+    // A stable tier alone cannot reveal a smaller next backing store.
+    const box=await thumb.boundingBox()
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+    await page.mouse.down()
+    await page.clock.runFor(420)
+    const next=await thumb.evaluate(el=>{
+      const gl=el.querySelector('canvas')?.getContext('webgl2')
+      return gl && [gl.drawingBufferWidth,gl.drawingBufferHeight]
+    })
+    assert.deepEqual(next,original,'The next grab must not inherit a smaller backing')
+    await page.mouse.up()
+    await page.clock.runFor(920)
+    assert.equal(await thumb.locator('canvas').count(),0)
+  }
 }
 
 export async function check(page){

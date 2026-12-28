@@ -1,0 +1,48 @@
+import { cancelFrame, requestFrame } from '../../packages/dom/scheduler.js'
+
+// Keep normal layout for scrolling, text access, keyboard focus and the
+// very first press after a long jump. Only a captured drag has a stable
+// target and a stationary viewport. Never skip the visible glass.
+export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
+  if (!CSS.supports('contain-intrinsic-block-size', '1px')) return
+  const sections = [...main.querySelectorAll<HTMLElement>('.lab-section')]
+  const distant = new Set<HTMLElement>()
+  let frame = 0
+  function restore() {
+    cancelFrame(frame)
+    frame = 0
+    for (const section of distant) {
+      section.removeAttribute('data-distant')
+      section.style.removeProperty('contain-intrinsic-block-size')
+    }
+    distant.clear()
+  }
+  function capture(event: PointerEvent) {
+    const owner = event.target
+    if (!(owner instanceof Element) || !event.isPrimary ||
+        !owner.closest('[data-adjust],.vq-nav-rail') || !owner.closest('.lab-section')) return
+    restore()
+    frame = requestFrame(() => {
+      frame = 0
+      if (!owner.hasPointerCapture(event.pointerId)) return
+      // Read the current layout once, including changed fonts, filters
+      // and column widths. Never reuse a previous gesture's heights.
+      const edge = window.innerHeight + 320
+      const boxes = sections.map(section => section.getBoundingClientRect())
+      sections.forEach((section, index) => {
+        const box = boxes[index]!
+        if (!box.height || (box.bottom >= -320 && box.top <= edge) || section.contains(owner)) return
+        section.style.setProperty('contain-intrinsic-block-size', box.height + 'px')
+        section.setAttribute('data-distant', '')
+        distant.add(section)
+      })
+    })
+  }
+  main.addEventListener('gotpointercapture', capture, { signal, capture:true })
+  for (const type of ['pointerdown','lostpointercapture','pointerup','pointercancel','keydown','scroll','resize','blur','pagehide']) {
+    window.addEventListener(type, restore, { signal, capture:true, passive:true })
+  }
+  document.addEventListener('visibilitychange', restore, { signal })
+  document.fonts?.addEventListener('loadingdone', restore, { signal })
+  signal.addEventListener('abort', restore, { once:true })
+}

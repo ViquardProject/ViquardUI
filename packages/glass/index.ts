@@ -122,8 +122,8 @@ function ambient(gl: WebGL2RenderingContext, program: WebGLProgram, limits: Limi
   return {texture,backing}
 }
 
-function resize(canvas: HTMLCanvasElement, f: Geometry, limits: Limits, balanced: boolean) {
-  const scale = Math.min(Math.max(window.devicePixelRatio || 1, f.mode ? 1.6 : 1), limits.maxScale, balanced ? 1.25 : Infinity,
+function resize(canvas: HTMLCanvasElement, f: Geometry, limits: Limits) {
+  const scale = Math.min(Math.max(window.devicePixelRatio || 1, f.mode ? 1.6 : 1), limits.maxScale,
     Math.sqrt(limits.opticalPx / (f.width * f.height)))
   // Size once for the deployed shell, including fast stretches. Avoid
   // resizing backing stores while the optical surface is moving.
@@ -167,15 +167,11 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
     const map = bindTexture(gl, limits)
     const params = uniforms(gl, program)
     const paper = ambient(gl,program,limits)
-    let released = false, balanced = false, owner: Element | null = null
+    let released = false
     canvas.addEventListener('webglcontextlost', onLoss, { once: true })
     function draw(frame: Geometry, source: Source) {
       if (released || !gl || gl.isContextLost()) return
-      if (owner !== canvas.parentElement) {
-        owner = canvas.parentElement
-        balanced = document.documentElement.dataset.opticsBudget === 'balanced'
-      }
-      resize(canvas, frame, limits, balanced)
+      resize(canvas, frame, limits)
       // Track and switch use the same transmission as their CSS projection.
       canvas.style.opacity = frame.mode === 0 ? '1' : 'var(--vq-rail-alpha,' + frame.lift + ')'
       gl.viewport(0, 0, canvas.width, canvas.height)
@@ -194,7 +190,7 @@ export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss
       gl.deleteProgram(program)
       loss?.loseContext()
     }
-    return { draw, release, backing: paper.backing, upload: map.upload, colors: params.colors, hide() { owner = null; canvas.remove() } }
+    return { draw, release, backing: paper.backing, upload: map.upload, colors: params.colors, hide() { canvas.remove() } }
   } catch (error) {
     loss?.loseContext()
     throw error

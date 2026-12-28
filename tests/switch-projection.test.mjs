@@ -112,7 +112,33 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   assert(projected)
   assert.equal(canvas.width,174)
   assert.equal(images.length,5)
+
+  // A held 3× projection can finish between display frames without
+  // publishing partial pixels, or retaining work for superseded poses.
+  const tasks = new Map()
+  let id = 0
+  t.mock.method(globalThis, 'setTimeout', run => { tasks.set(++id,run); return id })
+  t.mock.method(globalThis, 'clearTimeout', key => { tasks.delete(key) })
+  const hold = x => prepare(true,1)(x,1.59,1.54,x,1,true)
+  cost = 3
+  requested = false
+  hold(1)
+  assert.equal(tasks.size,1)
+  hold(0)
+  assert.equal(tasks.size,1)
+  for (let n=0; n<90 && tasks.size; n++) {
+    const [key,run]=tasks.entries().next().value
+    tasks.delete(key)
+    run()
+  }
+  assert.equal(tasks.size,0)
+  assert.equal(requested,false)
+  assert.equal(images.length,6)
+  assert.deepEqual(images[5],images[4], 'independent slices must be pixel identical')
+  hold(1)
+  assert.equal(tasks.size,1)
   abort.abort()
+  assert.equal(tasks.size,0)
   assert(!projected)
   assert.equal(canvas.parentNode,null)
 })

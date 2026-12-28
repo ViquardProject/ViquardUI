@@ -1,6 +1,6 @@
 # GitHub 协作与合并
 
-[仓库](https://github.com/ViquardProject/ViquardUI) · [检查记录](https://github.com/ViquardProject/ViquardUI/actions/workflows/verify.yml) · [工程规范](standards.md) · [验证方法](../verification.md)
+[仓库](https://github.com/ViquardProject/ViquardUI) · [检查记录](https://github.com/ViquardProject/ViquardUI/actions/workflows/verify.yml) · [工程规范](standards.md) · [复测压力耗时](pressure.md) · [验证方法](../verification.md)
 
 ## 从任务到 PR
 
@@ -60,7 +60,7 @@ git push origin --delete "$ref"
 
 若组织已开通大型执行机并同意计费，审阅者可在候选提交消息中注明 `[render-xlarge]`。在创建上面的回放分支前核对该标记。它会将 Chromium 和 WebKit 分配到 `macos-26-xlarge`，并保留浏览器的托管机合成设置。Chromium 使用 CPU 合成，WebKit 使用系统默认配置。三种浏览器均要求 WebGL2。Firefox、普通 PR 检查和独立压力诊断不受影响。大型执行机即使在公开仓库也可能收费，未开通时任务可能一直排队。
 
-临时分支必须直接指向 PR 头提交。每台执行机核对 PR 和主线，用锁文件重新构建并检查画廊和消费端。macOS 临时账户采用常规透明度。回放先检查系统偏好和 WebGL2。Chromium 和 WebKit 各用两台独立的执行机，按主线清单的奇偶顺序分配用例。视口检查只在首组执行。Firefox 使用一台独立的 Linux 执行机。首轮通过后再分别冷启动两次浏览器，复测清单中的 `platform`、`timing` 和 `collection-variants`。每轮检查完整的档位历史，任一轮失败即阻止合并。五组浏览器从最早的回放步骤开始到最晚的回放步骤结束共用 660 秒，错峰启动也计时。压力诊断在 Linux 上独立运行 220 秒以内。四次滑动结束后，原页面在独立浏览器中保持可见并静置 60 秒，第二个浏览器按顺序测试六组交互。两个进程都关闭 WebGL，并保持四倍 CPU 限速。
+临时分支必须直接指向 PR 头提交。每台执行机核对 PR 和主线，用锁文件重新构建并检查画廊和消费端。macOS 临时账户采用常规透明度。回放先检查系统偏好和 WebGL2。Chromium 和 WebKit 各用两台独立的执行机，按主线清单的奇偶顺序分配用例。视口检查只在首组执行。Firefox 使用一台独立的 Linux 执行机。首轮通过后再分别冷启动两次浏览器，复测清单中的 `platform`、`timing` 和 `collection-variants`。每轮检查完整的档位历史，任一轮失败即阻止合并。五组浏览器从最早的回放步骤开始到最晚的回放步骤结束共用 660 秒，错峰启动也计时。压力诊断在 Linux 上独立运行 220 秒以内。原生、基础版及两种材质滑块在同一进程依次测试，随后保留最后一页，可见静置 60 秒。桌面和三倍像素密度的窄屏各占一个独立浏览器进程，组内保留操作次序，每个用例加载全新文档。三组并行，均关闭 WebGL、使用四倍 CPU 限速。总耗时包含浏览器启动与关闭。
 
 托管工作流只有读取权限。验证人本地的命令先将当前提交的渲染状态设为等待，再通过 GitHub API 核对工作流路径、提交、基线、每个任务和步骤的结论、轮次以及耗时。时间戳只有整秒时，按该秒最后一毫秒计算结束上界。托管和本地流程都检查压力报告的画廊摘要、四次滑动和六组交互的样本数、60 秒静置记录。缺项、跨轮复用、超时或校验失败均不能提交通过状态。
 

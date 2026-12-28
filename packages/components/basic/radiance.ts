@@ -66,7 +66,7 @@ function attach(el:HTMLElement,p:PointerEvent): Target | undefined {
   if (!rect.width || !rect.height) return
   const cost = (rect.width+20)*(rect.height+20)*devicePixelRatio**2
   // Menus, scrolling chrome and nav lenses have their own image source.
-  const mapped = !document.documentElement.dataset.opticsBudget && cost <= localPixels.highlight && rect.width*rect.height <= 48000 &&
+  const mapped = cost <= localPixels.highlight && rect.width*rect.height <= 48000 &&
     (p.buttons || !el.matches('.vq-chip')) &&
     !el.matches('[data-vq-pane],.vq-nav-rail,.vq-playing,thead,.vq-nav-scroll,.vq-calendar,.vq-choices')
   const release = mapped ? backdropLens(el,rect) : undefined

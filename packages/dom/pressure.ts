@@ -75,7 +75,7 @@ function measurement(signal: AbortSignal, drop: Drop, detail: Detail) {
   return { sample, reset, clear() { cadence.reset(); reset() } }
 }
 
-export function monitor(signal: AbortSignal, drop: Drop, onDetail?: Detail) {
+function observePressure(signal: AbortSignal, drop: Drop, onDetail?: Detail, hold?: () => boolean) {
   if (signal.aborted) return
   function detail(limited: boolean, frame?: PressureFrame) {
     if (limited === constrained.has(signal)) return
@@ -85,7 +85,7 @@ export function monitor(signal: AbortSignal, drop: Drop, onDetail?: Detail) {
   }
   const frames = measurement(signal,drop,detail)
   let input = 0, tail = 0, resizing = 0, tier = document.documentElement.dataset.tier
-  const enabled = () => !resizing && document.documentElement.dataset.tier !== 'L0' && !document.hidden
+  const enabled = () => !resizing && document.documentElement.dataset.tier !== 'L0' && !document.hidden && !hold?.()
   observeFrames((now,consecutive,workMs,started,continuedMs) => {
     const active = !!input
     input = 0
@@ -166,33 +166,13 @@ function estimateCadence() {
   }
 }
 
-/**
- * Keep the optical path and its owner stable across long frames. The host
- * can opt into tier changes separately. A reduced sampling budget applies
- * to the next lens, never halfway through the current pointer gesture.
- */
+export function monitor(signal: AbortSignal, drop: Drop, onDetail?: Detail) {
+  observePressure(signal,drop,onDetail)
+}
+
+// Evaluate the policy before scheduling pressure work and before taking
+// a sample. Even the first warning could otherwise remove the dock's
+// edge diffusion, well before a tier change is requested.
 export function monitorOptics(signal: AbortSignal, hold: () => boolean, drop: (base: boolean) => void) {
-  if (signal.aborted) return
-  const root = document.documentElement
-  let timer = 0
-  const clear = () => {
-    clearTimeout(timer)
-    timer = 0
-    delete root.dataset.opticsBudget
-  }
-  monitor(signal, base => {
-    if (root.dataset.tier !== 'L2' || !hold()) {
-      clear()
-      drop(base)
-      return
-    }
-    if (!timer) root.dataset.opticsBudget = 'balanced'
-    clearTimeout(timer)
-    timer = window.setTimeout(clear, 6000)
-  })
-  const changes = new MutationObserver(() => {
-    if (root.dataset.tier !== 'L2') clear()
-  })
-  changes.observe(root, { attributeFilter: ['data-tier'] })
-  signal.addEventListener('abort', () => { changes.disconnect(); clear() }, { once:true })
+  observePressure(signal,drop,undefined,hold)
 }

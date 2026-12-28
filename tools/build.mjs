@@ -71,7 +71,7 @@ for (const [id, item] of Object.entries(config.components ?? {})) {
 }
 const embedded = JSON.stringify(config).replaceAll('<', '\\u003c')
 writeFileSync('dist/components.json', JSON.stringify(catalog,null,2)+'\n')
-const html = `<!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos)}${covers.join('')}`
+const html = `<!-- ${readFileSync('LICENSE','utf8')} --><!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos)}${covers.join('')}`
 const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero', 'apps/lab/chrome'])
 const interaction = await script('gallery.js', 'apps/lab/index.ts')
 const engine = await script('optics', 'apps/lab/optical.ts', limits.extraOptics)
