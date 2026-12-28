@@ -1,5 +1,6 @@
 import type { Backing } from '../../packages/dom/optics.js'
-import { backdrop } from './scenery.js'
+import { previewPaper } from './preview-paper.js'
+import { backdrop } from './scenery-swatch.js'
 
 // A new registration marks a new revision, even when paintScene reused its
 // canvas. Only app-painted planes enter the renderer. Never snapshot a DOM node.
@@ -38,6 +39,10 @@ function planeFor(thumb: HTMLElement) {
     if (plane) return {plane,el,source:plane.source,panel:true}
     // Never reach through a panel to the unrelated demo that launched it.
     if (el.matches('dialog,[data-vq-pane],[popover]')) return
+    if (el.matches('.lab-viewport')) {
+      const source = previewPaper(el)?.canvas ?? swatch(el)
+      return source ? {plane:source,el,source,panel:true} : undefined
+    }
     if (el.matches('.lab-card,.var-settings,.var-example,.pjt-sample')) {
       const art=el.matches('.lab-card') ? backdrop(Number(el.dataset.print)||0) : undefined
       const source=art || swatch(el)

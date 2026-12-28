@@ -17,8 +17,9 @@ export function measureMarkup(o: FieldOptions,copy:Copy) {
     </div><output></output>`
   if(o.kind==='unit') return `<div class="vf-unit">
     <input type="number" step="any" value="${o.amount}" aria-label="${esc(o.label)}" inputmode="decimal">
-    <label><select aria-label="${label('unit')}">${o.units.map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join('')}</select>
-      ${icon('m6 9 6 6 6-6',16)}</label></div><output></output>`
+    <div class="vq-select-field">
+      <select aria-label="${label('unit')}">${o.units.map((u,i)=>`<option value="${i}">${esc(u.label)}</option>`).join('')}</select>
+      ${icon('m6 9 6 6 6-6',16)}</div></div><output></output>`
   return undefined
 }
 

@@ -42,7 +42,7 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
   const run=playback(signal)
   let selected:HTMLElement|undefined
   const plate=document.createElement('i')
-  plate.className='vq-sf-selection'
+  plate.className='vq-crystal vq-sf-selection'
   plate.setAttribute('aria-hidden','true')
   function clear() {
     selected?.removeAttribute('data-in-flight')

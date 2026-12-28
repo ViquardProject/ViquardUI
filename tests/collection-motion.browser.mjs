@@ -56,6 +56,12 @@ async function words(page) {
   await search.fill('')
   assert.equal(await tree.locator('output').textContent(),selected)
   assert.deepEqual(await tree.locator('details').evaluateAll(nodes=>nodes.map(n=>n.open)),[true,false])
+  await tree.locator('summary').last().click()
+  await page.waitForFunction(()=>{
+    const host=document.querySelector('#C65 .vc-directory'), folder=host.querySelector('details:last-child')
+    const box=host.getBoundingClientRect(), item=folder.querySelector('button').getBoundingClientRect()
+    return folder.open&&item.height>0&&item.top>=box.top-1&&item.bottom<=box.bottom+1
+  })
   const composer=root(page,66),input=composer.locator('input')
   const lines=composer.locator('[role=log] p'), initial=await lines.count()
   await input.fill('<em>候选</em>')

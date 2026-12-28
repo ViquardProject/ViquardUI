@@ -10,6 +10,22 @@ async function split(page, card) {
     return [dock.left - split.left, dock.top - split.top, split.bottom - dock.bottom]
   })
   assert(insets.every(distance => distance <= 1.5), 'Leading column should share the outer frame')
+  await selectTier(page, 'L1', 'C13 travelling selection')
+  const plate = await nav.evaluate(el => {
+    const read = node => {
+      const css = getComputedStyle(node)
+      return [css.backgroundColor, css.boxShadow]
+    }
+    const first = el.querySelector('[aria-current]')
+    const before = read(first)
+    el.querySelector('button:not([aria-current])').click()
+    const moving = read(el.querySelector('.vq-nav-mark'))
+    const target = read(el.querySelector('[aria-current]'))
+    first.click()
+    return { before, moving, target }
+  })
+  assert.deepEqual(plate.moving, plate.before, 'The moving selection carries the same glass')
+  assert.deepEqual(plate.target, ['rgba(0, 0, 0, 0)', 'none'], 'Only one selected plate during travel')
   await nav.locator('button').first().focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
@@ -101,6 +117,7 @@ async function compact(page, card) {
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   const bounds = await panel.boundingBox()
   assert.deepEqual(bounds, { x: 0, y: 0, width: 402, height: 874 })
+  assert.equal(await panel.locator('form').evaluate(el => getComputedStyle(el).backgroundImage), 'none')
   assert.equal(await panel.locator('nav').count(), 1)
   const corners = await panel.locator('nav button').first().evaluate(el => [
     getComputedStyle(el).borderBottomLeftRadius, getComputedStyle(el,'::after').borderBottomLeftRadius,

@@ -1,4 +1,5 @@
 import { authored } from './copy-edit.js'
+import { bindSelectField } from '../../packages/components/data.js'
 import { fieldMarkup, bindFields, type FieldOptions } from '../../packages/components/fields.js'
 import { fieldCopy } from './fields-copy.js'
 import type { Demo } from './types.js'
@@ -40,9 +41,22 @@ export const fieldDefaults = {
   C49: {kind:'password'}
 } satisfies Record<string, FieldConfig>
 
+function mountUnit(root:HTMLElement,signal:AbortSignal) {
+  bindFields(root,signal)
+  const field=root.querySelector<HTMLSelectElement>('.vf-unit select')!
+  bindSelectField(field,'vq-unit-options',signal)
+  // Keep the popover outside the field's glass and its inline button styles.
+  const menu=root.querySelector('.vf-unit [role=menu]')
+  if(menu) {
+    menu.classList.add('vf-unit-options')
+    root.append(menu)
+  }
+}
+
 function demo(id:keyof typeof fieldDefaults,title:string,name:string): Demo {
   const setup=fieldDefaults[id]
-  return { id,title,name,...authored({...setup,label:title,name:id},fieldCopy[setup.kind],fieldMarkup),mount:bindFields }
+  const mount=setup.kind==='unit' ? mountUnit : bindFields
+  return { id,title,name,...authored({...setup,label:title,name:id},fieldCopy[setup.kind],fieldMarkup),mount }
 }
 
 export const fields: Demo[] = [

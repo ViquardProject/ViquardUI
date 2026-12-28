@@ -7,6 +7,8 @@ export interface GlassPlane {
   bounds:DOMRect
 }
 export interface GlassSource {
+  /** Optional nested element that paints the background and contains the controls. */
+  viewport?:(host:HTMLElement)=>HTMLElement|undefined
   /** Immutable, same-origin image matching the host's background. */
   background:(host:HTMLElement)=>HTMLCanvasElement|undefined
   /** Optional local artwork in viewport coordinates, e.g. a slide. */
@@ -45,7 +47,7 @@ interface Field {
   zoom:number
 }
 
-function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean) {
+function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number) {
   const {source,sample,card,crop,zoom} = field
   const {width:w,height:h} = b
   const canvas = document.createElement('canvas')
@@ -83,7 +85,7 @@ function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean) {
         const linear = Math.sqrt(t*t+reflection*(e*e-t*t))
         out[i+c]=linear+(255-linear)*light*Math.max(0,1-Math.abs(d-1.1)*.42)
       }
-      out[i+3]=Math.max(0,Math.min(1,d+.55))*mask*205
+      out[i+3]=Math.max(0,Math.min(1,d+.55))*mask*opacity
     }
   }
   ctx.putImageData(image,0,0)
@@ -148,6 +150,7 @@ function project(card:HTMLElement,source:ImageData,layers:Layers,art:GlassSource
     crop:parseFloat(css.backgroundPositionX)/100 || 0 }
   const dark=document.documentElement.dataset.theme==='dark'
   const stale = new Set(layers.keys())
+  const nested = !card.classList.contains('vq-glass-host')
   const entries = area.width>0 && area.height>0 ? surfaces(card,field) : []
   for (const entry of entries) {
     const {el,b,radius,scale}=entry
@@ -155,11 +158,13 @@ function project(card:HTMLElement,source:ImageData,layers:Layers,art:GlassSource
     const data=local && read(local.canvas)
     const plane=local && data ? { source:data,sample:radiometry(data),card:local.bounds,crop:0,zoom:1 } : field
     const box=plane.card
-    const key=entry.key+'/'+[dark,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
+    // A saturated photo needs a thinner reflection over small controls.
+    const opacity = nested && !local ? (el.matches('[data-glass=accent],.vq-primary') ? 58 : 112) : 205
+    const key=entry.key+'/'+[dark,opacity,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
     stale.delete(el)
     const previous=layers.get(el)
     if (previous?.key===key && previous.source===plane.source) continue
-    const image = render(plane,b,radius,scale,dark)
+    const image = render(plane,b,radius,scale,dark,opacity)
     if (image) {
       el.style.setProperty('--vq-ray-image',image)
       layers.set(el,{source:plane.source,key})
@@ -245,17 +250,19 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     draw(card)
     schedule()
   }
+  const viewport = (card:HTMLElement) => art.viewport?.(card) ?? card
   function draw(card:HTMLElement) {
     queue.delete(card)
-    const source=read(art.background(card))
+    const host=viewport(card)
+    const source=read(art.background(host))
     if (source && shown.has(card)) {
       const layers = maps.get(card) ?? new Map<HTMLElement,Ray>()
-      project(card,source,layers,art,read)
+      project(host,source,layers,art,read)
       maps.set(card,layers)
     }
   }
   const update = (el:HTMLElement) => {
-    if (!shown.has(el) || !read(art.background(el))) { clear(el);queue.delete(el);return }
+    if (!shown.has(el) || !read(art.background(viewport(el)))) { clear(el);queue.delete(el);return }
     queue.add(el)
     schedule()
   }

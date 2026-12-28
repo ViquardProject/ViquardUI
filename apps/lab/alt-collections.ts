@@ -1,3 +1,4 @@
+import { surface } from '../../packages/dom/surface.js'
 import { bindCollection, bindPageWindow, bindCollapsible, bindReorder, listen, type CollectionItem } from '../../packages/components/data.js'
 import { dismissModal, travel } from '../../packages/components/nav.js'
 import { icon } from './icons.js'
@@ -41,6 +42,7 @@ function library(root: HTMLElement, signal: AbortSignal) {
       current = item
       dialog.querySelector('strong')!.textContent = item.title + ' · ' + item.detail
       dialog.showModal()
+      surface(dialog)
       travel(dialog,'alert',true)
     }
   })

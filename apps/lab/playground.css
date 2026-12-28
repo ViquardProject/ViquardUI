@@ -2,14 +2,15 @@
   --soft: radial-gradient(ellipse 85% 110% at 95% 120%, #fda2ab 0%, transparent 75%),
     radial-gradient(ellipse 70% 90% at 20% 20%, #b9eafe 5%, transparent 90%), linear-gradient(155deg,#9c80fc,#f6c4d5);
   --plain: var(--gallery-soft);
-  --sheet: #ffffffc9;
+  --sheet: #ffffff94;
   --paper: var(--plain);
   padding: clamp(26px, 3.6vh, 46px) 0 24px;
 }
-[data-theme=dark] #lab-workbench { --sheet: #191a21dc; }
+[data-theme=dark] #lab-workbench { --sheet: #191a21ac; }
 #lab-workbench[data-paper=lake] { --paper: var(--lake); }
 #lab-workbench[data-paper=coast] { --paper: var(--coast); }
 #lab-workbench[data-paper=soft] { --paper: var(--soft); }
+#lab-workbench[data-paper=plain] .lab-viewport { --vq-control-art: none; }
 #lab-example .lab-card {
   background: transparent;
   padding: 0;
@@ -58,6 +59,7 @@
   padding: 74px 0 78px;
   border-radius: 22px;
   background: var(--paper) center / cover;
+  --vq-control-art: var(--paper);
   isolation: isolate;
 }
 /* Give a preview exactly the columns and insets of its card. In particular,
@@ -86,6 +88,11 @@
   box-shadow: inset 0 1px 1px var(--vq-edge), 0 10px 40px #13193320;
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   backdrop-filter: blur(18px) saturate(135%);
+}
+:is([data-tier=L0],[data-solid=true],[data-contrast=true],[data-motion=reduce]) #lab-example .lab-stage::before {
+  background-color: var(--vq-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* Preserve the dock's own type metrics in both the hit row and its glass copies.
    A long edited title must not add a second line to any of the four slots. */

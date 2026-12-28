@@ -6,6 +6,7 @@ import type { Recipe } from './recipe.js'
 import { controls } from './recipes-controls.js'
 import { navigation } from './recipes-navigation.js'
 import { data } from './recipes-data.js'
+import { refreshPaper, selectPaper } from './preview-paper.js'
 import { artwork } from './studio-parts.js'
 import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
 
@@ -91,7 +92,7 @@ function preview(signal: AbortSignal) {
   const buttons = get('backgrounds').querySelectorAll<HTMLElement>('button')
   const chosen = new URLSearchParams(location.search).get('glass') === '1' ? 'soft' : 'lake'
   const paper = (name: string) => {
-    bench.dataset.paper = name
+    selectPaper(bench,name)
     buttons.forEach(node => {
       node.tabIndex = node.dataset.paper === name ? 0 : -1
       node.setAttribute('aria-checked', String(node.dataset.paper === name))
@@ -121,6 +122,7 @@ function preview(signal: AbortSignal) {
     }
     get('sidebar').inert = state || matchMedia('(max-width: 900px)').matches || document.documentElement.hasAttribute('data-collapsed')
     get('skip').inert = state
+    refreshPaper(bench)
     zoom.focus({ preventScroll: true })
   }
   const close = () => { if (bench.hasAttribute('data-zoom')) expand(false) }
@@ -250,6 +252,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     heading.hidden = false
     get('title').textContent = card.querySelector('h3')!.firstChild!.textContent!.trim()
     scroll.restore(card)
+    refreshPaper(bench)
     putBack = () => {
       scroll.save(card)
       bench.append(intro, get('stage-tools'))
@@ -257,6 +260,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
       marker.replaceWith(card)
       heading.hidden = true
       resume?.()
+      card.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))
     }
   }
 }

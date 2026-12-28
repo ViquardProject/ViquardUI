@@ -32,7 +32,8 @@ export function handoff(host:HTMLElement,signal:AbortSignal) {
     clear()
     if(!a.width||!b.width||!motionAllowed()||signal.aborted)return
     const shell=moving=document.createElement('i')
-    shell.className='vc-transfer vc-transfer-'+mode
+    shell.className='vq-crystal vc-transfer vc-transfer-'+mode
+    shell.dataset.glass='accent'
     shell.setAttribute('aria-hidden','true')
     const box=host.getBoundingClientRect()
     host.append(shell)

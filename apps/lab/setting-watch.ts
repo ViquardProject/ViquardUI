@@ -109,6 +109,7 @@ export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Sched
   area: () => Rect | undefined, surface: () => Surface | undefined) {
   const main = document.getElementById('lab-main')!, invalidate = () => schedule(true)
   const stages = watchView(main,panel,signal,schedule)
+  main.addEventListener('vq-paper-ready',invalidate,{signal})
   // A nested scroller can change between a lens style write and its next paint.
   // Reuse the measured card bounds to avoid forcing layout for offscreen edits.
   let stale = false

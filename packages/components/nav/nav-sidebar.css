@@ -128,7 +128,12 @@
   overscroll-behavior: contain;
   background: var(--vq-folder-page);
 }
-.vq-nav-side form { position: sticky; top: 0; z-index: 1; background: inherit; margin-bottom: 10px; }
+/* The page owns the artwork. Inheriting its background would paint a
+   second, miniature copy of the image across the return button. */
+.vq-nav-side form { position: sticky; top: 0; z-index: 1; margin-bottom: 10px; }
+@media (max-height: 320px) {
+  .vq-nav-side form { background-color: var(--vq-folder-page); }
+}
 .vq-nav-side h3, .vq-nav-file strong, .vq-nav-side [data-depart]::before {
   display: grid;
   place-items: center;

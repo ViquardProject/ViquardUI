@@ -53,12 +53,16 @@
       box-shadow: var(--vq-coat-inlay),calc(5px * var(--vq-sign)) 0 16px -9px var(--vq-coat-weight);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex]) {
+  /* Transfer the selected plate to the travelling marker. Keep its moving
+     highlight until the marker hands the plate back to the destination. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav :is(button[aria-current]:not([data-vq-flex],[data-vq-mark]),.vq-nav-mark) {
     color: var(--vq-ink);
     background-color: color-mix(in srgb,var(--vq-accent) 12%,var(--vq-coat-vitreous));
-    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
     border-radius: 14px;
     box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex],[data-vq-mark]) {
+    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button:not([aria-current]):is(:hover,:focus-visible,:active) {
     background-image: var(--vq-spark,none),var(--vq-coat-gradient);
@@ -147,6 +151,11 @@
     background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
     background-size: 100% 100%;
     background-color: color-mix(in srgb,var(--vq-surface) 94%,transparent);
+    transition: background-color var(--vq-fade,100ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+  }
+  /* Increase transmission once the list underneath has finished receding. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route nav[hidden][inert] + article {
+    background-color: var(--vq-coat-vitreous);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn {
     color: color-mix(in srgb,var(--vq-ink) 80%,transparent);

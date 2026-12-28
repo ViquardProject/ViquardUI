@@ -17,6 +17,8 @@
   box-shadow: inset 0 0 0 1px var(--vq-contour);
   isolation:isolate;
 }
+.vq-crystal:where(button) { background-color:var(--vq-film-color); color:var(--vq-ink); }
+.vq-crystal:where(button[data-glass=accent]) { color:var(--vq-on-accent); }
 :where(.vq-crystal:not(dialog,[popover])) { position:relative; }
 :where(.vq-crystal[data-glass=panel]) {
   --vq-body-tint: calc(44% + 28% * var(--vq-glass-tint,.5));
@@ -76,7 +78,7 @@
     mask-composite:exclude;
     opacity:var(--vq-key);
   }
-  :root:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal:is(dialog,[popover],[data-vq-shine=bevel]) {
+  :root:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal:is(dialog,[popover],[data-vq-shine=bevel]):not([data-vq-pane]) {
     -webkit-backdrop-filter:saturate(1.25) blur(var(--vq-haze));
     backdrop-filter:var(--vq-active-map,) saturate(1.25) blur(var(--vq-haze));
   }

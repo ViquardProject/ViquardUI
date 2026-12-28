@@ -50,10 +50,14 @@
      projection. Leave the optical strip clear, avoiding two opaque coats. */
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     :root[data-tier=L2] [data-vq-pane][data-clear] { --vq-pane-blur: blur(10px) saturate(1.5); }
+    /* On very dense screens even the short strip can exceed the budget.
+       Let the projected colours carry the glass over an opaque backing. */
+    :root[data-tier=L1] [data-vq-pane]:not([data-small],[data-soft-rim]),
+    :root[data-tier=L2] [data-vq-pane]:not([data-frost],[data-rim]) { --vq-alpha: 1; }
     :root[data-tier=L1] [data-soft-rim]:not([data-small]),
     :root[data-tier=L2] [data-rim]:not([data-frost]) {
       --vq-alpha: calc(.32 + .42 * var(--vq-glass-tint,.5));
-      --vq-coat: linear-gradient(transparent, rgb(var(--vq-pane-rgb) / calc(.81 + .14 * var(--vq-glass-tint,.5))) 15px);
+      --vq-coat: linear-gradient(transparent, rgb(var(--vq-pane-rgb) / calc(.96 + .04 * var(--vq-glass-tint,.5))) var(--vq-rim-height,24px));
     }
     :root[data-tier=L2]:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
       [data-vq-pane][data-frost][data-small]:not([data-flow],[data-full],[data-grab],[data-landing],[data-enter]) {

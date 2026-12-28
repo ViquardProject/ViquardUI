@@ -1,5 +1,6 @@
 import { bindGlassBackdrop } from '../../packages/components/basic.js'
-import { backdrop } from './scenery.js'
+import { previewPaper } from './preview-paper.js'
+import { backdrop } from './scenery-swatch.js'
 
 type Plane={canvas:HTMLCanvasElement,bounds:DOMRect}
 type ImageCache=WeakMap<HTMLImageElement,HTMLCanvasElement>
@@ -78,7 +79,8 @@ function postcards() {
 
 export function controlGlass(signal:AbortSignal) {
   bindGlassBackdrop(document.body,signal,{
-    background:host=>backdrop(Number(host.dataset.print)||0),
+    viewport:host=>host.querySelector<HTMLElement>(':scope > .lab-viewport') ?? undefined,
+    background:host=>host.matches('.lab-viewport') ? previewPaper(host)?.canvas : backdrop(Number(host.dataset.print)||0),
     local:postcards()
   })
 }

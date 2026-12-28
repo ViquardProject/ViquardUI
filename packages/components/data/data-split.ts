@@ -1,3 +1,4 @@
+import { surface } from '../../dom/surface.js'
 import { word } from '../shared/copy.js'
 import { layoutMotion } from '../../dom/transitions.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
@@ -98,6 +99,7 @@ function modalPane({drawer, toggle, pane}: Collapsible, signal: AbortSignal) {
   }
   function open() {
     drawer.showModal()
+    surface(drawer)
     toggle.setAttribute('aria-expanded','true')
     entering = slide(drawer)
     const active = pane.querySelector<HTMLElement>('[aria-current]') ?? pane.querySelector('button:not(:disabled)')
