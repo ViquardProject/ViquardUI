@@ -44,7 +44,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
   let session = new AbortController()
   const labels=variantCopy[base.id] ?? {}
   const copy=copyEdit(()=>active,card,signal,body=>change(active,false,body),base,design,labels)
-  function change(next: Demo, first = false, body?:DocumentFragment) {
+  function change(next: Demo, first = false, body?:DocumentFragment, editing = false) {
     const other = next !== base
     if (!first) {
       session.abort()
@@ -52,6 +52,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
       session = new AbortController()
     }
     active = next
+    card.toggleAttribute('data-edited', editing && !!body)
     if (extra) {
       toggle.toggleAttribute('data-active', other)
       toggle.textContent = other ? '基础' : kind(base.id)
@@ -69,7 +70,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     if (fragment) stage.replaceChildren(fragment)
     else if (!first || other) stage.innerHTML = next.html
     next.mount?.(stage, session.signal)
-    if (!first) transition(stage)
+    if (!first && !editing) transition(stage)
   }
   if (extra) {
     stage.id = base.id + '-stage'
@@ -86,16 +87,46 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     }, { signal })
   }
   change(extra && (initial === 'all' || initial === base.id) ? extra : base, true)
-  reset.addEventListener('click', () => change(active), { signal })
   signal.addEventListener('abort', () => session.abort(), { once: true })
+  return bindPreview(base, card, reset, signal, () => active, change)
+}
+
+function bindPreview(base: Demo, card: HTMLElement, reset: HTMLElement, signal: AbortSignal,
+  active: () => Demo, change: (next: Demo, first?: boolean, body?: DocumentFragment, editing?: boolean) => void) {
+  // Validate and build the next example before interrupting the current one.
+  const edit = (apply?: (root: HTMLElement) => void) => {
+    const holder = document.createElement('div')
+    holder.innerHTML = base.html
+    apply?.(holder)
+    const body = document.createDocumentFragment()
+    body.append(...holder.childNodes)
+    change(base, false, body, true)
+  }
+  reset.addEventListener('click', () => {
+    if (card.closest('#lab-example')) edit()
+    else change(active())
+  }, { signal })
+  // Keep live gestures on normal cards. Restore personalised copy and
+  // variants separately when the user returns to the gallery.
+  const enter = (draft?: (root: HTMLElement) => void) => {
+    const previous = active()
+    if (previous === base && !card.hasAttribute('data-personal')) {
+      if (draft && !card.hasAttribute('data-edited')) edit(draft)
+      return
+    }
+    edit(draft)
+    return () => change(previous, false, undefined, true)
+  }
+  return { edit, enter }
 }
 
 export function mountGallery(demos: Demo[], search: HTMLInputElement, signal: AbortSignal, design:Design) {
   const initial = new URLSearchParams(location.search).get('example') ?? document.documentElement.dataset.initialExample ?? null
-  for (const demo of demos) mountDemo(demo, initial, signal, design)
+  const gallery = new Map(demos.map(demo => [demo.id,mountDemo(demo, initial, signal, design)]))
   if (initial === 'all') document.querySelector<HTMLButtonElement>('[data-group="-2"]')!.click()
   else if (initial && alternatives.has(initial)) {
     search.value = initial
     search.dispatchEvent(new Event('input'))
   }
+  return gallery
 }

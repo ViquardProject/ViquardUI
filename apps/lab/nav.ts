@@ -1,4 +1,5 @@
 import { rowTransfer, titleTransfer, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, searchBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
+import { escape } from '../../packages/core/markup.js'
 import { flipGroup } from '../../packages/dom/morph.js'
 import { commands, group, tool, disclosure as menuAttributes } from './studio-parts.js'
 import { bottomBar } from './nav-bottom.js'
@@ -26,7 +27,7 @@ const tabDemo: Demo = {
   </div>`,
 }
 
-const paths = ['资料库', '设计', '组件', '导航']
+export const defaultPath = ['资料库', '设计', '组件', '导航']
 const crumbs: Demo = {
   id: 'C11', title: '顶栏与面包屑', name: 'Breadcrumbs',
   html: `<div class="vq-stack vq-nav vq-nav-edge vq-nav-edge-top"><header>
@@ -36,19 +37,20 @@ const crumbs: Demo = {
       <strong aria-current="page"></strong>
       ${navIconMarkup({ icon: 'more', label: '完整路径', menu: 'vq-path' })}
     </nav></header>
-    ${popup('vq-path', '完整路径', paths.map((p, i) => command('folder', p, String(i))).join(''))}
+    ${popup('vq-path', '完整路径', defaultPath.map((p, i) => command('folder', p, String(i))).join(''))}
     <div class="vq-nav-scroll" data-vq-reflect tabindex="0" role="region" aria-label="文件位置"></div>
   </div>`,
   mount(root, signal) {
     const scroll = part(root, '.vq-nav-scroll')
     const back = part<HTMLButtonElement>(root, 'button')
     const trail = part(root, '[data-vq-path]')
+    const paths = Array.from(root.querySelectorAll('[role="menuitem"]'), item => item.lastChild!.textContent!)
     const transfer = titleTransfer(signal)
     const reflow = flipGroup(trail, signal)
     trail.innerHTML = paths.slice(0, -1).map((title, i) =>
-      `<button type="button" data-vq-elastic="row" data-level="${i}" title="${title}">${title}</button>`).join(icon('chevron-right', 11))
+      `<button type="button" data-vq-elastic="row" data-level="${i}" title="${escape(title)}">${escape(title)}</button>`).join(icon('chevron-right', 11))
     const crumbs = [...trail.children]
-    let current = paths.length - 1
+    let current = Number(trail.dataset.index ?? paths.length - 1)
     const show = (index: number) => {
       const origin = index === current ? null : trail.querySelector('[data-level="' + index + '"]') ??
         scroll.children[index + 1]
@@ -201,28 +203,33 @@ const sidebar: Demo = {
   mount(root, signal) {
     drawer(root, signal)
     const transfer = titleTransfer(signal)
-    let last = 0
+    const status = part(root, 'span.vq-muted')
+    const counts = [status.textContent, '4 个项目', '7 个项目']
+    let last: number | undefined
     part(root, 'nav').querySelectorAll('button').forEach((item, i) => {
-      item.addEventListener('click', () => {
+      const show = () => {
         if (part(root,'dialog').hasAttribute('data-returning')) return
         const heading = part(root, 'strong')
-        if (last !== i) transfer(null, heading, () => {
-          heading.textContent = item.textContent
-        })
+        const update = () => { heading.textContent = item.lastChild!.textContent }
+        if (last === undefined) update()
+        else if (last !== i) transfer(null, heading, update)
         last = i
-        part(root, 'span.vq-muted').textContent = [12, 4, 7][i] + ' 个项目'
-      }, { signal })
+        status.textContent = counts[i]!
+      }
+      if (item.hasAttribute('aria-current')) show()
+      item.addEventListener('click', show, { signal })
     })
   },
 }
 
+export const defaultDocuments = ['材质研究', '动态原型', '组件接口', '测试计划']
 const folders: Demo = {
   id: 'C14', title: '折叠目录', name: 'Disclosure',
   html: `<div class="vq-nav vq-stack vq-nav-folders">
     ${['界面设计', '开发文档'].map((title, i) => `<details ${i ? '' : 'open'}>
       <summary data-vq-elastic="row">${title}${icon('chevron-right', 16)}</summary>
       <div class="vq-nav-list">
-        ${(i ? ['组件接口', '测试计划'] : ['材质研究', '动态原型']).map((item, j) =>
+        ${defaultDocuments.slice(i * 2, i * 2 + 2).map((item, j) =>
           `<button type="button" data-vq-elastic="row" class="vq-btn" aria-pressed="${i === 0 && j === 0}">${item}${icon('chevron-right', 16)}</button>`).join('')}
       </div></details>`).join('')}
   </div>`,
@@ -254,9 +261,10 @@ const search: Demo = {
   </div>`,
   mount(root, signal) {
     const output = part(root, 'output')
+    const documents: string[] = output.dataset.documents ? JSON.parse(output.dataset.documents) : defaultDocuments
     searchBar(root, signal, query => {
-      const hits = ['材质研究', '动态原型', '组件接口', '测试计划'].filter(item => item.includes(query.trim()))
-      output.textContent = query.trim() ? hits.join(' · ') || '未找到文档' : ''
+      const hits = documents.filter(item => item.includes(query.trim()))
+      output.textContent = query.trim() ? hits.join(' · ') || output.dataset.empty || '未找到文档' : ''
     }, () => { output.textContent = '' })
   },
 }

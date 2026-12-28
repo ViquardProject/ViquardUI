@@ -1,0 +1,262 @@
+import type { mountGallery } from './examples.js'
+import { fields } from './recipes-fields.js'
+import { surfaces } from './recipes-surfaces.js'
+import { collection } from './recipes-collection.js'
+import type { Recipe } from './recipe.js'
+import { controls } from './recipes-controls.js'
+import { navigation } from './recipes-navigation.js'
+import { data } from './recipes-data.js'
+import { artwork } from './studio-parts.js'
+import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
+
+const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection }
+const get = (key: string) => document.getElementById('lab-' + key)!
+type Tab = 'json' | 'css'
+interface Draft {
+  valid?: string
+  json: string
+  css: string
+  style: string
+  errors: Record<Tab, string>
+}
+function initial(id: string): Draft {
+  const config = recipes[id]!.defaults
+  const rows = Object.entries(config).map(([name, value]) => {
+    const short = JSON.stringify(value)
+    const text = Array.isArray(value) && short.length > 22
+      ? JSON.stringify(value, null, 2).replaceAll('\n', '\n  ') : short
+    return '  "' + name + '": ' + text
+  })
+  const json = '{\n' + rows.join(',\n') + '\n}'
+  return { json, css: initialStyles(id), style: '', errors: { json:'', css:'' } }
+}
+
+function describe(info: Recipe, tab: Tab, field: HTMLTextAreaElement) {
+  const heading = get('guide')
+  const list = get('tips')
+  heading.textContent = tab === 'json' ? '参数说明' : '样式说明'
+  const css = info === recipes.C01 ? {
+    '.vq-actions': '这组按钮的容器。用 gap 调整按钮间距。',
+    '.vq-primary': '只改主按钮，其他按钮保持原样。',
+    '--vq-accent': '主按钮的底色。试试 #8254d0。',
+    'padding-inline': '文字两边的留白，数值越大按钮越宽。',
+  } : {
+    '.lab-stage': '只影响当前组件的预览区。',
+    [info === recipes.C03 ? '--vq-switch-on' : info === recipes.C10 ? '--vq-dock-ink' : '--vq-accent']:
+      '控件的强调色。试试 #8254d0。',
+    'font-size': '调整继承这个字号的文字。',
+    'color': '文字颜色。背景色用 background-color。',
+  }
+  list.replaceChildren()
+  for (const [name, tip] of Object.entries(tab === 'json' ? info.tips : css)) {
+    const term = document.createElement('dt')
+    const help = document.createElement('dd')
+    if (tab === 'json') {
+      const link = document.createElement('button')
+      link.textContent = name
+      link.title = '选中 ' + name + ' 的值'
+      link.addEventListener('click', () => selectValue(field, name))
+      term.append(link)
+    } else term.textContent = name
+    help.textContent = tip
+    list.append(term, help)
+  }
+}
+
+function clipboard(field: HTMLTextAreaElement, signal: AbortSignal) {
+  const button = get('copy-code')
+  let timer = 0
+  button.addEventListener('click', async () => {
+    clearTimeout(timer)
+    try {
+      await navigator.clipboard.writeText(field.value)
+      button.setAttribute('data-copied', '')
+      get('copied').textContent = '已复制'
+    } catch {
+      field.focus()
+      field.select()
+      get('copied').textContent = document.execCommand('copy') ? '已复制' : '已选中，请手动复制'
+    }
+    timer = window.setTimeout(() => {
+      button.removeAttribute('data-copied')
+      get('copied').textContent = ''
+    }, 1600)
+  }, { signal })
+  signal.addEventListener('abort', () => clearTimeout(timer), { once:true })
+}
+
+function preview(signal: AbortSignal) {
+  const bench = get('workbench')
+  const zoom = get('zoom')
+  const buttons = get('backgrounds').querySelectorAll<HTMLElement>('button')
+  const chosen = new URLSearchParams(location.search).get('glass') === '1' ? 'soft' : 'lake'
+  const paper = (name: string) => {
+    bench.dataset.paper = name
+    buttons.forEach(node => {
+      node.tabIndex = node.dataset.paper === name ? 0 : -1
+      node.setAttribute('aria-checked', String(node.dataset.paper === name))
+    })
+  }
+  for (const name of ['lake','coast']) bench.style.setProperty('--' + name, 'url("' + artwork(name) + '")')
+  buttons.forEach((node, i) => {
+    node.addEventListener('click', () => paper(node.dataset.paper!), { signal })
+    node.addEventListener('keydown', event => {
+      if (!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(event.key)) return
+      event.preventDefault()
+      const step = ['ArrowRight','ArrowDown'].includes(event.key) ? 1 : -1
+      const next = buttons[(i + step + buttons.length) % buttons.length]!
+      next.click()
+      next.focus()
+    }, { signal })
+  })
+  get('scenery').addEventListener('change', e => paper((e.target as HTMLInputElement).checked ? 'soft' : 'plain'), { signal })
+  paper(chosen)
+  const expand = (state: boolean) => {
+    bench.toggleAttribute('data-zoom', state)
+    zoom.setAttribute('aria-expanded', String(state))
+    zoom.title = state ? '退出放大预览' : '放大预览'
+    zoom.setAttribute('aria-label', zoom.title)
+    for (const item of document.querySelectorAll<HTMLElement>('#lab-main > :not(#lab-workbench), .lab-lower, #lab-example .lab-heading')) {
+      item.inert = state
+    }
+    get('sidebar').inert = state || matchMedia('(max-width: 900px)').matches || document.documentElement.hasAttribute('data-collapsed')
+    get('skip').inert = state
+    zoom.focus({ preventScroll: true })
+  }
+  const close = () => { if (bench.hasAttribute('data-zoom')) expand(false) }
+  zoom.addEventListener('click', () => expand(!bench.hasAttribute('data-zoom')), { signal })
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !bench.hasAttribute('data-zoom')) return
+    const layers = document.querySelectorAll('dialog[open], [role=menu]:not([hidden]), [role=listbox]:not([hidden])')
+    if (!Array.from(layers).some(el => el.getClientRects().length)) close()
+  }, { signal })
+  window.addEventListener('hashchange', () => {
+    if (location.hash && !/^#C\d{2}-/.test(location.hash)) close()
+  }, { signal })
+  return close
+}
+
+function editor(signal: AbortSignal, render: (id: string, json: string) => void) {
+  const field = get('code') as HTMLTextAreaElement
+  const highlight = codeView(field, get('lines'), get('highlight'), signal)
+  const sheet = document.createElement('style')
+  document.head.append(sheet)
+  const drafts = new Map<string, Draft>()
+  let active = ''
+  let tab: Tab = 'json'
+  let draft: Draft
+  const report = () => {
+    get('error').textContent = draft.errors[tab]
+    field.setAttribute('aria-invalid', String(!!draft.errors[tab]))
+  }
+  const edit = () => {
+    draft[tab] = field.value
+    highlight()
+    try {
+      if (tab === 'json') { render(active, field.value); draft.valid = field.value }
+      else sheet.textContent = draft.style = scopedStyles(field.value)
+      draft.errors[tab] = ''
+    } catch (error) {
+      draft.errors[tab] = error instanceof Error ? error.message : '请检查输入'
+    }
+    report()
+  }
+  const show = (key: Tab) => {
+    tab = key
+    field.value = draft[tab]
+    field.setAttribute('aria-label', tab === 'json' ? '编辑组件配置 JSON' : '编辑组件样式 CSS')
+    field.scrollTop = field.scrollLeft = 0
+    for (const name of ['json','css']) get(name).setAttribute('aria-pressed', String(tab === name))
+    describe(recipes[active]!, tab, field)
+    highlight()
+    report()
+  }
+  for (const key of ['json','css'] as const) get(key).addEventListener('click', () => show(key), { signal })
+  field.addEventListener('input', edit, { signal })
+  get('restore').addEventListener('click', () => {
+    field.value = initial(active)[tab]
+    edit()
+    if (tab === 'css') sheet.textContent = draft.style = ''
+  }, { signal })
+  clipboard(field, signal)
+  return (id: string, reset = false) => {
+    if (reset) {
+      drafts.delete(id)
+      if (id !== active) return
+    }
+    active = id
+    if (!drafts.has(id)) drafts.set(id, initial(id))
+    draft = drafts.get(id)!
+    sheet.textContent = draft.style
+    show('json')
+    return draft.valid
+  }
+}
+
+// A node moved into a hidden section cannot restore scrollTop until it
+// has a layout box. Keep offsets only for the original live scroll nodes.
+function scrollMemory() {
+  const offsets = new WeakMap<HTMLElement, number>()
+  const lists = (root: HTMLElement) => root.querySelectorAll<HTMLElement>('.vq-nav-scroll')
+  const save = (card: HTMLElement) => {
+    for (const el of lists(card)) if (el.getClientRects().length) offsets.set(el, el.scrollTop)
+  }
+  const restore = (root: HTMLElement) => {
+    for (const el of lists(root)) {
+      const top = offsets.get(el)
+      if (top && el.getClientRects().length) el.scrollTop = top
+    }
+  }
+  return { save, restore }
+}
+
+export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal) {
+  const bench = get('workbench')
+  const example = get('example')
+  let close: (() => void) | undefined
+  const scroll = scrollMemory()
+  const apply = (id: string, source: string) => (root: HTMLElement) => recipes[id]!.apply(root, parseOptions(source))
+  const edit = editor(signal, (id, source) => gallery.get(id)!.edit(apply(id, source)))
+  let putBack: (() => void) | undefined
+  for (const id of gallery.keys()) {
+    document.querySelector('#' + id + ' .lab-reset')!.addEventListener('click', () => edit(id, true), { signal })
+  }
+  return (id: string) => {
+    if (id) close ??= preview(signal)
+    close?.()
+    putBack?.()
+    putBack = undefined
+    bench.hidden = get('path').hidden = !id
+    if (!id) {
+      get('main').removeAttribute('data-editing')
+      return scroll.restore(get('main'))
+    }
+    const card = document.getElementById(id)!
+    const stage = card.querySelector<HTMLElement>('.lab-stage')!
+    const heading = card.querySelector<HTMLElement>('h3 span')!
+    const marker = document.createComment(id)
+    scroll.save(card)
+    get('main').setAttribute('data-editing', '')
+    card.before(marker)
+    example.append(card)
+    const frame = document.createElement('div')
+    frame.className = 'lab-viewport'
+    const intro = get('intro')
+    intro.textContent = recipes[id]!.description
+    card.append(intro, frame)
+    frame.append(stage, get('stage-tools'))
+    const source = edit(id)
+    const resume = gallery.get(id)!.enter(source ? apply(id, source) : undefined)
+    heading.hidden = false
+    get('title').textContent = card.querySelector('h3')!.firstChild!.textContent!.trim()
+    scroll.restore(card)
+    putBack = () => {
+      scroll.save(card)
+      bench.append(intro, get('stage-tools'))
+      frame.replaceWith(stage)
+      marker.replaceWith(card)
+      heading.hidden = true
+      resume?.()
+    }
+  }
+}

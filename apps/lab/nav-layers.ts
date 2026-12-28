@@ -50,13 +50,21 @@ const fileMenu: Demo = {
   </div>`,
   mount(root, signal) {
     const trigger = part(root, '[aria-haspopup]')
-    let starred = false
+    const status = part(root, 'output')
+    const name = status.dataset.file ?? '海岸日记'
+    let starred = status.hasAttribute('data-starred')
     let path = '收件箱'
     const panel = part(root, '[role="menu"]')
+    const action = part(panel, '[data-value="star"]').lastChild!
+    const add = action.textContent
+    const display = () => {
+      action.textContent = starred ? '移除星标' : add
+      status.textContent = (starred ? '已标星 · ' : '') + name + ' · ' + path
+    }
+    display()
     contextMenu(part(root, '.vq-nav'), trigger, panel, signal, key => {
       if (key === 'star') {
         starred = !starred
-        part(root, '[data-value="star"]').lastChild!.textContent = starred ? '移除星标' : '标星'
       } else {
         path = key
         panel.querySelectorAll<HTMLElement>('[data-location]').forEach(item => {
@@ -64,7 +72,7 @@ const fileMenu: Demo = {
           else item.removeAttribute('aria-current')
         })
       }
-      part(root, 'output').textContent = (starred ? '已标星 · ' : '') + '海岸日记 · ' + path
+      display()
     })
   },
 }
@@ -83,11 +91,12 @@ const bubble: Demo = {
     const panel = part(root, 'section')
     const layer = popover(part(root, '[aria-expanded]'), panel, signal)
     const save = part(panel, '[aria-pressed]')
+    const initial = part(save, 'span').textContent!
     const label = changingLabel(part(save, 'span'), signal)
     save.addEventListener('click', () => {
       const active = save.getAttribute('aria-pressed') === 'true'
       save.setAttribute('aria-pressed', String(!active))
-      label(active ? '收藏' : '已收藏')
+      label(active ? initial : '已收藏')
     }, { signal })
     part(panel, '[data-close]').addEventListener('click', () => layer.close(true), { signal })
   },
@@ -102,14 +111,16 @@ const hint: Demo = {
   mount(root, signal) {
     const trigger = part(root, 'button')
     const text = part(root, '[role="tooltip"]')
+    const originalLabel = part(trigger, 'span').textContent!
+    const originalHint = part(text, 'span').textContent!
     const label = changingLabel(part(trigger, 'span'), signal)
     const hint = changingLabel(part(text, 'span'), signal)
     tooltip(trigger, text, signal)
     trigger.addEventListener('click', () => {
       const active = trigger.getAttribute('aria-pressed') === 'true'
       trigger.setAttribute('aria-pressed', String(!active))
-      label(active ? '收藏' : '已收藏')
-      hint(active ? '保存到个人收藏夹' : '从收藏夹中移除')
+      label(active ? originalLabel : trigger.dataset.activeLabel ?? '已收藏')
+      hint(active ? originalHint : text.dataset.activeTip ?? '从收藏夹中移除')
     }, { signal })
   },
 }
@@ -161,7 +172,7 @@ const confirm: Demo = {
   },
 }
 
-const cities = ['杭州', '北京', '上海', '南京', '广州', '成都', '武汉', '青岛', '宁波', '西安', '厦门', '昆明']
+export const cities = ['杭州', '北京', '上海', '南京', '广州', '成都', '武汉', '青岛', '宁波', '西安', '厦门', '昆明']
 const bottomSheet: Demo = {
   id: 'C23', title: '城市选择器', name: 'Picker',
   html: `<div class="vq-nav vq-stack">

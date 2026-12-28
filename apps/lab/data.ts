@@ -18,6 +18,12 @@ function divider(label: string, controls: string): string {
     aria-label="${label}" aria-controls="${controls}" aria-orientation="vertical"></span>`
 }
 
+export function compareRows(a: HTMLTableRowElement, b: HTMLTableRowElement, column: number) {
+  const first = a.cells.item(column)?.textContent || ''
+  const second = b.cells.item(column)?.textContent || ''
+  return column === 1 ? Number(first) - Number(second) : first.localeCompare(second, 'zh')
+}
+
 const table: Demo = {
   id: 'C32', title: '表格与排序', name: 'Data Table',
   html: `<div class="vq-table-frame"><div class="vq-data vq-data-scroll" data-vq-reflect role="region" aria-label="最近文件，可滚动" tabindex="0">
@@ -40,29 +46,27 @@ const table: Demo = {
   mount(root, signal) {
     const element = root.querySelector('table')!
     scrollBar(element.parentElement!,element.tHead!,signal)
-    bindSort(element, signal, (a, b, column) => {
-      const first = a.cells.item(column)?.textContent || ''
-      const second = b.cells.item(column)?.textContent || ''
-      return column === 1 ? Number(first) - Number(second) : first.localeCompare(second, 'zh')
-    })
+    bindSort(element, signal, compareRows)
     bindDivider({
       handle: root.querySelector<HTMLElement>('[role=separator]')!, region: element,
-      min: 34, max: 50, initial: 40,
+      min: 34, max: 50, initial: Number(element.dataset.nameWidth ?? 40),
       apply: value => { element.querySelector('col')!.style.width = value + '%' },
     }, signal)
   },
 }
 
-const pages = [1, 2, 3].map(page => {
+export const pageTitles = [1, 2, 3].map(page => {
   const names = records.slice((page - 1) * 2, page * 2).map(row => row[0])
-  return '第 ' + page + ' 页　' + names.join('、')
+  return names.join('、')
 })
+
+export const pageLabel = (number: number, text: string) => '第 ' + number + ' 页　' + text
 
 const pager: Demo = {
   id: 'C33', title: '分页', name: 'Page Control · Pagination',
   html: `<div class="vq-data vq-stack vq-page-view">
     <div class="vq-page-content" aria-hidden="true">
-      <div class="vq-page-strip">${pages.map(page => `<span>${page}</span>`).join('')}</div>
+      <div class="vq-page-strip">${pageTitles.map((text, i) => `<span>${pageLabel(i + 1, text)}</span>`).join('')}</div>
     </div>
     <output class="vq-page-items"></output>
     <nav class="vq-pages vq-page-control" aria-label="文档分页">
@@ -75,11 +79,12 @@ const pager: Demo = {
   mount(root, signal) {
     const nav = root.querySelector('nav')!
     const output = root.querySelector('output')!
+    const pages = root.querySelectorAll('.vq-page-strip span')
     bindPager({
       nav, hashPrefix: 'C33-', links: Array.from(nav.querySelectorAll('a[href]')),
       viewport: root.querySelector<HTMLElement>('.vq-page-content')!,
       previous: nav.querySelector('a')!, next: nav.querySelector<HTMLAnchorElement>('a:last-child')!,
-      show: page => { output.value = pages[page - 1]! },
+      show: page => { output.value = pages[page - 1]!.textContent! },
     }, signal)
   },
 }
@@ -102,7 +107,7 @@ const split: Demo = {
     const region = root.querySelector<HTMLElement>('.vq-split')!
     const set = bindDivider({
       region, handle: region.querySelector<HTMLElement>('[role=separator]')!,
-      initial: 50, min: 25, max: 75,
+      initial: Number(region.dataset.share ?? 50), min: 25, max: 75,
       apply: value => {
         region.style.setProperty('--vq-share', value + '%')
         root.querySelectorAll('button').forEach(button => {

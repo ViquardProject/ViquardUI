@@ -47,16 +47,17 @@ function playbackSymbol(control: HTMLElement, media: HTMLAudioElement, signal: A
   }
 }
 
-function player(root: HTMLElement, signal: AbortSignal) {
+function player(root: HTMLElement, signal: AbortSignal, current: number) {
   const control = part(root, '[data-play]')
   const media = part<HTMLAudioElement>(root, 'audio')
   const slider = part<HTMLInputElement>(root, 'input')
-  let url = '', current = 0
+  let url = ''
   const elapsed = part(root, 'output [data-elapsed]')
   const update = () => {
     const value = '0:0' + Math.floor(Number(slider.value))
     if (elapsed.textContent !== value) elapsed.textContent = value
   }
+  update()
   const iconState = playbackSymbol(control, media, signal)
   media.addEventListener('timeupdate', () => {
     if (root.querySelector('[data-holding]')) return
@@ -103,13 +104,14 @@ function player(root: HTMLElement, signal: AbortSignal) {
   }
 }
 
-const album = ['白昼', '漂浮', '远帆', '深海', '微风', '岛屿', '晨光', '回声']
+export const album = ['白昼', '漂浮', '远帆', '深海', '微风', '岛屿', '晨光', '回声']
 const trackViews = ['曲目', '收藏', '发现']
-const songs = [...album, '落日', '码头', '晚风', '花火', '山谷', '初雪', '月光', '星河']
+export const songs = [...album, '落日', '码头', '晚风', '花火', '山谷', '初雪', '月光', '星河']
 const covers = ['sun','coast','homeward','night','motion','hour']
 const selections = [songs.map((_,i) => i), [3,2,9,10,13,7,0,1], [6,12,15,5,2,7,10,14,4,0]]
 function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
-  const load = player(root,signal)
+  let current = Number(screen.dataset.index ?? 0), queue = selections[0]!
+  const load = player(root,signal,current)
   const seek = part(root,'[data-seek]')
   const title = part(seek,'strong')
   const cover = part<HTMLImageElement>(seek,'img')
@@ -124,7 +126,6 @@ function playlist(root: HTMLElement, signal: AbortSignal, screen: HTMLElement) {
     row.textContent = name
     return row
   })
-  let current = 0, queue = selections[0]!
 
   function display() {
     const name = songs[current]!
@@ -248,7 +249,7 @@ const mini: Demo = {
   },
 }
 
-const entries = [
+export const entries = [
   { name: '松林', detail: '沿着溪水走过针叶林，薄雾散开，松针上还挂着水珠。' },
   { name: '河谷', detail: '顺着河谷向北，风把山坡上的野花吹向同一个方向。' },
   { name: '海岸', detail: '夜色降临前，潮水在礁石边留下一道银色的光。' },
@@ -269,6 +270,7 @@ const detail: Demo = {
     const article = part(root, 'article')
     const heading = part(root, 'h4')
     const links = list.querySelectorAll('a')
+    const title = heading.textContent
     const swap = stackMotion(list, article, signal)
     const transfer = stackTitle(list, heading, signal)
     let scroll = 0
@@ -279,14 +281,14 @@ const detail: Demo = {
         if (!list.inert) scroll = list.scrollTop
         index = Number(key)
         transfer(focus ? links[index]?.querySelector('span') : null, true, () => {
-          heading.textContent = entry.name
-          part(article, 'p').textContent = entry.detail
+          heading.textContent = part(links[index]!, 'span').textContent
+          part(article, 'p').textContent = links[index]!.dataset.detail ?? entry.detail
           swap(true, focus)
         })
         if (focus) heading.focus({ preventScroll: true })
       } else {
         transfer(focus ? links[index]?.querySelector('span') : null, false, () => {
-          heading.textContent = '旅行笔记'
+          heading.textContent = title
           swap(false, focus)
           list.scrollTop = scroll
         })

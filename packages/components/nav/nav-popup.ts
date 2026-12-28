@@ -59,6 +59,19 @@ function hidePanel(panel: HTMLElement) {
   panel.inert = false
 }
 
+// A hint starts directly over its trigger. During the opening morph a
+// pointer-up must still reach the button that received the pointer-down.
+function enterHint(panel: HTMLElement, animate: typeof travel, signal: AbortSignal) {
+  const pointer = panel.style.pointerEvents
+  const restore = () => {
+    signal.removeEventListener('abort', restore)
+    panel.style.pointerEvents = pointer
+  }
+  panel.style.pointerEvents = 'none'
+  signal.addEventListener('abort', restore, { once: true })
+  animate(panel, 'hint', true, restore)
+}
+
 export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
   const hint = panel.getAttribute('role') === 'tooltip'
@@ -94,7 +107,8 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     panel.inert = false
     if (!hint) trigger.setAttribute('aria-expanded', 'true')
     place()
-    if (animate) animate(panel, hint ? 'hint' : 'panel', true)
+    if (animate && hint) enterHint(panel, animate, scope.signal)
+    else animate?.(panel, 'panel', true)
     document.addEventListener('pointerdown', event => { if (!contains(event)) close() }, options)
     document.addEventListener('focusin', event => {
       if (event.target instanceof Element && event.target.contains(panel)) return

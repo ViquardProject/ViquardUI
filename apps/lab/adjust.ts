@@ -4,6 +4,15 @@ import {
   bindAdjust, rangeMarkup, segmentsMarkup, sliderMarkup, switchMarkup,
 } from '../../packages/components/adjust.js';
 
+export function volumeMarkup(label: string, value: number, unit: string, trackAction: 'thumb' | 'seek') {
+  return sliderMarkup({ label, entryLabel: '数值', value, unit, trackAction })
+    .replace('<span>', '<span>' + icon('volume'));
+}
+
+export function brightnessMarkup(label: string, low: number, high: number, unit: string) {
+  return rangeMarkup({ label, labels: [label + '下限', label + '上限'], entryLabel: '数值', low, high, unit });
+}
+
 export const adjust: Demo[] = [
   {
     id: 'C03', title: '开关', name: 'Switch',
@@ -15,13 +24,12 @@ export const adjust: Demo[] = [
   },
   {
     id: 'C04', title: '滑块', name: 'Slider',
-    html: sliderMarkup({ label: '音量', entryLabel:'数值', value: 62, unit: '%', trackAction: 'thumb' })
-      .replace('<span>音量', '<span>' + icon('volume') + '音量'),
+    html: volumeMarkup('音量', 62, '%', 'thumb'),
     mount: bindAdjust,
   },
   {
     id: 'C05', title: '双端范围', name: 'Range',
-    html: rangeMarkup({ label: '亮度范围', labels:['亮度范围下限','亮度范围上限'], entryLabel:'数值', low: 24, high: 76, unit: '%' }),
+    html: brightnessMarkup('亮度范围', 24, 76, '%'),
     mount: bindAdjust,
   },
   {

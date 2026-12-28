@@ -10,6 +10,14 @@ const places = [
   { key: 'user', name: '我的', rows: ['个人空间', '我的相册', '已下载', '最近添加', '分享记录', '草稿', '偏好'] },
   { key: 'search', name: '发现', rows: ['发现更多', '风景', '自然', '旅行', '微距', '建筑', '摄影'] },
 ]
+
+export const albumDefaults = {
+  items: places.map(place => place.name),
+  index: 0,
+  adaptive: true,
+  headings: places.map(place => place.rows[0]!),
+}
+
 export const bottomBar: Demo = {
   id: 'C10', title: '栏目导航', name: 'Tab Bar',
   html: `<div class="vq-nav vq-stack vq-nav-edge vq-nav-browse">
@@ -25,7 +33,7 @@ export const bottomBar: Demo = {
     const move = navigationLens(rail, links, signal)
     const enter = tabMotion(signal)
     let previous: number | undefined
-    if (root.closest('.lab-card')) rail.setAttribute('data-adaptive', '')
+    if (root.closest('.lab-card') && !rail.hasAttribute('data-bottom')) rail.setAttribute('data-adaptive', '')
     scrollBar(scroll, rail, signal)
     rail.addEventListener('click', event => {
       if (!rail.hasAttribute('data-compact') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
@@ -33,7 +41,8 @@ export const bottomBar: Demo = {
       scroll.dispatchEvent(new Event('vq-expand'))
     }, { signal })
     routeLinks(rail, signal, 'C10-', (key, focus) => {
-      const index = Math.max(0, places.findIndex(p => p.key === key))
+      const route = places.findIndex(p => p.key === key)
+      const index = route < 0 ? Number(rail.dataset.initial ?? 0) : route
       // Reset a departing route before invalidating its rows. Opening a
       // compact dock or reselecting the current tab keeps the reader's offset.
       if (previous !== undefined && previous !== index && scroll.scrollTop) scroll.scrollTop = 0
@@ -52,7 +61,7 @@ export const bottomBar: Demo = {
       const more = ['沙丘', '湖畔', '绿洲', '山谷', '白桦林', '远山', '雪原', '风车', '海岛']
       scroll.replaceChildren(...place.rows.concat(more).map((title, i) => {
         const row = document.createElement(i ? 'div' : 'strong')
-        row.textContent = title
+        row.textContent = i ? title : links[index]?.dataset.heading ?? title
         return row
       }))
       if (previous !== undefined) enter(scroll)
