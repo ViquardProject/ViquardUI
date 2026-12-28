@@ -165,3 +165,34 @@ function estimateCadence() {
     }
   }
 }
+
+/**
+ * Keep the optical path and its owner stable across long frames. The host
+ * can opt into tier changes separately. A reduced sampling budget applies
+ * to the next lens, never halfway through the current pointer gesture.
+ */
+export function monitorOptics(signal: AbortSignal, hold: () => boolean, drop: (base: boolean) => void) {
+  if (signal.aborted) return
+  const root = document.documentElement
+  let timer = 0
+  const clear = () => {
+    clearTimeout(timer)
+    timer = 0
+    delete root.dataset.opticsBudget
+  }
+  monitor(signal, base => {
+    if (root.dataset.tier !== 'L2' || !hold()) {
+      clear()
+      drop(base)
+      return
+    }
+    if (!timer) root.dataset.opticsBudget = 'balanced'
+    clearTimeout(timer)
+    timer = window.setTimeout(clear, 6000)
+  })
+  const changes = new MutationObserver(() => {
+    if (root.dataset.tier !== 'L2') clear()
+  })
+  changes.observe(root, { attributeFilter: ['data-tier'] })
+  signal.addEventListener('abort', () => { changes.disconnect(); clear() }, { once:true })
+}

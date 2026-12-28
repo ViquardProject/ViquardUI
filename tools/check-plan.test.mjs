@@ -4,7 +4,7 @@ import { checkPlan, loadPlan } from './check-plan.mjs'
 
 const valid = loadPlan()
 test('the submitted plan is traceable', () => {
-  assert.equal(checkPlan(valid).projects, 10)
+  assert.equal(checkPlan(valid).projects, 23)
 })
 
 function reject(name, file, from, to, reason) {
@@ -20,7 +20,7 @@ function reject(name, file, from, to, reason) {
 
 const delivery = 'docs/delivery.md'
 const source = 'spec/budgets.json'
-reject('unknown component', delivery, 'C36', 'C38', /C38/)
+reject('unknown component', delivery, 'C36', 'C73', /C73/)
 reject('missing motion case', 'docs/design/motion.md', '| M09 ', '| M08 ', /M08/)
 reject('duplicate work package', delivery, '| WP02 |', '| WP01 |', /WP01/)
 reject('dependency on later work', delivery, '| WP01 | WP00 |', '| WP01 | WP11 |', /WP11/)
@@ -40,7 +40,7 @@ reject('invalid application display option', 'README.md', '?theme=dark#music', '
 reject('invalid menu backdrop', 'README.md', 'glass=1#C19', 'glass=2#C19', /glass=2/)
 reject('unknown lens mode', 'README.md', 'specimen=pull', 'specimen=snap', /specimen=snap/)
 reject('unknown component accent', 'README.md', 'accent=rose', 'accent=absent', /accent=absent/)
-reject('unknown gallery article', 'README.md', '?theme=dark#C13', '?theme=dark#C38', /anchor C38/)
+reject('unknown gallery article', 'README.md', '?theme=dark#C13', '?theme=dark#C99', /anchor C99/)
 
 const inventory = 'docs/implementation.md'
 reject('incorrect implementation owner', inventory, '筛选标签 | WP06', '筛选标签 | WP01', /assignments C02/)

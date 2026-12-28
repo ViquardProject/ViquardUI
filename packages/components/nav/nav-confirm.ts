@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { dismissModal, stopSurface } from '../../dom/presence.js'
 import { surface } from '../../dom/surface.js'
 import { returnTarget, type LayerSource } from './nav-handoff.js'
@@ -96,7 +97,7 @@ class Decision {
     else this.submit.textContent = label
     this.submit.setAttribute('aria-disabled',String(busy))
     this.submit.setAttribute('aria-busy',String(busy))
-    if (this.options.background) this.cancel.textContent = busy ? '稍后查看' : this.cancelLabel
+    if (this.options.background) this.cancel.textContent = busy ? word(this.panel,'later',{},this.cancelLabel) : this.cancelLabel
     this.status.toggleAttribute('data-error',value === 'failed')
     this.status.textContent = busy ? this.options.waiting : value === 'failed' ? this.options.error : ''
     const body = this.panel.querySelector<HTMLElement>('[data-fields]')

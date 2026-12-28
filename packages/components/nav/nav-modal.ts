@@ -1,7 +1,9 @@
+import { rowTransfer } from './nav-match.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { folderExit, foldRail, watchRail } from './nav-rail.js'
-import { modalExit } from '../../dom/presence.js'
-import { finishFlight, grabSheet, land, rest, sheetOffset } from './nav-detent.js'
+import { anchorMorph } from '../../dom/morph.js'
+import { modalExit, travel, stopSurface } from '../../dom/presence.js'
+import { catchPicker, grabSheet, land, rest, type PickerPose } from './nav-picker-motion.js'
 import { pickerCommands, placePicker, surface } from './nav-popup.js'
 
 export function modal(trigger: HTMLElement, panel: HTMLDialogElement, signal: AbortSignal): void {
@@ -9,8 +11,12 @@ export function modal(trigger: HTMLElement, panel: HTMLDialogElement, signal: Ab
   trigger.addEventListener('click', () => {
     if (panel.open) return
     panel.returnValue = ''
+    anchorMorph(panel,trigger)
     panel.showModal()
-    if (panel.classList.contains('vq-nav-confirm')) surface(panel)
+    if (panel.classList.contains('vq-nav-confirm')) {
+      surface(panel)
+      travel(panel,'alert',true)
+    }
     trigger.setAttribute('aria-expanded', 'true')
     panel.querySelector<HTMLElement>('[data-safe]')?.focus({ preventScroll: true })
   }, { signal })
@@ -32,9 +38,6 @@ function presentFolders(panel: HTMLDialogElement, trigger: HTMLButtonElement,
   back: HTMLButtonElement | null, signal: AbortSignal): void {
   const detail = trigger.parentElement!
   const departed = panel.querySelector<HTMLElement>('[data-depart]')
-  const list = panel.querySelector<HTMLElement>('[data-index]') ?? panel
-  let scroll = 0
-  list.addEventListener('scroll', () => { if (panel.open) scroll = list.scrollTop }, { signal })
   let origin = trigger
   let down = -Infinity
   for (const control of [trigger, back]) {
@@ -58,7 +61,6 @@ function presentFolders(panel: HTMLDialogElement, trigger: HTMLButtonElement,
       panel.showModal()
       trigger.setAttribute('aria-expanded', 'true')
       panel.querySelector<HTMLElement>('[data-safe]')?.focus({ preventScroll: true })
-      list.scrollTop = scroll
     }, { signal })
   }
   panel.addEventListener('close', () => {
@@ -69,6 +71,7 @@ function presentFolders(panel: HTMLDialogElement, trigger: HTMLButtonElement,
   signal.addEventListener('abort', () => { if (panel.open) panel.close() }, { once: true })
 }
 
+/** 移动同一棵导航子树，避免两个响应式实例共享焦点和路由。 */
 function folderKeys(event: KeyboardEvent) {
   if (!(event.currentTarget instanceof HTMLElement)) return
   if (event.altKey || event.ctrlKey || event.metaKey || !(event.target instanceof HTMLButtonElement)) return
@@ -93,6 +96,7 @@ export function drawer(root: HTMLElement, signal: AbortSignal): void {
   const toggle = root.querySelector<HTMLElement>('[data-fold-rail]')
   const switchRail = toggle && foldRail(slot, toggle, signal)
   const leave = folderExit(panel, signal)
+  const move = rowTransfer(signal)
   let scroll = 0
   const adapt = (compact: boolean) => {
     const focused = document.activeElement
@@ -123,8 +127,11 @@ export function drawer(root: HTMLElement, signal: AbortSignal): void {
   side.addEventListener('click', event => {
     const button = event.target instanceof Element && event.target.closest('button')
     if (!button || panel.hasAttribute('data-returning')) return
-    side.querySelector('[aria-current]')?.removeAttribute('aria-current')
-    button.setAttribute('aria-current', 'page')
+    const last = side.querySelector('[aria-current]')
+    move(panel.open ? null : last, button, () => {
+      last?.removeAttribute('aria-current')
+      button.setAttribute('aria-current', 'page')
+    })
     if (panel.open) leave()
   }, { signal })
   watchRail(split, signal, adapt)
@@ -153,28 +160,28 @@ export function sheet(root: HTMLElement, signal: AbortSignal): void {
     if (label && toggle.hasAttribute('aria-label')) toggle.setAttribute('aria-label', label)
     else if (label) toggle.textContent = label
   }
-  const settle = (expanded: boolean, start: number) => {
+  const settle = (expanded: boolean, start: PickerPose) => {
     setFull(expanded)
     land(panel, start, expanded)
   }
   const cancel = grabSheet(handle, panel, signal, settle)
   const fit = (initial = false) => {
-    if (!panel.open) return
+    if (!panel.open || panel.hasAttribute('data-leaving')) return
     cancel()
+    if (!initial && panel.hasAttribute('data-enter')) stopSurface(panel)
     rest(panel)
     if (initial || !phone.matches) setFull(false)
     placePicker(trigger, panel, phone.matches, initial)
-    if (!initial || !phone.matches || !panel.getAnimations) return
+    if (!initial) return
     panel.setAttribute('data-enter', '')
-    const lift = panel.getAnimations().find(anim => 'animationName' in anim && anim.animationName === 'vq-sheet-in')
-    finishFlight(panel, lift)
+    travel(panel,phone.matches ? 'sheet' : 'panel',true,() => panel.removeAttribute('data-enter'))
   }
   modal(trigger, panel, signal)
   pickerCommands(panel, signal)
   trigger.addEventListener('click', () => fit(true), { signal })
   toggle.addEventListener('click', () => {
-    if (!phone.matches || !panel.open) return
-    const start = sheetOffset(panel)
+    if (!phone.matches || !panel.open || panel.hasAttribute('data-leaving')) return
+    const start = catchPicker(panel)
     cancel()
     panel.style.removeProperty('--vq-sheet-ease')
     settle(!panel.hasAttribute('data-full'), start)

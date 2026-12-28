@@ -37,7 +37,7 @@ async function navigationSpring(page) {
   })
   const { tap, interrupted, back } = trace
   assert(tap.every(p => p.index === 1) && interrupted.every(p => p.index === 2) && back.every(p => p.index === 0))
-  assert(tap.some(p => p.x > 1.01) && tap.some(p => p.width > 1.1), '选区应先伸展再越过吸附点')
+  assert(tap.some(p => p.x > 1.01) && tap.some(p => p.width > 1.1), '选区应先伸展再越过吸附点 ' + JSON.stringify(tap))
   assert.deepEqual(tap.at(-1), { x: 1, width: 1, stretch: 0, lift: 0, index: 1 })
   assert.equal(back[0].x, interrupted.at(-1).x, '反向瞬间不应跳到前一个目标')
   assert.equal(back[0].stretch, interrupted.at(-1).stretch)
@@ -126,7 +126,7 @@ async function navigation(page) {
   assert.equal(await list.locator('strong').textContent(), '最近浏览')
   await page.locator('#C11 button[aria-label="返回上级"]').click()
   assert.equal(await page.locator('#C11 [aria-current]').innerText(), '组件')
-  await page.locator('#C11 [aria-haspopup]').click()
+  await page.locator('#C11 [aria-controls=vq-path][aria-haspopup=menu]').click()
   await page.keyboard.press('Home')
   await page.keyboard.press('Enter')
   assert.equal(await page.locator('#C11 [aria-current]').innerText(), '资料库')
@@ -150,7 +150,7 @@ async function editing(page) {
   assert(await focused(tools.locator('button').last()))
 
   const sidebar = page.locator('#C13')
-  const trigger = sidebar.locator('button[aria-haspopup]')
+  const trigger = sidebar.locator('button[aria-controls=vq-sidebar][aria-haspopup=dialog]')
   const narrow = await trigger.isVisible()
   if (narrow) await trigger.click()
   await sidebar.locator('nav button').nth(1).click()
@@ -212,7 +212,7 @@ async function reading(page) {
 
 async function layers(page) {
   const files = page.locator('#C19')
-  const trigger = files.locator('[aria-haspopup]')
+  const trigger = files.locator('[aria-controls=vq-file][aria-haspopup=menu]')
   await trigger.click()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight')
@@ -245,19 +245,19 @@ async function layers(page) {
   await page.keyboard.press('Escape')
   await tip.waitFor({ state: 'hidden' })
   const confirm = page.locator('#C22')
-  await confirm.locator('[aria-haspopup]').click()
+  await confirm.locator('.vq-glass-source[aria-haspopup=dialog]').click()
   assert(await focused(confirm.locator('[data-safe]')))
   await page.keyboard.press('Escape')
   await confirm.locator('dialog').waitFor({ state: 'hidden' })
-  await confirm.locator('[aria-haspopup]').click()
+  await confirm.locator('.vq-glass-source[aria-haspopup=dialog]').click()
   await confirm.locator('[value="remove"]').click()
   await confirm.getByRole('button', { name: '撤销' }).click()
-  assert(await focused(confirm.locator('[aria-haspopup]')))
+  assert(await focused(confirm.locator('.vq-glass-source[aria-haspopup=dialog]')))
 }
 
 async function picker(page) {
   const card = page.locator('#C23')
-  const trigger = card.locator('[aria-haspopup]')
+  const trigger = card.locator('[aria-controls=vq-city-picker][aria-haspopup=dialog]')
   const panel = card.locator('dialog')
   for (const width of [1360, 360]) {
     await page.setViewportSize({ width, height: 790 })

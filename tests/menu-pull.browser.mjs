@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { selectTier } from './motion-setup.mjs'
 
 const paint = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 const offset = panel => panel.evaluate(el => parseFloat(el.style.translate) || 0)
@@ -46,6 +47,7 @@ async function main(page) {
   assert(await rest(menu))
   assert.equal(await menu.evaluate(el => el.style.getPropertyValue('--vq-graze')),'')
   assert.deepEqual(await menu.boundingBox(),box)
+  await selectTier(page,'L1','menu drag')
   const drag = await contact(page,star)
   await drag(90,24)
   await drag(0)
@@ -54,6 +56,7 @@ async function main(page) {
   assert.equal(await star.innerText(),'标星')
   const branch = menu.locator('[data-branch=move]:visible')
   await branch.click()
+  await selectTier(page,'L1','submenu pull')
   const child = menu.locator('.vq-menu-column')
   const anchor = await menu.boundingBox()
   const move = await contact(page,child.locator('[data-value="旅行"]'))
@@ -73,8 +76,9 @@ async function main(page) {
 }
 
 async function options(page) {
+  await selectTier(page,'L1','city menu pull')
   const city = page.locator('#vq-city-picker')
-  await page.locator('#C23 [aria-haspopup]').click()
+  await page.locator('#C23 .lab-stage [aria-haspopup]').click()
   const row = city.getByRole('button',{name:'北京'})
   const pull = await contact(page,row)
   await pull(48)
@@ -89,6 +93,7 @@ async function options(page) {
   const pair = page.locator('#C37 .vq-union-menu')
   await page.locator('#C37 .vq-union [aria-haspopup]').click()
   await page.waitForSelector('#C37 .vq-union-menu:not([data-landing])')
+  await selectTier(page,'L1','union menu pull')
   const move = await contact(page,pair.locator('[data-value=pin]'))
   await move(-55,14)
   assert((await offset(pair)) < -5)
@@ -99,6 +104,7 @@ async function options(page) {
 }
 
 async function interruptions(page) {
+  await selectTier(page,'L1','interrupted menu pull')
   const menu = page.locator('#vq-file')
   const star = menu.locator('[data-value=star]')
   await page.locator('#C19 .vq-menu-source').click()

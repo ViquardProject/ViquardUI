@@ -10,8 +10,8 @@ type Renderer = ReturnType<typeof createRenderer>
 function raster(renderer: Renderer, ready: () => void, failure: () => void) {
   const texture = document.createElement('canvas')
   texture.width = textureSize.width
-  texture.height = Math.floor(opticsLimits.uploadKiB * 1024 / 4 / texture.width)
-  const ctx = texture.getContext('2d', { alpha: false })
+  texture.height = Math.min(40,Math.floor(opticsLimits.uploadKiB * 1024 / 4 / texture.width))
+  const ctx = texture.getContext('2d', { alpha: false, willReadFrequently: true })
   if (!ctx || !texture.height || textureSize.height % texture.height) throw new Error('No raster source')
   let last = '', pending = 0, revision = -1
   const source = { u: 0, v: 0, du: 1, dv: 1 }
@@ -61,26 +61,25 @@ function raster(renderer: Renderer, ready: () => void, failure: () => void) {
   } }
 }
 
-const open: Open = failure => {
+const open: Open = (failure,backing) => {
   const session = new AbortController()
-  const binding = bindOptics(createRenderer,session.signal,failure,draw)
+  const binding = bindOptics(createRenderer,session.signal,failure,draw,backing)
   if (!binding) throw new Error('Optics unavailable')
   let scene: Snapshot | undefined
-  let previous = 0
   let art: ReturnType<typeof raster>
   try { art = raster(binding.renderer,draw,failure) }
   catch (error) { session.abort(); throw error }
   function draw(): void {
     if (session.signal.aborted || !scene || document.hidden || !binding || binding.held()) return
     try {
-      if (scene.image.parentElement!.hidden || scene.detached || !art.stage(scene)) return binding.renderer.hide()
-      const { diameter, x, skin } = scene
+      if (scene.image.parentElement!.hidden || scene.detached ||
+          scene.host.closest('#lab-viewer[data-mode="2"]') || !art.stage(scene)) return binding.renderer.hide()
+      const { diameter, skin, strain, diffusion, contact } = scene
       binding.draw({
-        element: skin, width: diameter, height: diameter, mode: 0, lift: scene.lift,
+        element: skin, width: diameter, height: diameter, mode: 0, lift: scene.lift, strain, diffusion, contact,
         direction: 1, fill: 0, left: 0, right: 0,
-        light: -.5 + .95 * scene.tilt + Math.max(-.38, Math.min(.38, (x - previous) / 80))
+        light: -.68 + .94 * scene.tilt + 1.55 * ((scene.x + diameter/2)/scene.width - .5) + .4*contact[0]*scene.lift
       }, art.source)
-      previous = x
     } catch { failure() }
   }
   return {

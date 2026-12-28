@@ -6,7 +6,11 @@ import { rail } from '../tokens/geometry.js'
 import type { Geometry, Limits, Source } from '../core/optics.js'
 
 interface Frame extends Geometry { element: HTMLElement }
+// An opt-in, opaque artwork plane, expressed in unscaled rail coordinates.
+// No DOM capture. The application owns the pixels and their registration.
+export type Backing = (thumb: HTMLElement) => { image: HTMLCanvasElement, region: Source } | undefined
 interface Renderer {
+  backing?(image?: HTMLCanvasElement, region?: Source): void
   draw(frame: Geometry, source: Source): void
   colors(ink: number, bg: number, on: number, off: number): void
   hide(): void
@@ -20,7 +24,7 @@ function rgb(value: number[]) {
 
 // Observe just the active control's ancestry. A stopped finger can stay on
 // the same frame through a palette change without a polling loop.
-function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal) {
+function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal, backing?: Backing) {
   let dirty = true, valid = false
   const observer = new MutationObserver(() => { dirty = true; invalidate() })
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
@@ -35,7 +39,16 @@ function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal
     update(thumb: HTMLElement) {
       if (!dirty) return valid
       dirty = false
-      const color = readRail(thumb.querySelector('.vq-adjust-bend')!)
+      const bend = thumb.querySelector('.vq-adjust-bend')
+      const scene = backing?.(thumb)
+      renderer.backing?.(scene?.image,scene?.region)
+      if (!bend) {
+        valid = !!scene && !!renderer.backing
+        if (valid) renderer.colors(0,0,0,document.documentElement.dataset.theme === 'dark' ? 0x313133 : 0x5f5f73)
+        else renderer.hide()
+        return valid
+      }
+      const color = readRail(bend)
       valid = !!color
       if (color) {
         const ink = rgb(color.on)
@@ -48,21 +61,22 @@ function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal
 
 function track(t: Thumb): Frame {
   const toggle = t.kind === 'switch'
-  const path = t.element.closest<HTMLElement>('.vq-adjust-path')
+  const segmented = t.kind === 'segments'
+  const path = t.element.closest<HTMLElement>('.vq-adjust-path,.vq-adjust-segments')
   if (!path) throw new Error('Track lost')
   const width = t.element.offsetWidth, height = t.element.offsetHeight
   return {
-    element: t.element, width, height, mode: toggle ? 2 : 1, lift: t.lift,
+    element: t.element, width, height, mode: toggle ? 2 : segmented ? 3 : 1, lift: t.lift,
     direction: t.reversed ? -1 : 1, fill: t.fill,
-    left: 0, right: path.offsetWidth, light: -.58
+    left: 0, right: path.getBoundingClientRect().width, light: -.58
   }
 }
 
-function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Frame) => void) {
+function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Frame) => void, backing?: Backing) {
   let frame: Frame | undefined
-  let width = 0, rtl = false, previous = 0
+  let width = 0, rtl = false
   let pending = 0
-  const colors = palette(renderer, schedule, signal)
+  const colors = palette(renderer, schedule, signal, backing)
   function schedule() {
     if (!pending) pending = requestFrame(paint)
   }
@@ -76,6 +90,7 @@ function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Fr
   document.addEventListener(lensEvent, event => {
     const t = (event as CustomEvent<Thumb>).detail
     if (event.target !== t?.element || !(t?.element instanceof HTMLElement)) return
+    if (t.kind === 'segments' && !backing) return
     if (!t.active) {
       if (frame?.element !== t.element) return
       frame = undefined
@@ -88,10 +103,10 @@ function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Fr
         colors.bind(t.element)
         width = frame.right
         rtl = getComputedStyle(t.element).direction === 'rtl'
-        previous = t.value
       }
-      const fraction = rtl ? 1 - t.value : t.value
-      const margin = frame.mode === 2 ? rail.switchCap : rail.cap
+      const center = frame.mode === 3 ? t.value : (rtl ? 1 - t.value : t.value) * width
+      if (frame.mode === 3) frame.width = t.fill
+      const margin = frame.mode === 2 ? rail.switchCap : frame.mode === 3 ? 0 : rail.cap
       frame.lift = t.lift
       frame.focus = t.focus
       frame.scaleX = t.scaleX
@@ -99,10 +114,10 @@ function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Fr
       frame.thin = t.thin
       frame.tip = t.tip
       frame.fill = t.kind === 'switch' ? t.fill : Math.max(0, t.fill + t.tip + (t.reversed ? -t.shift : t.shift))
-      frame.left = -fraction * width - margin - t.shift
-      frame.right = (1 - fraction) * width + margin - t.shift
-      if (previous !== t.value) frame.light = (previous > t.value) !== rtl ? .64 : -.64
-      previous = t.value
+      frame.left = -center - margin - t.shift
+      frame.right = width - center + margin - t.shift
+      frame.light = t.light ?? -.46
+      frame.contact = t.contact ?? [0,0]
     }
     // Draw the optical layer on the same tick as its shell.
     if (frame?.element === t.element) {
@@ -120,7 +135,7 @@ const unit = { u:0, v:0, du:1, dv:1 }
 
 /** Inject the optional renderer only when L2 is requested. The host owns theme and fallback. */
 export function bindOptics<T extends Renderer>(open: Open<T>, signal: AbortSignal,
-  failure: () => void, restore?: () => void) {
+  failure: () => void, restore?: () => void, backing?: Backing) {
   if (signal.aborted || occupied.has(document) || document.documentElement.dataset.tier !== 'L2' ||
     !glassAllowed()) return
   const canvas = document.createElement('canvas')
@@ -156,7 +171,7 @@ export function bindOptics<T extends Renderer>(open: Open<T>, signal: AbortSigna
       if (frame) draw(frame)
       else if (restore) restore()
       else renderer?.hide()
-    })
+    },backing)
     watchPreferences(() => {
       if (document.documentElement.dataset.tier !== 'L2') release()
       else if (document.hidden) renderer?.hide()

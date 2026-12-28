@@ -1,3 +1,6 @@
+import { dockMotion, sectionMotion } from './reflow.js'
+import { flipGroup } from '../../packages/dom/morph.js'
+import { fileLens } from './studio-file-lens.js'
 import { contextMenu, disclosure, menu, railMotion, toolbar } from '../../packages/components/nav.js'
 import { glyph } from './icons.js'
 import { part } from './nav-parts.js'
@@ -16,6 +19,8 @@ function panels(root: HTMLElement, model: Project, signal: AbortSignal) {
   const move = railMotion(signal)
   const coordinates = part(node,'.pjt-coordinates')
   const compact = matchMedia('(max-width: 760px), (min-width: 901px) and (max-width: 1040px)')
+  const travel={nav:dockMotion(tree,signal),preview:dockMotion(sample,signal),
+    console:dockMotion(part(terminal,'.pjt-console-body'),signal)}
   let floating = ''
   const update = () => {
     const nav = compact.matches ? floating === 'nav' : status.nav
@@ -24,6 +29,9 @@ function panels(root: HTMLElement, model: Project, signal: AbortSignal) {
     for (const [name, open, element] of [['nav',nav,tree],['preview',canvas,sample],['console',status.console,terminal]] as const) {
       node.toggleAttribute('data-' + name,open)
       element.inert = !open
+      const tool=compact.matches && name!=='console' ? name==='nav'?'showTree':'showPreview' : name==='nav'?'tree':name
+      const trigger=part(root,'[data-tool="'+tool+'"]')
+      travel[name](open,trigger.closest('[hidden]') ? root.querySelector('#pjt-tools [data-overflow]') : trigger)
       root.querySelectorAll('[aria-controls="' + element.id + '"]').forEach(btn => btn.setAttribute('aria-expanded', String(open)))
     }
     main.inert = !!floating
@@ -67,6 +75,7 @@ function files(root: HTMLElement, model: Project, signal: AbortSignal) {
   const clear = part(tree,'.vq-search-field [data-clear]')
   let filter = 'all'
   let filtering = false
+  const shift=flipGroup(tree,signal)
   const update = () => {
     clear.hidden = !field.value
     const query = field.value.trim().toLowerCase()
@@ -96,7 +105,7 @@ function files(root: HTMLElement, model: Project, signal: AbortSignal) {
   function select(mode: string) {
     filter = mode
     for (const item of tools.querySelectorAll<HTMLElement>('button')) item.setAttribute('aria-pressed',String(mode === item.dataset.tool))
-    update()
+    shift(()=>nodes,update)
   }
   for (const button of tools.querySelectorAll<HTMLButtonElement>('button')) {
     button.addEventListener('click', () => select(button.dataset.tool!),{signal})
@@ -117,11 +126,9 @@ function files(root: HTMLElement, model: Project, signal: AbortSignal) {
   } }
 }
 
-function tabs(root: HTMLElement, model: Project, signal: AbortSignal, draw: () => void) {
-  const nodes = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'))
-  const port = part(root,'.pjt-tabs')
+function followTabs(port:HTMLElement,signal:AbortSignal,selected:()=>HTMLElement) {
   const follow = () => {
-    const tab = nodes[model.status.current]!
+    const tab = selected()
     const box = tab.getBoundingClientRect()
     const bounds = port.getBoundingClientRect()
     if (box.left < bounds.left) port.scrollLeft += box.left - bounds.left - 4
@@ -131,6 +138,14 @@ function tabs(root: HTMLElement, model: Project, signal: AbortSignal, draw: () =
   resize?.observe(port)
   signal.addEventListener('abort', () => resize?.disconnect(), { once:true })
   if (!resize) window.addEventListener('resize',follow,{signal})
+}
+
+function tabs(root: HTMLElement, model: Project, signal: AbortSignal, draw: () => void) {
+  const nodes = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'))
+  const port = part(root,'.pjt-tabs')
+  const selection = fileLens(port,signal)
+  let retained = model.retained.size
+  followTabs(port,signal,()=>nodes[model.status.current]!)
   function close(i: number, others: boolean) {
     if (others) {
       model.show(i)
@@ -162,6 +177,8 @@ function tabs(root: HTMLElement, model: Project, signal: AbortSignal, draw: () =
   })
   return () => {
     const id = model.status.current
+    const move = selection.begin(nodes[id]!,true,model.retained.size!==retained)
+    retained = model.retained.size
     nodes.forEach((tab,i) => {
       const current = id === i
       tab.hidden = !current && !model.retained.has(i)
@@ -173,6 +190,7 @@ function tabs(root: HTMLElement, model: Project, signal: AbortSignal, draw: () =
         model.retained.size === 1 && model.retained.has(id))
     })
     part(root,'#pjt-editor').setAttribute('aria-labelledby','pjt-tab-'+id)
+    move?.()
   }
 }
 
@@ -219,6 +237,8 @@ function connect(root: HTMLElement, model: Project, signal: AbortSignal) {
   const history = (id: string, delta: number) => {
     part<HTMLButtonElement>(root,'[data-tool='+id+']').disabled = !model.canStep(delta)
   }
+  const reveal=sectionMotion(signal)
+  let last=status.current
   const path = part(root,'.pjt-directory')
   function draw() {
     tree.update()
@@ -230,7 +250,10 @@ function connect(root: HTMLElement, model: Project, signal: AbortSignal) {
     history('forward',1)
     text.load()
     fit()
-    part(root,'[data-tab="'+ status.current +'"]').scrollIntoView({block:'nearest',inline:'nearest'})
+    const tab=part(root,'[data-tab="'+ status.current +'"]')
+    tab.scrollIntoView({block:'nearest',inline:'nearest'})
+    if(last!==status.current) reveal(part(root,'#pjt-editor'),tab)
+    last=status.current
   }
   function open(id: number, command = 'open') {
     const file = model.files[id]!

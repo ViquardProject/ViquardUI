@@ -11,7 +11,7 @@ export async function check(page) {
   await page.evaluate(() => window.scrollTo(0, 82))
   await page.waitForFunction(() => !!document.querySelector('#lab-lens').style.getPropertyValue('--lab-glint'))
   assert.notEqual(await lens.evaluate(el => el.style.getPropertyValue('--lab-glint')), '-28deg')
-  const menu = page.locator('#C19 [aria-haspopup]')
+  const menu = page.locator('#C19 .vq-menu-source[aria-controls=vq-file]')
   const layer = page.locator('#C19 [role=menu]')
   await menu.click()
   await page.keyboard.press('Escape')

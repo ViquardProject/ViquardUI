@@ -1,3 +1,4 @@
+import { albumMotion } from './reflow.js'
 import { glassAllowed, watchPreferences } from '../../packages/dom/preferences.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { bindAdjust } from '../../packages/components/adjust.js'
@@ -50,7 +51,7 @@ function playlist(root: HTMLElement, signal: AbortSignal, state: Library, play: 
     const pending = state.queue.length
     list.innerHTML = state.queue.map((index,i) => {
       const title = records[index]![1]
-      return `<div><button type="button" class="vq-action" data-start="${i}">${title}</button><button type="button" class="vq-action" data-drop="${i}" aria-label="移除${title}">${glyph('x',15)}</button></div>`
+      return `<div><button type="button" class="vq-action" data-vq-elastic="row" data-start="${i}">${title}</button><button type="button" class="vq-action" data-drop="${i}" aria-label="移除${title}">${glyph('x',15)}</button></div>`
     }).join('') || '<p>待播清单为空</p>'
     control.toggleAttribute('data-pending',!!pending)
     clear.disabled = !pending
@@ -212,8 +213,8 @@ function playerGlass(root: HTMLElement, signal: AbortSignal) {
 }
 
 function library(root: HTMLElement, signal: AbortSignal, state: Library) {
-  const enter = contentMotion(signal)
   const shelf = part(root,'.song-library')
+  const arrange=albumMotion(shelf,signal)
   bindAdjust(part(root,'#lab-studio'),signal)
   playerGlass(root,signal)
   const notify = feedback(root,signal)
@@ -244,7 +245,8 @@ function library(root: HTMLElement, signal: AbortSignal, state: Library) {
     const favorite = () => {
       if (state.likes.has(index)) state.likes.delete(index)
       else state.likes.add(index)
-      update()
+      if(state.liked) arrange(update)
+      else update()
       if (item.hidden) part(root,'[data-tool=likes]').focus({preventScroll:true})
     }
     item.querySelector('button[data-tool=favorite]')?.addEventListener('click',favorite,{signal})
@@ -263,8 +265,7 @@ function library(root: HTMLElement, signal: AbortSignal, state: Library) {
   bindStrip(root,'music-tools',signal,key => {
     if (key === 'likes') state.liked = !state.liked
     else { state.liked = false; state.list = key === 'list' }
-    update()
-    enter(shelf, state.list ? 1 : -1, 7)
+    arrange(update)
   })
   update()
 }

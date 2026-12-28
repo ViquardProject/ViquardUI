@@ -154,10 +154,12 @@
     transform: translateX(calc(var(--vq-dot-offset, 0) * var(--vq-direction, 1) * .8px)) scale(1.045);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-control .vq-page-dot:not([data-page-on])::before {
-    transition: var(--vq-page-lift), background-color var(--vq-dot-fade) ease-out;
+    transition: var(--vq-page-lift), background-color var(--vq-dot-fade) cubic-bezier(.169,0,.214,1);
   }
+  /* The small marker retains the damped response of --vq-travel.
+     The reading surface underneath it must not overshoot the viewport. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-page-strip:not([data-tracking]) {
-    transition: transform var(--vq-morph) cubic-bezier(.2,.76,.27,1);
+    transition: transform var(--vq-morph) cubic-bezier(.19,0,.106,1);
   }
 }
 :root .vq-liquid .vq-page-control[data-tracking] .vq-page-mark,

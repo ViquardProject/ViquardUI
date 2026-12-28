@@ -54,15 +54,33 @@ function flight(scene: Snapshot, update: () => void, signal: AbortSignal) {
   return { place, stop, home, schedule }
 }
 
-export function travel(scene: Snapshot, draw: Draw, update: () => void, park: () => void, signal: AbortSignal) {
+function deform(scene: Snapshot, signal: AbortSignal, focus: () => void) {
+  const host = scene.host, hero = scene.image.parentElement!
+  let moving = false
+  const strain = dragStrain(host,signal,(a,b,c) => {
+    scene.strain = [a,b,c]
+    if (!moving && !signal.aborted && !hero.hidden) focus()
+  })
+  function sample(x:number,y:number) {
+    moving = true
+    strain.move(x,y)
+    moving = false
+  }
+  return { ...strain, sample }
+}
+
+export function travel(scene: Snapshot, draw: Draw, update: () => void, park: () => void, signal: AbortSignal, focus: () => void) {
   const { host, image } = scene
   const glass = flight(scene, update, signal)
-  const strain = dragStrain(host,signal)
+  const strain = deform(scene,signal,focus)
   const pull = lensPull(scene,draw,park,signal)
   const free = document.getElementById('lab-free')!
   const hero = image.parentElement!
   let box = hero.getBoundingClientRect()
-  const stop = pointer(host,free,pull,read,(x,y)=>{ strain.move(x,y); move(x,y) },signal)
+  const stop = pointer(host,free,pull,read,(x,y) => {
+    strain.sample(x,y)
+    move(x,y)
+  },signal)
   function read() {
     box = hero.getBoundingClientRect()
     const {left:x,top:y} = host.getBoundingClientRect()
@@ -72,7 +90,7 @@ export function travel(scene: Snapshot, draw: Draw, update: () => void, park: ()
   function move(x: number, y: number) {
     const cx = x + scene.diameter / 2, cy = y + scene.diameter / 2
     const { solid, contrast } = document.documentElement.dataset
-    if (solid !== 'true' && contrast !== 'true' &&
+    if (!hero.closest('dialog') && solid !== 'true' && contrast !== 'true' &&
         (cx < box.left || cx > box.right || cy < box.top || cy > box.bottom)) {
       return glass.place(x, y)
     }

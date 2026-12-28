@@ -179,13 +179,6 @@
 @media (hover:hover) and (pointer:fine) {
   .vq-liquid .vq-split .vq-divider:hover::after { background: var(--vq-accent); }
 }
-@keyframes vq-field-in {
-  from { opacity: .65; transform: translateY(-5px) scale(.985); }
-}
-@keyframes vq-ready {
-  from { opacity: .25; transform: rotate(45deg) scale(.4); }
-  60% { transform: rotate(45deg) scale(1.13); }
-}
 @media (prefers-reduced-motion:no-preference) {
   .vq-liquid { --vq-travel: var(--vq-select) var(--vq-ease); }
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid {
@@ -198,19 +191,19 @@
         1.064, 1.049, 1.031, 1.016, 1.005, .998, .996, .995, 1);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
-  :is(.vq-options[data-enter], .vq-data-file [data-response]) {
-    animation: vq-field-in var(--vq-select) var(--vq-ease);
-    transform-origin: top;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-strip [data-ready]::before {
-    animation: vq-ready var(--vq-morph) var(--vq-ease);
+  .vq-liquid .vq-options[role=listbox] { transform-origin: top; }
+  .vq-liquid .vq-options[role=listbox][data-above] { transform-origin: bottom; }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-strip i::before {
+    transition: opacity var(--vq-fade) linear, transform var(--vq-travel);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
   :is(.vq-data-action, .vq-password button, .vq-order button, .vq-drop) svg,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
-  :is(.vq-table [aria-sort] svg, .vq-order li:not([data-dragging]) [data-name]) {
+  .vq-order li:not([data-dragging]) [data-name] {
     transition: transform var(--vq-travel);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-password button svg {
+    transition: transform var(--vq-travel), opacity 120ms var(--vq-ease), scale 160ms var(--vq-ease);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
   :is(.vq-data-action, .vq-password button, .vq-order button)[data-vq-pulse] svg {
@@ -220,22 +213,8 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-drop[data-over] svg {
     transform: translateY(-3px) scale(1.07);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-list svg:last-child {
-    visibility: visible;
-    opacity: 0;
-    transform: scale(.64);
-    transition: opacity var(--vq-fade) linear, transform var(--vq-release);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-list input:checked ~ svg:last-child {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-live-sort tbody tr:not([data-placing]) {
-    transition: transform 285ms cubic-bezier(.23,.67,.24,1);
-  }
-  .vq-live-sort tr[data-placing] { transform: translateY(var(--vq-row-shift)); }
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-data .vq-btn:not(.vq-primary) {
     --vq-compress: scale(1.1);
     --vq-press: 145ms;
@@ -256,8 +235,7 @@
     .vq-order li:not([data-dragging],[data-placing])::before {
     transition: opacity var(--vq-fade) linear calc(var(--vq-morph) - var(--vq-fade));
   }
-  :root:not([data-motion=reduce]) .vq-liquid .vq-page-mark,
-  :root:not([data-motion=reduce]) .vq-liquid .vq-data-choices .vq-list-marker {
+  :root:not([data-motion=reduce]) .vq-liquid .vq-page-mark {
     transition: transform var(--vq-travel);
   }
   :root:not([data-motion=reduce]) .vq-liquid .vq-data-list label::before,
@@ -298,7 +276,7 @@
     transform: translateX(var(--vq-unfilled, -100%));
     display: var(--vq-meter-display, none);
   }
-  .vq-meter-track progress:not([value="0"]) + i { transition: transform 225ms linear; }
+  .vq-meter-track progress + i { transition: transform 225ms linear; }
   [dir=rtl] .vq-meter-track i { transform: translateX(calc(-1 * var(--vq-unfilled, -100%))); }
 }
 :root:is([data-solid=true], [data-contrast=true]) .vq-liquid
@@ -325,5 +303,41 @@
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-format[data-vq-flex] {
     transform: var(--vq-pull);
     transition: none;
+  }
+}
+.vq-liquid .vq-table .vq-divider { inset-inline-end:-15px; }
+.vq-liquid .vq-divider[data-lens]::after { transform:translateX(var(--vq-drag-offset,0px)) scale(.66,.86); }
+.vq-liquid .vq-divider-lens {
+  position:absolute;display:block;left:50%;top:50%;border-radius:999px;pointer-events:none;z-index:1;
+  translate:calc(var(--vq-drag-offset,0px) - 50%) -50%;transform:var(--vq-strain,none);
+  background:color-mix(in srgb,var(--vq-surface) 7%,transparent);
+  box-shadow:inset 0 0 0 1px var(--vq-contour),inset 0 -2px 5px #26407421,0 3px 8px -2px #18294042;
+  -webkit-backdrop-filter:saturate(1.29) blur(.4px);
+  backdrop-filter:var(--vq-active-map,) saturate(1.29) blur(.4px);
+}
+.vq-liquid .vq-divider-lens::before {
+  content:'';position:absolute;inset:0;border-radius:inherit;padding:1.1px;
+  background:radial-gradient(ellipse 80% 57% at var(--vq-flare-x) var(--vq-flare-y),#fffa,transparent),
+    conic-gradient(from calc(var(--vq-flare-turn) + var(--vq-tilt,0deg)),white,#fff1 67deg,#fffa 176deg,#fff1 246deg,white);
+  mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);mask-composite:exclude;
+}
+.vq-liquid .vq-divider-lens::after {
+  content:'';position:absolute;inset:25% calc(50% - 1.2px);border-radius:3px;
+  background:var(--vq-accent);box-shadow:0 0 0 .5px #fff7;
+}
+
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+  .vq-liquid .vq-order li[data-placing=front]::before {
+    transition:scale .17s var(--vq-ease),transform .23s cubic-bezier(.23,.78,.34,1.08),border-radius .2s var(--vq-ease);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+  .vq-liquid .vq-order li[data-lift]::before {
+    scale:var(--vq-row-stretch,1);
+    border-radius:19px;
+    box-shadow:var(--vq-glass-shadow),0 6px 16px -7px var(--vq-depth);
+    background-image:var(--vq-graze,none);
+    transform:scale(.994,1.036);
+    transition:transform .185s cubic-bezier(.22,.7,.36,1),border-radius .17s var(--vq-ease);
   }
 }

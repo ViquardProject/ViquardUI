@@ -1,6 +1,7 @@
+import { sectionMotion } from './reflow.js'
 import { bindSelectField } from '../../packages/components/data.js'
 import { bindStepper, stepperMarkup } from '../../packages/components/basic.js'
-import { bindColor, contentMotion, navigationLens, roving, toolbar } from '../../packages/components/nav.js'
+import { bindColor, navigationLens, roving, toolbar } from '../../packages/components/nav.js'
 import { glyph } from './icons.js'
 import { part } from './nav-parts.js'
 import { faces, format, type Notebook, type Inspector, type Block, type Flag } from './studio-doc-model.js'
@@ -28,12 +29,12 @@ function select(key: string, name: string, items: Parameters<typeof options>[0])
 
 function palette(key: string, name: string) {
   return `<div class="doc-pair">${name}
-    <div class="vq-color-field"><input data-setting="${key}" type="color" aria-label="${name}"></div></div>`
+    <div class="vq-color-field"><input data-setting="${key}" type="color" data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="${name}"></div></div>`
 }
 
 function field(key: keyof typeof ranges, label: string, step = 1) {
   const [min,max] = ranges[key]
-  return stepperMarkup({name:key,label,min,max,step,value:min})
+  return stepperMarkup({name:key,label,min,max,step,value:min,decrease:"减少"+label,increase:"增加"+label})
 }
 
 function toggles(name: string, items: ReadonlyArray<readonly [string,string,string]>) {
@@ -98,7 +99,7 @@ export function panelHTML() {
   const tabs = formatTabs.map(([key,label]) => `<button type="button" id="doc-tab-${key}" data-tab="${key}"
     role="tab" aria-controls="doc-${key}"><span data-vq-sample>${label}</span></button>`)
   return `<aside id="doc-inspector" class="vq-drawer" aria-label="文稿检查器">
-    <header><strong>文本</strong><button type="button" class="vq-action vq-inline-icon" aria-label="收起检查器" id="doc-close">${glyph('x',16)}</button></header>
+    <header data-vq-shell><strong>文本</strong><button type="button" class="vq-action vq-inline-icon" data-vq-elastic="inline" aria-label="收起检查器" id="doc-close">${glyph('x',16)}</button></header>
     <div class="doc-inside">
       <div id="doc-block">${select('target','编辑对象',[['title','标题'],['body','正文']])}</div>
       <div class="vq-nav"><div class="vq-nav-rail" role="tablist" aria-label="文字格式">${tabs.join('')}</div></div>
@@ -192,7 +193,7 @@ function bindFields(panel: HTMLElement, signal: AbortSignal) {
 
 export function bindSettings(panel: HTMLElement, state: Notebook, signal: AbortSignal,
   refresh: (skip?: Entry) => void, reveal: () => void) {
-  const enter = contentMotion(signal)
+  const enter = sectionMotion(signal)
   const list = part(panel,'[role=tablist]')
   bindFields(panel,signal)
   roving(list,signal)
@@ -203,10 +204,9 @@ export function bindSettings(panel: HTMLElement, state: Notebook, signal: AbortS
   slide()
   function setMode(el: HTMLElement) {
     if (state.tab === el.dataset.tab) return
-    const from = formatTabs.findIndex(([id]) => id === state.tab)
     state.tab = el.dataset.tab as Inspector
     setTabs(panel,state.tab)
-    enter(part(panel,'[data-section-name="' + state.tab + '"]'), formatTabs.findIndex(([id]) => id === state.tab) - from, 6)
+    enter(part(panel,'[data-section-name="' + state.tab + '"]'), el)
   }
   list.addEventListener('keydown', e => {
     if (e.defaultPrevented && document.activeElement instanceof HTMLButtonElement) setMode(document.activeElement)

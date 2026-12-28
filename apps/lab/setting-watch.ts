@@ -1,3 +1,4 @@
+import { projecting } from './surfaces-projection.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import { overlaps, type Rect } from './scenery.js'
@@ -97,8 +98,9 @@ function watchView(main: HTMLElement, panel: HTMLElement, signal: AbortSignal, s
   })
   view.observe(document.documentElement,{attributeFilter:modes})
   view.observe(document.body,{subtree:true,attributeFilter:['data-private','contenteditable']})
-  view.observe(panel,{attributeFilter:panel.matches('.vq-nav-sheet')
-    ? ['data-full','data-vq-pane','data-grab','data-landing'] : ['data-full','data-vq-pane']})
+  const flags=['data-full','data-vq-pane','data-tracking','data-grab','data-landing','data-enter','data-leaving']
+  if(projecting(panel))flags.push('style')
+  view.observe(panel,{attributeFilter:flags})
   signal.addEventListener('abort',() => { view.disconnect(); stages?.disconnect() },{once:true})
   return stages
 }

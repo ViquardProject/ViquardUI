@@ -6,17 +6,19 @@ import { requestFrame, cancelFrame } from './scheduler.js'
 
 /** Decorate a freely translated glass surface. The host owns translation and
  * hit testing. The strain matrix follows movement, not the pointer-down timer. */
-export function dragStrain(host: HTMLElement, signal: AbortSignal) {
+export function dragStrain(host: HTMLElement, signal: AbortSignal, project?: (a:number,b:number,c:number) => void) {
   let x = 0, y = 0, vx = 0, vy = 0, time = 0, frame = 0
   function clear() {
     cancelFrame(frame)
     frame = vx = vy = 0
+    project?.(1,0,1)
     host.style.removeProperty('--vq-strain')
     host.style.removeProperty('--vq-tilt')
   }
   function render(decay: number) {
     const { xx,xy,yy } = stretchMatrix(vx,vy,690,.15)
     const along = (v: number) => round(1 + (v - 1)*decay)
+    project?.(along(xx),round(xy*decay),along(yy))
     host.style.setProperty('--vq-strain','matrix(' + [along(xx),round(xy*decay),round(xy*decay),along(yy),0,0].join(',') + ')')
     host.style.setProperty('--vq-tilt',round(Math.tanh((vx + vy*.5)/660)*26*decay) + 'deg')
   }

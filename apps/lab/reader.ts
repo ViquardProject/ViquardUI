@@ -1,3 +1,5 @@
+import { returnScale } from './curve.js'
+
 // Local, explicitly admitted gallery surfaces. No document capture or form
 // state serialization. Only the intersecting fragments live in the lens.
 const zones = '.lab-card,.lab-section>h2,#lab-title,#lab-sidebar,.lab-tools'
@@ -113,7 +115,11 @@ function bounds() {
 
 export function reader(host: HTMLElement, refresh: () => void) {
   const view = surface(host.querySelector('.lab-zoom')!, 'lab-reading')
-  const echo = surface(host, 'lab-reading lab-reading-echo')
+  // The intersecting cards also supply the part immediately outside the
+  // lens. Use the same return-ray map as the photo, without admitting any
+  // new elements or mirroring the text at a fixed vertical offset.
+  const echo = surface(host.querySelector('.lab-return')!, 'lab-reading')
+  echo.container.style.transform = 'scale(' + returnScale + ')'
   const roots = [view.root, echo.root]
   let regions = bounds()
   let stale = false

@@ -247,7 +247,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .var-example {
-    transition: opacity .16s ease;
+    transition: opacity .16s cubic-bezier(.169,0,.214,1);
   }
 }
 :root:is([data-solid=true],[data-contrast=true]) .var-photo .vq-tools .vq-toolgroup,

@@ -9,7 +9,9 @@ function contact(pane: HTMLElement, event: PointerEvent) {
   const x = Math.round(event.clientX-left), y = Math.round(event.clientY-top)
   const key = '--vq-graze', saved = pane.style.getPropertyValue(key)
   const rim = getComputedStyle(pane).getPropertyValue(key) || 'none'
-  pane.style.setProperty(key,'radial-gradient(90px at ' + x + 'px ' + y + 'px,#ffffff20,transparent),' + rim)
+  const edge = y < pane.offsetHeight/2 ? '0%' : '100%'
+  if (document.documentElement.dataset.theme!=='dark')
+    pane.style.setProperty(key,'radial-gradient(ellipse 65px 3px at ' + x + 'px ' + edge + ',#ffffff5e,transparent),' + rim)
   return () => pane.style.setProperty(key,saved)
 }
 
@@ -42,9 +44,9 @@ export function menuFlex(panel: HTMLElement, signal: AbortSignal) {
     pose = undefined
   }
   function release(cancelled: boolean, moved: boolean, velocity: ReturnType<typeof momentum>) {
-    if (cancelled || !moved || !pose || !(pose.x || pose.y)) return clear()
+    if (!pose || !glassAllowed()) return clear()
     const from = pose, start = performance.now()
-    const {vx,vy} = velocity.lift(start)
+    const {vx,vy} = cancelled || !moved ? {vx:0,vy:0} : velocity.lift(start)
     function step(now: number) {
       const dt = Math.max(0,now - start)
       if (dt >= recoilMs || !panel.isConnected) return clear()

@@ -49,9 +49,17 @@
   background: var(--vq-bar-glass);
   opacity: calc(var(--vq-lifted) * .44);
 }
-.vq-nav .vq-nav-dock[data-vq-liquid] .vq-nav-glass::before,
-.vq-nav .vq-nav-rail[role=tablist][data-vq-liquid] .vq-nav-glass::before {
-  opacity: calc(1 - var(--vq-lifted) * (.60 - .36 * var(--vq-glass-tint,.5)));
+/* Selected ink is already projected into this shell. A second, unmagnified
+   print showing through the film would double the label during a drag. */
+:root:not([data-theme=dark]) .vq-nav-edge.vq-nav .vq-nav-dock[data-vq-liquid] {
+  background: rgb(255 255 255 / calc(.49 + .28 * var(--density,.5) + .34 * var(--vq-lifted)));
+  box-shadow: inset 0 0 0 .8px #ffffffed,0 8px 20px #493a3016;
+}
+.vq-nav .vq-nav-rail[data-vq-liquid] .vq-nav-glass::before {
+  opacity: 1;
+}
+.vq-nav .vq-nav-rail.vq-nav-dock[data-vq-liquid] .vq-nav-glass::before {
+  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-surface) calc(var(--vq-lifted) * 60%));
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-search [data-cancel] {

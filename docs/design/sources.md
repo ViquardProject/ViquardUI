@@ -1,6 +1,6 @@
 # 液态玻璃与动画文件索引
 
-[37 组实现与待办](../implementation.md#coverage) · [37 组组件规范](components.md)
+[独立接入和实现范围](../implementation.md) · [72 组组件规范](components.md)
 
 每行给出优先阅读的文件，点击名称可跳转。组件列默认位于 packages/components，示例列位于 apps/lab。独立宿主与画廊共用光学绑定。
 
@@ -39,7 +39,7 @@
 | 文件、进度、通知和权限 | [任务](../../packages/components/data/data-progress.ts) · [队列](../../packages/components/data/data-notices.ts) · [常驻提示](../../packages/components/data/data-recovery.ts) · [样式](../../packages/components/data/data-progress.css) | [alt-feedback.ts](../../apps/lab/alt-feedback.ts) |
 | 虚拟列表、分页、分栏、排序和白板 | [列表](../../packages/components/data/data-collections.ts) · [分页](../../packages/components/data/data-pages.ts) · [分栏](../../packages/components/data/data-split.ts) · [拖动](../../packages/components/data/data-sort.ts) · [锚定](../../packages/components/data/data-board.ts) · [样式](../../packages/components/data/data-collections.css) | [列表与分栏](../../apps/lab/alt-collections.ts) · [白板](../../apps/lab/alt-collections-board.ts) |
 
-## 从 37 组示例找行为与绘制逻辑
+## 从 72 组示例找行为与绘制逻辑
 
 同一行列出共用实现。试验页只作装配或承载示例业务。这里的覆盖范围是源码追踪，并不表示逐个动作都完成人工观感验收。
 
@@ -70,6 +70,41 @@
 | [C34](../../index.html#C34)、[C35](../../index.html#C35) 拆分与排序 | [data-drag.ts](../../packages/components/data/data-drag.ts) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
 | [C36](../../index.html#C36) 编辑器浮条 | [data-navigation.ts](../../packages/components/data/data-navigation.ts) · [presence.ts](../../packages/dom/presence.ts) · [data.css](../../packages/components/data.css) · [data-light.css](../../packages/components/data/data-light.css) | [data.ts](../../apps/lab/data.ts) |
 | [C37](../../index.html#C37) 对话工具与菜单 | [fusion.ts](../../packages/core/fusion.ts) · [nav-union.ts](../../packages/components/nav/nav-union.ts) · [nav-union-surface.ts](../../packages/components/nav/nav-union-surface.ts) · [nav-union-glass.ts](../../packages/components/nav/nav-union-glass.ts) · [nav-union.css](../../packages/components/nav/nav-union.css) · [nav-pair.ts](../../packages/components/nav/nav-pair.ts) · [nav-pair-motion.ts](../../packages/components/nav/nav-pair-motion.ts) · [nav-pair.css](../../packages/components/nav/nav-pair.css) | [pair.ts](../../apps/lab/pair.ts) · [pair-actions.ts](../../apps/lab/pair-actions.ts) |
+| [C38](../../index.html#C38) 验证码输入 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C39](../../index.html#C39) 标签输入 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C40](../../index.html#C40) 评分 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C41](../../index.html#C41) 颜色选择器 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C42](../../index.html#C42) 滚轮时间选择 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C43](../../index.html#C43) 多选筛选器 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C44](../../index.html#C44) 数值与单位 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C45](../../index.html#C45) 穿梭选择 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C46](../../index.html#C46) 预约时段 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C47](../../index.html#C47) 头像组与成员 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C48](../../index.html#C48) 地址级联选择 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C49](../../index.html#C49) 密码强度 | [fields.ts](../../packages/components/fields.ts) · [fields.css](../../packages/components/fields.css) | [演示](../../apps/lab/fields.ts) · [交互](../../tests/fields.browser.mjs) |
+| [C50](../../index.html#C50) 可拖动底部面板 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C51](../../index.html#C51) 操作表 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C52](../../index.html#C52) 命令面板 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C53](../../index.html#C53) 分享面板 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C54](../../index.html#C54) 通知中心 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C55](../../index.html#C55) 多步向导 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C56](../../index.html#C56) 轮播 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C57](../../index.html#C57) 悬浮快捷按钮 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C58](../../index.html#C58) 浮动工具坞 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C59](../../index.html#C59) 图片预览 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C60](../../index.html#C60) 手风琴 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C61](../../index.html#C61) 侧边检查器 | [surfaces.ts](../../packages/components/surfaces.ts) · [surfaces.css](../../packages/components/surfaces.css) | [演示](../../apps/lab/surfaces.ts) · [交互](../../tests/surfaces.browser.mjs) |
+| [C62](../../index.html#C62) 可折叠侧栏 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C63](../../index.html#C63) 通知徽标 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C64](../../index.html#C64) 时间线 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C65](../../index.html#C65) 树形选择 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C66](../../index.html#C66) 对话输入 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C67](../../index.html#C67) 旋钮 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C68](../../index.html#C68) 趋势图 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C69](../../index.html#C69) 倒计时 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C70](../../index.html#C70) 代码块 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C71](../../index.html#C71) 图片对比 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C72](../../index.html#C72) 操作引导 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
 
 <a id="studio-tests"></a>
 ## 共用能力与应用场景

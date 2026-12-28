@@ -1,11 +1,10 @@
+import { drag, type Lens } from './nav-gesture.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
-import { step, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
+import { presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
-import { tab, dock } from '../../tokens/geometry.js'
+import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
 import { labelProjection } from './nav-dock.js'
-import { drag, type Lens } from './nav-gesture.js'
-
 /** 仅接受显式标注的文本及本地图标路径，不读取其他 DOM、表单或位图。 */
 function sample(item: HTMLElement): HTMLElement | null {
   const label = item.querySelector<HTMLElement>(':scope > [data-vq-sample]')
@@ -69,64 +68,91 @@ function mountLens(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal) 
 
 // Pointer events can advance the spring several times before the next paint.
 // Hit-test the last drawn lens, including dock spread and endpoint recoil.
-function passing({ x, lift, stretch }: Pose, state: State, point: number) {
+function passing({ x, lift, stretch }: Pose, state: State, point: number, wide:boolean) {
   if (Math.abs(x - state.goal) < .001 && Math.abs(state.v) < .02) return
-  const model = state.dock ? dock : tab
+  const model = state.dock ? (wide ? dock : compactDock) : (wide ? tab : compactTab)
   const center = x + model.spread * lift * (x - state.lastSlot / 2)
   const span = model.width + model.growth * lift + model.stretch * stretch
   return Math.abs(center - point) < span / 2 ? x : undefined
 }
 
+// A captured fingertip owns the centre. Keep the spring behind it for
+// strain and lighting, and hand off from the visible pose on release.
+function heldPosition(state:State, lift:number, wide:boolean) {
+  const spread=state.dock ? (wide ? dock : compactDock).spread*lift : 0
+  return (state.goal + spread*state.lastSlot/2)/(1+spread)
+}
+
+function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
+  const project = labelProjection(bar, signal)
+  const direction = getComputedStyle(bar).direction === 'rtl' ? -1 : 1
+  let previousDraw = 0, gleam = 0
+  return (now:number, x:number, lift:number, pressure:number, again:boolean)=>{
+    const elapsed = Math.max(0, now - previousDraw)
+    previousDraw = now
+    const strain = state.stretch + pressure * (state.dock ? .66 : 1)
+    const stretch = Math.max(state.dock ? -1 : -.3, Math.min(1, strain))
+    const angle = direction * (.19 * (x / Math.max(1,state.lastSlot) - .5) + .25 * Math.tanh(state.v * .51))
+    gleam += (angle - gleam) * (again ? 1 - Math.exp(-elapsed / 39) : 1)
+    bar.style.setProperty('--vq-gleam-pos',((.5 + gleam) * 100).toFixed(2) + '%')
+    bar.style.setProperty('--vq-gleam-shift',(gleam*1.8).toFixed(3)+'px')
+    project?.(lift)
+    bar.style.setProperty('--vq-position', String(x))
+    bar.style.setProperty('--vq-lifted', String(lift))
+    bar.style.setProperty('--vq-stretch', String(stretch))
+  }
+}
+
 /** 位置单位为等宽槽位，独立于字号和方向。CSS 负责转为真实位置。 */
 function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
-  const project = labelProjection(bar, signal)
-  const edge = edgePull()
-  let pitch = 1, last = 0, frame = 0
-  let painted = lensPose(state, edge, pitch, 0)
+  const paint=projector(bar,state,signal)
+  const wide=()=>!!bar.closest('[data-vq-navigation=wide]'), edge=edgePull()
+  let pitch = 1, last = 0, frame = 0, pinned = false
+  let painted = lensPose(state,edge,pitch,0)
   function advance(now: number) {
-    const again = step(state, Math.max(0, now - last))
+    const again = presentStep(state, Math.max(0, now - last))
     last = Math.max(last, now)
     return again
   }
   function draw(now: number) {
     frame = 0
     const again = advance(now)
-    painted = lensPose(state, edge, pitch, now)
-    const { x, lift, stretch } = painted
-    project?.(lift)
-    bar.style.setProperty('--vq-position', String(x))
-    bar.style.setProperty('--vq-lifted', String(lift))
-    bar.style.setProperty('--vq-stretch', String(stretch))
+    painted = lensPose(state,edge,pitch,now)
+    if (pinned) painted.x += heldPosition(state,painted.lift,wide()) - state.x
+    paint(now,painted.x,painted.lift,edge.strain(),again)
     if (again || edge.busy()) frame = requestFrame(draw)
-    else if (state.dock) bar.removeAttribute('data-vq-moving')
+    else bar.removeAttribute('data-vq-moving')
   }
   const stop = () => {
     cancelFrame(frame)
     edge.tick(0, true)
-    project?.(0)
     bar.removeAttribute('data-vq-moving')
+    pinned = state.down = false
     frame = 0
-    state.down = false
     state.x = state.destination = state.goal
     state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
-    painted = lensPose(state, edge, pitch, 0)
-    for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch']) bar.style.removeProperty(key)
+    painted = lensPose(state,edge,pitch,0)
+    paint(0,state.goal,0,0,false)
+    for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch', '--vq-gleam-pos','--vq-gleam-shift']) bar.style.removeProperty(key)
   }
   signal.addEventListener('abort', stop, { once: true })
-  function run(active: boolean, goal: number, down = false, width = 0, beyond?: number) {
+  function run(active: boolean, goal: number, down = false, width = 0, beyond?: number, pin = false) {
     if (!active || signal.aborted || document.hidden) {
       state.goal = goal
       return stop()
     }
+    if (state.dock) bar.toggleAttribute('data-vq-moving',true)
     const now = performance.now()
     if (frame) advance(now)
     else {
       last = now
-      if (state.dock) bar.toggleAttribute('data-vq-moving', true)
-      painted = lensPose(state, edge, pitch, now)
+      painted = lensPose(state,edge,pitch,now)
       bar.style.setProperty('--vq-position', String(painted.x))
       frame = requestFrame(draw)
     }
+    if (pin && !pinned) { state.x = goal; state.v = 0; edge.tick(now,true) }
+    if (pinned && !pin) state.x = heldPosition(state,Math.max(0,Math.min(1,state.lift)),wide())
+    pinned = pin
     if (state.dragWidth && !width) releaseSpeed(state, goal)
     if (width) pitch = width
     edge.set(beyond, Math.min(16, pitch * .2), now)
@@ -134,15 +160,23 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     state.dragWidth = width
     state.down = down
   }
-  const hit = (point: number) => passing(painted, state, point)
+  const hit = (point: number) => passing(painted,state,point,wide())
   const hold = () => catchPose(state, painted, edge, pitch)
-  return { run, hold, hit }
+  return {run,hit,hold}
 }
 
-function observe(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal, refresh: () => void, update: () => void) {
+function catchLens(bar:HTMLElement, owner:HTMLElement, event:PointerEvent, pitch:number) {
+  const rect=bar.querySelector('.vq-nav-glass')?.getBoundingClientRect()
+  if (!rect?.width || event.clientX<rect.left || event.clientX>rect.right) return undefined
+  const target=owner.getBoundingClientRect()
+  const offset=(rect.x + rect.width/2 - target.x - target.width/2)/pitch
+  return offset
+}
+
+function monitor(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal, refresh:()=>void, sample:()=>void) {
   const observer = new MutationObserver(refresh)
   watchPreferences(refresh, signal)
-  const labels = new MutationObserver(update)
+  const labels = new MutationObserver(() => { sample(); refresh() })
   for (const item of items) labels.observe(item, {
     childList: true, characterData: true, subtree: true,
     attributeFilter: ['data-vq-sample','data-vq-filled','d','viewBox','stroke-width','width','height']
@@ -163,14 +197,13 @@ function initialState(bar: HTMLElement, lastSlot: number): State {
 }
 
 function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): Lens {
-  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect, intersect, add') && mountLens(bar, items, signal)
+  const lastSlot = items.length - 1
+  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect,intersect,add') && mountLens(bar, items, signal)
   let approved = sync && sync()
-  let selected: number | undefined
-  let tracking: number | undefined
-  let active = false
-  const state = initialState(bar, items.length - 1)
+  let selected: number | undefined, tracking: number | undefined
+  let active = false, caught = false, pending = 0
+  const state = initialState(bar,lastSlot)
   const { run, hold, hit } = travel(bar, state, signal)
-  let pending = 0
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
   const refresh = () => {
     active = approved && glassAllowed() && !bar.matches('[data-compact],[data-collapsed]')
@@ -181,41 +214,42 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
       bar.style.setProperty('--vq-index', String(current))
     }
   }
-  observe(bar, items, signal, refresh, () => {
-    approved = sync && sync()
-    refresh()
-  })
+  monitor(bar,items,signal,refresh,()=>{ approved = sync && sync() })
   refresh()
   const move = (goal: number, down = false, width = 0, beyond?: number) => {
     if (pending) { cancelFrame(pending); pending = 0 }
     tracking = width > 0 ? goal : undefined
-    run(active, goal, down, width, beyond)
+    run(active, goal, down, width, beyond, down && caught)
     if (!down || (!active && width > 0)) bar.style.setProperty('--vq-index', String(goal))
   }
   return {
     commit(slot) {
-      // The initial route needs only --vq-index. No movement, no cold rAF.
-      if (selected === undefined && !state.down) {
-        state.x = state.goal = state.destination = selected = slot
-        return bar.style.setProperty('--vq-index', String(slot))
+      if (selected===undefined && !state.down) {
+        state.x=state.goal=state.destination=selected=slot
+        return bar.style.setProperty('--vq-index',String(slot))
       }
       selected = slot
       move(slot)
     },
-    press(slot, point, width) {
+    press(slot, owner, event, pitch) {
+      const delta=active && event.pointerType==='touch' ? catchLens(bar,owner,event,pitch) : undefined
+      caught=delta!==undefined
+      if (delta!==undefined) {
+        move(slot+delta,true,Math.abs(pitch),0)
+        return slot+delta
+      }
+      const point = slot + (event.clientX-owner.getBoundingClientRect().left-Math.abs(pitch)/2)/pitch
       const x = active ? hit(point) : undefined
-      if (x !== undefined) {
-        move(Math.max(0, Math.min(state.lastSlot, x)), true, width)
+      if (x!==undefined) {
+        move(Math.max(0, Math.min(lastSlot,x)),true,Math.abs(pitch))
         hold()
         return x
       }
-      if (state.dock || slot === selected) move(slot, true)
+      if (state.dock || slot===selected) move(slot,true)
       return slot
     },
     track: (slot, width, beyond) => move(slot, true, width, beyond),
     release(tap) {
-      // Let the native click commit the preview. Roll back only if the
-      // click never arrives, without steering toward the old slot first.
       const restore = () => move(selected ?? 0)
       if (tap && state.down && state.goal !== selected) pending = requestFrame(restore)
       else restore()

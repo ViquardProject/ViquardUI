@@ -1,5 +1,6 @@
+import { word } from '../shared/copy.js'
 import { listen } from './data-events.js'
-import { monthMotion, trackCalendar } from './data-calendar-motion.js'
+import { cellClip, monthMotion, trackCalendar } from './data-calendar-motion.js'
 
 /** 只对年月日做历法运算。datetime-local 的时分从不进入时区转换。 */
 function dayOf(year: number, month: number, day: number): Date {
@@ -36,16 +37,19 @@ function group(role: string) {
   return row
 }
 
-const week = '日一二三四五六'
+function weekday(grid:HTMLElement,i:number) {
+  return word(grid,'day'+i,{},String(i+1))
+}
 function makeCells(grid: HTMLElement, months: boolean, touch: boolean) {
   const fragment = document.createDocumentFragment()
   if (!months) {
     const header = group('row')
     header.className = 'vq-calendar-week'
-    for (const letter of week) {
+    for (let i=0;i<7;i++) {
+      const day=weekday(grid,i)
       const heading = group('columnheader')
-      heading.textContent = touch ? '周' + letter : letter
-      heading.setAttribute('aria-label', '星期' + letter)
+      heading.textContent = touch ? word(grid,'shortDay',{day},day) : day
+      heading.setAttribute('aria-label', word(grid,'weekday',{day},day))
       header.append(heading)
     }
     fragment.append(header)
@@ -88,7 +92,7 @@ export class CalendarGrid {
   private readonly time: string
   private readonly today: string
   private readonly rtl: number
-  private readonly animate: (step: number) => void
+  private readonly animate: ReturnType<typeof monthMotion>
   private selected: string
   private cursor: string
   private months = false
@@ -107,7 +111,7 @@ export class CalendarGrid {
     this.min = field.min.slice(0, 10) || '0001-01-01'
     this.max = field.max.slice(0, 10) || '9999-12-31'
     this.peer = other.value.slice(0, 10)
-    this.role = other === other.form?.querySelector('input') ? '，开始日期' : '，结束日期'
+    this.role = word(panel,other === other.form?.querySelector('input') ? 'peerStart' : 'peerEnd')
     this.time = (field.value || field.defaultValue).slice(11) || '00:00'
     this.rtl = getComputedStyle(panel).direction === 'rtl' ? -1 : 1
     this.animate = monthMotion(grid, signal)
@@ -146,14 +150,14 @@ export class CalendarGrid {
       return
     }
     const matches = (value: string) => this.months ? key.slice(0, 7) === value.slice(0, 7) : key === value
-    const label = date.getUTCFullYear() + '年' + (date.getUTCMonth() + 1) + '月'
+    const values={year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate(),weekday:weekday(this.grid,date.getUTCDay())}
     const endpoint = !this.months && matches(this.peer)
     const suffix = endpoint ? this.role : ''
-    const full = this.months ? label : label + date.getUTCDate() + '日 星期' + week[date.getUTCDay()] + suffix
+    const full = word(this.grid,this.months ? 'period' : 'fullDate',values,this.months ? key.slice(0,7) : key) + suffix
     button.disabled = this.months ? key.slice(0, 7) !== this.limit(key).slice(0, 7) : key !== this.limit(key)
     button.dataset.date = key
     button.setAttribute('aria-label', full)
-    button.textContent = this.months ? index + 1 + '月' : String(date.getUTCDate())
+    button.textContent = this.months ? word(this.grid,'month',{month:index+1},String(index+1)) : String(date.getUTCDate())
     if (!this.months && key === this.today) button.setAttribute('aria-current', 'date')
     else button.removeAttribute('aria-current')
     button.toggleAttribute('data-endpoint', endpoint)
@@ -169,7 +173,7 @@ export class CalendarGrid {
     const date = dateOf(this.cursor)
     const year = date.getUTCFullYear()
     const month = date.getUTCMonth() + 1
-    const heading = year + '年' + (this.months ? '' : month + '月')
+    const heading = word(this.grid,this.months ? 'year' : 'period',{year,month},this.cursor.slice(0,this.months?4:7))
     this.title.querySelector('span')!.textContent = heading
     this.title.setAttribute('aria-expanded', String(this.months))
     this.grid.setAttribute('aria-label', heading)
@@ -177,8 +181,8 @@ export class CalendarGrid {
     const size = this.months ? 4 : 7
     this.earlier.disabled = this.cursor.slice(0, size) === this.min.slice(0, size)
     this.later.disabled = this.cursor.slice(0, size) === this.max.slice(0, size)
-    this.earlier.setAttribute('aria-label', this.months ? '上一年' : '上个月')
-    this.later.setAttribute('aria-label', this.months ? '下一年' : '下个月')
+    this.earlier.setAttribute('aria-label', word(this.grid,this.months ? 'prevYear' : 'prevMonth',{},'−'))
+    this.later.setAttribute('aria-label', word(this.grid,this.months ? 'nextYear' : 'nextMonth',{},'+'))
     if (this.cells.length !== (this.months ? 12 : 42)) {
       this.cells = makeCells(this.grid, this.months, this.model.touch)
     }
@@ -204,15 +208,16 @@ export class CalendarGrid {
   private turn(amount: number) {
     this.move(shift(this.cursor, amount * (this.months ? 12 : 1)), false)
   }
-  private toggle() {
+  private toggle(source = this.active) {
+    const clip = cellClip(this.grid, source)
     this.months = !this.months
     this.render()
-    this.animate(0)
+    this.animate(0, clip)
   }
   private pick(key: string) {
     if (this.months) {
       this.cursor = this.limit(shift(this.cursor, Number(key.slice(5, 7)) - Number(this.cursor.slice(5, 7))))
-      this.toggle()
+      this.toggle(this.cells.find(cell => cell.dataset.date === key))
       this.active?.focus({ preventScroll: true })
     } else {
       this.selected = this.cursor = this.limit(key)

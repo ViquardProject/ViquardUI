@@ -1,3 +1,4 @@
+import { symbolTransfer } from './data/data-transfer.js'
 import { listen } from './data/data-events.js'
 import { layoutMotion } from '../dom/transitions.js'
 
@@ -79,11 +80,16 @@ export function bindUndo(
 /** 适用于相同高度的静态列表。选区装饰不持有值，键盘次序由原生单选项决定。 */
 export function bindRowMarker(list: HTMLElement, marker: HTMLElement, signal: AbortSignal): void {
   const radios = Array.from(list.querySelectorAll<HTMLInputElement>('input[type=radio]'))
+  const transfer = symbolTransfer(signal, marker)
+  let previous: Element | null | undefined
   marker.style.height = radios.length ? 100 / radios.length + '%' : '0'
   function update(): void {
     const index = radios.findIndex(radio => radio.checked)
+    const next = radios[index]?.parentElement?.querySelector('svg:last-child')
     marker.hidden = index < 0
     marker.style.transform = 'translateY(' + index * 100 + '%)'
+    transfer(previous, next)
+    previous = next
   }
   listen(signal, list, 'change', update)
   update()

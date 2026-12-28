@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { dismissModal, travel } from '../../dom/presence.js'
 import { surface } from '../../dom/surface.js'
 import { control, decision, type ConfirmationOptions } from './nav-confirm.js'
@@ -25,7 +26,7 @@ function sheetGeometry(panel: HTMLDialogElement, signal: AbortSignal) {
   const apply = () => {
     panel.toggleAttribute('data-full',full || keyboard)
     toggle.setAttribute('aria-expanded',String(full || keyboard))
-    toggle.setAttribute('aria-label',full || keyboard ? '收起' : '展开')
+    toggle.setAttribute('aria-label',word(toggle,full || keyboard ? 'collapse' : 'expand',{},toggle.title || toggle.textContent || ''))
     toggle.disabled = keyboard
   }
   const settle = (expanded: boolean, from: number, speed = 0) => {

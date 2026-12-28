@@ -1,3 +1,4 @@
+import { flipGroup } from '../../packages/dom/morph.js'
 import { contextMenu } from '../../packages/components/nav.js'
 import { part } from './nav-parts.js'
 import { glyph } from './icons.js'
@@ -35,9 +36,11 @@ function activate(card: HTMLElement, signal: AbortSignal, close: () => void, sel
   trigger.setAttribute('aria-haspopup','menu')
   trigger.setAttribute('aria-expanded','false')
   const heading = part(card,'.lab-heading')
+  const sidebar=document.getElementById('lab-sidebar')!
+  const arrange=flipGroup(sidebar,signal)
   const show = contextMenu(heading,trigger,panel,signal,action => {
     if (action === 'pin') {
-      pin(card,title,close,select)
+      arrange(()=>[...sidebar.querySelectorAll('.lab-pin,.lab-nav')],()=>pin(card,title,close,select))
       part(panel,'[data-value=pin]').innerHTML = glyph('push-pin',18) +
         (card.hasAttribute('data-pinned') ? '从常用移除' : '添加到常用')
     } else if (action === 'reset') part(card,'.lab-reset').click()

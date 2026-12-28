@@ -6,7 +6,10 @@ import { selectTier } from './motion-setup.mjs'
 async function optics(photo) {
   const img = photo.querySelector('img')
   await img.decode()
-  await Promise.allSettled(photo.querySelector('.var-frame').getAnimations().map(a => a.finished))
+  // The flat reference assumes a square cover. Wait for both the photo
+  // slide and the column's non-uniform entrance scale to settle.
+  const moving = [photo.closest('.var-example'),photo.querySelector('.var-frame')]
+  await Promise.allSettled(moving.flatMap(el => el.getAnimations().map(a => a.finished)))
   for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
   const lens = photo.querySelector('[data-photo-glass]')
   const {width:w,height:h} = lens

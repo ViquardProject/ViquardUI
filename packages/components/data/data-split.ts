@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { layoutMotion } from '../../dom/transitions.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { motion } from '../../tokens/index.js'
@@ -33,7 +34,7 @@ function drawPanel(parts: Collapsible, signal: AbortSignal) {
       handle.hidden = collapsed
       region.toggleAttribute('data-folded', collapsed)
       toggle.setAttribute('aria-expanded', String(!collapsed || drawer.open))
-      toggle.textContent = collapsed ? '展开目录' : '收起目录'
+      toggle.textContent = word(toggle,collapsed ? 'expandDirectory' : 'collapseDirectory',{},toggle.textContent ?? '')
     }
     sliding?.cancel()
     sliding = undefined

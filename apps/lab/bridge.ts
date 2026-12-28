@@ -5,6 +5,9 @@ export interface Snapshot {
   width: number
   height: number
   diameter: number
+  strain: [number,number,number]
+  contact: [number,number]
+  diffusion: number
   tilt: number
   lift: number
   title: HTMLElement
@@ -19,7 +22,7 @@ export interface Model {
   release(): void
 }
 
-export type Open = (failure: () => void) => Model
+export type Open = (failure: () => void, backing: import('../../packages/dom/optics.js').Backing) => Model
 
 // The optional script registers once, synchronously, through a one-shot event.
 // No mutable exports on window and no string evaluation.

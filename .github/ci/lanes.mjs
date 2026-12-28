@@ -9,6 +9,23 @@ import limits from '../../spec/budgets.json' with { type: 'json' }
 export const browserLimit = 660000
 export const pressureLimit = 220000
 export const engines = ['chromium', 'firefox', 'webkit', 'pressure']
+const split = ['chromium','webkit']
+export const lanes = [...engines, ...split.map(name => name + '-2')]
+
+// Split only the hosted schedule. The PR base still chooses the full plan.
+// Viewport checks, when assigned locally, belong to the first host only.
+export function assignLane(plan, lane) {
+  assert(lanes.includes(lane))
+  const engine = lane.replace(/-2$/, '')
+  const job = plan.find(worker => worker.engine === engine)
+  assert(job)
+  if (!split.includes(engine)) return job
+  const second = engine !== lane
+  const cases = job.cases.filter((_,i) => i % 2 === Number(second))
+  assert(cases.length)
+  return { ...job, shard: second ? 2 : job.shard, cases }
+}
+
 export const workflow = '.github/workflows/reviewed-render.yml'
 
 export function checkPages({ engine, cases, shard }, log) {
@@ -107,7 +124,7 @@ export function checkRun(run, jobs, { repo, head, base, number }) {
   assert.equal(run.head_sha, head)
   assert.equal(run.head_branch, 'ci/render-reviewed-' + number + '-' + base)
   assert.equal(run.conclusion, 'success')
-  assert.deepEqual(jobs.map(job => job.name).sort(), engines.map(e => 'Replay ' + e).sort())
+  assert.deepEqual(jobs.map(job => job.name).sort(), lanes.map(e => 'Replay ' + e).sort())
   const starts = [], finishes = []
   for (const job of jobs) {
     assert.equal(job.run_id, run.id)
@@ -166,7 +183,7 @@ function replay(assignment, env) {
 
 if (import.meta.main) {
   const { ENGINE, GITHUB_REF_NAME, GITHUB_SHA, GITHUB_EVENT_NAME } = process.env
-  assert(engines.includes(ENGINE) && !process.env.VQ_REPLAY && !process.env.VQ_WORKER)
+  assert(lanes.includes(ENGINE) && !process.env.VQ_REPLAY && !process.env.VQ_WORKER)
   assert.equal(GITHUB_EVENT_NAME, 'push')
   const [, base] = /^ci\/render-reviewed-[1-9]\d*-([a-f0-9]{40})$/.exec(GITHUB_REF_NAME) || []
   assert(base)
@@ -176,7 +193,7 @@ if (import.meta.main) {
   const { reviewedPlan } = await import('./reviewed-plan.mjs')
   const local = await reviewedPlan(base, GITHUB_SHA)
   assert.deepEqual(local.map(w => w.engine).sort(), [...engines].sort())
-  const assignment = local.find(w => w.engine === ENGINE)
+  const assignment = assignLane(local, ENGINE)
   const env = { ...process.env }
   for (const key of Object.keys(env)) if (/^(GH_|GITHUB_|npm_config_|NODE_AUTH_TOKEN|NPM_TOKEN)/i.test(key)) delete env[key]
   if (ENGINE === 'pressure') {

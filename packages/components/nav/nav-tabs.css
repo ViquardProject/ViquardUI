@@ -2,6 +2,7 @@
 .vq-nav .vq-nav-rail[role="tablist"] {
   --vq-tab-rail: #dedee3;
   --vq-tab-paper: #fff;
+  --vq-tab-raised: #e9e9ec;
   --cap: max(15px,.9375rem);
   --sx: calc(var(--vq-tab-width) + var(--vq-lifted) * var(--vq-tab-growth) + var(--vq-stretch) * var(--vq-tab-stretch));
   --sy: calc(1 + var(--vq-lifted) * var(--vq-tab-rise) - var(--vq-stretch) * var(--vq-tab-squeeze));
@@ -15,7 +16,8 @@
 }
 [data-theme="dark"] .vq-nav .vq-nav-rail[role="tablist"] {
   --vq-tab-rail: #353539;
-  --vq-tab-paper: #6c6c71;
+  --vq-tab-paper: #5a5a60;
+  --vq-tab-raised: #323234;
 }
 [role="tablist"].vq-nav-rail::after {
   content: '';
@@ -56,9 +58,9 @@
   transform: scale(calc(var(--sx) / var(--vq-tab-width)), var(--sy));
 }
 [role="tablist"] .vq-nav-glass::before {
-  opacity: calc(1 - .68 * var(--vq-lifted));
+  opacity: 1;
   background: var(--vq-tab-paper);
-  background: color-mix(in srgb, var(--vq-tab-paper), var(--vq-tab-rail) min(88%, 115% * var(--vq-lifted)));
+  background: color-mix(in srgb, var(--vq-tab-paper), var(--vq-tab-raised) calc(100% * var(--vq-lifted)));
   box-shadow: none;
 }
 [role="tablist"] .vq-nav-glass::after {

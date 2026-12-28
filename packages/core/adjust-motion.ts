@@ -1,4 +1,4 @@
-import { motion } from '../tokens/index.js';
+import { controlMotion, motion } from '../tokens/index.js';
 import { clamp } from './adjust.js';
 
 // 位移单位与调用方相同，速度为每秒，入参时间为毫秒。无效动力学参数直接落到终态。
@@ -34,13 +34,21 @@ type Curve = Exclude<keyof typeof motion, 'track' | 'focus' | 'fade'>;
 // A new goal starts at the current position and velocity. A direct update
 // can carry the velocity of a captured pointer into the next free motion.
 export function springChannel(unit = 1) {
+  return channel<Curve>(unit,motion)
+}
+
+export function controlChannel(unit = 1) {
+  return channel<Exclude<keyof typeof controlMotion,'fade'>>(unit,controlMotion)
+}
+
+function channel<K extends Curve>(unit: number, curves: Record<K | 'select',{omega:number, damping:number}>) {
   let x = 0, v = 0, target = 0, time = 0, started = 0, stable = 2;
   let crest = 0, pose = 0;
-  let token: Curve = 'select';
+  let token: K | 'select' = 'select';
   function tick(now: number, skip = false, present = true) {
     if (stable >= 2) return x;
     if (now <= time && !skip) return pose;
-    const { omega, damping } = motion[token];
+    const { omega, damping } = curves[token];
     // If an entire rise and the start of its return fall between two
     // frames, show the analytical turning point once. Continue resolving
     // position and velocity at wall time, including during reversals.
@@ -64,7 +72,7 @@ export function springChannel(unit = 1) {
     pose = peak || x;
     return pose;
   }
-  function set(next: number, type: Curve | 'direct', now: number, velocity = 0) {
+  function set(next: number, type: K | 'direct', now: number, velocity = 0) {
     if (type === 'direct') {
       stable = 2;
       target = x = next;
@@ -74,7 +82,7 @@ export function springChannel(unit = 1) {
       pose = tick(now, false, false);
       stable = 0;
       time = started = now;
-      const { omega, damping } = motion[type];
+      const { omega, damping } = curves[type];
       crest = !x && !v && (type === 'lift' || type === 'switchLift' || type === 'switchLiftOn')
         ? now + Math.PI * 1000 / (omega * Math.sqrt(1 - damping * damping)) : 0;
       token = type;
@@ -104,7 +112,7 @@ function switchStrain() {
       stretch = rate = 0;
       returning = false;
     } else {
-      const { omega, damping } = motion.switchDeform;
+      const { omega, damping } = controlMotion.switchDeform;
       const next = spring(stretch, rate, drive, dt, returning ? 23 : omega, returning ? 1 : damping);
       stretch = clamp(next.x, -.023, .038);
       if (stretch < -.001 && rate < 0 && next.v >= 0) returning = true;
@@ -120,7 +128,7 @@ function switchStrain() {
 // The position follows the visible knob in screen coordinates. Tint follows
 // the committed checkbox only. Lifting and lowering have their own timing.
 export function switchMotion() {
-  const position = springChannel(), lift = springChannel(), tint = springChannel();
+  const position = controlChannel(), lift = controlChannel(), tint = controlChannel();
   const strain = switchStrain();
   let lowering = -Infinity, lastX = 0, lastTime = 0;
   let tintedAt = -Infinity;
@@ -142,15 +150,15 @@ export function switchMotion() {
     if (!held) downAt = undefined;
     const raised = held || lowerAt > 0;
     lowering = raised ? Infinity : now;
-    if (direct || phase !== 'press') {
-      const flick = Math.abs(point - lastX) > Math.max(.185, (now - lastTime) * .008);
-      const lifting = downAt !== undefined && now - downAt < 230;
-      // After the clear cap has lifted on an empty rail it follows the
-      // finger directly. A filled rail still resists a sudden reversal.
-      const tracking = (flick && checked) || lifting ? 'switchFlick' : 'switchTrack';
-      const landing = phase === 'tap' ? 'switchTravel' : glide ? 'switchGlide' : 'switchSnap';
-      position.set(point, direct ? 'direct' : held ? tracking : landing, now);
-    }
+    const flick = Math.abs(point - lastX) > Math.max(.185, (now - lastTime) * .008);
+    const lifting = downAt !== undefined && now - downAt < 230;
+    // After the clear cap has lifted on an empty rail it follows the
+    // finger directly. A filled rail still resists a sudden reversal.
+    const tracking = (flick && checked) || lifting ? 'switchFlick' : 'switchTrack';
+    const landing = phase === 'tap' ? 'switchTravel' : glide ? 'switchGlide' : 'switchSnap';
+    // A regrab takes ownership of the displayed position immediately. Keep
+    // the independent lift and tint springs running through the reversal.
+    position.set(point, direct || phase === 'press' ? 'direct' : held ? tracking : landing, now);
     lastX = point;
     lastTime = now;
     const rising = tintedAt > -Infinity ? 'switchLiftOn' : 'switchLift';

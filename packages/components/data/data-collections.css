@@ -253,7 +253,7 @@
 .vq-board [data-paper] path[data-active] { outline: 1px dashed var(--vq-accent); outline-offset: 5px; }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-library [data-window] li[data-selecting]::before {
-    transition: background-color var(--vq-select) ease;
+    transition: background-color var(--vq-select) cubic-bezier(.19,0,.106,1);
   }
 }
 @media (forced-colors:active) {

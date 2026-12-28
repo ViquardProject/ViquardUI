@@ -46,7 +46,14 @@ function install() {
 // six-control bundle. This also catches missing transitive files in the tarball.
 async function installedVariants() {
   const installed = createRequire(join(folder, 'package.json'))
+  const settings = await import(pathToFileURL(installed.resolve('@viquard/ui/config')).href)
+  assert.equal(typeof settings.applyDesign, 'function')
+  assert.equal(settings.parseDesign({version:1}).version, 1)
   const entries = {
+    fields: ['fieldMarkup','bindFields'],
+    surfaces: ['surfaceMarkup','bindSurface'],
+    collection: ['collectionMarkup','bindCollection'],
+    adjust: ['bindAdjust','sliderMarkup','switchMarkup','segmentsMarkup'],
     basic: ['bindStepper','stepperMarkup'],
     nav: ['bindTree','searchBar','bindDetails','handoffMenu','bindConfirmation','bindEditSheet'],
     data: ['bindRetryAction','bindSuggestions','bindFileSelection','bindProgress','bindNotices','bindRecovery',
@@ -92,6 +99,56 @@ async function controls(name, tabs) {
 try {
   install()
   await installedVariants()
+  const form=await bundle(`
+    import '@viquard/ui/style.css'
+    import {bindFields,fieldMarkup} from '@viquard/ui/components/fields'
+    import {applyDesign} from '@viquard/ui/config'
+    const root=document.documentElement, host=document.querySelector('form')
+    root.dataset.theme='light'
+    const controller=new AbortController()
+    applyDesign(root,{version:1,theme:'system',dark:{accent:'#aabbcc'},light:{accent:'#334455'}},controller.signal)
+    host.innerHTML=fieldMarkup({kind:'code',label:'PIN',length:4},{})+'<button type="reset">Reset</button>'
+    bindFields(host,controller.signal)
+    document.querySelector('#dispose').onclick=()=>controller.abort()
+  `,true)
+  writeFileSync('dist/form.html',shell+'<style>'+form.css+'</style><form></form><button id="dispose">Dispose</button><script>'+form.js+'</script></body></html>')
+  const gallery=await bundle(`
+    import '@viquard/ui/style.css'
+    import {bindGlassBackdrop,bindRadiance,bindSpecular} from '@viquard/ui/components/basic'
+    import {bindOptics} from '@viquard/ui/dom/optics'
+    import {createRenderer} from '@viquard/ui/glass'
+    import {fieldMarkup,bindFields} from '@viquard/ui/components/fields'
+    import {surfaceMarkup,bindSurface} from '@viquard/ui/components/surfaces'
+    import {collectionMarkup,bindCollection} from '@viquard/ui/components/collection'
+    const host=document.querySelector('main')
+    document.documentElement.dataset.tier='L2'
+    const {signal}=new AbortController()
+    const image=document.createElement('canvas')
+    const paint=image.getContext('2d')
+    image.width=320; image.height=496
+    const wash=paint.createLinearGradient(0,0,320,496)
+    wash.addColorStop(0,'#8cdafa');wash.addColorStop(1,'#f9e0ff')
+    paint.fillStyle=wash;paint.fillRect(0,0,320,496)
+    host.className='vq-glass-host'
+    host.style.backgroundImage='url('+image.toDataURL()+')'
+    host.style.backgroundSize='100% 100%'
+    host.style.padding='18px'
+    host.innerHTML=fieldMarkup({kind:'rating',label:'评分',rating:3},{star:'{count} 星',score:'{count} / 5'})+
+      surfaceMarkup({kind:'actions',label:'相册',items:[{label:'收藏',value:'star'}]},{open:'打开{label}操作表',cancel:'取消'})+
+      surfaceMarkup({kind:'inspector',label:'海岸'},{title:'侧边检查器',name:'图片标题',close:'关闭',radius:'圆角',saturation:'饱和度',
+        radiusUnit:' px',saturationUnit:'%',entry:'数值',reset:'还原',apply:'应用'})+
+      collectionMarkup({kind:'sidebar',items:[{label:'相册',note:'周末'},{label:'地图',note:'公园'}]},
+        {navigation:'工作区',expand:'展开侧栏',collapse:'收起侧栏'})
+    bindFields(host,signal)
+    bindSurface(host,signal)
+    bindCollection(host,signal)
+    bindSpecular(host,signal)
+    bindRadiance(host,signal)
+    bindGlassBackdrop(host,signal,{background:()=>image})
+    bindOptics(createRenderer,signal,()=>{document.documentElement.dataset.tier='L1'})
+  `,true)
+  assert(gallery.css.includes('.vq-glass-host') && gallery.css.includes('.vc-work'))
+  writeFileSync('dist/collection.html',shell+'<style>'+gallery.css+'</style><main></main><script>'+gallery.js+'</script></body></html>')
   const basic = await controls('base','baseTabs')
   const enhanced = await controls('enhanced','tabs')
   assert(basic <= limits.baseJs * 1024)

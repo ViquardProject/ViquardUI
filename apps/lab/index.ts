@@ -1,5 +1,9 @@
-import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
-import { bindSpecular } from '../../packages/components/basic.js'
+import { galleryDesign } from './design.js'
+import { galleryMotion, edgeMotion, searchMotion } from './reflow.js'
+import { seatCurve } from '../../packages/tokens/timing.js'
+import { chrome } from './chrome.js'
+import { glassAllowed, motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { backdropLens, bindSpecular, bindRadiance } from '../../packages/components/basic.js'
 import { accents } from './palette.js'
 import { demos } from './demos.js'
 import { catalog } from './studio-catalog.js'
@@ -23,12 +27,12 @@ function drawer() {
   const main = get('main')
   const plate = side.querySelector<HTMLElement>('.lab-side-panel')!
   const glass = settingGlass(plate, signal)
-  let flight = 0
+  const hinge=edgeMotion(side,plate,open,signal)
   function toggle(shown: boolean, focus = true) {
+    const wasOpen=side.classList.contains('open')
     side.classList.toggle('open', shown)
-    clearTimeout(flight)
-    if (shown || !screen.matches || document.documentElement.dataset.tier === 'L0') glass(shown)
-    else flight = window.setTimeout(() => glass(false), 295)
+    if(shown) glass(true)
+    hinge(shown,screen.matches && (wasOpen||shown),()=>{if(!shown)glass(false)})
     side.inert = screen.matches && !shown
     if (shown) {
       side.setAttribute('role', 'dialog')
@@ -46,7 +50,6 @@ function drawer() {
       ;(shown ? get('close') : open).focus({ preventScroll: true })
     }
   }
-  signal.addEventListener('abort', () => clearTimeout(flight), { once: true })
   toggle(false, false)
   open.addEventListener('click', () => toggle(true), { signal })
   get('close').addEventListener('click', () => toggle(false), { signal })
@@ -140,6 +143,7 @@ function directory(close: () => void, reveal: () => void) {
     const card = document.getElementById(link.hash.slice(1))!
     close()
     if (card.hidden || get('main').dataset.scene) reveal()
+    for(const a of card.getAnimations())if(a.id==='vq-match'||a.id==='vq-swap')a.finish()
     card.focus({ preventScroll: true })
   }, { signal })
   window.addEventListener('hashchange', mark, { signal })
@@ -148,29 +152,49 @@ function directory(close: () => void, reveal: () => void) {
 
 function selection() {
   let animation: Animation | undefined
-  const enter = contentMotion(signal)
+  let release:(()=>void)|undefined
+  const stop=()=>{
+    animation?.cancel()
+    release?.()
+    animation=release=undefined
+  }
+  signal.addEventListener('abort',stop,{once:true})
   const side = get('sidebar')
   return (button: HTMLElement, update: () => void) => {
     const old = side.querySelector<HTMLElement>('.lab-nav[aria-pressed=true]')
     if (old === button || !old || !button.animate || !motionAllowed()) return update()
     const plate = button.querySelector('i')!
-    const delta = old.querySelector('i')!.getBoundingClientRect().top - plate.getBoundingClientRect().top
-    animation?.cancel()
+    const from=old.querySelector('i')!.getBoundingClientRect()
+    stop()
     update()
-    enter(get('title'), -delta, 6)
-    if (side.inert) return
-    animation = plate.animate([
-      { transform: 'translateY(' + delta + 'px)' },
-      { transform: 'translateY(' + delta * .22 + 'px) scale(.99,1.1)', offset: .46 },
-      { transform: 'none' },
-    ], { duration: 245, easing: 'cubic-bezier(.22,.76,.3,1.08)' })
-    watchMotion(animation)
+    const to=plate.getBoundingClientRect()
+    const delta=from.y-to.y+(from.height-to.height)/2
+    if (side.inert || !from.width || !to.width || !to.height) return
+    const x=from.x-to.x+(from.width-to.width)/2
+    if (glassAllowed() && document.documentElement.dataset.tier==='L2') release=backdropLens(plate,to)
+    const current=animation=plate.animate([
+      { transform:'translate('+x+'px,'+delta+'px)',scale:from.width/to.width+' '+from.height/to.height },
+      { scale:'0.995 ' + (1+Math.min(.093,Math.abs(delta)/1600)), offset:.47 },
+      { transform:'none',scale:'1 1' },
+    ], { duration: Math.min(312,155+9*Math.sqrt(Math.abs(delta))), easing: seatCurve })
+    const finish=()=>{if (animation===current) stop()}
+    void current.finished.then(finish,finish)
+    watchMotion(current)
   }
 }
 
 function searchLabels(items: HTMLElement[]) {
   const aliases: Record<string, string> = { C10: '底部导航 顶部导航', C37: '胶囊 融合 分离 更多 玻璃 toolbar liquid glass menu',
-    C23: '底部面板 弹出选择器 sheet popover' }
+    C23: '底部面板 弹出选择器 sheet popover', C13:'侧边栏 drawer sidebar 抽屉',
+    C38:'OTP 一次性密码 短信校验码', C39:'tag 标签编辑', C40:'星级 打分', C41:'取色器 色板 调色板',
+    C42:'时间选择器 滚筒', C43:'多项选择 多选框', C44:'换算器', C45:'穿梭框', C46:'预约时间',
+    C47:'成员列表 用户组', C48:'级联选择器 省市区 cascader', C49:'安全度', C50:'抽屉 bottom drawer',
+    C51:'操作菜单', C52:'快捷命令 全局搜索', C53:'分享菜单', C54:'通知栏', C55:'步骤条 步进向导',
+    C56:'跑马灯 走马灯 swiper', C57:'悬浮按钮 FAB', C58:'程序坞', C59:'大图 图片查看器 lightbox',
+    C60:'折叠面板', C61:'右侧栏 属性面板', C62:'侧边栏 sidebar 折叠导航', C63:'角标 红点 未读',
+    C64:'物流 进度', C65:'目录树 树选择器', C66:'聊天 气泡 消息 chat', C67:'旋转控制 knob',
+    C68:'折线图 数据可视化', C69:'计时器 timer', C70:'代码复制', C71:'前后对照 图片比较 before after',
+    C72:'新手引导 漫游 onboarding' }
   return items.map(item => (item.id + ' ' + item.querySelector('h3')!.textContent + ' ' +
     (aliases[item.id] ?? '') + exampleKeywords(item.id)).toLowerCase())
 }
@@ -209,14 +233,16 @@ function filter() {
       search.value = ''
       active = -1
       apply()
-    } else showSpecimen()
+    } else arrange(showSpecimen)
     if (get('options').getAttribute('aria-expanded') === 'true') get('options').click()
     get('options').focus({ preventScroll: true })
     // Inserting the specimen above the first card can anchor the old card
     // below the sticky toolbar. Expose the lens even when opened at the footer.
     if (specimen.checked) window.scrollTo({ top: 0, behavior: 'instant' })
   }, { signal })
-  function apply() {
+  const arrange=galleryMotion(get('main'),signal)
+  const apply=()=>arrange(refresh)
+  function refresh() {
     leaveScene()
     const query = search.value.trim().toLowerCase()
     const group = groups[active]
@@ -231,17 +257,19 @@ function filter() {
     window.scrollTo(0, 0)
   }
   const close = drawer()
-  const select = selection()
+  const mark = selection()
+  const select = (link:HTMLElement,update:()=>void)=>mark(link,()=>arrange(update))
   const showCard = (id: string) => { active = -1; search.value = id; apply() }
   catalog(signal, close, showCard)
   const reset = () => { active = -1; search.value = ''; apply() }
   const leaveScene = setupScenes(get('main'),signal,select,close,reset)
-  directory(close, reset)
+  // Native fragment scrolling measures the current box, including any
+  // transform. Land at the real anchor even during a filter change.
+  directory(close,()=>{active=-1;search.value='';arrange(refresh,true)})
   categories.forEach(el => el.addEventListener('click', () => {
     active = Number(el.dataset.group)
-    search.value = ''
-    close()
-    select(el, apply)
+    search.value = ''; close()
+    select(el, refresh)
   }, { signal }))
   search.addEventListener('input', () => { active = -1; apply() }, { signal })
   get('clear').addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
@@ -250,6 +278,7 @@ function filter() {
 
 function searchControl(close: () => void, apply: () => void) {
   const toolbar = search.closest<HTMLElement>('.lab-toolbar')!
+  const shape=searchMotion(toolbar,signal)
   const cancel = get('cancel-search')
   const erase = get('erase')
   search.parentElement!.addEventListener('click', event => {
@@ -258,14 +287,14 @@ function searchControl(close: () => void, apply: () => void) {
   erase.addEventListener('pointerdown', e => e.preventDefault(), { signal })
   erase.addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
   const leave = () => {
-    toolbar.classList.remove('searching')
+    shape(false)
     search.value = ''
     apply()
     search.blur()
   }
-  search.addEventListener('focus', () => toolbar.classList.add('searching'), { signal })
+  search.addEventListener('focus', () => shape(true), { signal })
   toolbar.addEventListener('focusout', e => {
-    if (e.relatedTarget !== search && e.relatedTarget !== cancel && e.relatedTarget !== erase) toolbar.classList.remove('searching')
+    if (e.relatedTarget !== search && e.relatedTarget !== cancel && e.relatedTarget !== erase) shape(false)
   }, { signal })
   cancel.addEventListener('pointerdown', e => e.preventDefault(), { signal })
   cancel.addEventListener('click', () => { leave(); get('open').focus({ preventScroll: true }) }, { signal })
@@ -285,17 +314,22 @@ function searchControl(close: () => void, apply: () => void) {
   }, { signal })
 }
 
-accents(signal)
+const design=galleryDesign(signal)
+accents(signal,design.palette)
 bindSpecular(document.body, signal)
+bindRadiance(document.body, signal)
 filter()
 desktopRail()
 const lens = installLens(signal)
-preferences(signal, lens)
+preferences(signal, lens.enableLens, design)
+chrome(signal)
+if (new URLSearchParams(location.search).get('specimen') === 'glass' ||
+    document.documentElement.hasAttribute('data-showcase')) lens.open()
 if (new URLSearchParams(location.search).get('specimen') === 'pull') get('specimen').click()
 // Resolve system preferences and the startup tier before enabling indicator travel.
 const tiers = get('tiers')
 tiers.addEventListener('click', () => tiers.toggleAttribute('data-interactive', true),
   { signal, capture: true, once: true })
-mountGallery(demos, search, signal)
+mountGallery(demos, search, signal, design)
 window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort() }, { signal })
 document.documentElement.dataset.ready = 'true'

@@ -1,5 +1,17 @@
 import { bindSelect } from '../../packages/components/data.js'
+import { contentMotion } from '../../packages/dom/transitions.js'
 import { icon } from './icons.js'
+
+// The live region is the only copy. A new state continues from the
+// currently composed opacity, including cancel/restart in a single frame.
+export function statusLine(node: HTMLElement, signal: AbortSignal) {
+  const move = contentMotion(signal)
+  return (message: string, direction = 1) => {
+    if (node.textContent === message) return
+    node.textContent = message
+    move(node, direction, 5)
+  }
+}
 
 export function choiceField(key: string, name: string, options: string) {
   const id = 'vq-' + key

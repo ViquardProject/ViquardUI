@@ -1,5 +1,10 @@
-/* A continuous colour field on the cards, with alternate crops of the same source. */
+.lab-card[data-print="0"] { --lab-paper:var(--lab-paper-0,none); }
+.lab-card[data-print="1"] { --lab-paper:var(--lab-paper-1,none); }
+.lab-card[data-print="2"] { --lab-paper:var(--lab-paper-2,none); }
+.lab-card[data-print="3"] { --lab-paper:var(--lab-paper-3,none); }
+.lab-card[data-print="4"] { --lab-paper:var(--lab-paper-4,none); }
 :root[data-scenery]:not([data-solid=true],[data-contrast=true]) .lab-card {
+  --vq-control-art:var(--lab-paper);
   background-image: var(--lab-paper);
   background-size: 135% 100%;
   background-position: 52% 0;

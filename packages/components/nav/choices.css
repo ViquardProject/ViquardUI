@@ -53,13 +53,15 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) input.vq-choice {
-    transition: background-color .14s, box-shadow .16s, transform .23s cubic-bezier(.22,1.4,.32,1);
+    --vq-check-tint: cubic-bezier(.183,0,.316,1);
+    --vq-check-reveal: cubic-bezier(.169,0,.214,1);
+    transition: background-color .14s var(--vq-check-tint), box-shadow .16s var(--vq-check-reveal), transform .23s cubic-bezier(.22,1.4,.32,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-choice::before {
-    transition: transform .18s cubic-bezier(.21,.83,.25,1), opacity .115s, clip-path .18s;
+    transition: transform .18s cubic-bezier(.21,.83,.25,1), opacity .115s var(--vq-check-tint), clip-path .18s cubic-bezier(.264,0,.337,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-choice:is(:checked,:indeterminate)::before {
-    transition: transform .26s cubic-bezier(.19,1.48,.34,1), opacity .11s, clip-path .18s;
+    transition: transform .26s cubic-bezier(.19,1.48,.34,1), opacity .11s var(--vq-check-tint), clip-path .18s var(--vq-check-reveal);
   }
   input.vq-choice:active:not(:disabled) { transform: scale(.87); }
   @media (pointer: coarse) {

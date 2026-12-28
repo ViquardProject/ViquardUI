@@ -4,7 +4,7 @@ import { selectTier } from './motion-setup.mjs'
 
 async function touchSheet(page) {
   const sheet = page.locator('#C23')
-  await sheet.locator('[aria-haspopup]').tap()
+  await sheet.locator('[aria-controls=vq-city-picker][aria-haspopup=dialog]').tap()
   const phone = sheet.locator('dialog')
   await phone.evaluate(node => Promise.all(node.getAnimations().map(anim => anim.finished)))
   await pickerHeader(phone, 2)
@@ -79,7 +79,7 @@ async function touchSheet(page) {
 async function resizePicker(page) {
   const card = page.locator('#C23')
   const panel = card.locator('dialog')
-  await card.locator('[aria-haspopup]').tap()
+  await card.locator('[aria-controls=vq-city-picker][aria-haspopup=dialog]').tap()
   await panel.locator('[data-expand]').waitFor()
   await page.setViewportSize({ width: 844, height: 390 })
   await card.locator('dialog.vq-callout').waitFor()
@@ -221,37 +221,78 @@ async function glass(page) {
 
 async function tail(page) {
   await page.locator('[data-grade=L1]').evaluate(el => el.click())
-  for (const id of ['C19', 'C20']) {
-    const card = page.locator('#' + id)
-    await card.locator('.vq-glass-source').click()
-    const sample = await card.evaluate(async (node, menu) => {
-      const panel = node.querySelector('.vq-float')
-      await Promise.all(panel.getAnimations().map(a => a.finished))
-      const full = panel.getBoundingClientRect()
-      if (menu) panel.querySelector('[data-value=star]').click()
-      else panel.querySelector('[data-close]').click()
-      const departing = menu ? document.querySelector('[data-depart=desktop]') : panel
-      const anim = departing.getAnimations()[0]
-      anim.pause()
-      anim.currentTime = menu ? 119 : 100
-      const box = departing.getBoundingClientRect()
-      const alpha = Number(getComputedStyle(departing).opacity)
-      anim.finish()
-      return { ratio: box.width / full.width, alpha }
-    }, id === 'C19')
-    if (id === 'C19') {
-      assert(Math.abs(sample.ratio - 1) < .01)
-      assert(sample.alpha > .2 && sample.alpha < .4)
-    } else {
-      assert(sample.ratio > .5 && sample.ratio < .7)
-      assert(sample.alpha > .4 && sample.alpha < .7)
+  const menu = page.locator('#C19')
+  await menu.locator('.vq-glass-source').click()
+  const sample = await menu.evaluate(async node => {
+    const panel = node.querySelector('.vq-float')
+    await Promise.all(panel.getAnimations().map(a => a.finished))
+    const full = panel.getBoundingClientRect()
+    panel.querySelector('[data-value=star]').click()
+    const departing = document.querySelector('[data-depart=desktop]')
+    const anim = departing.getAnimations()[0]
+    anim.pause()
+    anim.currentTime = 119
+    const box = departing.getBoundingClientRect()
+    const alpha = Number(getComputedStyle(departing).opacity)
+    anim.finish()
+    return { ratio: box.width / full.width, alpha }
+  })
+  assert(Math.abs(sample.ratio - 1) < .01)
+  assert(sample.alpha > .2 && sample.alpha < .4)
+  await calloutPath(page)
+}
+
+async function calloutPath(page) {
+  const card = page.locator('#C20')
+  await card.scrollIntoViewIfNeeded()
+  const { source, full, enter, exit, focused } = await card.evaluate(async node => {
+    const trigger = node.querySelector('.vq-glass-source')
+    const panel = node.querySelector('.vq-float')
+    const geometry = el => {
+      const { x, y, width: w, height: h } = el.getBoundingClientRect()
+      return { x: x + w / 2, y: y + h / 2, w, h, opacity: Number(getComputedStyle(el).opacity) }
     }
+    const record = async () => {
+      const clock = panel.getAnimations().find(a => a.id === 'vq-morph')
+      clock.pause()
+      const path = Array.from({ length: 21 }, (_, i) => {
+        clock.currentTime = clock.effect.getTiming().duration * Math.min(.99999, i / 20)
+        return geometry(panel)
+      })
+      clock.finish()
+      await clock.finished
+      return path
+    }
+    const source = geometry(trigger)
+    trigger.click()
+    const enter = await record()
+    const full = geometry(panel)
+    panel.querySelector('[data-close]').click()
+    const exit = await record()
+    return { source, full, enter, exit, focused: document.activeElement === trigger }
+  })
+  const close = (a, b, tolerance = 1) => {
+    for (const k of ['x', 'y', 'w', 'h']) assert(Math.abs(a[k] - b[k]) < tolerance, k + ': ' + JSON.stringify({ a, b }))
+  }
+  assert(focused)
+  close(enter[0], source)
+  close(enter[20], full)
+  close(exit[0], full)
+  close(exit[20], source)
+  assert(enter[0].opacity < .18 && exit[20].opacity < .18 && enter[20].opacity > .99)
+  const distance = rect => Math.hypot(rect.x - source.x, rect.y - source.y)
+  for (let i = 0; i <= 20; i++) {
+    close(enter[i], exit[20 - i], 2)
+    // Exclude the small edge crest and the final squeeze at contact.
+    if (i < 6 || i > 17) continue
+    assert(exit[i].w < exit[i - 1].w && exit[i].h < exit[i - 1].h)
+    assert(distance(exit[i]) < distance(exit[i - 1]))
   }
 }
 
 async function menuSettings(page) {
   await page.locator('[data-grade=L1]').evaluate(el => el.click())
-  const trigger = page.locator('#C19 [aria-haspopup]')
+  const trigger = page.locator('#C19 [aria-controls=vq-file][aria-haspopup=menu]')
   const layer = page.locator('#C19 [role=menu]')
   await trigger.click()
   await page.locator('.vq-menu-outline').waitFor({ state: 'detached' })

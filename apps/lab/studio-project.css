@@ -61,7 +61,6 @@
   min-width:0;
   overflow:hidden;
   background-color: var(--pjt-navigation);
-  transition: var(--pjt-slide), visibility var(--pjt-duration,0s);
 }
 #pjt-tree {
   grid-template-rows: auto minmax(0,1fr) auto;

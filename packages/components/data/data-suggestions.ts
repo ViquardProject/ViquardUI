@@ -1,3 +1,6 @@
+import { flipGroup } from '../../dom/morph.js'
+import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { seatCurve } from '../../tokens/timing.js'
 import { choicePanel } from './data-picker.js'
 import { listen } from './data-events.js'
 
@@ -31,8 +34,33 @@ function move(config: Suggestions, items: HTMLElement[], selected: number, direc
   return next
 }
 
+// Keep the opening edge fixed. The matched rows measure in the old port,
+// including when the popover is above its anchor and grows upwards.
+function suggestionMotion(list: HTMLElement, signal: AbortSignal) {
+  const reorder = flipGroup(list, signal)
+  let resizing: Animation | undefined
+  signal.addEventListener('abort', () => resizing?.cancel(), { once: true })
+  return (render: () => void, refresh: boolean) => {
+    const height = refresh ? parseFloat(getComputedStyle(list).height) : 0
+    resizing?.cancel()
+    if (!refresh || !motionAllowed() || !list.animate) return render()
+    const initial = list.style.height
+    if (height) list.style.height = height + 'px'
+    reorder(() => [...list.querySelectorAll('[role=option]')], render)
+    list.style.height = initial
+    const end = parseFloat(getComputedStyle(list).height)
+    if (!height || !end || height === end) return
+    resizing = list.animate([height, end].map(n => ({ height: n + 'px', overflow: 'hidden' })), {
+      duration: Math.min(305, 165 + Math.sqrt(Math.abs(end - height)) * 10), easing: seatCurve,
+    })
+    resizing.id = 'vq-suggestions'
+    watchMotion(resizing)
+  }
+}
+
 export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
   const { input, list, status, retry } = config
+  const resize = suggestionMotion(list,signal)
   const panel = choicePanel(input, list, signal, () => close())
   let items: HTMLElement[] = [], selected = -1, queued = 0
   let request: AbortController | undefined
@@ -68,7 +96,7 @@ export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
       if (task !== request) return
       if (blocked() || term !== input.value || !input.matches(':focus')) return close()
       request = undefined
-      items = present(config, names, panel)
+      items = present(config, names, panel, resize)
       if (queued) selected = move(config, items, selected, queued)
     })
   }
@@ -97,7 +125,7 @@ function lookup(config: Suggestions, term: string, signal: AbortSignal, accept: 
 }
 
 function present({ input, list, status, empty, failed, retry }: Suggestions,
-  names: readonly string[] | undefined, panel: ReturnType<typeof choicePanel>) {
+  names: readonly string[] | undefined, panel: ReturnType<typeof choicePanel>, resize: ReturnType<typeof suggestionMotion>) {
   input.removeAttribute('aria-busy')
   if (!names?.length) {
     panel.close()
@@ -106,7 +134,8 @@ function present({ input, list, status, empty, failed, retry }: Suggestions,
     return []
   }
   status.textContent = ''
-  const items = fillOptions(list, names)
+  let items:HTMLElement[]=[]
+  resize(()=>{ items=fillOptions(list,names) },panel.visible())
   // An IME commit may reverse a close while the list is still on screen.
   // Only a fully hidden list needs a fresh entrance.
   list.toggleAttribute('data-enter', !!list.hidden)

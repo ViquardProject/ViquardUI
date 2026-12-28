@@ -1,3 +1,4 @@
+import { lens } from './photo-rays.js'
 import { glassAllowed, watchPreferences } from '../../packages/dom/preferences.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
@@ -14,49 +15,16 @@ function placement(plate: HTMLElement, frame: HTMLElement) {
   const {width,height,left,top} = plate.getBoundingClientRect()
   const cover = frame.getBoundingClientRect()
   if (!width || !height || !cover.width || !cover.height) return
-  return {width,height,dx:left-cover.left-cover.width/2,dy:top-cover.top-cover.height/2,
-    coverWidth:cover.width,coverHeight:cover.height}
+  // The column can enter with different horizontal and vertical scales.
+  // Cache the crop in layout pixels. Neither the cover nor the toolbar
+  // receives a resize event when their shared transform finishes.
+  const style = getComputedStyle(frame)
+  const coverWidth = parseFloat(style.width), coverHeight = parseFloat(style.height)
+  const sx = coverWidth / cover.width, sy = coverHeight / cover.height
+  return {width:width*sx,height:height*sy,dx:(left-cover.left)*sx-coverWidth/2,
+    dy:(top-cover.top)*sy-coverHeight/2,coverWidth,coverHeight}
 }
 type Placement = NonNullable<ReturnType<typeof placement>>
-
-// The wake, horizon or silhouette folds back along the normal of the actual
-// capsule. In the centre the map is the identity, including at both end caps.
-function lens(w: number, h: number, fine: boolean) {
-  const r = h / 2, depth = r * (fine ? .51 : .46)
-  // A slightly smaller source softens fine detail beneath the symbols. Cache
-  // subpixel coordinates so a moving diagonal doesn't skip whole source rows.
-  const sw = Math.max(2,Math.ceil(w*.62)), sh = Math.max(2,Math.ceil(h*.62))
-  const origin = new Uint16Array(w*h), fx = new Float32Array(w*h), fy = new Float32Array(w*h)
-  for (let y = 0; y < h; y++) {
-    const dy = y + .5 - r
-    for (let x = 0; x < w; x++) {
-      const dx = x + .5 - Math.max(r,Math.min(w - r,x + .5))
-      const d = Math.sqrt(dx*dx + dy*dy)
-      const t = Math.max(0,Math.min(1,1 - (r-d) / depth))
-      const bend = t*t * (fine ? .98 : .87)
-      const u = Math.max(0,Math.min(sw-1,(x+.5 - dx*bend)*sw/w - .5))
-      const v = Math.max(0,Math.min(sh-1,(y+.5 - dy*bend)*sh/h - .5))
-      const left = Math.min(sw-2,Math.floor(u)), top = Math.min(sh-2,Math.floor(v))
-      const i = y*w+x
-      origin[i] = top*sw + left
-      fx[i] = u - left
-      fy[i] = v - top
-    }
-  }
-  function project(crop: Uint8ClampedArray, pixels: Uint8ClampedArray) {
-    for (let i = 0; i < origin.length; i++) {
-      const u = fx[i]!, v = fy[i]!
-      for (let c = 0; c < 3; c++) {
-        const a = origin[i]!*4 + c, b = a + sw*4
-        const top = crop[a]!*(1-u) + crop[a+4]!*u
-        const bottom = crop[b]!*(1-u) + crop[b+4]!*u
-        pixels[i*4+c] = top*(1-v) + bottom*v
-      }
-      pixels[i*4+3] = 255
-    }
-  }
-  return { sw, sh, project }
-}
 
 // Both buffers are CPU-backed, sized to the glass alone. Never read a page,
 // a full cover, a user-provided image or the browser's composited backdrop.
@@ -79,8 +47,9 @@ function renderer(w: number, h: number, fine: boolean) {
     const scale = zoom * Math.max(plate.coverWidth / img.naturalWidth,plate.coverHeight / img.naturalHeight)
     const x = img.naturalWidth/2 + plate.dx / scale
     const y = img.naturalHeight/2 + plate.dy / scale
+    const padX = plate.width*rays.pad/(w*scale), padY = plate.height*rays.pad/(h*scale)
     source.clearRect(0,0,sw,sh)
-    source.drawImage(img,x,y,plate.width / scale,plate.height / scale,0,0,sw,sh)
+    source.drawImage(img,x-padX,y-padY,plate.width/scale+2*padX,plate.height/scale+2*padY,0,0,sw,sh)
     rays.project(source.getImageData(0,0,sw,sh).data,result.data)
     dest.putImageData(result,0,0)
     if (canvas.dataset.tone !== img.dataset.tone) canvas.dataset.tone = img.dataset.tone ?? '0'

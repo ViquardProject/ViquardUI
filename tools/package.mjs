@@ -5,15 +5,19 @@ export function packageLibrary() {
   const fields = {
     './style.css': './viquard.css',
     './base.css': './base.css',
+    './components/copy': './packages/components/shared/copy.js',
+    './config': './packages/dom/config.js',
     './tokens': './packages/tokens/index.js',
     './glass': './packages/glass/index.js',
+    './dom/morph': './packages/dom/morph.js',
+    './dom/presence': './packages/dom/presence.js',
     './dom/optics': './packages/dom/optics.js',
     './dom/pressure': './packages/dom/pressure.js',
     './dom/preferences': './packages/dom/preferences.js',
     './dom/strain': './packages/dom/strain.js',
     './dom/point': './packages/dom/point.js'
   }
-  for (const part of ['basic', 'adjust', 'nav', 'data']) {
+  for (const part of ['basic', 'adjust', 'nav', 'data', 'fields', 'surfaces', 'collection']) {
     fields['./components/' + part] = './packages/components/' + part + '.js'
   }
   for (const part of ['adjust', 'adjust-motion', 'quality', 'nav', 'data']) {

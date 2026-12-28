@@ -1,86 +1,15 @@
-import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
+import { dividerKeys, holdRow, setLimits } from './touch-flow.js'
+import { dividerTravel } from './data-transfer.js'
 import { moveRows } from '../../dom/rows.js'
-import { intent } from '../../core/adjust.js'
+import { bindDrag, type PointerPreview } from './data-contact.js'
 import { dragPercent, dropIndex } from '../../core/data.js'
+import { dividerLens } from './divider-lens.js'
 import { listen } from './data-events.js'
+
 import { edgeScroll, reorderGap, pinGrip, rowPosition } from './data-sort.js'
 
-interface Preview {
+interface Preview extends PointerPreview {
   show: (position: number) => void
-  coalesced?: boolean
-  rebase?: (position: number) => boolean
-  cancel: () => void
-  commit: (position: number) => void
-}
-
-// 只在抓取期间监听文档。帧回调只能画预览，最终提交直接使用抬起坐标。
-function bindDrag(
-  handle: HTMLElement, signal: AbortSignal, horizontal: boolean,
-  begin: (position: number) => Preview | undefined,
-): () => void {
-  const axis = horizontal ? 'clientX' : 'clientY'
-  const cross = horizontal ? 'clientY' : 'clientX'
-  let cancel: (() => void) | undefined
-  listen(signal, handle, 'pointerdown', down => {
-    if (down.button || !down.isPrimary || cancel || !handle.setPointerCapture) return
-    const preview = begin(down[axis])
-    if (!preview) return
-    const id = down.pointerId
-    const scope = new AbortController()
-    let locked = false
-    let last = down[axis]
-    let frame: number | undefined
-    function finish(release?: PointerEvent): void {
-      if (scope.signal.aborted) return
-      scope.abort()
-      cancel = undefined
-      if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id)
-      if (frame !== undefined) cancelFrame(frame)
-      if (release && locked && handle.isConnected) preview?.commit(release[axis])
-      else preview?.cancel()
-    }
-    cancel = () => finish()
-    function sample(event: PointerEvent): void {
-      if (id !== event.pointerId) return
-      last = event[axis]
-      if (!locked) {
-        const decision = intent(last - down[axis], event[cross] - down[cross], down.pointerType === 'touch')
-        if (decision === 'cancel') return finish()
-        locked = decision === 'drag'
-        if (locked && event.type !== 'pointerup') {
-          try { handle.setPointerCapture(id) } catch { return finish() }
-        }
-      }
-      if (event.type === 'pointerup') return finish(event)
-      if (locked && preview?.coalesced) return preview.show(last)
-      if (locked && frame === undefined) frame = requestFrame(() => {
-        frame = undefined
-        preview?.show(last)
-      })
-    }
-    listen(scope.signal, document, 'pointermove', sample)
-    listen(scope.signal, document, 'pointerup', sample)
-    for (const type of ['pointercancel', 'lostpointercapture'] as const) {
-      listen(scope.signal, document, type, event => { if (id === event.pointerId) finish() })
-    }
-    listen(scope.signal, window, 'scroll', () => {
-      if (!locked || !preview.rebase?.(last)) finish()
-    })
-    connectCancellation(scope.signal, cancel)
-  })
-  const stop = () => cancel?.()
-  signal.addEventListener('abort', stop, { once: true })
-  return stop
-}
-
-function connectCancellation(signal: AbortSignal, cancel: () => void): void {
-  listen(signal, document, 'keydown', event => {
-    if (event.key === 'Escape' || event.key === 'Tab') cancel()
-  })
-  listen(signal, document, 'visibilitychange', cancel)
-  listen(signal, window, 'blur', cancel)
-  listen(signal, window, 'pagehide', cancel)
-  listen(signal, window, 'resize', cancel)
 }
 
 interface Divider {
@@ -117,56 +46,63 @@ function splitPreview(region: HTMLElement) {
 
 export function bindDivider(config: Divider, signal: AbortSignal): (value: number) => void {
   const { handle, region, min, max, initial, apply } = config
-  if (![min, max, initial].every(Number.isFinite) || initial < min || initial > max || min < 0 || max > 100) {
-    throw new RangeError('Invalid divider bounds')
-  }
+  setLimits(config)
   const direction = () => getComputedStyle(region).direction === 'rtl' ? -1 : 1
+  const lens = dividerLens(handle, signal), travel = dividerTravel(region, handle, signal)
   let current = initial
   let preview: ReturnType<typeof splitPreview>
   function clear(): void {
-    preview?.clear()
-    preview = undefined
+    preview?.clear(); preview = undefined
     handle.style.removeProperty('--vq-drag-offset')
     handle.removeAttribute('data-dragging')
   }
   function set(value: number): void {
     if (!Number.isFinite(value) || signal.aborted) return
-    cancel()
-    clear()
+    cancel(); clear()
+    travel.stop(current)
     current = Math.max(min, Math.min(max, value))
     handle.setAttribute('aria-valuenow', String(current))
     handle.setAttribute('aria-valuetext', current + '%')
     apply(current)
   }
-  const cancel = bindDrag(handle, signal, true, start => {
+  const cancel = bindDrag(handle, signal, true, (start,down) => {
     const length = region.getBoundingClientRect().width * direction()
     if (!length) return
-    preview = splitPreview(region)
-    const project = (x: number) => dragPercent(current, start, x, length, min, max)
+    const origin = travel.stop(current)
+    if (origin !== current) region.style.setProperty('--vq-share', origin + '%')
+    let visible = origin
+    preview = splitPreview(region); lens.press(down)
     return {
-      show: x => {
-        const offset = (project(x) - current) * length / 100
+      show: (x,event) => {
+        const value = Math.max(min,Math.min(max,origin+(x-start)*100/length))
+        const offset = (value-origin)*length/100
+        visible = value
+        lens.move(offset,event)
         preview?.update(offset, Math.sign(length))
         handle.style.setProperty('--vq-drag-offset', offset + 'px')
         handle.setAttribute('data-dragging', '')
       },
-      cancel: clear,
-      commit: x => set(project(x)),
+      cancel: release => {
+        const coast = release || (down.pointerType === 'touch' && !signal.aborted)
+        const residual = preview ? 0 : (visible-current)*length/100
+        clear()
+        if (origin !== current) region.style.setProperty('--vq-share', current + '%')
+        if (coast && visible !== current) travel.play(visible, current)
+        coast ? lens.release(residual) : lens.remove()
+      },
+      commit: x => {
+        set(dragPercent(origin, start, x, length, min, max))
+        if (down.pointerType === 'touch') travel.play(visible, current)
+        lens.release()
+      },
     }
   })
-  listen(signal, handle, 'keydown', event => {
-    if (event.key === 'Home') set(min)
-    else if (event.key === 'End') set(max)
-    else if (event.key === 'ArrowLeft') set(current - direction() * 5)
-    else if (event.key === 'ArrowRight') set(current + direction() * 5)
-    else if (event.key === 'Enter') set(initial)
-    else return
-    event.preventDefault()
-  })
-  handle.setAttribute('aria-valuemin', String(min))
-  handle.setAttribute('aria-valuemax', String(max))
+  dividerKeys(config, signal, direction, () => current, set)
   set(initial)
-  return set
+  return value => {
+    const start = travel.stop(current)
+    set(value); travel.play(start, current)
+  }
 }
 
 interface Reorder {
@@ -233,7 +169,7 @@ export function bindReorder({ list, viewport, announce }: Reorder, signal: Abort
           if (viewport && items.some((row, i) => row !== list.children[i])) item.style.removeProperty('--vq-row-shift')
           else move(item, from, to)
         }, travel, height, !!viewport)
-      if (!viewport) return preview
+      if (!viewport) return liftPreview(preview, item, offset, signal, travel)
       const pin = positions.every(p => p.height === height)
         ? pinGrip(viewport, item, start - center - offset + height / 2, height, travel) : undefined
       return edgeScroll(viewport, item, preview, pin)
@@ -336,5 +272,14 @@ function rowPreview(
       if (gap) gap.end(apply)
       else apply()
     },
+  }
+}
+
+function liftPreview(preview:Preview, item:HTMLElement, offset:number, signal:AbortSignal, travel:(at:number)=>number) {
+  const lift=holdRow(item,offset,signal)
+  return {
+    show(y:number){ lift?.move(travel(y)); preview.show(y) },
+    commit(y:number){ lift?.release(); preview.commit(y) },
+    cancel(){ lift?.release(); preview.cancel() }
   }
 }

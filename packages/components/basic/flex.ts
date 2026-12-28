@@ -13,8 +13,7 @@ type Light = (el: HTMLElement, point: {clientX:number,clientY:number}, box: DOMR
 
 // Keep the button and focus ring stationary. A group of toolbar items has
 // one continuous surface, so its icons and the common outline move together.
-function surface(node: HTMLElement, cancel: () => void) {
-  const owner = node.closest<HTMLElement>('.vq-toolgroup,.vq-format') ?? node
+function surface(node: HTMLElement, owner: HTMLElement, cancel: () => void) {
   const textButton = node.classList.contains('vq-btn') &&
     Array.from(node.childNodes).some(n => n.nodeType === 3 && n.textContent?.trim())
   const whole = owner !== node || textButton || (!node.matches('.vq-nav-icon') &&
@@ -28,6 +27,7 @@ function surface(node: HTMLElement, cancel: () => void) {
     pose = next
     owner.style.setProperty('--vq-pull',matrix)
     if (!whole) owner.style.setProperty('--vq-offset',round(x) + 'px ' + round(y) + 'px')
+    owner.dispatchEvent(new Event('vq-material-frame',{bubbles:true}))
   }
   function clear() {
     cancelFrame(frame)
@@ -45,6 +45,7 @@ function surface(node: HTMLElement, cancel: () => void) {
     owner.removeAttribute('data-vq-local')
     owner.style.removeProperty('--vq-pull')
     owner.style.removeProperty('--vq-offset')
+    owner.dispatchEvent(new Event('vq-material-frame',{bubbles:true}))
   }
   function settle(vx: number, vy: number, done: () => void) {
     const from = pose!, start = performance.now()
@@ -92,7 +93,7 @@ function gesture(skin: ReturnType<typeof surface>, node: HTMLElement, start: Poi
       reset()
       target.removeAttribute('data-vq-pulse')
     }
-    if (cancelled || !skin.read()) return done()
+    if (cancelled || !skin.read() || !glassAllowed()) return done()
     const {vx,vy} = velocity.lift(performance.now())
     skin.settle(vx,vy,done)
   }
@@ -102,26 +103,32 @@ function gesture(skin: ReturnType<typeof surface>, node: HTMLElement, start: Poi
 // Crossing the edge of a control ends hover, never a captured pull. Only
 // the current gesture has window listeners. No timer runs while held still.
 export function contactFlex(root: HTMLElement, signal: AbortSignal, illuminate: Light, reset: () => void) {
-  let skin: ReturnType<typeof surface> | undefined
+  // A second contact may be on a different control while the first is
+  // still relaxing. Only a contact on the same surface catches its spring.
+  const skins = new Map<HTMLElement, ReturnType<typeof surface>>()
   let stop: (()=>void) | undefined, block: HTMLElement | undefined
   const settings = interruption(clear,glassAllowed)
   function clear() {
     stop?.()
-    skin?.clear()
-    skin = undefined
+    for (const skin of skins.values()) skin.clear()
+    skins.clear()
     settings.disconnect()
   }
   function press(node: HTMLElement, event: PointerEvent) {
     if (event.button || event.metaKey || event.ctrlKey || event.altKey || stop || !node.matches(eligible)) return
     if (!(event.target instanceof Element) || event.target.closest(exclude)) return
     if (node.closest('.vq-nav-list') && !node.hasAttribute('data-vq-elastic')) return
-    if (!skin || !skin.owner.contains(node)) {
-      clear()
-      skin = surface(node,clear)
+    const owner = node.closest<HTMLElement>('.vq-toolgroup,.vq-format') ?? node
+    const retire = () => {
+      skins.get(owner)?.clear()
+      skins.delete(owner)
+      if (!skins.size) settings.disconnect()
     }
+    const skin = skins.get(owner) ?? surface(node,owner,clear)
+    skins.set(owner,skin)
     skin.freeze()
     settings.start()
-    const pull = gesture(skin,node,event,illuminate,reset,clear)
+    const pull = gesture(skin,node,event,illuminate,reset,retire)
     stop = pullSession(pull.target,event,pull,suppress => {
       stop = undefined
       if (suppress) block = pull.target

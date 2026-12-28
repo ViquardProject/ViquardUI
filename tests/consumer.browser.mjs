@@ -17,6 +17,33 @@ async function controls(page, name) {
   assert.equal(await page.locator('canvas').count(),0)
 }
 
+async function installedForm(page) {
+  await page.emulateMedia({ colorScheme:'dark' })
+  await page.goto(new URL('../dist/form.html',import.meta.url).href)
+  const root=page.locator('html')
+  const accent=()=>root.evaluate(el=>el.style.getPropertyValue('--vq-accent'))
+  assert.equal(await root.getAttribute('data-theme'),'dark')
+  assert.equal(await accent(),'#aabbcc')
+  await page.emulateMedia({ colorScheme:'light' })
+  await page.waitForSelector('html[data-theme=light]')
+  assert.equal(await accent(),'#334455')
+  const input=page.locator('form input'), digits=page.locator('.vf-code span b')
+  await input.fill('1234')
+  assert.equal(await digits.count(),4)
+  await page.locator('form').evaluate(el=>el.addEventListener('reset',e=>e.preventDefault(),{once:true}))
+  const reset=page.locator('button[type=reset]')
+  await reset.click()
+  assert.equal(await input.inputValue(),'1234')
+  assert.equal(await digits.count(),4)
+  await reset.click()
+  await page.waitForSelector('.vf-code span b',{state:'detached'})
+  assert.equal(await input.inputValue(),'')
+  await page.locator('#dispose').click()
+  await page.emulateMedia({ colorScheme:'dark' })
+  assert.equal(await root.getAttribute('data-theme'),'light')
+  assert.equal(await accent(),'')
+}
+
 export async function check(page) {
   await page.addInitScript(() => {
     const create = HTMLCanvasElement.prototype.getContext
@@ -61,4 +88,5 @@ export async function check(page) {
   await move(.8)
   await page.mouse.up()
   assert(Number(await input.inputValue()) > old+15)
+  await installedForm(page)
 }

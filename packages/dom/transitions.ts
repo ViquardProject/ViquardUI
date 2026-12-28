@@ -56,30 +56,33 @@ export function contentMotion(signal: AbortSignal) {
 function snapshot(items: HTMLElement[]) {
   return items.map(item => {
     const box = item.getBoundingClientRect()
-    return { item, x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width, h: box.height }
+    return { item, x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width, h: box.height,
+      opacity: box.width ? Number(getComputedStyle(item).opacity) : 0 }
   })
 }
 
 // Cancel the parent's scale throughout a large collapse. A linear interpolation
 // between two reciprocal scales would enlarge a 26px icon to over 60px halfway.
 const intervals = 12
-function compensate(sx: number, sy: number, dx: number, dy: number, visible: boolean) {
+function compensate(sx: number, sy: number, dx: number, dy: number, first: number, last = 1, width = 1) {
   return Array.from({ length: intervals + 1 }, (_, i) => {
     const p = i / intervals
     const x = 1 + (sx - 1) * (1 - p), y = 1 + (sy - 1) * (1 - p)
     const tx = dx * (1 - p) * sx / x, ty = dy * (1 - p) * sy / y
-    return { transform: `translate(${tx}px,${ty}px) scale(${1/x},${1/y})`, opacity: visible ? 1 : p }
+    const w = (width + (1-width)*p) / x
+    return { transform: `translate(${tx}px,${ty}px) scale(${w},${1/y})`, opacity: first + (last-first)*p }
   })
 }
 
 // The compositor interpolates adjacent keyframes. Taking an exact inverse
 // at an intermediate time would put a projected edge ahead of its control.
-function childTransform(scale: number, p: number, compensated: boolean) {
+function childTransform(scale: number, p: number, compensated: boolean, width = 1) {
   if (!compensated) return { scale:1 + (1 / scale - 1) * (1-p), shift:1-p }
   const i = Math.min(intervals - 1, Math.floor(p * intervals)), t = p * intervals - i
   const a = 1 - i / intervals, b = 1 - (i+1) / intervals
   const from = (1-t) / (1 + (scale-1)*a), to = t / (1 + (scale-1)*b)
-  return { scale:from + to, shift:scale * (from*a + to*b) }
+  const shift = from*a + to*b
+  return { scale:from + to + (width-1)*shift, shift:scale * shift }
 }
 
 /** Swap a search field and its resting face. Share the leading edge, keep
@@ -97,7 +100,7 @@ export function fieldMotion(signal: AbortSignal) {
     const y = start.top - end.top + (start.height - end.height) / 2
     const scale = start.width / end.width
     run.play(to, { transform: `translate(${x}px,${y}px) scaleX(${scale})` }, { transform: 'none' })
-    const frames = compensate(scale,1,0,0,true)
+    const frames = compensate(scale,1,0,0,1)
     for (const child of to.children) {
       if (!child.hasAttribute('hidden')) run.play(child, {}, {}, frames)
     }
@@ -154,12 +157,20 @@ export function layoutMotion(bar: HTMLElement, signal: AbortSignal) {
       const x = a.w ? (a.x - first.x) / sx - (b.x - last.x) : 0
       const y = a.h ? (a.y - first.y) / sy - (b.y - last.y) : 0
       const from = `translate(${x}px,${y}px) scale(${1 / sx},${1 / sy})`
-      const frames = Math.min(sx,sy) < .6 || Math.max(sx,sy) > 1.65
-        ? compensate(sx, sy, x, y, !!a.w) : undefined
-      const animation = run.play(b.item, { transform: from, opacity: a.w ? .78 : 0 }, { transform: 'none', opacity: 1 }, frames)
+      // A relabelled tool changes its own width as well as the bar's. Keep
+      // its presented edges on interruption and unscale the new glyphs.
+      const tool = b.item.matches('.vq-toolgroup > button')
+      const width = tool && a.w ? a.w / b.w : 1
+      const frames = tool || Math.min(sx,sy) < .6 || Math.max(sx,sy) > 1.65
+        ? compensate(sx, sy, x, y, a.opacity, b.opacity, width) : undefined
+      const animation = run.play(b.item, { transform: from, opacity: a.w ? .78 : 0 }, { transform: 'none', opacity: b.opacity }, frames)
+      if (Math.abs(width - 1) > .005) {
+        const ink = compensate(width,1,0,0,.38)
+        for (const child of b.item.children) run.play(child, {}, {}, ink)
+      }
       if (projections?.has(b.item)) project(b.item, animation, p => {
         const box = parent(p), kx = box.w / last.w, ky = box.h / last.h
-        const rx = childTransform(sx,p,!!frames), ry = childTransform(sy,p,!!frames)
+        const rx = childTransform(sx,p,!!frames,width), ry = childTransform(sy,p,!!frames)
         return {
           x:box.x + (b.x - last.x + x * rx.shift) * kx,
           y:box.y + (b.y - last.y + y * ry.shift) * ky,

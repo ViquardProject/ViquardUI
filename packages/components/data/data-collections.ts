@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { listen } from './data-events.js'
 
@@ -70,7 +71,7 @@ function write(node: Element, text: string) {
   } else node.textContent = text
 }
 
-function update(row: HTMLLIElement, item: CollectionItem, index: number, model: Collection) {
+function update(view:HTMLElement, row: HTMLLIElement, item: CollectionItem, index: number, model: Collection) {
   const checked = model.selected.has(item.key)
   const input = row.querySelector('input')!
   if (input.checked !== checked) input.checked = checked
@@ -90,16 +91,17 @@ function update(row: HTMLLIElement, item: CollectionItem, index: number, model: 
   if (!same) row.dataset.key = item.key
   const name = item.title + ' ' + item.detail
   const disabled = !!item.disabled
-  if (same && input.disabled === disabled && input.getAttribute('aria-label') === '选择' + name) return
+  const label=word(view,'selectItem',{name},name)
+  if (same && input.disabled === disabled && input.getAttribute('aria-label') === label) return
   const main = row.querySelector<HTMLButtonElement>('[data-open]')!
   const more = row.querySelector<HTMLButtonElement>('[data-more]')!
   if (input.disabled !== disabled) {
     row.toggleAttribute('data-disabled',disabled)
     input.disabled = more.disabled = main.disabled = disabled
   }
-  input.setAttribute('aria-label','选择' + name)
-  main.setAttribute('aria-label','打开' + name)
-  more.setAttribute('aria-label','更多操作，' + name)
+  input.setAttribute('aria-label',label)
+  main.setAttribute('aria-label',word(view,'openItem',{name},name))
+  more.setAttribute('aria-label',word(view,'moreItem',{name},name))
   write(row.querySelector('span')!,item.title)
   write(row.querySelector('small')!,item.detail)
 }
@@ -123,7 +125,7 @@ function reconcile(view: HTMLElement, list: HTMLOListElement, model: Collection,
   let before = list.firstElementChild, used = 0
   for (const [offset,item] of items.entries()) {
     const row = mounted.get(item.key) ?? pool[used++] ?? line()
-    update(row,item,first + offset,model)
+    update(view,row,item,first + offset,model)
     if (before !== row) list.insertBefore(row,before)
     before = row.nextElementSibling
   }

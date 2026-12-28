@@ -1,4 +1,21 @@
 .vq-liquid .vq-chip { --vq-chip-glass: 1; }
+.vq-chip-retreat {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 99px;
+  background: var(--vq-soft);
+  box-shadow: var(--vq-rim-shadow);
+}
+.vq-checks .vq-transfer {
+  z-index: 2;
+  background: var(--vq-on-accent);
+  box-shadow: 0 0 0 1.35px var(--vq-accent), 0 1px 3px #0002;
+}
+@media (forced-colors:none) {
+  :root:not([data-contrast=true]) .vq-checks [role=radiogroup]:has(> .vq-transfer) input.vq-choice::before {
+    visibility: hidden;
+  }
+}
 /* Only the lifted capsule changes. Keep its shadow, refraction and hit
    area local, so each neighbouring chip keeps a distinct silhouette. */
 .vq-liquid .vq-chip[data-vq-flex] { z-index: 5; }

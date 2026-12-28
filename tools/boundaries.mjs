@@ -13,10 +13,10 @@ const permitted = {
   lab: ['core', 'tokens', 'dom', 'components', 'glass']
 }
 const entries = {
-  tokens: ['index.ts', 'geometry.ts', 'theme.css', 'budget.ts', 'timing.ts'],
+  tokens: ['config.ts', 'index.ts', 'geometry.ts', 'theme.css', 'budget.ts', 'timing.ts'],
   core: ['markup.ts', 'geometry.ts', 'elastic.ts', 'fusion.ts', 'optics.ts', 'basic.ts', 'adjust.ts', 'adjust-motion.ts', 'nav-motion.ts', 'nav.ts', 'data.ts', 'quality.ts'],
-  dom: ['point.ts', 'strain.ts', 'preferences.ts', 'scheduler.ts', 'rows.ts', 'optics.ts', 'rail.ts', 'transitions.ts', 'presence.ts', 'surface.ts', 'anchor.ts', 'pressure.ts'],
-  components: ['basic', 'adjust', 'nav', 'data'].flatMap(name => [name + '.ts', name + '.css']),
+  dom: ['config.ts', 'point.ts', 'strain.ts', 'preferences.ts', 'scheduler.ts', 'rows.ts', 'optics.ts', 'rail.ts', 'transitions.ts', 'morph.ts', 'presence.ts', 'surface.ts', 'anchor.ts', 'pressure.ts'],
+  components: ['basic', 'adjust', 'nav', 'data', 'crystal', 'fields', 'surfaces', 'collection'].flatMap(name => [name + '.ts', name + '.css']).concat('shared/copy.ts'),
   glass: ['index.ts']
 }
 const registry = JSON.parse(readFileSync(path.join(root, 'spec/dependencies.json'), 'utf8'))
@@ -60,7 +60,9 @@ export function checkEdge(source, request) {
   const to = owner(target)
   if (from === 'components' && to === from) {
     const family = name => name.split('/')[2].split('.')[0]
-    if (family(file) !== family(target) && family(target) !== 'shared') {
+    // The public inspector composes the public range control, including its binding.
+    const composed = file === 'packages/components/surfaces.ts' && target === 'packages/components/adjust.ts'
+    if (!composed && family(file) !== family(target) && family(target) !== 'shared') {
       throw new Error(file + ' private component edge ' + request)
     }
   }

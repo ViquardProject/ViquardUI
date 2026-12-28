@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { selectTier } from './motion-setup.mjs'
 
 const view = async (page, name) => {
   if (!process.argv.includes('--visual')) return
@@ -168,6 +169,8 @@ async function pointer(page) {
 
 async function narrow(page) {
   await page.setViewportSize({width:390,height:844})
+  // Playback can trigger a pressure downgrade before this separate L1 check.
+  await selectTier(page,'L1','compact player glass')
   await view(page,'phone')
   const panel = page.locator('.song-panel')
   assert(await panel.evaluate(el => el.querySelector('[data-player-glass]') ||
@@ -209,7 +212,7 @@ async function narrow(page) {
   }
   await page.locator('#lab-open').click()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(),37)
+  assert.equal(await page.locator('.lab-card:visible').count(), 72)
   assert.equal(await page.locator('.song-panel').count(),0)
 }
 

@@ -7,7 +7,8 @@ import limits from '../spec/budgets.json' with { type: 'json' }
 
 const url = path => new URL('../' + path, import.meta.url)
 const sha = path => createHash('sha256').update(readFileSync(url(path))).digest('hex')
-const browser = await chromium.launch({ args: ['--disable-gpu', '--disable-webgl'] })
+const launch = () => chromium.launch({ args: ['--disable-gpu', '--disable-webgl'] })
+const browser = await launch()
 const report = { channel: browser.version(), platform: process.platform, cpuSlowdown: 4,
   webgl: false, purpose: 'rAF diagnostic, not display or hardware certification', cases: [] }
 
@@ -30,7 +31,7 @@ async function baseContract(page) {
 async function instrument(page) {
   await page.addInitScript(threshold => {
     const request = window.requestAnimationFrame.bind(window)
-    const sample = { count: 0, draws: 0, writes: 0, maxPixels: 0, recording: false, times: [], tasks: [] }
+    const sample = { count: 0, draws: 0, glyphDraws: 0, writes: 0, maxPixels: 0, recording: false, times: [], tasks: [] }
     window.requestAnimationFrame = function (fn) {
       return request(t => {
         sample.count++
@@ -40,11 +41,15 @@ async function instrument(page) {
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       sample.draws++
+      if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
       return draw.apply(this, args)
     }
     const write = CanvasRenderingContext2D.prototype.putImageData
     CanvasRenderingContext2D.prototype.putImageData = function (image, ...args) {
       sample.writes++
+      // The CPU refraction pass submits ImageData directly. Only count the
+      // mounted C08 sheet, never an unrelated repaint or an offscreen copy.
+      if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
       sample.maxPixels = Math.max(sample.maxPixels, image.width * image.height)
       return write.call(this, image, ...args)
     }
@@ -144,18 +149,18 @@ async function segments(page, key = 'segments') {
   await canvas.waitFor()
   const heldDraws = await page.evaluate(async () => {
     await new Promise(resolve => setTimeout(resolve, 750))
-    const start = window.observation.draws
+    const start = window.observation.glyphDraws
     await new Promise(resolve => setTimeout(resolve, 500))
-    return window.observation.draws - start
+    return window.observation.glyphDraws - start
   })
   assert.equal(heldDraws, 0)
-  const before = await page.evaluate(() => { window.begin(); return window.observation.draws })
+  const before = await page.evaluate(() => { window.begin(); return window.observation.glyphDraws })
   for (const target of [1, 0, 1, 0, 1]) {
     await page.mouse.move(x + target * box.width, y, { steps: 36 })
   }
   await page.mouse.up()
   const stats = await finish(page)
-  const draws = await page.evaluate(() => window.observation.draws) - before
+  const draws = await page.evaluate(() => window.observation.glyphDraws) - before
   const final = await page.locator('#C08 input:checked').inputValue()
   const endTier = await root.getAttribute('data-tier')
   const result = { startTier, endTier, heldDraws, draws, final, ...stats.summary }
@@ -276,46 +281,73 @@ async function idle(page) {
     await new Promise(resolve => setTimeout(resolve, 650))
     const sample = window.observation
     const start = [sample.count, sample.draws + sample.writes]
+    let visible = !document.hidden
+    const changed = () => { if (document.hidden) visible = false }
+    document.addEventListener('visibilitychange', changed)
     await new Promise(resolve => setTimeout(resolve, seconds * 1000))
-    return { seconds, tier: document.documentElement.dataset.tier,
+    document.removeEventListener('visibilitychange', changed)
+    return { seconds, visible, tier: document.documentElement.dataset.tier,
       callbacks: sample.count - start[0], canvasDraws: sample.draws + sample.writes - start[1] }
   }, duration)
   report.idle = result
   console.log(result)
+  assert.equal(result.visible, true)
   assert.equal(result.callbacks, 0)
   assert.equal(result.canvasDraws, 0)
 }
 
+async function measurePage(browser, narrow = false) {
+  const page = await browser.newPage({
+    viewport: { width: narrow ? 390 : 1280, height: 850 }, deviceScaleFactor: narrow ? 3 : 1
+  })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()) })
+  await instrument(page)
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setCPUThrottlingRate', { rate: report.cpuSlowdown })
+  return { page, errors }
+}
+
+// Keep the slider page visible in its own browser for the entire idle
+// interval. All six active interactions still run serially, with identical
+// throttling, in a second process that cannot steal focus or issue rAFs here.
+async function controls() {
+  const browser = await launch()
+  try {
+    for (const narrow of [false, true]) {
+      const { page, errors } = await measurePage(browser, narrow)
+      await page.goto(url('index.html').href)
+      if (narrow) {
+        await toggle(page, 'toggle3x')
+        await segments(page, 'segments3x')
+        await dock(page, 'dock3x')
+      } else {
+        await segments(page)
+        await toggle(page)
+        await dock(page)
+      }
+      assert.deepEqual(errors, [])
+      await page.close()
+    }
+  } finally { await browser.close() }
+}
+
 try {
   for (const [path, fallback] of [['dist/native.html'], ['dist/base.html'], ['index.html', true], ['index.html', false]]) {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
-    const errors = []
-    page.on('pageerror', e => errors.push(e.message))
-    page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()) })
-    await instrument(page)
-    const session = await page.context().newCDPSession(page)
-    await session.send('Emulation.setCPUThrottlingRate', { rate: report.cpuSlowdown })
+    const { page, errors } = await measurePage(browser)
     await page.goto(url(path).href)
     if (path === 'dist/base.html') await baseContract(page)
     if (fallback) await noGpu(page)
     if (fallback === false) await page.waitForSelector('html[data-tier=L1]')
     await interaction(page, path)
-    if (fallback === false && !process.argv.includes('--short')) await idle(page)
-    if (fallback === false) await segments(page)
-    if (fallback === false) await toggle(page)
-    if (fallback === false) await dock(page)
+    if (fallback === false) {
+      const monitor = process.argv.includes('--short') ? undefined : idle(page)
+      await Promise.all([monitor, controls()])
+    }
     assert.deepEqual(errors, [])
     await page.close()
   }
-  const narrow = await browser.newPage({ viewport: { width: 390, height: 850 }, deviceScaleFactor: 3 })
-  await instrument(narrow)
-  const session = await narrow.context().newCDPSession(narrow)
-  await session.send('Emulation.setCPUThrottlingRate', { rate: report.cpuSlowdown })
-  await narrow.goto(url('index.html').href)
-  await toggle(narrow, 'toggle3x')
-  await segments(narrow, 'segments3x')
-  await dock(narrow, 'dock3x')
-  await narrow.close()
 } finally {
   await browser.close()
   mkdirSync('artifacts', { recursive: true })

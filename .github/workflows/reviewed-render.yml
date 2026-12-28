@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, firefox, webkit, pressure]
+        engine: [chromium, chromium-2, firefox, webkit, webkit-2, pressure]
     # Only the reviewed ref creation can opt into billable graphics hosts.
     runs-on: >-
       ${{ (matrix.engine == 'pressure' || matrix.engine == 'firefox') && 'ubuntu-24.04' ||
@@ -57,7 +57,7 @@ jobs:
           else
             system_profiler SPDisplaysDataType
             defaults write com.apple.universalaccess reduceTransparency -bool false
-            pnpm exec playwright install "$ENGINE"
+            pnpm exec playwright install "${ENGINE%-2}"
           fi
       - name: Run assigned checks
         run: |

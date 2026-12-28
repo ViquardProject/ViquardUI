@@ -1,3 +1,4 @@
+import { word } from '../shared/copy.js'
 import { contentMotion } from '../../dom/transitions.js'
 import { listen } from './data-events.js'
 
@@ -40,7 +41,7 @@ function pageView(root: HTMLElement, signal: AbortSignal, prefix: string, total:
       }
       const item = document.createElement('a')
       item.textContent = String(n)
-      item.setAttribute('aria-label','第 ' + n + ' 页')
+      item.setAttribute('aria-label',word(root,'page',{n},String(n)))
       link(item,n)
       if (n === page) item.setAttribute('aria-current','page')
       controls.push(item)
@@ -49,7 +50,7 @@ function pageView(root: HTMLElement, signal: AbortSignal, prefix: string, total:
     numbers.replaceChildren(...controls)
     link(previous,page-1)
     link(next,page+1)
-    position.value = '第 ' + page + ' / ' + total + ' 页'
+    position.value = word(root,'position',{page,total},'{page} / {total}')
     if (replaceFocus) numbers.querySelector<HTMLAnchorElement>('[aria-current]')?.focus({preventScroll:true})
     slide(root.querySelector<HTMLElement>('[data-results]')!, direction)
   }
@@ -110,7 +111,7 @@ function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: numb
     if (!/^\d+$/.test(value) || Number(value)<1 || Number(value)>total) {
       input.setAttribute('aria-invalid','true')
       input.focus({preventScroll:true})
-      error('页码须在 1 到 ' + total + ' 之间')
+      error(word(root,'invalidPage',{total},'1–{total}'))
     } else go(Number(value))
   })
 }
@@ -159,12 +160,12 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     const draft = edits
     const task = active = new AbortController()
     content.setAttribute('aria-busy','true')
-    status.textContent = '正在读取第 ' + page + ' 页…'
+    status.textContent = word(root,'loadingPage',{page},'{page}…')
     let data: T
     try { data = await load(page, task.signal) }
     catch {
       if (task.signal.aborted) return
-      error('未能读取第 ' + page + ' 页，当前内容已保留')
+      error(word(root,'failedPage',{page}))
       retryRequest = () => void go(page, back, key)
       retry.hidden = false
       return
@@ -210,7 +211,7 @@ function wirePages(root: HTMLElement, signal:AbortSignal, actions: PageActions) 
   listen(signal,window,'popstate',()=>void go(current(),true))
   listen(signal,root,'keydown',e=>{
     if (!e.isComposing && e.key === 'Escape') {
-      error('已取消跳转')
+      error(word(root,'cancelPage'))
       input.removeAttribute('aria-invalid')
     }
   })

@@ -132,9 +132,9 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-[data-vq-pane] > [data-pane-glass] {
+[data-vq-pane]:not(.vq-sf dialog) > [data-pane-glass] {
   inset: -1px;
   width: calc(100% + 2px);
   height: calc(100% + 2px);
 }
-[data-vq-pane]:is([data-flow],[data-full],[data-grab],[data-landing]) > [data-pane-glass] { display: none; }
+[data-vq-pane]:is([data-flow],[data-full],[data-grab],[data-landing]):not(.vq-nav-sheet:is([data-grab],[data-landing],[data-enter])) > [data-pane-glass] { display: none; }

@@ -11,7 +11,7 @@ async function gallery(page) {
   assert.equal(await cards.first().getAttribute('id'), 'C04')
   await search.fill('不匹配的关键字')
   await page.locator('#lab-clear').click()
-  assert.equal(await cards.count(), 37)
+  assert.equal(await cards.count(), 72)
   await page.keyboard.press('Escape')
   await page.locator('#lab-theme').click()
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')

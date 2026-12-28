@@ -15,7 +15,7 @@ export function topBar() {
 
 function item(file: string, n: number) {
   return `<div class="pjt-file" data-file="${n}">
-    <button type="button" class="pjt-open vq-action" aria-keyshortcuts="Shift+F10">${glyph('file-code',16)}<span>${file}</span>
+    <button type="button" class="pjt-open vq-action" data-vq-elastic="row" aria-keyshortcuts="Shift+F10">${glyph('file-code',16)}<span>${file}</span>
       <span class="pjt-change" aria-label="已修改" hidden>M</span>
       <span class="pjt-problem" aria-label="校验错误" hidden>${glyph('warning-circle',15)}</span>
     </button>
@@ -27,11 +27,11 @@ function item(file: string, n: number) {
 
 function tree({ files, folders }: Project) {
   const foldersHTML = folders.map(folder =>
-    `<details open><summary class="vq-action">${glyph('caret-right',13)}${glyph('folder',17)}${folder}</summary>
+    `<details open><summary class="vq-action" data-vq-elastic="row">${glyph('caret-right',13)}${glyph('folder',17)}${folder}</summary>
        <div class="vq-nav-list">${files.map(({ file, folder: key }, i) => key === folder ? item(file,i) : '').join('')}</div>
     </details>`).join('')
   return `<aside id="pjt-tree" class="vq-drawer" aria-label="项目导航器">
-    <div class="pjt-filters">
+    <div class="pjt-filters" data-vq-shell>
       <div class="vq-tools" id="pjt-filter-tools" data-size="small" role="toolbar" aria-label="筛选文件">
         ${group(1,tool('all','所有文件','folder-open','aria-pressed="true"'),
           tool('changes','已修改','pencil-simple','aria-pressed="false"'),
@@ -55,11 +55,11 @@ function tabs({ files }: Project) {
       aria-selected="false" aria-controls="pjt-editor" aria-keyshortcuts="Delete" hidden>
       <span data-dismiss title="关闭标签页" aria-hidden="true">${glyph('file-code',15)}${glyph('x',13)}</span>
       <span>${file}</span></button>`).join('')
-  return `<div class="pjt-tabs" role="tablist" aria-label="文件标签页">${buttons}</div>`
+  return `<div class="pjt-tabs" data-vq-shell role="tablist" aria-label="文件标签页">${buttons}</div>`
 }
 
 function jump({ files }: Project) {
-  return `<nav class="pjt-jump" aria-label="跳转栏">
+  return `<nav class="pjt-jump" data-vq-shell aria-label="跳转栏">
     ${tool('showTree','在导航器中显示','code','aria-controls="pjt-tree"','<span>ViquardKit</span>')}${glyph('caret-right',12)}
     <button class="pjt-directory vq-action" type="button" ${disclosure('pjt-path')}></button>
     ${commands('pjt-path','切换项目文件',files.map(({file},i) => row(String(i),file,'file-code',i === 3 ? 'data-section' : '')).join(''))}
@@ -85,16 +85,16 @@ function source() {
 
 function canvas() {
   return `<aside id="pjt-canvas" class="vq-drawer" aria-label="预览画布">
-    <div class="pjt-bar"><strong>预览</strong>${tool('hideCanvas','收起预览','x','data-mobile')}</div>
+    <div class="pjt-bar" data-vq-shell><strong>预览</strong>${tool('hideCanvas','收起预览','x','data-mobile')}</div>
     <div class="pjt-preview">
       <div class="pjt-sample">
         <img draggable="false" alt="">
         <div class="pjt-body">
           <h2></h2>
           <div class="pjt-color">强调色<span></span>
-            <div class="vq-color-field"><input type="color" aria-label="强调色"></div>
+            <div class="vq-color-field"><input type="color" data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="强调色"></div>
           </div>
-          ${sliderMarkup({ label:'强度', value:68, unit:'%', trackAction:'seek' })}
+          ${sliderMarkup({ label:'强度', entryLabel:'数值', value:68, unit:'%', trackAction:'seek' })}
           ${switchMarkup({ label:'通知', checked:true })}
         </div>
       </div>
@@ -104,13 +104,13 @@ function canvas() {
 }
 
 function consoleArea() {
-  return `<div class="pjt-status">
+  return `<div class="pjt-status" data-vq-shell>
     ${tool('toggleConsole','显示或隐藏校验结果','terminal-window','aria-controls="pjt-console"','<span></span>')}
     <span class="pjt-coordinates"></span>
   </div>
   <section id="pjt-console" aria-label="校验控制台">
     <div class="pjt-console-body vq-drawer">
-      <div class="pjt-bar"><strong>控制台</strong><span role="status"></span>
+      <div class="pjt-bar" data-vq-shell><strong>控制台</strong><span role="status"></span>
         ${tool('clear','清除日志','trash')}${tool('hideConsole','关闭控制台','x')}
       </div>
       <div class="pjt-log"></div>

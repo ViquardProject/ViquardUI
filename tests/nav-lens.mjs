@@ -231,11 +231,15 @@ export async function lens(page, card, selectors) {
     })
   })
   assert(highlight.every(alpha => alpha > 0 && alpha < 100), card + ' overhang alpha ' + highlight)
-  const crossing = await paintedFrame(page, { clip: center })
+  // The rim is a scaled child. On compact tabs the entire contour can
+  // extend beyond the stationary hit box, including its rounded corners.
+  const outline = await rim.boundingBox()
+  assert(outline && outline.width >= center.width && outline.height >= center.height)
+  const crossing = await paintedFrame(page, { clip: outline })
   let flat
   try {
     await rim.evaluate(node => { node.style.visibility = 'hidden' })
-    flat = await paintedFrame(page, { clip: center })
+    flat = await paintedFrame(page, { clip: outline })
   } finally {
     await rim.evaluate(node => node.style.removeProperty('visibility'))
   }

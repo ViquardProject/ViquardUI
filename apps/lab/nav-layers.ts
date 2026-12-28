@@ -1,7 +1,20 @@
-import { contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
+import { fieldMotion } from '../../packages/dom/transitions.js'
+import { contentMotion, contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
 import { icon } from './icons.js'
 import { button, command, part, popup } from './nav-parts.js'
 import type { Demo } from './types.js'
+
+// Keep the label wrapper so the button's shape, focus ring and pressed
+// state can continue independently of the changing ink.
+function changingLabel(target: HTMLElement, signal: AbortSignal) {
+  const shift = contentMotion(signal)
+  return (text: string) => {
+    if (target.textContent === text) return
+    const direction = text.length < (target.textContent?.length || 0) ? -1 : 1
+    target.textContent = text
+    shift(target, direction, 5)
+  }
+}
 
 function destinations(level: string, parent: string, label: string, names: string[]) {
   const attrs = 'data-vq-level="' + level + '" hidden'
@@ -70,10 +83,11 @@ const bubble: Demo = {
     const panel = part(root, 'section')
     const layer = popover(part(root, '[aria-expanded]'), panel, signal)
     const save = part(panel, '[aria-pressed]')
+    const label = changingLabel(part(save, 'span'), signal)
     save.addEventListener('click', () => {
       const active = save.getAttribute('aria-pressed') === 'true'
       save.setAttribute('aria-pressed', String(!active))
-      save.textContent = active ? '收藏' : '已收藏'
+      label(active ? '收藏' : '已收藏')
     }, { signal })
     part(panel, '[data-close]').addEventListener('click', () => layer.close(true), { signal })
   },
@@ -83,17 +97,19 @@ const hint: Demo = {
   id: 'C21', title: '悬停提示', name: 'Tooltip',
   html: `<div class="vq-nav vq-row">
     <button type="button" class="vq-btn vq-glass-source" aria-pressed="false" aria-describedby="vq-tip"><span>收藏</span></button>
-    <div hidden id="vq-tip" role="tooltip" class="vq-float vq-callout"><div>保存到个人收藏夹</div></div>
+    <div hidden id="vq-tip" role="tooltip" class="vq-float vq-callout"><div><span>保存到个人收藏夹</span></div></div>
   </div>`,
   mount(root, signal) {
     const trigger = part(root, 'button')
     const text = part(root, '[role="tooltip"]')
+    const label = changingLabel(part(trigger, 'span'), signal)
+    const hint = changingLabel(part(text, 'span'), signal)
     tooltip(trigger, text, signal)
     trigger.addEventListener('click', () => {
       const active = trigger.getAttribute('aria-pressed') === 'true'
       trigger.setAttribute('aria-pressed', String(!active))
-      trigger.textContent = active ? '收藏' : '已收藏'
-      part(text, 'div').textContent = active ? '保存到个人收藏夹' : '从收藏夹中移除'
+      label(active ? '收藏' : '已收藏')
+      hint(active ? '保存到个人收藏夹' : '从收藏夹中移除')
     }, { signal })
   },
 }
@@ -119,22 +135,28 @@ const confirm: Demo = {
     const dialog = part<HTMLDialogElement>(root, 'dialog')
     const trigger = part(root, '[aria-haspopup]')
     const status = part(root, 'output')
+    const replace = fieldMotion(signal)
     modal(trigger, dialog, signal)
     dialog.addEventListener('close', () => {
       if (dialog.open || dialog.returnValue !== 'remove') return
-      status.textContent = '已移到回收站'
-      trigger.hidden = true
       const undo = document.createElement('button')
-      undo.className = 'vq-btn'
-      undo.textContent = '撤销'
-      status.after(undo)
+      undo.type = 'button'
+      undo.className = trigger.className
+      undo.innerHTML = '<span>撤销</span>'
+      replace(trigger, undo, () => {
+        status.textContent = '已移到回收站'
+        trigger.hidden = true
+        status.before(undo)
+      })
       undo.addEventListener('click', () => {
-        undo.remove()
-        status.textContent = '已恢复草稿'
-        trigger.hidden = false
-        trigger.focus()
+        replace(undo, trigger, () => {
+          undo.remove()
+          status.textContent = '已恢复草稿'
+          trigger.hidden = false
+        })
+        trigger.focus({ preventScroll: true })
       }, { signal, once: true })
-      undo.focus()
+      undo.focus({ preventScroll: true })
     }, { signal })
   },
 }
@@ -162,11 +184,13 @@ const bottomSheet: Demo = {
   mount(root, signal) {
     sheet(root, signal)
     const dialog = part<HTMLDialogElement>(root, 'dialog')
+    const label = changingLabel(part(root, 'output'), signal)
     dialog.querySelectorAll<HTMLButtonElement>('[aria-pressed]').forEach(item => {
       item.addEventListener('click', () => {
+        if (!dialog.open || dialog.hasAttribute('data-leaving')) return
         part(root, '[aria-pressed="true"]').setAttribute('aria-pressed', 'false')
         item.setAttribute('aria-pressed', 'true')
-        part(root, 'output').textContent = '当前城市 · ' + item.textContent
+        label('当前城市 · ' + item.textContent)
         dismissModal(dialog)
       }, { signal })
     })

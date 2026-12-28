@@ -13,26 +13,43 @@ precision highp float;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D source;
+uniform sampler2D paperImage;
+uniform vec4 paperRegion;
 uniform vec4 region;
 uniform vec2 size;
 uniform vec3 accent;
 uniform vec3 checked;
 uniform vec3 neutral;
 uniform vec3 surface;
-uniform vec4 control; // mode (image, track, switch), lift, direction, fill
+uniform vec4 control; // mode (image, track, switch, selection), lift, direction, fill
 uniform vec2 tipOffset; // fill endpoint and overtravel thickness
 uniform vec2 extent;  // physical rail ends relative to thumb center, CSS px
 uniform float light;
+uniform float daylight; // Suppress added light, never the registered scene.
 uniform float focus;
+uniform vec3 strain; // xx, xy, yy of the screen-space strain
+uniform vec2 contact;
+uniform float diffusion;
+
+// The background is anchored at the physical left edge, not at the
+// moving lens centre. Only the registered material enters this sampler.
+vec3 substrate(vec2 point) {
+  if (paperRegion.z == 0.) return surface;
+  vec2 st = paperRegion.xy + (point-vec2(extent.x,0.))*paperRegion.zw;
+  return textureLod(paperImage,st,0.).rgb;
+}
 
 // The switch projects a known, committed rail. The inner rail and
 // reflected light are dispersed independently at the curved boundary.
 vec3 switchSample(vec2 p, vec2 n, float depth) {
   float offset = -.5 * (extent.x + extent.y);
-  float edge = 1. - smoothstep(0.,7.4,depth);
+  float u = max(0.,1.-depth/7.4);
+  float edge = u*u;
+  float slope = .72*edge / sqrt(1.-.91*edge);
   float side = smoothstep(8.,22.,abs(p.x));
   float reach = side * focus * smoothstep(0.,6.,6.3 - offset * clamp(p.x/14.,-1.,1.));
-  vec2 q = p + vec2(offset,0.) - n * edge * reach * vec2(3.9,4.8);
+  vec3 ray = refract(vec3(0.,0.,-1.),normalize(vec3(n*slope,1.)),1./1.49);
+  vec2 q = p + vec2(offset,0.) + ray.xy * (7.8 * reach / -ray.z);
   float span = 18.2 - 1.18 * (1. - smoothstep(0.,10.,abs(offset)));
   float sd = 10.54 - 4.95 * (1. - focus) - length(vec2(max(0.,abs(q.x)-span),q.y));
   float blur = .72 + 19. * (1.-focus) + 3.4*reach + 2.3*edge;
@@ -41,34 +58,23 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   float fill = control.w;
   vec3 rail = mix(neutral,checked,fill);
   float haze = .029*fill + .17*(1.-focus);
-  vec3 ink = rail*(.992-haze) + surface*haze;
+  vec3 base = substrate(q - vec2(offset,0.));
+  vec3 ink = rail*(.992-haze) + base*haze;
   float shade = .036 + (1.-smoothstep(0.,11.,depth))*max(0.,-n.y)*.12;
-  vec3 rgb = mix(surface*(1.-shade*focus),ink,through);
-  // As in the CPU projection, all three rim bands are exactly zero
-  // inside this depth, including their full chromatic displacement.
-  if (depth >= 3.5) return rgb;
-  float xy = n.x*n.y;
-  float incidence = -.85*n.y + .42*n.x - 3.5*max(n.x,0.)*max(-n.y,0.);
-  float bounce = -abs(n.y) + .36*n.x + 2.8*min(0.,xy)*sign(n.x);
-  vec3 d = depth - vec3(-.119,.09,.119) * incidence;
-  vec3 line = 1. - smoothstep(vec3(.24),vec3(1.19),d);
-  float illumination = smoothstep(0.,1.,.32 - .88*n.x - 1.2*n.y);
-  vec3 path = depth-1.21 + vec3(-.34,0.,.34)*bounce;
-  vec3 secondary = .15*(1.-smoothstep(vec3(0.),vec3(1.08),abs(path)));
-  vec3 spec = (illumination*.99*line + secondary)*focus;
+  vec3 rgb = mix(base*(1.-shade*focus),ink,through);
+  float facing = n.x*light - n.y*(.86 - .2*contact.y);
+  float glint = edge * smoothstep(-.34,.66,facing) * focus;
+  float back = edge*edge * smoothstep(0.,1.,-facing) * focus;
+  vec2 outside = p + vec2(offset,0.) + n * 5.;
+  float onRail = (1.-smoothstep(19.,27.,abs(outside.x))) * (1.-smoothstep(11.,15.,abs(outside.y)));
+  vec3 spec = smoothstep(vec3(0.),vec3(1.08),1.34-depth+vec3(-1.,0.,1.)*(.32*n.x-.26*n.y))*glint;
   vec3 reflected = surface.r > .5 ? mix(surface*.024,rail*.68,fill) : mix(vec3(.255),rail*.88,fill);
-  float phase = (.56*n.x - .42*abs(n.y)) * (1.-2.*abs(xy)) - 1.65*xy;
-  vec3 radii = abs(depth-.72 - vec3(-1.,0.,1.)*phase);
-  float wash = .67 - .22*n.x + .22*abs(xy);
-  float ambient = surface.r > .5 ? 0. : .369*(1.-fill);
-  vec3 halo = (1.-smoothstep(vec3(0.),vec3(1.34),radii))*wash*focus*(.055+.74*fill+1.071*ambient);
-  return rgb + (reflected-rgb)*spec + (ink+ambient-rgb)*halo;
+  float ambient = surface.r > .5 ? 0. : .353*(1.-fill);
+  vec3 c = mix(rgb,mix(reflected,ink,onRail),spec);
+  return c + (1.-c)*back*mix(.26,.69,daylight) + (ink+ambient-c)*edge*edge*.24*focus;
 }
 
 vec3 sampleSource(vec2 p) {
-  if (control.x < 0.5) {
-    return texture(source, clamp(region.xy + p * region.zw, vec2(.001), vec2(.999))).rgb;
-  }
   vec2 point = (p - .5) * size;
   float track = 3.0 * tipOffset.y;
   float x = clamp(point.x, extent.x+track, extent.y-track);
@@ -77,54 +83,217 @@ vec3 sampleSource(vec2 p) {
   float r = min(track, control.w*.5);
   float tip = length(vec2(max(0.,abs(point.x*control.z-tipOffset.x+control.w*.5)-control.w*.5+r),point.y));
   float fill = (1.-smoothstep(r-feather,r+feather,tip))*min(1.,control.w);
-  return mix(surface,mix(neutral,accent,fill),mask);
+  return mix(substrate(point),mix(neutral,accent,fill),mask);
+}
+
+// Top-left coordinates and CSS pixels throughout. Map into the approved
+// texture only at the last step. sRGB textures decode BEFORE interpolation.
+vec2 texel(vec2 p) { return region.xy + (.5 + p / size)*region.zw; }
+
+vec3 encode(vec3 linear) {
+  vec3 c = clamp(linear,0.,1.);
+  return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+}
+
+// Average the light over a footprint on the source plane, never over the
+// composited lens. The steepest part of the roll-off compresses lettering.
+vec3 transmission(vec2 green, vec2 red, vec2 blue, float rho, float lift) {
+  float blur = smoothstep(.91,1.,rho)*.73;
+  vec2 mid = texel(green);
+  vec3 clear = vec3(textureLod(source,texel(red),blur).r,
+                    textureLod(source,mid,blur).g,
+                    textureLod(source,texel(blue),blur).b);
+  if (diffusion < .001) return clear;
+  // Four interleaved bilinear taps on a prefiltered level. Restore some
+  // definition near the bevel and retain local colour in the diffused core.
+  float level = 4.86 - 1.9*smoothstep(.72,1.,rho) - .4*lift;
+  vec2 t = exp2(level)/vec2(textureSize(source,0));
+  vec2 a = vec2(.51,.21)*t, b = vec2(-.21,.51)*t;
+  vec3 fog = .25*(textureLod(source,mid+a,level).rgb + textureLod(source,mid-a,level).rgb +
+                  textureLod(source,mid+b,level).rgb + textureLod(source,mid-b,level).rgb);
+  float luminance = dot(fog,vec3(.213,.715,.072));
+  vec3 tint = mix(vec3(.042,.046,.059),vec3(.87,.9,.95),smoothstep(.04,.52,luminance));
+  return mix(clear,mix(fog,tint,.35),diffusion);
+}
+
+const vec3 incident = vec3(0.,0.,-1.);
+vec2 trace(vec3 normal, float height, float eta) {
+  vec3 t = refract(incident,normal,eta);
+  return t.xy * (height / -t.z);
+}
+
+float fresnel(float cosI) {
+  float n = 1.49;
+  float cosT = sqrt(1. - (1. - cosI*cosI)/(n*n));
+  float s = (cosI - n*cosT)/(cosI + n*cosT);
+  float p = (n*cosI - cosT)/(n*cosI + cosT);
+  return .5*(s*s + p*p);
+}
+
+// Only downward reflections hit the backing plane. Reject tangents and
+// fade the last mip footprint at the edge instead of streaking a texel.
+vec3 environment(vec2 p, vec3 R, float height, vec2 key) {
+  float facing = dot(R.xy,key);
+  vec3 sky = vec3(.045,.053,.068) + daylight*vec3(.50,.54,.59)*pow(abs(facing),6.);
+  if (R.z >= -.15) return sky;
+  vec2 hit = texel(p + R.xy * (height/-R.z));
+  vec2 room = min(hit,1.-hit)*vec2(textureSize(source,0));
+  float visible = smoothstep(0.,14.,min(room.x,room.y))*smoothstep(.15,.60,-R.z);
+  float lod = 3.75 - 1.85*smoothstep(.5,.96,-R.z);
+  return mix(sky,textureLod(source,hit,lod).rgb,visible);
+}
+
+vec3 lens(vec2 local, vec2 axis, float rho, float radius) {
+  float lift = control.y;
+  mat2 A = mat2(strain.x,strain.y,strain.y,strain.z);
+  vec2 p = A*local;
+  // The screen-space gradient is the inverse transpose of the CSS stretch.
+  vec2 g = transpose(inverse(A))*axis;
+  float u = max(0.,(rho-.8)*5.);
+  float z = sqrt(1.-.91*u*u);
+  // capRay in core/optics.ts gives the corresponding SVG construction.
+  float t = max(0.,1.-(1.-z)/.028);
+  float slope = .09*rho + 1.60*u/z*(1.-t*t);
+  float sag = (1.-z)-(.028/3.)*(1.-t*t*t);
+  float h = radius*(.74+.11*lift-.045*rho*rho-(.32/.91)*sag);
+  vec3 N = normalize(vec3(g*slope,1.));
+  vec2 green = p + trace(N,h,1./1.49);
+  // Red has the lower refractive index. Bound dispersion in screen pixels.
+  float delta = (.003 + .008*lift)*min(1.,108./radius);
+  vec2 red = p + trace(N,h,1./(1.49-delta));
+  vec2 blue = p + trace(N,h,1./(1.49+delta));
+  vec3 through = transmission(green,red,blue,rho,lift);
+  vec2 key = normalize(vec2(light,-.86-.35*lift*contact.y));
+  vec3 R = reflect(incident,N);
+  vec3 reflectance = environment(p,R,h,key);
+  float facing = dot(normalize(g+vec2(.00001)),key);
+  float f = fresnel(N.z);
+  float depth = max(0.,(1.-rho)*radius);
+  float shade = .19*smoothstep(.04,.65,u)*(.44+.56*max(0.,-axis.y));
+  vec3 c = mix(through*(1.-shade),reflectance,f);
+  float sparkle = pow(max(0.,dot(R,normalize(vec3(key,.64)))),28.);
+  float back = pow(max(0.,dot(R,normalize(vec3(-key,.33)))),16.);
+  // Diffuse key, secondary strip, then a subpixel lip. Two arcs, never
+  // a painted ring. Limit incident light on already-white glyphs.
+  float lip = 1.-smoothstep(.18,1.84,depth);
+  float stripe = .72*pow(max(facing,0.),4.) + .51*pow(max(-facing,0.),6.);
+  float glint = sparkle*.12 + back*.065 + stripe*(lip + .25*u*u*u*u);
+  // Night keeps only the subpixel lip. The letter plane and the exterior
+  // reflection in reflectance have already been sampled at full exposure.
+  glint = mix(.18*stripe*lip,glint,daylight);
+  c += (.91+.09*lift)*glint*(1.-c)*smoothstep(.0,.18,u);
+  return encode(c);
+}
+
+// Top and bottom of the trough are distinct from the outer lens.
+// Refract the registered swatch and that rounded trough as a single plane.
+vec3 underSelector(vec2 q) {
+  vec3 paper = substrate(q);
+  float radius = 2.+.5*size.y/strain.z;
+  float x = clamp(q.x,extent.x+radius,extent.y-radius);
+  float cover = 1.-smoothstep(radius-.6,radius+.6,length(q-vec2(x,0.)));
+  return mix(paper,neutral,cover*(neutral.r < .3 ? .71 : .11));
+}
+
+vec3 selectorGlass(vec2 p, vec2 n, float d, float r) {
+  float u = 1.-clamp(d / (.53*r),0.,1.);
+  float slope = 1.26*u*u / sqrt(1.-.92*u*u);
+  vec3 N = normalize(vec3(n*slope,1.));
+  float h = r * (.89-.23*u*u*u)*control.y;
+  vec2 t = trace(N,h,1./1.49);
+  // A shallow crown in the middle. Do not shift the registered label plane.
+  vec2 q = p*(1.-.032*control.y) + t;
+  vec3 pass = underSelector(q);
+  vec3 R = reflect(incident,N);
+  vec2 hit = p + R.xy * h/max(.29,-R.z);
+  float f = fresnel(N.z)*smoothstep(.28,.72,-R.z);
+  vec3 c = mix(pass,underSelector(hit),f);
+  vec2 key = normalize(vec2(light,-.85+.23*contact.y));
+  float side = dot(key,n);
+  float lip = 1.-smoothstep(.06,1.32,d);
+  float rim = pow(max(0.,side),3.) + .8*pow(max(0.,-side),4.);
+  float windowLight = pow(max(0.,dot(R,normalize(vec3(key,.35)))),15.);
+  float lowerLight = pow(max(0.,dot(R,normalize(vec3(-key,.51)))),19.);
+  float shade = smoothstep(.16,.8,u)*(.038+.11*max(0.,-n.y));
+  // A grazing key follows the contact. The opposite shoulder catches a
+  // second, weaker light. Keep the dark boundary just under the highlight.
+  float along = p.x / (.5*size.x);
+  float ray = along + (n.y > 0. ? light : -light)*.54;
+  float strip = exp(-4.3*ray*ray)*abs(n.y);
+  float caustic = exp(-pow(abs(d-1.55),2.)*1.8)*(.12+.33*strip);
+  c *= 1.-shade-.11*caustic;
+  float sheen = min(.99,(.38+.51*rim+.39*strip)*lip + (.43*windowLight + .27*lowerLight)*u);
+  c = mix(c,vec3(1.),mix((.14+.21*rim)*lip,sheen,daylight));
+  return c;
 }
 
 void main() {
   float r = size.y * .5;
   vec2 p = (uv - .5) * size;
-  float halfBar = max(0., size.x * .5 - r);
-  vec2 edge = p - vec2(clamp(p.x,-halfBar,halfBar),0.);
+  // CSS cuts a round cap before stretching the thumb. Transform back
+  // into that circle and apply the inverse transpose to its normal.
+  float ax = (control.x == 1. || control.x == 3.) ? strain.z / strain.x : 1.;
+  vec2 local = vec2(p.x*ax,p.y);
+  float halfBar = max(0., size.x * .5 * ax - r);
+  vec2 edge = local - vec2(clamp(local.x,-halfBar,halfBar),0.);
   float d = length(edge);
-  vec2 normal = edge / max(.001,d);
-  if (control.x > 1.5) {
-    color = vec4(switchSample(p,normal,max(0.,r-d)),1.);
-    return;
-  }
+  vec2 gradient = vec2(edge.x*ax,edge.y);
+  vec2 normal = gradient/max(.001,length(gradient));
   float rho = clamp(d/r,0.,1.);
-  float bevel = smoothstep(control.x < .5 ? .81 : .70,1.,rho);
-  float strength = control.x < .5 ? mix(.32,1.,control.y) : control.y;
-  // Unit incident vector through a rounded, flattened cap. Refract the ray
-  // once then intersect a plane behind the cap. Center magnification is mild.
-  vec3 n = normalize(vec3(normal * (bevel * 2.65 + rho * .12),1.));
-  vec3 ray = refract(vec3(0.,0.,-1.),n,1./1.47);
-  float thickness = r * (control.x < .5 ? .56 : .62) * strength;
-  vec2 bend = ray.xy * thickness / max(.28, -ray.z);
-  vec2 center = uv + (bend - (control.x < .5 ? .012 : .015) * p * strength) / size;
-  vec2 spread = normal * smoothstep(.71,.98,rho) * strength * min(r*.068,1.05) / size;
-  vec3 rgb = vec3(sampleSource(center-spread).r, sampleSource(center).g, sampleSource(center+spread).b);
-  if (control.x > .5) {
-    float d0 = max(0.,r-d);
-    float shadow = smoothstep(.22,.98,-normal.y) * smoothstep(0.,1.,1.-d0/10.) * .095;
-    vec3 line = (1.-smoothstep(vec3(.05),vec3(.84),d0+vec3(.18,.045,-.18)*normal.x));
-    vec3 rim = mix(vec3(.25,.29,.35),vec3(.94,1.,1.),smoothstep(-1.,.5,normal.y));
-    color = vec4(mix(rgb*(1.-shadow),rim,line*.48*focus),1.);
+  if (control.x < .5) {
+    color = vec4(lens(p,normal,rho,r),1.);
     return;
   }
-  vec3 key = normalize(vec3(light,-.7,.72));
-  float spec = pow(max(0.,dot(reflect(vec3(0.,0.,-1.),n),key)),20.);
-  float fresnel = .036 + .964 * pow(1.-n.z,5.);
-  float shine = bevel * (.055 + spec*.72) + fresnel;
-  vec3 environment = vec3(.9,.97,1.);
-  if (control.x < .5) {
-    // Return a compressed reversed image of the actual glyphs on the inner rim.
-    float rim = smoothstep(.79,.89,rho) * (1.-smoothstep(.96,1.,rho));
-    vec2 bounce = .5 + normal * (.45 - 2.8 * (rho-.815));
-    rgb = mix(rgb, sampleSource(bounce), .14 * rim * control.y);
-    vec2 mirrored = vec2(uv.x, (1.055-uv.y)/.29);
-    float echo = smoothstep(.68,.85,uv.y) * rim;
-    rgb = mix(rgb, sampleSource(mirrored), .30 * echo * control.y);
-    environment = mix(environment,sampleSource(.5 - .48*normal),.4);
+  float depth = max(0.,r-d);
+  if (control.x > 2.5) {
+    color = vec4(selectorGlass(p,normal,depth,r),1.);
+    return;
   }
-  color = vec4(mix(rgb,environment,min(shine,.5)*strength*.62),1.);
+  if (control.x > 1.5) {
+    color = vec4(switchSample(p,normal,depth),1.);
+    return;
+  }
+  // The raised rail broadens at its curved ends. The cross section is
+  // flat in the centre and joins a cubic shoulder with zero initial slope.
+  float u = max(0.,1.-depth/(.44*r));
+  float z = sqrt(1.-.95*u*u*u);
+  float h = control.y*(r*(1.-.3582*(1.-z))+8.5);
+  vec3 N = normalize(vec3(normal*(1.16*u*u/z),1.));
+  vec2 t = trace(N,h,1./1.49);
+  // An elongated side cap has a different transverse focal length.
+  // Compensate only on its shoulder, leaving the flat track unchanged.
+  float side = normal.x*normal.x;
+  t.y *= mix(1.,ax * (1.59/1.54),.92*side);
+  vec2 center = uv + t/size;
+  vec2 spread = .044*t/size;
+  vec3 through = vec3(sampleSource(center-spread).r, sampleSource(center).g, sampleSource(center+spread).b);
+  // Integrate the footprint of the steepest rays over the backing rail.
+  vec2 footprint = vec2(0.,1.2*u*u*side) / size;
+  through = .6*through + .2*(sampleSource(center-footprint)+sampleSource(center+footprint));
+  vec3 R = reflect(incident,N);
+  vec3 beyond = sampleSource(uv + R.xy * (h/max(.21,-R.z)) / size);
+  float f = smoothstep(.2,.64,-R.z)*fresnel(N.z);
+  vec3 c = mix(through,beyond,f);
+  // A second, compressed traversal of the actual fill only reaches the
+  // narrow lip. It moves with the fill end, including in a paired range.
+  vec2 key = normalize(vec2(light,-.86+.22*contact.y));
+  float facing = dot(normal,key);
+  float shadow = smoothstep(.12,.94,-normal.y)*smoothstep(0.,1.,1.-depth/12.);
+  c *= 1.-.112*shadow;
+  float lip = 1.-smoothstep(.24,1.4,depth);
+  float hot = pow(max(0.,dot(R,normalize(vec3(key,.63)))),14.);
+  float rim = .24 + .76*pow(max(0.,-facing),4.);
+  float edgeLight = pow(max(0.,facing),4.) * lip;
+  float shine = mix((.16+.22*rim)*lip, hot*.27 + rim*lip*.69 + edgeLight*.51,daylight);
+  float span = (p.x/r-.7*light);
+  float arc = exp(-2.8*span*span)*abs(normal.y);
+  vec2 inner = p + (1.12+.006*r)*t - vec2(.26*r*control.z,0.);
+  // Near the horizon a finite pixel sees the compressed return of the
+  // coloured rail. Integrate towards the centre of the reflected strip.
+  inner.y *= 1.-.78*lip;
+  vec3 returned = sampleSource(.5 + inner/size);
+  float ribbon = arc*lip*focus;
+  c = mix(c,returned,ribbon*(normal.y < 0. ? .94 : .45));
+  c = mix(c,vec3(1.),shine*focus*(1.-.76*ribbon));
+  color = vec4(c,1.);
 }`

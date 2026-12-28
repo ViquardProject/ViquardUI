@@ -1,6 +1,16 @@
 # ViquardUI · Web Liquid Glass
 
-**[打开组件画廊](index.html)**　直接用浏览器打开本地文件，37 组示例、四个应用场景、图标、背景与可选光学引擎都在这个文件内。桌面和手机可以离线使用。可点击卡片右上方的圆箭头重置单个示例。
+[统一配置与发行](docs/design/configuration.md) · [配置文件](viquard.config.json)
+
+[运动中的玻璃与手势接管](docs/design/live-material.md) · [玻璃边缘](index.html?glass=1#C13) · [级联菜单](index.html?glass=1#C19) · [工具坞](index.html?glass=1#C58)
+
+**[体验 Liquid Glass](index.html?specimen=glass)**　拖着圆镜划过字母边缘，再切换到「标尺」，观察镜外色条在窄边中的反射。切到「标准」对比背景散射，切到「融合」拖动波形按钮。按 Esc 回到画廊。这个入口会请求增强光学，设备或辅助显示偏好不允许时自动回退。参见[研究、光路与像素验证](docs/research/liquid-glass.md)。
+
+**[打开组件画廊](index.html)**　直接用浏览器打开本地文件，72 组示例、四个应用场景、图标、背景与可选光学引擎都在这个文件内。桌面和手机可以离线使用。点击卡片右上角的铅笔可以改文字、加附注。圆箭头只重置操作状态，恢复原文请进编辑器。修改仅保留在本页。
+
+[桌面组件切换与反抓](docs/design/desktop-continuity.md) · [分段选择](index.html?glass=1#C08) · [列表返回](index.html?glass=1#C17) · [命令面板](index.html?glass=1#C52)
+
+[深色玻璃、形变和神奇移动](docs/design/shared-motion.md) · [检查器与动效实测](docs/research/glass-curves.md) · [直接调整圆角和饱和度](index.html?glass=1#C61)
 
 **[试用 12 个变体和 6 组联动](index.html?example=all)**　也可以从侧栏「变体与联动」进入。点卡片上的「基础」可退回原例。先试[异步搜索](index.html?example=C15)、[保留草稿的编辑面板](index.html?example=C23)和[千行多选](index.html?example=C31)。请求与权限在本地模拟，选择文件不会上传。详见[操作步骤与验收](docs/design/component-variants.md)。
 
@@ -33,7 +43,13 @@
 
 画廊默认只展示组件。需要检查字形时，打开右上角“显示设置”里的“文字折射测试”。点“更改文字”输入短标题，打开“自由移动”可以把测试镜片拖到卡片标题上。点“增强光学”，连续三次“切换背景”可在黑白标尺上观察色散。
 
-**本地开发预览 · 2026-12-20。** 画廊默认使用 L1，显式启用 L2 才创建 WebGL 上下文。基础宿主仍可独立运行 L0。参见[原生交互对照](docs/research/interaction-evidence.md)和[实现范围、接入与实测方法](docs/implementation.md)。尚无 2016 年电脑或低端手机实机验收成绩。
+**发行候选 · 0.6.0-rc.1。** 源码入口默认 L1。[开启彩色衬底和 L2](index.html?glass=1) 可查看全部效果。离线组件展示文件默认启用 L2 并勾选“保持 L2 光学”。基础宿主仍可独立运行 L0。参见[原生交互对照](docs/research/interaction-evidence.md)和[实现范围、接入与实测方法](docs/implementation.md)。尚无 2016 年电脑或低端手机实机验收成绩。
+
+### 新增的 35 组组件
+
+[输入与选择](index.html?glass=1#C38) · [弹层与快捷操作](index.html?glass=1#C50) · [侧边检查器](index.html?glass=1#C61) · [折叠侧栏](index.html?glass=1#C62) · [对比图片](index.html?glass=1#C71)
+
+[新组件与玻璃接入](docs/design/extended.md) · [原有组件的材质覆盖](docs/design/glass-coverage.md)
 
 ### 提交改动
 
@@ -48,6 +64,10 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm build
 pnpm lab
 ```
+
+要查看逐帧数据，构建完成后执行 `node tools/curve-study.mjs`，打开 `dist/Liquid-Glass-Motion-Study.html`。选择动作后可拖动时间轴，蓝线表示曲线，橙点表示留出的录屏样本。
+
+构建同时输出可单独打开的 `dist/Liquid-Glass.html`。安装 Chromium 和 FFmpeg 后运行 `node tools/record-glass.mjs`，可以重新采集六段浏览器操作并生成 MP4。可用 `CHROMIUM` 指定浏览器可执行文件，用 `VQ_OUTPUT` 指定输出目录。录制使用受控的浏览器时钟，播放帧率不代表设备持续渲染速度。
 
 使用 Node 24.18 和 pnpm 10.34.5。本地服务默认只监听 `127.0.0.1:4173`，每次请求读取根目录最新的 `index.html`。构建后刷新浏览器即可。网页用户无需安装开发环境。单独操作全屏底栏可访问 `/dock.html`，与 C10 使用相同的组件和输入逻辑。本地逐帧对照入口是 `/compare.html`。逐帧对照依赖本地 `artifacts/` 录屏存档，新克隆只包含独立画廊和最小验证夹具。原生侧沿用存档，网页侧按相同时间点采集本次场景版。36 个组件共 89 组动作，含 [Mac 与 iPhone 录屏、字体和材质规范](docs/design/platform-type.md)及[六组收回动作与浮层材质说明](docs/design/selection-motion.md)。设置中可调玻璃浓度，按需进入逐帧对照，支持同时查看早期基线。用 `/compare.html?component=mac-menu` 查看 AppKit，`/compare.html?component=ios-close` 查看手机三级收回，`/compare.html?component=C33` 比较分页，`/compare.html?component=C23` 比较手机选择器。桌面选择器在按钮旁打开。用 `/fast-switch.html` 查看快速开关，用 `/controls-replay.html` 查看滑块、分段与底栏。深色对照在 `/dark-replay.html`，音量点击与长按在 `/volume-replay.html`。可用方向键逐帧走，或切换到四分之一倍速。画廊不会预载这些文件。完整脚本见 [package.json](package.json)。
 
@@ -83,8 +103,8 @@ pnpm lab
 | 并排调整控件样式与大小 | [尺寸与样式](docs/design/studio-variants.md) |
 | 第一批做什么、后续能否并行、怎样放行 | [12 个工作包与验收清单](docs/delivery.md) |
 | 旧电脑和手机要达到什么水平、什么时候降档 | [设备、帧预算和动态策略](docs/engineering/performance.md) · [机读预算](spec/budgets.json) |
-| 37 组组件对应的样式、动效、示例和验收代码 | [源码索引](docs/design/sources.md) |
-| 每个控件的响应、弱机表现与失败情形 | [37 组组件和 4 组联合分镜](docs/design/components.md) |
+| 72 组组件对应的样式、动效、示例和验收代码 | [源码索引](docs/design/sources.md) |
+| 每个控件的响应、弱机表现与失败情形 | [72 组组件和 4 组联合分镜](docs/design/components.md) |
 | 跟手、打断、滚动、弹簧和焦点如何实现 | [动效与输入规范](docs/design/motion.md) |
 | 标签切换、标题折叠和滑块端点如何处理 | [组件转场与边界处理](docs/design/transitions.md) |
 | iOS 27.3 的录屏、平台分流与实际玻璃档位 | [平台规范与对照方法](docs/design/ios27.md) |

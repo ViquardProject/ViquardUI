@@ -1,3 +1,5 @@
+import type { Design, Words } from '../../packages/tokens/config.js'
+import { copyEdit } from './copy-edit.js'
 import { tabMotion } from '../../packages/dom/transitions.js'
 import { collections } from './alt-collections.js'
 import { controls } from './alt-controls.js'
@@ -5,7 +7,19 @@ import { feedback } from './alt-feedback.js'
 import { layers } from './alt-layers.js'
 import type { Demo } from './types.js'
 
-const alternatives = new Map([...collections, ...controls, ...feedback, ...layers].map(item => [item.id, item]))
+const variantCopy:Record<string,Words> = {
+  C33:{
+  page:'第 {n} 页', position:'第 {page} / {total} 页', invalidPage:'页码须在 1 到 {total} 之间',
+  loadingPage:'正在读取第 {page} 页…',failedPage:'未能读取第 {page} 页，当前内容已保留',cancelPage:'已取消跳转'},
+  C31:{
+  selectItem:'选择{name}',openItem:'打开{name}',moreItem:'更多操作，{name}'},
+  C14:{loadingTree:'正在加载…',failedTree:'加载失败，展开重试'},
+  C23:{collapse:'收起',expand:'展开'},
+  C34:{expandDirectory:'展开目录',collapseDirectory:'收起目录'},
+  C22:{later:'稍后查看'}, C19:{later:'稍后查看'}
+}
+
+export const alternatives = new Map([...collections, ...controls, ...feedback, ...layers].map(item => [item.id, item]))
 const linked = new Set(['C01', 'C15', 'C19', 'C25', 'C27', 'C30'])
 const kind = (id: string) => linked.has(id) ? '联动' : '变体'
 
@@ -14,7 +28,11 @@ export function exampleKeywords(id: string) {
   return item ? ' ' + kind(id) + ' ' + item.title : ''
 }
 
-function mountDemo(base: Demo, initial: string | null, signal: AbortSignal) {
+function translateLabels(labels:Words,words:Words={}) {
+  return JSON.stringify(Object.fromEntries(Object.entries(labels).map(([key,value])=>[key,words[value] ?? value])))
+}
+
+function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, design:Design) {
   const card = document.getElementById(base.id)!
   const stage = card.querySelector<HTMLElement>('.lab-stage')!
   const heading = card.querySelector<HTMLElement>('h3 span')!
@@ -24,7 +42,9 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal) {
   const transition = tabMotion(signal)
   let active = base
   let session = new AbortController()
-  function change(next: Demo, first = false) {
+  const labels=variantCopy[base.id] ?? {}
+  const copy=copyEdit(()=>active,card,signal,body=>change(active,false,body),base,design,labels)
+  function change(next: Demo, first = false, body?:DocumentFragment) {
     const other = next !== base
     if (!first) {
       session.abort()
@@ -43,7 +63,11 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal) {
       stage.toggleAttribute('data-example', other)
       card.classList.toggle('lab-wide', !!next.wide)
     }
-    if (!first || other) stage.innerHTML = next.html
+    if (other) stage.dataset.vqCopy=translateLabels(labels,design.components?.[base.id]?.variant)
+    else delete stage.dataset.vqCopy
+    const fragment=body ?? copy(next)
+    if (fragment) stage.replaceChildren(fragment)
+    else if (!first || other) stage.innerHTML = next.html
     next.mount?.(stage, session.signal)
     if (!first) transition(stage)
   }
@@ -66,9 +90,9 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal) {
   signal.addEventListener('abort', () => session.abort(), { once: true })
 }
 
-export function mountGallery(demos: Demo[], search: HTMLInputElement, signal: AbortSignal) {
+export function mountGallery(demos: Demo[], search: HTMLInputElement, signal: AbortSignal, design:Design) {
   const initial = new URLSearchParams(location.search).get('example') ?? document.documentElement.dataset.initialExample ?? null
-  for (const demo of demos) mountDemo(demo, initial, signal)
+  for (const demo of demos) mountDemo(demo, initial, signal, design)
   if (initial === 'all') document.querySelector<HTMLButtonElement>('[data-group="-2"]')!.click()
   else if (initial && alternatives.has(initial)) {
     search.value = initial

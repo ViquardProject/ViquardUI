@@ -30,13 +30,12 @@
 .vq-tree [aria-expanded=true] > span::before { transform: translateY(-.14em) rotate(135deg); }
 .vq-tree:dir(rtl) [aria-expanded=true] > span::before { transform: translateY(-.14em) rotate(-135deg); }
 .vq-tree [aria-busy=true] > span::after, .vq-tree [aria-description] > span::after {
-  content: "正在加载…";
+  content: attr(data-vq-status);
   margin-inline-start: .7em;
   font-size: var(--vq-caption);
   color: var(--vq-muted);
   font-weight: 400;
 }
-.vq-tree [aria-description] > span::after { content: "加载失败，展开重试"; }
 .vq-tree [role=treeitem]:focus-visible > span {
   outline: 2px solid var(--vq-accent);
   outline-offset: -2px;
@@ -266,7 +265,7 @@
     animation: vq-decision-in 350ms cubic-bezier(.22,.64,.32,1);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-confirm.vq-decision[open] > form {
-    animation: vq-question-in 112ms 52ms ease-out backwards;
+    animation: vq-question-in 112ms 52ms cubic-bezier(.169,0,.214,1) backwards;
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tree [aria-expanded] > span::before,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-edit-sheet [data-expand] svg {

@@ -4,7 +4,7 @@
 
 
 .vq-nav {
-  --vq-ease: cubic-bezier(.2,0,.2,1);
+  --vq-ease: cubic-bezier(.183,0,.316,1);
   --vq-sign: 1;
   font-size: var(--vq-body);
   color: var(--vq-ink);
@@ -83,4 +83,11 @@
     transition: transform var(--vq-lift) var(--vq-ease);
   }
   .vq-nav-rail > :active { --vq-tap: scale(.96); }
+}
+
+@keyframes vq-panel-enter { from { opacity: .72; } }
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-tier=L1],[data-tier=L2]) .vq-nav[data-vq-enter] [role=tabpanel] {
+    animation: vq-panel-enter 210ms cubic-bezier(.2,.76,.27,1);
+  }
 }

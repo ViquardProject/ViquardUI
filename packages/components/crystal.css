@@ -1,0 +1,115 @@
+/* Stacking the two optical layers below the foreground keeps the actual
+   controls, focus outlines and caret independent from the sampled backing. */
+:where(.vq-crystal) {
+  --vq-ray-image: none;
+  --vq-ray-x: 22%;
+  --vq-ray-y: 14%;
+  --vq-spark: none;
+  --vq-key: .82;
+  --vq-haze: 1px;
+  --vq-bloom: .3;
+  --vq-body-tint: calc(24% + 32% * var(--vq-glass-tint,.5));
+  --vq-film-color: var(--vq-surface);
+  --vq-depth-shadow: 0 2px 6px -3px #192e5122,0 7px 14px -8px #172f592e;
+  border-radius: var(--vq-field-radius,15px);
+  background: var(--vq-surface);
+  color: var(--vq-ink);
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  isolation:isolate;
+}
+:where(.vq-crystal:not(dialog,[popover])) { position:relative; }
+:where(.vq-crystal[data-glass=panel]) {
+  --vq-body-tint: calc(44% + 28% * var(--vq-glass-tint,.5));
+  --vq-depth-shadow: 0 11px 22px -14px #2035573b,0 1px 4px #1f324014;
+  --vq-haze: 7px;
+  border-radius:var(--vq-panel-radius,22px);
+}
+:where(.vq-crystal[data-glass=track]) {
+  --vq-film-color: var(--vq-ink);
+  --vq-body-tint: calc(5% + 6% * var(--vq-glass-tint,.5));
+  --vq-bloom: .12;
+  --vq-key: .45;
+  --vq-depth-shadow: inset 0 1px 4px #1c344619;
+}
+:where(.vq-crystal[data-glass=accent]) {
+  --vq-film-color: var(--vq-accent);
+  --vq-body-tint: calc(88% + 10% * var(--vq-glass-tint,.5));
+  --vq-key: .56;
+  --vq-bloom: .15;
+  --vq-depth-shadow: 0 4px 13px -6px color-mix(in srgb,var(--vq-accent) 56%,transparent);
+  background:var(--vq-accent);
+  color:var(--vq-on-accent);
+}
+:where([data-theme=dark]) .vq-crystal {
+  --vq-key: .22;
+  --vq-bloom: 0;
+  --vq-depth-shadow: 0 7px 14px -7px #0006,0 1px 2px #0002;
+}
+:where([data-theme=dark]) .vq-crystal:where([data-glass=track]) { --vq-key:.21; }
+:where(dialog.vq-crystal,[popover].vq-crystal) { --vq-body-tint:calc(65% + 22% * var(--vq-glass-tint,.5)); }
+@media (forced-colors:none) and (prefers-contrast:no-preference) {
+  :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal {
+    background-color:color-mix(in srgb,var(--vq-film-color) var(--vq-body-tint),transparent);
+    box-shadow:var(--vq-depth-shadow);
+  }
+  :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal::before,
+  :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    inset:0;
+    border-radius:inherit;
+    z-index:-1;
+  }
+  :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal::before {
+    background-image:var(--vq-ray-image,none),
+      radial-gradient(ellipse 60% 3px at var(--vq-ray-x) 0%,rgb(255 255 255 / var(--vq-bloom)),transparent),
+      radial-gradient(ellipse 45% 3px at calc(100% - var(--vq-ray-x)) 100%,rgb(218 236 255 / var(--vq-bloom)),transparent);
+    background-size:100% 100%;
+    box-shadow:inset 0 0 0 .6px #27355328,inset 0 -2px 4px #1333620a;
+  }
+  :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal::after {
+    padding:1.05px;
+    background:radial-gradient(ellipse 65% 95% at var(--vq-ray-x) -8%,white 10%,#ffffff30 98%,transparent),
+      radial-gradient(ellipse 62% 110% at calc(100% - var(--vq-ray-x)) 112%,white 8%,#fff1);
+    mask:linear-gradient(black,black) content-box,linear-gradient(black,black);
+    mask-composite:exclude;
+    opacity:var(--vq-key);
+  }
+  :root:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal:is(dialog,[popover],[data-vq-shine=bevel]) {
+    -webkit-backdrop-filter:saturate(1.25) blur(var(--vq-haze));
+    backdrop-filter:var(--vq-active-map,) saturate(1.25) blur(var(--vq-haze));
+  }
+  .vq-crystal[data-vq-shine]::before {
+    background-image:var(--vq-spark,none),var(--vq-ray-image,none);
+  }
+  .vq-crystal[data-vq-shine]::after { opacity:min(1,calc(var(--vq-key) + .18)); }
+  /* In the dark the same live backdrop supplies both the body and edge.
+     The one-pixel outline is independent of the cursor position. */
+  :root[data-theme=dark]:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal::before {
+    background-image:var(--vq-ray-image,none);
+  }
+  :root[data-theme=dark]:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal::after {
+    background:linear-gradient(#fff,#ffffff70);
+    opacity:var(--vq-key);
+  }
+}
+/* A negated unknown media feature can still evaluate to unknown. Keep the
+   opt-out separate so browsers without this preference can paint the rim. */
+@media (prefers-reduced-transparency:reduce) {
+  :root .vq-crystal {
+    background-color:var(--vq-film-color);
+    box-shadow:inset 0 0 0 1px var(--vq-contour);
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  :root .vq-crystal::before, :root .vq-crystal::after { display:none; }
+}
+/* Avoid painting an unmasked specular layer over the entire face. */
+@supports not (mask-composite:exclude) {
+  :root .vq-crystal::after,
+  :root .vq-vf :is(.vf-lens,.vf-wheel i)::after {
+    display:none;
+  }
+}
+@media (forced-colors:active) { .vq-crystal { outline:1px solid CanvasText; } }

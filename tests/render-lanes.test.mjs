@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { replayRounds, checkRun, checkPages, checkPressure, pressureNotices, pressureBytes } from '../.github/ci/lanes.mjs'
+import { assignLane, replayRounds, checkRun, checkPages, checkPressure, pressureNotices, pressureBytes } from '../.github/ci/lanes.mjs'
 
 test('Checks transfers the full pressure file once and rejects a damaged or missing report', () => {
   const bytes = Buffer.from(JSON.stringify({ name:'滑动', gaps:[16.7,33.3] }) + '\n')
@@ -48,7 +48,20 @@ function job(engine, start, duration) {
     conclusion: ok, started_at: iso(0), completed_at: iso(1200000), steps: [step] }
 }
 const jobs = [job('chromium',0,291602), job('firefox',20000,307539),
-  job('webkit',10000,460358), job('pressure',100000,217000)]
+  job('webkit',10000,460358), job('pressure',100000,217000),
+  job('chromium-2',0,291602), job('webkit-2',10000,460358)]
+test('hosted shards preserve every chosen page and each required cold replay exactly once', () => {
+  for (const engine of ['chromium','webkit']) for (const shard of [1,2]) {
+    const batch = { engine, shard, cases:['timing','platform','x','y','collection-variants'] }
+    const parts = [engine,engine+'-2'].map(lane=>assignLane([batch],lane))
+    assert.deepEqual(parts.map(job=>job.shard),[shard,2])
+    assert(parts.every(job=>job.engine===engine))
+    const pages = jobs=>jobs.flatMap(job=>replayRounds(job).flatMap(round=>round.cases)).sort()
+    assert.deepEqual(pages(parts),pages([batch]))
+    assert.deepEqual(parts.flatMap(job=>job.cases).sort(),[...batch.cases].sort())
+    assert.throws(()=>checkRun(run,jobs.filter(job=>job.name!=='Replay '+engine+'-2'),pr))
+  }
+})
 test('browser hosts share one 660s wall clock including skew; pressure keeps its 220s limit', () => {
   assert.equal(checkRun(run,jobs,pr),470358)
   const changed = j => jobs.map(other => other.name === j.name ? j : other)

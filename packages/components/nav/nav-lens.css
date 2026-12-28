@@ -29,22 +29,6 @@
   gap: 2px;
   pointer-events: none;
 }
-.vq-nav-dock [data-vq-sample], .vq-nav-dock .vq-nav-print > span {
-  flex-direction: column;
-  font-weight: 500;
-  font-size: .625rem;
-  gap: 1px;
-  line-height: 1.2;
-  padding-block: 3px;
-}
-.vq-nav-dock :is(.vq-nav-print,[data-vq-sample]) svg { width: 28px; height: 28px; transform: translateY(-.5px); }
-.vq-nav-dock .vq-nav-print svg { color: var(--vq-dock-ink, currentColor); }
-.vq-nav-print [data-solid-icon] { fill: currentColor; stroke: none; fill-rule: evenodd; }
-/* The filled variant fades while its outline is still fully inside the
-   lens. The same continuous lift drives both paths on retarget and grab. */
-.vq-nav-dock .vq-nav-print svg { --outline: clamp(0,(var(--vq-lifted) - .07) * 2.8,1); }
-.vq-nav-dock .vq-nav-print [data-outline-icon]:has(+ [data-solid-icon]) { opacity: var(--outline); }
-.vq-nav-dock .vq-nav-print [data-outline-icon] + [data-solid-icon] { opacity: calc(1 - var(--outline)); }
 .vq-nav-glass { display: none; }
 .vq-nav .vq-nav-rail[data-vq-track]::before { transition: none; }
 .vq-nav-rail[data-vq-track] { cursor: grabbing; }

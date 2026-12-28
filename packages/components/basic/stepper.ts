@@ -19,10 +19,10 @@ export function stepperMarkup({label,min,max,value,step = 1,name,decrease,increa
         stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16${up ? 'M12 4v16' : ''}"/></svg>
     </button>`
   return `<div class="vq-step" role="group" aria-label="${escape(label)}">
-    ${action(false,decrease ?? '减少' + label)}
+    ${action(false,decrease ?? '− ' + label)}
     <input type="number" min="${min}" max="${max}" value="${value}" step="${step}" required
       aria-label="${escape(label)}" ${name ? 'name="' + escape(name) + '"' : ''}>
-    ${action(true,increase ?? '增加' + label)}
+    ${action(true,increase ?? '+ ' + label)}
   </div>`
 }
 

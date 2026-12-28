@@ -22,7 +22,7 @@ export function loadPlan() {
   visit('docs')
   visit('spec')
   for (const dir of ['packages', 'apps', 'tests', 'tools']) visit(dir)
-  for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml']) {
+  for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'viquard.config.json']) {
     files.set(file, readFileSync(join(root, file), 'utf8'))
   }
   files.set('README.md', readFileSync(join(root, 'README.md'), 'utf8'))
@@ -67,7 +67,7 @@ function checkMarkdown(path, body, files, projects) {
         assert.equal(key, 'index.html', path + ' query ' + query)
         for (const [name, value] of new URLSearchParams(query)) {
           const allowed = name === 'theme' ? ['light','dark'] : name === 'rail' ? ['0','1'] : name === 'glass' ? ['1'] :
-            name === 'specimen' ? ['pull'] : name === 'example' ? ['all', ...Object.values(examples).flat()] :
+            name === 'specimen' ? ['pull','glass'] : name === 'example' ? ['all', ...Object.values(examples).flat()] :
             name === 'accent' ? Array.from(files.get(key).matchAll(/name="lab-color" value="([a-z]+)"/g), m => m[1]) : []
           assert(allowed.includes(value), path + ' query ' + query)
         }
@@ -213,11 +213,11 @@ export function checkPlan(files) {
   checkCoverage(files, owners)
   checkBudgets(JSON.parse(files.get('spec/budgets.json')), files.get('docs/engineering/performance.md'))
   const totals = {}
-  for (const [kind, count] of Object.entries({ C: 37, M: 11, S: 12, V: 6, D: 6 })) {
+  for (const [kind, count] of Object.entries({ C: 72, M: 11, S: 12, V: 6, D: 6 })) {
     totals[kind] = [...ids].filter(id => id.startsWith(kind)).length
     assert.equal(totals[kind], count, kind)
   }
-  assert.equal(projects.size, 10)
+  assert.equal(projects.size, 23)
   return { scope: 'planning_only', chapters, projects: projects.size, work, ...totals }
 }
 

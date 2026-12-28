@@ -1,6 +1,6 @@
 import { spring } from './adjust-motion.js'
 import type { edgePull } from './elastic.js'
-import { motion } from '../tokens/index.js'
+import { wideRail } from '../tokens/index.js'
 
 export interface State {
   x: number
@@ -86,8 +86,8 @@ function deformation(state: State, speed: number) {
 }
 
 function advance(state: State, dt: number) {
-  const track = state.dock ? motion.dockTrack : motion.tabTrack
-  const s = state.dragWidth ? track : state.dock ? motion.dockTravel : motion.tabTravel
+  const track = state.dock ? wideRail.dockTrack : wideRail.tabTrack
+  const s = state.dragWidth ? track : state.dock ? wideRail.dockTravel : wideRail.tabTravel
   const pos = spring(state.x, state.v, state.goal, dt, s.omega, s.damping)
   state.x = pos.x
   state.v = pos.v
@@ -98,12 +98,12 @@ function advance(state: State, dt: number) {
   const distance = Math.abs(state.goal - pos.x)
   const travel = Math.min(1, state.dock ? 4 * distance + speed / 2.6 : 2 * distance + speed / 12)
   const target = state.down ? 1 : .72 * travel * travel * (3 - 2 * travel)
-  const l = target > state.lift ? motion.tabLift : motion.tabLower
+  const l = target > state.lift ? wideRail.tabLift : wideRail.tabLower
   const lift = spring(state.lift, state.rise, target, dt, l.omega, l.damping)
   state.lift = lift.x
   state.rise = lift.v
 
-  const d = state.dock ? motion.tabLift : motion.tabTrack
+  const d = state.dock ? wideRail.tabLift : wideRail.tabTrack
   const shape = spring(state.stretch, state.rate, deformation(state,speed), dt, d.omega, d.damping)
   state.stretch = shape.x
   state.rate = shape.v
@@ -124,4 +124,15 @@ export function step(state: State, dt: number): boolean {
   state.lift = Number(state.down)
   state.v = state.rise = state.stretch = state.rate = 0
   return false
+}
+
+// A cold compositor can miss the entire expansion of a short tab tap.
+// Preserve its first visible turn on sparse frames. Dragging, the dock and
+// time spent in a suspended page always use the actual elapsed interval.
+export function presentStep(state: State, dt: number) {
+  const tap = !state.dock && !state.down && !state.dragWidth
+  const travelling = Math.abs(state.goal - state.x) > .01 || Math.abs(state.v) > .45
+  // The first tab overshoot peaks at 233 ms. Sample at least four times
+  // along that path, then let the tail settle in real time.
+  return step(state, tap && travelling && dt < 480 ? Math.min(dt, 58) : dt)
 }

@@ -35,12 +35,13 @@ export function onAccent(hex: string) {
 const palette = ['#007aff','#6250d3','#be39ab','#ce2251','#ec5228','#ff9f0a',
   '#059668','#0e9c93','#ffffff','#b4b4bb','#626268','#1c1c1e']
 
-function paletteContent(id: string) {
+function paletteContent(id: string, field: HTMLElement) {
+  const {preset,hex,format,example}=field.dataset
   const rows = palette.map(value => swatchMarkup({name:id,value,label:value.toUpperCase()}))
   return `<div>
-    <div role="radiogroup" aria-label="预设颜色">${rows.join('')}</div>
-    <label><span>HEX</span><input class="vq-field" type="text" maxlength="7" dir="ltr" autocomplete="off"
-      spellcheck="false" aria-label="十六进制颜色" placeholder="#007AFF"></label>
+    <div role="radiogroup" aria-label="${escape(preset || field.getAttribute('aria-label') || id)}">${rows.join('')}</div>
+    <label><span>${escape(format ?? '#')}</span><input class="vq-field" type="text" maxlength="7" dir="ltr" autocomplete="off"
+      spellcheck="false" aria-label="${escape(hex || format || '#')}" placeholder="${escape(example || '')}"></label>
   </div>`
 }
 
@@ -74,7 +75,7 @@ function bindHex(hex: HTMLInputElement, signal: AbortSignal, choose: (value: str
 export function bindColor(field: HTMLInputElement, id: string, signal: AbortSignal) {
   if (signal.aborted || field.type !== 'color' || field.classList.contains('vq-form-value')) return
   const { button,panel,label } = attach(field,id,signal,'color')
-  panel.innerHTML = paletteContent(id)
+  panel.innerHTML = paletteContent(id,field)
   const hex = panel.querySelector<HTMLInputElement>('input[type=text]')!
   const colors = panel.querySelectorAll<HTMLInputElement>('input[type=radio]')
   // Keep the radio group and its keyboard behaviour, but disassociate

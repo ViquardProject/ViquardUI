@@ -15,13 +15,13 @@ export const adjust: Demo[] = [
   },
   {
     id: 'C04', title: '滑块', name: 'Slider',
-    html: sliderMarkup({ label: '音量', value: 62, unit: '%', trackAction: 'thumb' })
+    html: sliderMarkup({ label: '音量', entryLabel:'数值', value: 62, unit: '%', trackAction: 'thumb' })
       .replace('<span>音量', '<span>' + icon('volume') + '音量'),
     mount: bindAdjust,
   },
   {
     id: 'C05', title: '双端范围', name: 'Range',
-    html: rangeMarkup({ label: '亮度范围', low: 24, high: 76, unit: '%' }),
+    html: rangeMarkup({ label: '亮度范围', labels:['亮度范围下限','亮度范围上限'], entryLabel:'数值', low: 24, high: 76, unit: '%' }),
     mount: bindAdjust,
   },
   {

@@ -128,10 +128,19 @@
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-union-menu[data-landing] {
-    background-image: var(--vq-graze),var(--vq-environment,none);
+    background-image: var(--vq-graze),var(--vq-environment,none),var(--vq-coat,none);
     background-size: 100% 100%;
-    background-color: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
-    box-shadow: var(--vq-rim-shadow),0 6px 21px var(--vq-pane-depth);
+    background-color: rgb(var(--vq-pane-rgb) / var(--vq-alpha,var(--vq-pane-alpha,1)));
+    box-shadow: var(--vq-rim-shadow),0 0 0 .5px var(--vq-shade),0 10px 27px -4px var(--vq-pane-depth);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-union-menu[data-desktop][data-landing] {
+    -webkit-backdrop-filter: var(--vq-pane-blur);
+    backdrop-filter: var(--vq-pane-blur);
+  }
+  :root[data-tier=L2]:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-union-menu[data-desktop][data-landing][data-frost][data-small] {
+    backdrop-filter: var(--vq-pane-blur) var(--vq-bend,);
   }
   :root[data-tier=L2]:not([data-solid=true],[data-contrast=true]) .vq-union-menu[data-clear] {
     --vq-pane-blur: blur(10px) saturate(1.42);

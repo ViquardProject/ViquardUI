@@ -1,4 +1,4 @@
-import { folder as msFor } from '../../tokens/timing.js'
+import { glideCurve, seatCurve, folder as msFor } from '../../tokens/timing.js'
 import { interruption } from '../../dom/preferences.js'
 import { noMotion } from '../../dom/presence.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
@@ -33,7 +33,7 @@ export function folderExit(panel: HTMLDialogElement, signal: AbortSignal) {
       Math.min(1, Math.abs(detail.getBoundingClientRect().x) / width)
     if (current < .015) return panel.close()
     panel.setAttribute('data-returning', '')
-    const options = { duration: msFor.exit * Math.sqrt(current), easing: 'cubic-bezier(.25,.76,.29,1)', fill: 'both' } as const
+    const options = { duration: msFor.exit * Math.sqrt(current), easing: seatCurve, fill: 'both' } as const
     const slide = (item: HTMLElement, offset: number) => item.animate([1 - current, 1].map(x =>
       ({ transform: 'translateX(' + dir * x * offset + '%)' })), options)
     moving = [slide(panel,-100), slide(list,70)]
@@ -70,6 +70,9 @@ export function railMotion(signal: AbortSignal) {
     stop()
     change()
     const after = items.map(el => el.getBoundingClientRect())
+    const dock = items[0]?.hasAttribute('data-dock')
+    const fraction = dock ? Math.min(1, Math.abs(before[0]!.x - after[0]!.x) / Math.max(1, after[0]!.width)) : 1
+    const duration = msFor.enter * Math.sqrt(fraction)
     prefs.start()
     items.forEach((el, i) => {
       const from = before[i]!, to = after[i]!
@@ -77,8 +80,14 @@ export function railMotion(signal: AbortSignal) {
       const x = from.x - to.x + (from.width - to.width) * .5
       const y = from.top - to.top
       if (!x && !y) return
-      const animation = el.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }],
-        { duration: msFor.enter, easing: 'cubic-bezier(.22,.73,.22,1)' })
+      // The slot already has a resting transform in its folded layout.
+      // Add independent translation to it and keep the inert glass visible
+      // until the last frame. The handle follows the edge, ink the centre.
+      const frames = dock && !i
+        ? [{ translate: x + 'px', visibility: 'visible' }, { translate: '0px', visibility: 'visible' }]
+        : [{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }]
+      const animation = el.animate(frames, { duration, easing: glideCurve })
+      animation.id = 'vq-rail'
       group.add(animation)
       animation.onfinish = animation.oncancel = () => {
         group.delete(animation)
@@ -94,16 +103,17 @@ export function foldRail(slot: HTMLElement, trigger: HTMLElement, signal: AbortS
   const travel = railMotion(signal)
   const parent = slot.parentElement!
   const detail = trigger.parentElement!
+  const label = trigger.getAttribute('aria-label') || ''
   let collapsed = false
   function show(closed: boolean) {
     parent.toggleAttribute('data-folded', closed)
     slot.inert = closed
     trigger.setAttribute('aria-expanded', String(!closed))
-    trigger.setAttribute('aria-label', closed ? '展开分类侧栏' : '收起分类侧栏')
+    trigger.setAttribute('aria-label', closed ? parent.dataset.expand || label : label)
   }
   trigger.addEventListener('click', () => {
     collapsed = !collapsed
-    travel([detail], () => show(collapsed))
+    travel([slot, ...detail.querySelectorAll<HTMLElement>(':scope > :not([hidden])')], () => show(collapsed))
   }, { signal })
   return (compact: boolean) => travel([], () => {
     // A container resize must also cancel a fold that is still translating the detail.

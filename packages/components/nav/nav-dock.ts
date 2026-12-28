@@ -16,11 +16,13 @@ function normals(width: number, height: number, tab: boolean) {
   const image = ctx.createImageData(w, h)
   // Approximate the projected aspect between a held and a travelling
   // lens. Compensate the outward scale of the cap normal separately.
-  const aspect = tab ? .92 : 1.17
+  const aspect = tab ? .82 : 1.17
   width *= aspect
   const radius = Math.min(width, height) / 2
   const flat = width / 2 - radius
-  const band = Math.min(tab ? 8 : 11, radius * .58)
+  // The compact tab lifts higher than the dock. Let the curved band
+  // reach both glyph runs without softening the flat centre.
+  const band = tab ? Math.min(12,radius * .8) : Math.min(11,radius * .58)
   for (let row = 0, i = 0; row < h; row++) {
     const y = ((row + .5) / h - .5) * height
     for (let col = 0; col < w; col++, i += 4) {

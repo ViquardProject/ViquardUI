@@ -15,12 +15,10 @@
   line-height: 1.35;
   transform: translateX(calc(102% * var(--lab-sign,1)));
   visibility: hidden;
-  transition: transform var(--doc-leave) var(--doc-snap),visibility 0s var(--doc-leave);
 }
 #doc-stage[data-inspect] #doc-inspector {
   transform: none;
   visibility: visible;
-  transition: transform var(--doc-turn) var(--doc-snap);
 }
 #doc-inspector header {
   position: relative;

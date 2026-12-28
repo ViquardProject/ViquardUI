@@ -1,10 +1,15 @@
+import type { Design } from '../../packages/tokens/config.js'
+import { anchorMorph } from '../../packages/dom/morph.js'
+import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { seatCurve } from '../../packages/tokens/timing.js'
+import { controlGlass } from './control-glass.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import { preferences as preferencesMedia, watchSystem } from '../../packages/dom/preferences.js'
 import { scenery as bindScenery } from './scenery.js'
 import { bindAdjust } from '../../packages/components/adjust.js'
 import { navigationLens, travel, stopSurface, prepareOptics } from '../../packages/components/nav.js'
 import { paneGlass, settingGlass } from './setting-glass.js'
-import { monitor, type PressureFrame } from '../../packages/dom/pressure.js'
+import { monitorOptics } from '../../packages/dom/pressure.js'
 
 type Tier = 'L0' | 'L1' | 'L2'
 const root = document.documentElement
@@ -23,6 +28,7 @@ function panel(signal: AbortSignal) {
     trigger.setAttribute('aria-expanded', String(show))
     pop.inert = !show
     if (show) {
+      anchorMorph(pop,trigger)
       pop.hidden = false
       glass(true)
       travel(pop, 'panel', true)
@@ -48,10 +54,11 @@ function panel(signal: AbortSignal) {
   document.addEventListener('focusin', outside, { signal })
 }
 
-function glass(signal: AbortSignal) {
+function glass(signal: AbortSignal, initial=50) {
   const tint = get('tint') as HTMLInputElement
   const compare = get('compare') as HTMLAnchorElement
-  if (location.protocol === 'file:') compare.href = 'artifacts/compare.html'
+  if (root.hasAttribute('data-replay')) compare.href = 'Liquid-Glass-Drag-Frames.html'
+  else if (location.protocol === 'file:' || root.hasAttribute('data-components')) compare.hidden=true
   let pending = 0
   function paint() {
     pending = 0
@@ -62,11 +69,16 @@ function glass(signal: AbortSignal) {
     if (!pending) pending = requestFrame(paint)
   }, { signal })
   get('system').addEventListener('click', () => {
-    tint.value = '50'
+    tint.value = String(initial)
     tint.dispatchEvent(new Event('input'))
     cancelFrame(pending)
     paint()
   }, { signal })
+  if (tint.valueAsNumber!==initial) {
+    tint.value=String(initial)
+    tint.dispatchEvent(new Event('input'))
+    paint()
+  }
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
   return (tier: Tier) => {
     tint.disabled = tier === 'L0'
@@ -78,13 +90,14 @@ function glass(signal: AbortSignal) {
   }
 }
 
-function appearance(signal: AbortSignal, apply: () => void) {
+function appearance(signal: AbortSignal, apply: () => void, design:Design) {
   const names = ['reduce', 'solid', 'contrast'] as const
   const check = (name: string) => get(name) as HTMLInputElement
-  const requested = new URLSearchParams(location.search).get('theme')
+  const requested = new URLSearchParams(location.search).get('theme') ?? design.theme
   let theme = requested === 'dark' ? true : requested === 'light' ? false : undefined
   let applied = false
   function sync() {
+    design.theme = theme===undefined ? 'system' : theme ? 'dark' : 'light'
     const dark = theme ?? flags.dark.matches
     const policy = {
       theme: dark ? 'dark' : 'light',
@@ -123,32 +136,86 @@ function appearance(signal: AbortSignal, apply: () => void) {
   get('theme').addEventListener('click', () => {
     theme = root.dataset.theme !== 'dark'
     sync()
+    const icon=get('theme').querySelector(theme?'svg:last-child':'svg:first-child')
+    if(icon?.animate && motionAllowed()) watchMotion(icon.animate(
+      [{rotate:theme?'-52deg':'48deg',scale:'.67'},{rotate:'0deg',scale:'1'}],{duration:264,easing:seatCurve}))
   }, { signal })
   watchSystem(refresh,signal)
   refresh()
 }
 
-function diagnosis(reason: string, frame: PressureFrame) {
-  const ms = (n: number) => n.toFixed(1) + ' ms'
-  return [
-    reason, frame.input ? '连续输入' : '自主绘制',
-    '刷新周期 ' + ms(frame.period), '帧间隔 ' + ms(frame.interval),
-    '计入 ' + ms(frame.attributed), '上帧脚本 ' + ms(frame.work)
-  ].join(' · ')
+// A late input can trigger a quality warning while a control owns the
+// pointer. L0 cancels motion, so cross that boundary at a resting pose.
+// There is no frame loop here. An explicit choice invalidates the request.
+function afterInteraction(signal: AbortSignal, lower: () => void) {
+  let pointer: number | undefined, timer = 0, pending = false, revision = 0
+  function cancel() {
+    pending = false
+    revision++
+    clearTimeout(timer)
+  }
+  function wait() {
+    if (!pending) return
+    clearTimeout(timer)
+    const owner = ++revision
+    if (pointer !== undefined) return
+    timer = window.setTimeout(() => {
+      const active = document.getAnimations().filter(a => {
+        const end = a.effect?.getComputedTiming().endTime
+        return typeof end === 'number' && end > 0 && end < 2400 &&
+          (a.pending || a.playState === 'running' || a.playState === 'paused')
+      })
+      if (!active.length) return lower()
+      void Promise.allSettled(active.map(a => a.finished)).then(() => {
+        if (owner === revision) wait()
+      })
+    }, 550)
+  }
+  const release = () => { pointer = undefined; wait() }
+  const opts = { signal, capture:true, passive:true }
+  document.addEventListener('pointerdown', e => {
+    if (e.isPrimary) { pointer = e.pointerId; wait() }
+  },opts)
+  for (const type of ['pointerup','pointercancel'] as const)
+    document.addEventListener(type,e => { if (e.pointerId === pointer) release() },opts)
+  for (const type of ['keydown','click','scroll']) document.addEventListener(type,wait,opts)
+  // Switching focus between controls during a grab also blurs the old control.
+  // Listen only for the window itself losing focus.
+  window.addEventListener('blur',release,{signal})
+  signal.addEventListener('abort',cancel,{once:true})
+  return { cancel, request() { if(!pending) { pending = true; wait() } } }
 }
 
-export function preferences(signal: AbortSignal, lens: (on: boolean, failure: () => void) => Promise<void>) {
+function exportDesign(signal:AbortSignal,design:Design,hold:HTMLInputElement,tier:()=>Tier) {
+  get('export').addEventListener('click',()=>{
+    design.tier=tier()
+    design.tint=(get('tint') as HTMLInputElement).valueAsNumber
+    design.holdOptics=hold.checked
+    design.palette=(root.dataset.accent || 'system') as NonNullable<Design['palette']>
+    const url=URL.createObjectURL(new Blob([JSON.stringify(design,null,2)+'\n'],{type:'application/json'}))
+    const link=document.createElement('a')
+    link.href=url
+    link.download='viquard.config.json'
+    link.click()
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+  },{signal})
+}
+
+export function preferences(signal: AbortSignal, lens: (on: boolean, failure: () => void) => Promise<void>, design:Design) {
   const scenery = get('scenery') as HTMLInputElement
-  scenery.checked = new URLSearchParams(location.search).get('glass') === '1'
+  scenery.checked = document.documentElement.hasAttribute('data-components') || new URLSearchParams(location.search).get('glass') === '1'
   const preview = () => root.toggleAttribute('data-scenery', scenery.checked)
   preview()
   scenery.addEventListener('change', preview, { signal })
-  let requested: Tier = scenery.checked ? 'L2' : 'L1'
-  const describe = glass(signal)
+  let requested: Tier = design.tier && design.tier!=='auto' ? design.tier : scenery.checked ? 'L2' : 'L1'
+  panel(signal)
+  const describe = glass(signal,design.tint)
   const buttons = Array.from(get('tiers').querySelectorAll<HTMLElement>('[data-grade]'))
   const move = navigationLens(get('tiers'), buttons, signal)
   const button = get('optics')
+  const fallback = afterInteraction(signal, () => select('L0', '已自动降档'))
   function select(tier: Tier, reason = '') {
+    fallback.cancel()
     requested = tier
     const { motion, solid, contrast } = root.dataset
     const assist = motion === 'reduce' || solid === 'true' || contrast === 'true'
@@ -171,24 +238,21 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
       button.querySelector('span')!.textContent = '重试折射'
     })
   }
-  panel(signal)
-  appearance(signal, () => select(requested))
+  appearance(signal, () => select(requested),design)
   bindScenery(signal)
+  controlGlass(signal)
   paneGlass(get('main'),signal)
   buttons.forEach(el => el.addEventListener('click', () => select(el.dataset.grade as Tier), { signal }))
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-disabled') !== 'true') select(requested === 'L2' ? 'L1' : 'L2')
     else get('options').click()
   }, { signal })
-  const status = get('state')
-  const detailMessage = '绘制压力较高，暂时简化边缘柔化与开关投影'
-  monitor(signal, (base, frame) => {
-    if (requested === 'L0') return
-    select(base || requested === 'L1' ? 'L0' : 'L1', '已自动降档')
-    status.title = diagnosis(base ? '单帧超限' : '持续超载',frame)
-  }, (limited,frame) => {
-    status.toggleAttribute('data-limited',limited)
-    if (limited && frame) status.title = diagnosis(detailMessage,frame)
-    else if (status.title.startsWith(detailMessage)) status.removeAttribute('title')
+  const hold = get('hold-optics') as HTMLInputElement
+  hold.checked=design.holdOptics ?? true
+  exportDesign(signal,design,hold,()=>requested)
+  hold.addEventListener('change', () => { if (hold.checked) fallback.cancel() }, {signal})
+  monitorOptics(signal, () => hold.checked, base => {
+    if (requested === 'L1' && !hold.checked) fallback.request()
+    else if (requested === 'L2') select(base ? 'L0' : 'L1', '已自动降档')
   })
 }

@@ -1,4 +1,4 @@
-import { moveRows } from '../../dom/rows.js'
+import { sortRows, symbolTransfer } from './data-transfer.js'
 import { listen } from './data-events.js'
 
 export function bindSort(
@@ -8,6 +8,8 @@ export function bindSort(
   const body = table.tBodies.item(0)
   if (!body) return
   const headings = table.querySelectorAll<HTMLElement>('th[scope=col]')
+  const transfer = symbolTransfer(signal)
+  const sort = sortRows(signal)
   headings.forEach((header, column) => {
     const trigger = header.querySelector('button')
     if (!trigger) return
@@ -15,10 +17,12 @@ export function bindSort(
       const asc = header.getAttribute('aria-sort') !== 'ascending'
       const rows = Array.from(body.rows)
       rows.sort((a, b) => (asc ? 1 : -1) * compare(a, b, column))
-      headings.forEach(th => th.removeAttribute('aria-sort'))
-      header.setAttribute('aria-sort', asc ? 'ascending' : 'descending')
-      moveRows(rows, () => {
-        if (rows.length <= 8) table.classList.add('vq-live-sort')
+      const arrow = table.querySelector('th[aria-sort] button svg')
+      transfer(arrow, trigger.querySelector('svg'), () => {
+        headings.forEach(th => th.removeAttribute('aria-sort'))
+        header.setAttribute('aria-sort', asc ? 'ascending' : 'descending')
+      })
+      sort(rows, () => {
         for (const row of rows) body.appendChild(row)
       })
     })

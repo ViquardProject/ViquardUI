@@ -6,7 +6,7 @@ async function keyboard(page, card, rtl) {
   await card.evaluate((node, dir) => { node.dir = dir }, rtl ? 'rtl' : 'ltr')
   const enter = rtl ? 'ArrowLeft' : 'ArrowRight'
   const back = rtl ? 'ArrowRight' : 'ArrowLeft'
-  const trigger = card.locator('[aria-haspopup]')
+  const trigger = card.locator('.vq-menu-source[aria-controls=vq-file]')
   const panel = card.locator('[role=menu]')
   const move = panel.locator('[data-branch="move"]:not([data-back])')
   const archive = panel.locator('[data-branch="archive"]')
@@ -41,7 +41,7 @@ async function bounds(page, menu) {
 
 async function pointer(page, card, tier) {
   await page.locator('[data-grade=' + tier + ']').evaluate(n => n.click())
-  const trigger = card.locator('[aria-haspopup]')
+  const trigger = card.locator('.vq-menu-source[aria-controls=vq-file]')
   const panel = card.locator('[role=menu]')
   await trigger.click()
   if (await page.evaluate(() => matchMedia('(pointer:fine)').matches)) {

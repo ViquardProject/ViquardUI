@@ -1,0 +1,80 @@
+.vq-vf[data-vq-field=time] {
+  width:min(100%,240px);
+  padding:10px 18px 14px;
+  gap:5px;
+  border-radius:30px;
+}
+.vf-wheel {
+  --vf-row:max(37px,2.2rem);
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 1em minmax(0,1fr);
+  align-items:center;
+  font-size:1.27rem;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+.vf-wheel b { font-weight:600; z-index:1; }
+.vf-wheel i {
+  position:absolute;
+  inset:var(--vf-row) 0;
+  border-radius:99px;
+  background:var(--vf-fill);
+  box-shadow:var(--vf-edge),var(--vf-depth);
+}
+.vf-drum {
+  touch-action:pan-x pinch-zoom;
+  user-select:none;
+  -webkit-user-select:none;
+  position:relative;
+  height:calc(3 * var(--vf-row));
+  overflow:hidden;
+  cursor:grab;
+  border-radius:16px;
+  mask-image:linear-gradient(transparent,black 16%,black 84%,transparent);
+}
+.vf-drum[data-moving] { cursor:grabbing; }
+.vf-drum div {
+  position:relative;
+  top:calc(-1 * var(--vf-row));
+  height:calc(5 * var(--vf-row));
+  pointer-events:none;
+}
+.vf-drum span {
+  display:grid;
+  place-items:center;
+  height:var(--vf-row);
+  font-size:1.15em;
+  font-weight:550;
+}
+.vf-unit { display:flex; align-items:center; gap:10px; }
+.vq-vf .vf-unit input {
+  flex:1 1 6ch;
+  min-height:46px;
+  padding:3px 5px;
+  font-size:1.45rem;
+  font-weight:550;
+}
+.vf-unit label {
+  position:relative;
+  max-width:56%;
+  border-radius:22px;
+  box-shadow:var(--vf-edge),var(--vf-depth);
+  background:var(--vf-fill);
+}
+.vq-vf .vf-unit select {
+  appearance:none;
+  -webkit-appearance:none;
+  border-radius:22px;
+  height:42px;
+  padding-inline:14px 30px;
+}
+.vf-unit label svg { position:absolute; top:calc(50% - 8px); inset-inline-end:8px; pointer-events:none; }
+.vf-unit option { color:var(--vq-ink); background:var(--vq-surface); }
+@media (prefers-reduced-motion:reduce) {
+  .vf-drum :is(div,span) { transition:none !important; }
+}
+@media (forced-colors:active) {
+  .vf-wheel i { border:1px solid Highlight; }
+  .vf-unit select { border:1px solid ButtonText; }
+}

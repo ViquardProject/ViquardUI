@@ -4,7 +4,7 @@
   --vq-adjust-rail: #e6e6e8;
   --vq-adjust-idle: #fff;
   --vq-adjust-select: #fff;
-  --vq-adjust-ease: cubic-bezier(.2, 0, .2, 1);
+  --vq-adjust-ease: cubic-bezier(.183,0,.316,1);
   color: var(--vq-ink);
   font-size: 1rem;
   line-height: 1.35;
@@ -16,6 +16,7 @@
   --vq-adjust-rail: #48484c;
   --vq-adjust-select: #5a5a60;
 }
+[data-theme='dark'] .vq-adjust-segments { --vq-adjust-track: #313133b5; }
 [data-tier=L0]:not([data-theme=dark]) .vq-adjust {
   --vq-adjust-rail: color-mix(in srgb, var(--vq-ink) 25%, var(--vq-surface));
 }
@@ -139,9 +140,17 @@
 .vq-adjust-thumb::after {
   z-index: 1;
   opacity: var(--vq-lens-glow, 0);
-  background: radial-gradient(ellipse 49% 27% at var(--vq-lens-ray, 32%) 0%, #33334111, transparent),
-    linear-gradient(180deg,#50505814,transparent 33% 80%,#ffffff75);
-  box-shadow: 0 5px 8px -2px #2340551c, inset 0 .6px .6px #15151e20, inset 0 -.7px .6px #ffffffb3;
+  /* One pair of specular lobes for every surface. The second follows
+     the opposite tangent as the point of contact moves or reverses. */
+  background: radial-gradient(ellipse 38% 14% at var(--vq-lens-ray,37%) 0%,#13233a28,transparent),
+    radial-gradient(ellipse 44% 12% at calc(100% - var(--vq-lens-ray,37%)) 100%,#fff9,transparent);
+  box-shadow: 0 7px 9px -1px #38527724, inset .4px .4px .5px #18182038, inset -.4px -.45px .35px #fff8;
+}
+/* At night the moving rail supplies reflected colour. Keep the inset
+   contour visible even when a WebGL surface is unavailable. */
+[data-theme='dark'] .vq-adjust-thumb::after {
+  background:none;
+  box-shadow: 0 6px 9px #0003, inset .4px .4px .5px #fff2, inset -.4px -.55px .45px #ffffff42;
 }
 .vq-adjust-bend { display: none; background: var(--vq-surface); }
 [data-tier='L1'] .vq-adjust-range .vq-adjust-bend,
@@ -151,6 +160,9 @@
   pointer-events: none;
   inset: 0;
   opacity: var(--vq-rail-alpha);
+}
+[data-tier='L1'] .vq-adjust-range .vq-adjust-bend {
+  background-color: color-mix(in srgb,var(--vq-surface) 22%,transparent);
 }
 [data-tier='L1'] .vq-adjust-switch .vq-adjust-bend,
 [data-tier='L2'] .vq-adjust-switch .vq-adjust-bend:only-child {
@@ -188,7 +200,6 @@
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::before,
 .vq-adjust-switch .vq-adjust-bend .vq-adjust-arc::after { width: 66px; height: 29px; }
 .vq-adjust-switch :is(.vq-adjust-bend,.vq-adjust-arc)::after { box-shadow: 0 0 1px var(--vq-switch-on); }
-.vq-adjust-bend > canvas { display: none; }
 .vq-adjust-switch .vq-adjust-bend[data-projected] > canvas {
   display: block; width: 100%; height: 100%;
 }
@@ -198,13 +209,6 @@
 .vq-adjust-bend[data-projected] .vq-adjust-arc { display: none; }
 :is([data-tier='L1'],[data-tier='L2']) .vq-adjust-switch .vq-adjust-thumb {
   box-shadow: 0 1px 4px #18182007, 0 .3px .6px #15151b05;
-}
-.vq-adjust-switch .vq-adjust-thumb::after {
-  background: none;
-  box-shadow: 0 7px 9px -1px #26262a21, inset 0 .6px .6px #fff5;
-}
-[data-theme='dark'] .vq-adjust-switch .vq-adjust-thumb::after {
-  box-shadow: 0 5px 8px #0002, inset .4px .4px .5px #fff2, inset -.4px -.55px .45px #ffffff34;
 }
 .vq-adjust[data-equal='true'] .vq-adjust-slide[data-top]::after {
   content: '‹  ›';
@@ -245,10 +249,10 @@
   background: var(--vq-switch-on);
   opacity: var(--vq-switch-fill, var(--vq-committed, 0));
 }
-[data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after { transition: opacity var(--vq-select, 160ms) ease-out; }
+[data-tier='L0'] .vq-adjust-switch .vq-adjust-path::after {
+  transition: opacity var(--vq-select, 160ms) cubic-bezier(.169,0,.214,1);
+}
 .vq-adjust-switch .vq-adjust-slide { z-index: 1; }
-/* Isolate the L2 rail. Keep the moving layers only while they carry the lens. */
-[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-axis,.vq-adjust-slide:has(canvas),.vq-adjust-thumb:has(canvas)) { isolation: isolate; will-change: transform; }
 .vq-adjust-switch .vq-adjust-thumb { top: 2px; }
 .vq-adjust-segments {
   background: transparent;
@@ -274,14 +278,10 @@
   inset: 0 2px; width: calc(100% - 4px); height: 100%; box-shadow: none;
 }
 .vq-adjust-segments .vq-adjust-thumb::before { background: var(--vq-adjust-select); }
-.vq-adjust-segments .vq-adjust-thumb::after {
-  background: linear-gradient(#5147521c,transparent 27%,transparent 75%,#fff8);
-  box-shadow: 0 6px 8px -2px #20202c23, inset 0 0 0 .65px #ffffffc7;
+.vq-adjust-segments .vq-adjust-thumb {
+  background: linear-gradient(165deg,#ffffff4a,transparent 60%,#ffffff2b);
 }
-[data-theme='dark'] .vq-adjust-segments .vq-adjust-thumb::after {
-  background: linear-gradient(#0002,transparent 30% 70%,#0002);
-  box-shadow: 0 4px 8px -2px #0003, inset 0 0 0 .7px #ffffff52;
-}
+[data-theme='dark'] .vq-adjust-segments .vq-adjust-thumb { background:#ffffff0e; }
 .vq-adjust-segments .vq-adjust-glyphs {
   position: absolute;
   inset: 0;
@@ -292,12 +292,6 @@
 }
 .vq-adjust-segments[data-glyphs] .vq-adjust-slot span { color: transparent; }
 .vq-adjust-segments[data-glyphs] .vq-adjust-slot { z-index: 2; }
-.vq-adjust-segments[data-glyphs] .vq-adjust-thumb {
-  background: linear-gradient(#f5f5f6 16%,#e6e6e9 19% 81%,#f8f8f9 84%);
-}
-[data-theme='dark'] .vq-adjust-segments[data-glyphs] .vq-adjust-thumb {
-  background: linear-gradient(#111113 14%,#353537 18% 82%,#111113 86%);
-}
 /* Gecko can keep :focus-visible false after a drag followed by End.
    trackFocus releases data-pointing on that first keyboard event. */
 .vq-adjust-axis:not([data-holding],[data-pointing]) input:focus ~ .vq-adjust-path [data-top] .vq-adjust-thumb,

@@ -1,3 +1,5 @@
+import { stopSurface } from '../../dom/presence.js'
+import { word } from '../shared/copy.js'
 import { calendar as msFor } from '../../tokens/timing.js'
 import { CalendarGrid } from './data-calendar-grid.js'
 import { calendarMotion, watchMotion } from './data-calendar-motion.js'
@@ -12,40 +14,27 @@ interface Options {
   panel: HTMLDialogElement
 }
 
-// iOS 27.3 紧凑日期面板的松手样本。缩放和透明度各自沿实录节奏变化。
-function retract(start: { opacity: number, transform: string }) {
-  return [
-    start, { ...start, offset: .16 },
-    { transform: 'scale(.95)', opacity: 1, offset: .22 },
-    { transform: 'scale(.87)', opacity: .99, offset: .32 },
-    { transform: 'scale(.68)', opacity: .71, offset: .45 },
-    { transform: 'scale(.5)', opacity: .44, offset: .58 },
-    { transform: 'scale(.33)', opacity: .23, offset: .72 },
-    { transform: 'scale(.21)', opacity: .1, offset: .84 },
-    { transform: 'scale(.13)', opacity: 0 },
-  ]
-}
-
 function reveal(panel: HTMLDialogElement, opening: boolean, previous?: Animation, done?: () => void) {
+  const compact=panel.hasAttribute('data-touch')
   const current = getComputedStyle(panel)
   const start = { opacity: Number(current.opacity), transform: current.transform }
+  if (previous) previous.onfinish = null
   previous?.cancel()
   if (!calendarMotion() || !panel.animate) {
     done?.()
     return
   }
-  const compact = panel.hasAttribute('data-touch')
-  const edge = compact ? 'scale(.27)' : 'scale(.987)'
-  const closed = { transform: edge, opacity: 0 }
-  const shown = { transform: 'none', opacity: 1 }
-  const enter = [closed, { opacity: 1, transform: compact ? 'scale(1.012)' : 'scale(1.005)', offset: .78 }, shown]
-  // Mac sample 87 still showed the anchored calendar at 7 ms. Frame 88 was clear by 32 ms.
-  const exit = compact ? [start, closed] : [start, { ...start, offset: .25 }, { ...start, opacity: 0 }]
-  const tail = !opening && compact && start.opacity > .98 &&
-    (start.transform === 'none' || (typeof DOMMatrix !== 'undefined' && new DOMMatrix(start.transform).a > .96))
-  const animation = panel.animate(opening ? enter : tail ? retract(start) : exit, {
-    duration: compact ? (opening ? msFor.sheetEnter : msFor.sheetExit) : opening ? msFor.enter : msFor.exit,
-    easing: opening ? 'cubic-bezier(.22,.65,.28,1)' : 'linear',
+  // On desktop the grid stays flush with its field. Keep the reading
+  // surface stationary as the short AppKit opacity tail disappears.
+  // A swipe can start on the very first frame. Keep the grid close to its
+  // final bounds while lifting from the field, including after cancellation.
+  const shown={transform:'none',opacity:1}
+  const enter = previous ? [start,shown] : [{transform:compact ? 'scale(.93,.94)' : 'scale(.987)',opacity:0},
+    { opacity:1,transform:compact ? 'scale(1.009)' : 'scale(1.005)',offset:.78 },shown]
+  const exit = compact ? [start,{transform:'scale(.91)',opacity:0}] : [start,{...start,offset:.25},{...start,opacity:0}]
+  const animation = panel.animate(opening ? enter : exit, {
+    duration: opening ? (compact ? 262 : msFor.enter) * (previous ? Math.max(.22,1-start.opacity) : 1) : compact ? 181 : msFor.exit,
+    easing: opening ? 'cubic-bezier(.22,.65,.28,1)' : compact ? 'cubic-bezier(.35,.04,.63,.89)' : 'linear',
     fill: opening ? 'none' : 'forwards',
   })
   if (done) animation.onfinish = done
@@ -86,7 +75,7 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
 function openPanel(panel: HTMLDialogElement, touch: boolean) {
   panel.toggleAttribute('data-touch', touch)
   const today = panel.querySelector<HTMLButtonElement>('[data-today]')!
-  today.setAttribute('aria-label', '今天')
+  today.setAttribute('aria-label', word(panel,'today',{},today.textContent || ''))
   if (touch) panel.querySelector('.vq-calendar-actions')!.prepend(today)
   else panel.querySelector('[data-later]')!.before(today)
   if (touch && typeof panel.showModal === 'function') panel.showModal()
@@ -95,6 +84,7 @@ function openPanel(panel: HTMLDialogElement, touch: boolean) {
 }
 
 function hide(panel: HTMLDialogElement) {
+  stopSurface(panel)
   panel.removeAttribute('data-closing')
   if (panel.open && typeof panel.close === 'function') panel.close()
   else panel.removeAttribute('open')
@@ -145,6 +135,13 @@ function wirePanel(
   listen(signal, window, 'resize', () => place(panel, trigger, touch))
 }
 
+function commitDate(field: HTMLInputElement, value: string) {
+  if (field.value === value) return
+  field.value = value
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  field.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
 export function bindCalendar(options: Options, signal: AbortSignal): void {
   const { form, start, end, panel } = options
   let opened: HTMLButtonElement | undefined
@@ -155,33 +152,35 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     session?.abort()
     opened?.setAttribute('aria-expanded', 'false')
     opened = undefined
+    if (transition) transition.onfinish = null
     transition?.cancel()
+    transition = undefined
     hide(panel)
   }
   function open(trigger: HTMLButtonElement, field: HTMLInputElement, touch: boolean) {
-    if (trigger === opened) return dismiss?.()
-    clear()
-    if (field.disabled || field.readOnly || signal.aborted) return
+    if (trigger === opened && dismiss) return dismiss()
+    if (field.disabled || field.readOnly || signal.aborted) return clear()
+    // Re-grabbing a desktop calendar during its fade keeps the same anchor,
+    // top layer and opacity. Other fields still get a fresh placement.
+    if (trigger === opened && touch===panel.hasAttribute('data-touch')) panel.removeAttribute('data-closing')
+    else clear()
     const scope = session = new AbortController()
     opened = trigger
     scope.signal.addEventListener('abort', () => trigger.parentElement?.removeAttribute('data-calendar-side'), { once: true })
     trigger.setAttribute('aria-expanded', 'true')
-    panel.querySelector('strong')!.textContent = field === start ? '开始日期' : '结束日期'
+    panel.querySelector('strong')!.textContent = word(panel,field === start ? 'start' : 'end',{},trigger.getAttribute('aria-label') || '')
     const other = field === start ? end : start
     const grid = new CalendarGrid({ panel, field, other, touch, apply: () => close(true) }, scope.signal)
     function close(apply: boolean, restore = true) {
       if (scope.signal.aborted) return
       scope.abort()
-      opened = undefined
       trigger.setAttribute('aria-expanded', 'false')
-      if (apply && field.value !== grid.value()) {
-        field.value = grid.value()
-        field.dispatchEvent(new Event('input', { bubbles: true }))
-        field.dispatchEvent(new Event('change', { bubbles: true }))
-      }
       dismiss = undefined
+      if (apply) commitDate(field, grid.value())
+      if (scope !== session || opened !== trigger) return
       panel.setAttribute('data-closing', '')
       transition = reveal(panel, false, transition, () => {
+        opened = undefined
         hide(panel)
         if (restore && trigger.isConnected) trigger.focus({ preventScroll: true })
       })
@@ -190,7 +189,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     openPanel(panel, touch)
     place(panel, trigger, touch)
     grid.focus()
-    transition = reveal(panel, true)
+    transition = reveal(panel, true, transition)
     wirePanel(panel, trigger, touch, scope.signal, close)
   }
   for (const button of form.querySelectorAll<HTMLButtonElement>('[data-calendar]')) {
