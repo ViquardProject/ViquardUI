@@ -136,9 +136,29 @@ async function delayedActivation(page, { rail, read, move, last }) {
   assert.equal(await rail.locator('canvas').count(), 0)
 }
 
+async function captureTransfer(page, { items, read }) {
+  const tracking = await items.first().evaluate(button => {
+    const label = button.querySelector('[data-vq-sample]')
+    const rail = button.closest('.vq-nav-rail')
+    const {left, width, top, height} = button.getBoundingClientRect()
+    const options = { pointerId: 24, pointerType: 'touch', isPrimary: true, bubbles: true,
+      clientX: left + width / 2, clientY: top + height / 2 }
+    label.dispatchEvent(new PointerEvent('pointerdown', options))
+    // Implicit capture moves from the nested target to the slot.
+    label.dispatchEvent(new PointerEvent('lostpointercapture', options))
+    const held = rail.hasAttribute('data-vq-touch')
+    button.dispatchEvent(new PointerEvent('lostpointercapture', options))
+    return [held, rail.hasAttribute('data-vq-touch')]
+  })
+  assert.deepEqual(tracking, [true, false])
+  await page.clock.runFor(700)
+  assert.deepEqual(await read(), { active: 0, x: 0, tracking: false })
+}
+
 export async function interruptedTrips(page) {
   for (const id of ['C09', 'C10']) {
     const row = await track(page, id)
+    await captureTransfer(page, row)
     await burst(page, row)
     await reverse(page, row)
     await catchEdge(page, row)

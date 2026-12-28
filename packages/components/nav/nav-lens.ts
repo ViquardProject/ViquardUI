@@ -85,18 +85,19 @@ function heldPosition(state:State, lift:number, wide:boolean) {
 
 function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
   const project = labelProjection(bar, signal)
-  const direction = getComputedStyle(bar).direction === 'rtl' ? -1 : 1
   let previousDraw = 0, gleam = 0
-  return (now:number, x:number, lift:number, pressure:number, again:boolean)=>{
+  return (now:number, {x,lift,stretch}:Pose, again?:boolean)=>{
     const elapsed = Math.max(0, now - previousDraw)
     previousDraw = now
-    const strain = state.stretch + pressure * (state.dock ? .66 : 1)
-    const stretch = Math.max(state.dock ? -1 : -.3, Math.min(1, strain))
+    // Follow the same local direction as the CSS rail, including a
+    // change after mount. Don't flush style for each newly mounted lens.
+    const direction = bar.matches(':is(:dir(rtl))') ? -1 : 1
     const angle = direction * (.19 * (x / Math.max(1,state.lastSlot) - .5) + .25 * Math.tanh(state.v * .51))
     gleam += (angle - gleam) * (again ? 1 - Math.exp(-elapsed / 39) : 1)
+    project?.(lift)
+    if (again === undefined) return
     bar.style.setProperty('--vq-gleam-pos',((.5 + gleam) * 100).toFixed(2) + '%')
     bar.style.setProperty('--vq-gleam-shift',(gleam*1.8).toFixed(3)+'px')
-    project?.(lift)
     bar.style.setProperty('--vq-position', String(x))
     bar.style.setProperty('--vq-lifted', String(lift))
     bar.style.setProperty('--vq-stretch', String(stretch))
@@ -119,7 +120,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     const again = advance(now)
     painted = lensPose(state,edge,pitch,now)
     if (pinned) painted.x += heldPosition(state,painted.lift,wide()) - state.x
-    paint(now,painted.x,painted.lift,edge.strain(),again)
+    paint(now,painted,again)
     if (again || edge.busy()) frame = requestFrame(draw)
     else bar.removeAttribute('data-vq-moving')
   }
@@ -132,7 +133,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     state.x = state.destination = state.goal
     state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
     painted = lensPose(state,edge,pitch,0)
-    paint(0,state.goal,0,0,false)
+    paint(0,painted)
     for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch', '--vq-gleam-pos','--vq-gleam-shift']) bar.style.removeProperty(key)
   }
   signal.addEventListener('abort', stop, { once: true })
@@ -165,12 +166,12 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
   return {run,hit,hold}
 }
 
-function catchLens(bar:HTMLElement, owner:HTMLElement, event:PointerEvent, pitch:number) {
+function catchLens(bar:HTMLElement, left:number, event:PointerEvent, pitch:number) {
   const rect=bar.querySelector('.vq-nav-glass')?.getBoundingClientRect()
   if (!rect?.width || event.clientX<rect.left || event.clientX>rect.right) return undefined
-  const target=owner.getBoundingClientRect()
-  const offset=(rect.x + rect.width/2 - target.x - target.width/2)/pitch
-  return offset
+  // Keep a centred grab exactly on its detent. Subtracting two rounded
+  // slot coordinates here can change whether the touch offset is kept.
+  return (rect.x + rect.width/2 - left - Math.abs(pitch)/2)/pitch
 }
 
 function monitor(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal, refresh:()=>void, sample:()=>void) {
@@ -231,14 +232,13 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
       selected = slot
       move(slot)
     },
-    press(slot, owner, event, pitch) {
-      const delta=active && event.pointerType==='touch' ? catchLens(bar,owner,event,pitch) : undefined
+    press(slot, point, event, pitch, left) {
+      const delta=active && event.pointerType==='touch' ? catchLens(bar,left,event,pitch) : undefined
       caught=delta!==undefined
       if (delta!==undefined) {
         move(slot+delta,true,Math.abs(pitch),0)
         return slot+delta
       }
-      const point = slot + (event.clientX-owner.getBoundingClientRect().left-Math.abs(pitch)/2)/pitch
       const x = active ? hit(point) : undefined
       if (x!==undefined) {
         move(Math.max(0, Math.min(lastSlot,x)),true,Math.abs(pitch))

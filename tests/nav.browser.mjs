@@ -200,6 +200,8 @@ async function reading(page) {
   assert.equal(await page.locator('#C17 h4').innerText(), '雪山')
   await page.locator('#C17 article a').click()
   assert.equal(await list.evaluate(el => el.scrollTop), offset)
+  assert.equal(await page.locator('#C17 h4').innerText(), '旅行笔记')
+  assert(await focused(list.locator('a').last()))
   const scroll = page.locator('#C18 [role="region"]')
   await scroll.evaluate(el => { el.scrollTop = el.scrollHeight })
   assert(await scroll.evaluate(el => {

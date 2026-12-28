@@ -91,6 +91,9 @@ async function choices(page){
       if(cancel) await page.keyboard.press('Escape')
       await page.mouse.up()
       assert.equal(await initial.getAttribute('data-vf-at'),cancel?original:String(target))
+      // Both drags start at the selected button's centre. Grabbing during
+      // the return spring would preserve its current offset, even past centre.
+      if(cancel) await row.locator('.vf-lens').waitFor({state:'detached'})
     }
     await buttons.nth(target).press('Home')
     await buttons.nth(0).press('End')

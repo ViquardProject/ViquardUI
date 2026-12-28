@@ -59,75 +59,103 @@ function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal
   }
 }
 
-function track(t: Thumb): Frame {
+function track(t: Thumb) {
   const toggle = t.kind === 'switch'
   const segmented = t.kind === 'segments'
   const path = t.element.closest<HTMLElement>('.vq-adjust-path,.vq-adjust-segments')
   if (!path) throw new Error('Track lost')
   const width = t.element.offsetWidth, height = t.element.offsetHeight
-  return {
+  const bounds = path.getBoundingClientRect()
+  const frame: Frame = {
     element: t.element, width, height, mode: toggle ? 2 : segmented ? 3 : 1, lift: t.lift,
     direction: t.reversed ? -1 : 1, fill: t.fill,
-    left: 0, right: path.getBoundingClientRect().width, light: -.58
+    left: 0, right: 0, light: -.58
   }
+  return { frame, path, bounds, sample: t, rtl: getComputedStyle(t.element).direction === 'rtl' }
+}
+
+function project({ frame, bounds: { width }, sample: t, rtl }: ReturnType<typeof track>) {
+  const center = frame.mode === 3 ? t.value : (rtl ? 1 - t.value : t.value) * width
+  if (frame.mode === 3) frame.width = t.fill
+  const margin = frame.mode === 2 ? rail.switchCap : frame.mode === 3 ? 0 : rail.cap
+  frame.lift = t.lift
+  frame.focus = t.focus
+  frame.scaleX = t.scaleX
+  frame.scaleY = t.scaleY
+  frame.thin = t.thin
+  frame.tip = t.tip
+  frame.fill = t.kind === 'switch' ? t.fill : Math.max(0, t.fill + t.tip + (t.reversed ? -t.shift : t.shift))
+  frame.left = -center - margin - t.shift
+  frame.right = width - center + margin - t.shift
+  frame.light = t.light ?? -.46
+  frame.contact = t.contact ?? [0,0]
+  return frame
+}
+
+function reflow(active: ReturnType<typeof track>) {
+  const bounds = active.path.getBoundingClientRect()
+  if (bounds.width === active.bounds.width && bounds.height === active.bounds.height) return false
+  active.bounds = bounds
+  const { element } = active.sample
+  active.frame.height = element.offsetHeight
+  if (active.frame.mode !== 3) active.frame.width = element.offsetWidth
+  return true
 }
 
 function bindControls(signal: AbortSignal, renderer: Renderer, draw: (frame?: Frame) => void, backing?: Backing) {
-  let frame: Frame | undefined
-  let width = 0, rtl = false
+  let active: ReturnType<typeof track> | undefined
   let pending = 0
   const colors = palette(renderer, schedule, signal, backing)
+  const observer = window.ResizeObserver ? new ResizeObserver(resize) : undefined
+  if (!observer) window.addEventListener('resize',resize,{signal})
+  // A stopped finger emits no more samples. Watch only the stationary path,
+  // never the animating shell. Refresh the optical registration before paint.
+  function resize() {
+    if (!active || !reflow(active)) return
+    colors.bind(active.sample.element)
+    cancelFrame(pending)
+    paint()
+  }
   function schedule() {
     if (!pending) pending = requestFrame(paint)
   }
   function paint() {
     pending = 0
-    if (!frame?.element.isConnected || !glassAllowed() || document.documentElement.dataset.tier !== 'L2') frame = undefined
-    if (!frame) colors.bind()
-    else if (!colors.update(frame.element)) return
-    draw(frame)
+    if (!active?.sample.element.isConnected || !glassAllowed() || document.documentElement.dataset.tier !== 'L2') {
+      active = undefined
+      observer?.disconnect()
+      colors.bind()
+      draw()
+    } else if (colors.update(active.sample.element)) draw(project(active))
   }
   document.addEventListener(lensEvent, event => {
     const t = (event as CustomEvent<Thumb>).detail
     if (event.target !== t?.element || !(t?.element instanceof HTMLElement)) return
     if (t.kind === 'segments' && !backing) return
     if (!t.active) {
-      if (frame?.element !== t.element) return
-      frame = undefined
-    } else {
-      if (frame?.element !== t.element) {
-        // A returning spring keeps its CSS projection. Its late ticks must
-        // never move the shared WebGL canvas off the newly held thumb.
-        if (frame && !t.claim) return
-        frame = track(t)
-        colors.bind(t.element)
-        width = frame.right
-        rtl = getComputedStyle(t.element).direction === 'rtl'
-      }
-      const center = frame.mode === 3 ? t.value : (rtl ? 1 - t.value : t.value) * width
-      if (frame.mode === 3) frame.width = t.fill
-      const margin = frame.mode === 2 ? rail.switchCap : frame.mode === 3 ? 0 : rail.cap
-      frame.lift = t.lift
-      frame.focus = t.focus
-      frame.scaleX = t.scaleX
-      frame.scaleY = t.scaleY
-      frame.thin = t.thin
-      frame.tip = t.tip
-      frame.fill = t.kind === 'switch' ? t.fill : Math.max(0, t.fill + t.tip + (t.reversed ? -t.shift : t.shift))
-      frame.left = -center - margin - t.shift
-      frame.right = width - center + margin - t.shift
-      frame.light = t.light ?? -.46
-      frame.contact = t.contact ?? [0,0]
+      if (active?.sample.element !== t.element) return
+      active = undefined
+      return schedule()
     }
+    if (active?.sample.element !== t.element) {
+      // A returning spring keeps its CSS projection. Its late ticks must
+      // never move the shared WebGL canvas off the newly held thumb.
+      if (active && !t.claim) return
+      active = track(t)
+      observer?.disconnect()
+      observer?.observe(active.path)
+      colors.bind(t.element)
+    } else active.sample = t
     // Draw the optical layer on the same tick as its shell.
-    if (frame?.element === t.element) {
-      cancelFrame(pending)
-      paint()
-    } else schedule()
+    cancelFrame(pending)
+    paint()
   }, { signal })
-  watchPreferences(() => { if (frame) schedule() },signal)
-  signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
-  return () => !!frame
+  watchPreferences(() => { if (active) schedule() },signal)
+  signal.addEventListener('abort', () => {
+    cancelFrame(pending)
+    observer?.disconnect()
+  }, { once: true })
+  return () => !!active
 }
 
 const occupied = new WeakSet<Document>()

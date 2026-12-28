@@ -68,9 +68,22 @@ async function suggestions(page) {
 async function previews(page) {
   const start = page.locator('#C28 .vq-primary')
   const ready = page.locator('#C28 .vq-data-strip [data-ready]')
+  // Trigger cancellation at the first published preview. A slow compositor
+  // can spend the entire remaining four timer ticks on click actionability.
+  // data.browser also covers a physical click on the cancel button.
+  await page.locator('#C28 .vq-data-strip').evaluate(strip => {
+    const observer = new MutationObserver(() => {
+      if (!strip.querySelector('[data-ready]')) return
+      observer.disconnect()
+      strip.closest('.vq-data').querySelector('.vq-row button:last-of-type').click()
+    })
+    observer.observe(strip,{subtree:true,attributeFilter:['data-ready']})
+  })
   await start.click()
   await ready.first().waitFor({ state: 'visible' })
-  await page.locator('#C28 .vq-row button').last().click()
+  assert.equal(await page.locator('#C28 [aria-busy]').getAttribute('aria-busy'),'false')
+  assert.equal(await ready.count(),1)
+  assert(await page.locator('#C28 .vq-row button').last().isDisabled())
   assert.equal(await ready.count(), Number(await page.locator('#C28 progress').getAttribute('value')))
   await start.click()
   await page.waitForFunction(() => document.querySelector('#C28 progress').value === 5)

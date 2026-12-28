@@ -1,5 +1,20 @@
 import assert from 'node:assert/strict'
 
+async function palette(page) {
+  const changes = await page.evaluate(() => {
+    const root = document.documentElement
+    const observer = new MutationObserver(() => {})
+    observer.observe(root, { attributeFilter: ['data-theme','data-tier'] })
+    const theme = document.getElementById('lab-theme')
+    theme.click()
+    theme.click()
+    const records = observer.takeRecords().map(entry => entry.attributeName)
+    observer.disconnect()
+    return records
+  })
+  assert.deepEqual(changes,['data-theme','data-theme'],'A palette change must not reselect the optical tier')
+}
+
 async function tint(page) {
   const materials = () => page.evaluate(() =>
     ['.lab-side-panel', '.lab-display', '#C13 [data-dock]'].map(selector =>
@@ -167,6 +182,7 @@ async function distantSection(page) {
 
 export async function check(page) {
   await distantSection(page)
+  await palette(page)
   await tint(page)
   await directory(page)
   await compact(page)

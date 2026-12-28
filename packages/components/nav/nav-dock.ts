@@ -14,6 +14,7 @@ function normals(width: number, height: number, tab: boolean) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const image = ctx.createImageData(w, h)
+  const pixels = new Uint32Array(image.data.buffer)
   // Approximate the projected aspect between a held and a travelling
   // lens. Compensate the outward scale of the cap normal separately.
   const aspect = tab ? .82 : 1.17
@@ -35,6 +36,14 @@ function normals(width: number, height: number, tab: boolean) {
       image.data[i + 1] = 127.5 - y * amount
       image.data[i + 2] = 255 * t * t
       image.data[i + 3] = 255
+      // Along a straight edge every column has the very same normal.
+      // Copy the clamped RGBA word, leaving both cap boundaries exact.
+      if (dx === 0 && col + 2 < w - col) {
+        const count = w - 2 * col - 2
+        pixels.fill(pixels[i / 4]!, i / 4 + 1, i / 4 + count + 1)
+        col += count
+        i += count * 4
+      }
     }
   }
   ctx.putImageData(image,0,0)
@@ -119,7 +128,16 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean, 
   svg.append(filter)
   const host = scope instanceof ShadowRoot ? scope : document.body
   host.append(svg)
-  return { svg, warp, detail, texture:{width,height,data}, url:'url(#' + id + ')' }
+  // The lens can travel at full displacement for the entire drag.
+  // Don't read back or serialize the SVG attribute on that plateau.
+  let strength = 0
+  const scale = (lift: number) => {
+    const next = Math.min(1,1.45 * lift)
+    if (strength === next) return
+    strength = next
+    warp.setAttribute('scale',String((tab ? 5.5 : 10.5) * strength))
+  }
+  return { svg, scale, detail, texture:{width,height,data}, url:'url(#' + id + ')' }
 }
 
 // A fine highlight follows the contour. Paint it once at the local scale.
@@ -202,9 +220,7 @@ export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
         face!.style.filter = map.url
       }
     }
-    if (!face!.style.filter) return
-    const scale = String((tab ? 5.5 : 10.5) * Math.min(1,1.45 * lift))
-    if (map && map.warp.getAttribute('scale') !== scale) map.warp.setAttribute('scale',scale)
+    map?.scale(lift)
   }
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => resize(entries[0]!.contentRect))
   size?.observe(shell)

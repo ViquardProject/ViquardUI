@@ -1,5 +1,5 @@
 import { motionAllowed } from '../../packages/dom/preferences.js'
-import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
+import { requestFrame, cancelFrame, commitFrame } from '../../packages/dom/scheduler.js'
 import { travel } from './travel.js'
 import { wallpaper } from './art.js'
 import { loader, type Model, type Snapshot } from './bridge.js'
@@ -28,8 +28,10 @@ function scrollLight(frame: Snapshot, signal: AbortSignal, update: () => void) {
     update()
   }
   function schedule() {
-    if (pending || art.hidden || (!frame.tilt && document.documentElement.dataset.tier === 'L0')) return
-    if (window.scrollY > frame.height + 120 && frame.tilt === 1) return
+    if (pending || art.hidden) return
+    const { tier, theme } = document.documentElement.dataset
+    const still = tier === 'L0' || theme === 'dark'
+    if (still ? !frame.tilt : frame.tilt === 1 && window.scrollY > frame.height + 120) return
     pending = requestFrame(paint)
   }
   window.addEventListener('scroll', schedule, { signal, passive: true })
@@ -172,7 +174,8 @@ export function installLens(signal: AbortSignal) {
     image.parentElement!.toggleAttribute('data-grid', index % 4 === 3)
     setImage(wallpaper(index++,hero.clientWidth / Math.max(1,hero.clientHeight)))
   }
-  const draw = () => model?.draw(frame)
+  const submit = () => model?.draw(frame)
+  const draw = () => { if (model) commitFrame(submit) }
   image.addEventListener('load', draw, { signal })
   document.getElementById('lab-change')!.addEventListener('click', change, { signal })
   const hero = image.parentElement!

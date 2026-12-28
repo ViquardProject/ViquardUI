@@ -1,5 +1,49 @@
 import assert from 'node:assert/strict'
 
+// Reflow only the control, with the pointer motionless. A stale extent can
+// leave the refracted rail at its old size even though the canvas follows CSS.
+async function heldReflow(thumb) {
+  const result = await thumb.evaluate(async el => {
+    const path = el.closest('.vq-adjust-path')
+    const gl = el.querySelector('canvas').getContext('webgl2')
+    const extent = gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),'extent')
+    function span() {
+      const [left,right] = gl.getUniform(gl.getParameter(gl.CURRENT_PROGRAM),extent)
+      return { rail:path.getBoundingClientRect().width, optical:right-left }
+    }
+    // A Promise continuation can run inside ResizeObserver delivery in WebKit.
+    // Cross a task boundary before reading or restoring the same path. The
+    // test clock is paused, so use a message instead of a timer or rAF.
+    function resize(right) {
+      return new Promise(resolve => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => {
+          port1.close()
+          port2.close()
+          resolve(span())
+        }
+        const observer = new ResizeObserver(() => {
+          observer.disconnect()
+          port2.postMessage(null)
+        })
+        observer.observe(path)
+        path.style.right = right
+      })
+    }
+    const before = span()
+    const old = path.style.right
+    const after = await resize(parseFloat(getComputedStyle(path).right) + 28 + 'px')
+    const restored = await resize(old)
+    return { before, after, restored }
+  })
+  const { before, after, restored } = result
+  const width = before.rail-after.rail
+  assert(width > 20)
+  assert(Math.abs(width-(before.optical-after.optical)) < .1, 'stationary L2 lens must follow its resized path')
+  assert(Math.abs(restored.rail-before.rail) < .1 && Math.abs(restored.optical-before.optical) < .1,
+    'stationary L2 lens must follow its restored path')
+}
+
 // Long gaps between successive reported pointer positions. Only the
 // scheduler's clock is controlled. The input, monitor and lens are real.
 async function pressure(page,hold,light=false) {
@@ -53,6 +97,7 @@ async function pressure(page,hold,light=false) {
       return gl && [gl.drawingBufferWidth,gl.drawingBufferHeight]
     })
     assert.deepEqual(next,original,'The next grab must not inherit a smaller backing')
+    await heldReflow(thumb)
     await page.mouse.up()
     await page.clock.runFor(920)
     assert.equal(await thumb.locator('canvas').count(),0)

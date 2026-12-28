@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { requestFrame, cancelFrame, observeFrames } from '../dist/packages/dom/scheduler.js'
+import { requestFrame, cancelFrame, observeFrames, commitFrame } from '../dist/packages/dom/scheduler.js'
 import { strainFor } from '../dist/packages/core/geometry.js'
 import { framePeriod } from '../dist/packages/core/quality.js'
 import { position, step } from '../dist/packages/core/nav-motion.js'
@@ -16,7 +16,7 @@ test('component families share infrastructure through explicit boundaries', () =
 
 test('one native callback per tick, including cancellation, reentry and idle', t => {
   const callbacks = new Map(), times = [], events = []
-  let next = 0
+  let next = -1 // Native callback handles may wrap to zero.
   globalThis.requestAnimationFrame = cb => { callbacks.set(++next,cb); return next }
   globalThis.cancelAnimationFrame = id => callbacks.delete(id)
   const ctl = new AbortController()
@@ -129,6 +129,28 @@ function pressureClock(t, onDetail, hold) {
   }
   return {events,reports,tick,ctl,tasks,work: ms => { clock += ms }}
 }
+
+test('independent springs submit one measured optical pose without a trailing frame', t => {
+  const {events,reports,tick,tasks,work} = pressureClock(t)
+  let lift = 0, travel = 0
+  const poses = []
+  const draw = () => { poses.push([lift,travel]); work(10) }
+  commitFrame(draw)
+  assert.deepEqual(poses,[[0,0]],'out-of-frame changes stay synchronous')
+  requestFrame(() => { lift = 1; commitFrame(draw); requestFrame(() => {}) })
+  requestFrame(() => { travel = 22; commitFrame(draw) })
+  tick(100)
+  assert.deepEqual(poses,[[0,0],[1,22]])
+  tick(160)
+  assert.equal(reports[0].work,10,'the pressure monitor must include the shared draw once')
+  requestFrame(() => { travel = 50; commitFrame(draw) })
+  requestFrame(() => requestFrame(() => {}))
+  tick(200)
+  tick(260)
+  assert.deepEqual(events,[true],'a one-shot commit cannot be charged to a different spring')
+  assert.deepEqual(poses.at(-1),[1,50])
+  assert.equal(tasks.size,0)
+})
 
 test('locked optics preserves detail and schedules no pressure tails on either glass tier', t => {
   const {events,tick,tasks}=pressureClock(t,undefined,()=>true)

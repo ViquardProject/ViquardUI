@@ -69,7 +69,7 @@ export function bindSwitch(host: HTMLElement, signal: AbortSignal) {
 
 function measure(host: HTMLElement) {
   const rect = host.getBoundingClientRect();
-  const slots = Array.from(host.querySelectorAll<HTMLInputElement>('input')).map(input => {
+  const slots = Array.from(host.querySelectorAll<HTMLInputElement>('input'), input => {
     const { left, right, width } = input.parentElement!.getBoundingClientRect();
     return { input, left, right, width, x: left - rect.left };
   });
@@ -96,7 +96,6 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
   if (transfer) grab = 0;
   light.touch(x,y,rect);
   let candidate = pressed;
-  glyphs.begin();
   // A second press may land on the travelling shell, several slots away
   // from the committed value. Park it under the pointer until the first drag.
   if (!transfer) {
@@ -128,7 +127,7 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
     },
     rebase(point) {
       layout = measure(host);
-      glyphs.begin();
+      glyphs.refresh();
       const current = shell.getBoundingClientRect();
       grab = point - (current.left + current.right) / 2;
     },
@@ -137,7 +136,8 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
       light(false, 0, 0, 0.5, false, action === 'tap' && changed);
       if (action !== 'cancel' && candidate.input.isConnected && !candidate.input.matches(':disabled')) {
         if (host.contains(document.activeElement)) focus(candidate.input);
-        choose(candidate.input, true);
+        // change remeasures after the label weights swap. Avoid retargeting to stale slots.
+        if (!candidate.input.checked) return choose(candidate.input, true);
       }
       const selected = layout.slots.find(slot => slot.input.checked);
       if (selected) light.position(selected.x, selected.width, action === 'tap' ? 'select' : 'settle');
@@ -156,14 +156,17 @@ export function bindSegments(host: HTMLElement, signal: AbortSignal) {
     shell.hidden = !selected;
     if (selected) light.position(selected.x, selected.width, mode);
   }
-  const change = () => { cancel(); glyphs.begin(); sync('select'); };
-  const resize = () => { if (!host.dataset.holding) sync('direct'); };
+  const change = () => { cancel(); glyphs.release(); sync('select'); };
+  // A newly bold label can resize in the first frame of a selection.
+  // Retarget the spring without snapping it to the destination.
+  const resize = () => { if (!host.dataset.holding) sync(travel.busy() ? 'select' : 'direct'); };
   const observer = window.ResizeObserver ? new ResizeObserver(resize) : null;
   if (observer) {
     for (const item of host.querySelectorAll('label')) observer.observe(item);
     signal.addEventListener('abort', () => observer.disconnect(), { once: true });
   } else window.addEventListener('resize', resize, { signal });
-  host.addEventListener('change', change, { signal });
+  // A consumer may handle change on the radio and stop it from bubbling.
+  host.addEventListener('change', change, { capture: true, signal });
   onReset(host.querySelector('input')!, signal, cancel, resize);
   resize();
 }

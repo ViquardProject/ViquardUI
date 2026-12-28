@@ -245,11 +245,12 @@ function stretchTarget(speed: number, segment: boolean, touch: boolean) {
   return touch ? .088 * Math.tanh((speed / 735) ** 2) : .18 * Math.tanh((speed / 810) ** 5);
 }
 
+// Segment release is immediately followed by the final slot position.
+// Queue a free tick in case the selection has been removed during the gesture.
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
-  const lift = springChannel(), shape = springChannel();
-  const light = lighting(element, kind), edge = edgePull();
-  const pointer = contact(), geometry = railGeometry(light, edge);
+  const lift = springChannel(), shape = springChannel(), edge = edgePull();
+  const light = lighting(element, kind), pointer = contact(), geometry = railGeometry(light, edge);
   let speed = 0, time = 0, pressed = false, settleAt = 0, release = -Infinity;
   const request = frames(signal, now => {
     speed = filteredSpeed(speed, 0, now - time)
@@ -293,9 +294,10 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     settleAt = crossing && !active && end > now && animated() ? end : 0;
     if (settleAt) release = settleAt;
     lift.set(active || settleAt ? 1 : 0, active || settleAt ? 'lift' : 'sliderLower', now);
-    paint(now);
+    travel && !active ? request() : paint(now);
   }
   function position(x: number, size: number, mode: Aim, beyond?: number) {
+    if (signal.aborted) return;
     const now = performance.now(), limit = Math.min(16, size * .22);
     if (mode === 'grab') edge.hold(beyond || 0,limit);
     else edge.set(beyond, limit, now);

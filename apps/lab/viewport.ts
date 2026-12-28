@@ -8,7 +8,10 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
   const sections = [...main.querySelectorAll<HTMLElement>('.lab-section')]
   const distant = new Set<HTMLElement>()
   let frame = 0
+  let captured: Element | undefined
   function restore() {
+    window.removeEventListener('pointerup', restore)
+    captured = undefined
     cancelFrame(frame)
     frame = 0
     for (const section of distant) {
@@ -22,6 +25,7 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
     if (!(owner instanceof Element) || !event.isPrimary ||
         !owner.closest('[data-adjust],.vq-nav-rail') || !owner.closest('.lab-section')) return
     restore()
+    captured = owner
     frame = requestFrame(() => {
       frame = 0
       if (!owner.hasPointerCapture(event.pointerId)) return
@@ -37,11 +41,18 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
         distant.add(section)
       })
     })
+    // Register after the dock's window listener, so focus handoff and
+    // final measurements run before the distant sections rejoin layout.
+    window.addEventListener('pointerup', restore, { signal, once:true, passive:true })
   }
   main.addEventListener('gotpointercapture', capture, { signal, capture:true })
-  for (const type of ['pointerdown','lostpointercapture','pointerup','pointercancel','keydown','scroll','resize','blur','pagehide']) {
+  for (const type of ['pointerdown','pointercancel','keydown','scroll','resize','pagehide']) {
     window.addEventListener(type, restore, { signal, capture:true, passive:true })
   }
+  window.addEventListener('lostpointercapture', event => {
+    if (event.target === captured || event.target === document) restore()
+  }, { signal, capture:true })
+  window.addEventListener('blur', restore, { signal })
   document.addEventListener('visibilitychange', restore, { signal })
   document.fonts?.addEventListener('loadingdone', restore, { signal })
   signal.addEventListener('abort', restore, { once:true })
