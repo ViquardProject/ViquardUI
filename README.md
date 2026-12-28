@@ -102,7 +102,7 @@ pnpm lab
 | 文件、标签与预览 | [项目导航](docs/design/studio-project.md) |
 | 并排调整控件样式与大小 | [尺寸与样式](docs/design/studio-variants.md) |
 | 第一批做什么、后续能否并行、怎样放行 | [12 个工作包与验收清单](docs/delivery.md) |
-| 旧电脑和手机要达到什么水平、什么时候降档 | [设备、帧预算和动态策略](docs/engineering/performance.md) · [机读预算](spec/budgets.json) |
+| 旧电脑和手机要达到什么水平、什么时候降档 | [设备、帧预算和动态策略](docs/engineering/performance.md) · [压力测试与耗时分析](docs/engineering/pressure.md) · [机读预算](spec/budgets.json) |
 | 72 组组件对应的样式、动效、示例和验收代码 | [源码索引](docs/design/sources.md) |
 | 每个控件的响应、弱机表现与失败情形 | [72 组组件和 4 组联合分镜](docs/design/components.md) |
 | 跟手、打断、滚动、弹簧和焦点如何实现 | [动效与输入规范](docs/design/motion.md) |
