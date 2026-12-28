@@ -55,21 +55,35 @@
   font-size:1.45rem;
   font-weight:550;
 }
-.vf-unit label {
+.vf-unit .vq-select-field {
   position:relative;
+  width:auto;
   max-width:56%;
   border-radius:22px;
   box-shadow:var(--vf-edge),var(--vf-depth);
   background:var(--vf-fill);
 }
-.vq-vf .vf-unit select {
+.vq-vf .vf-unit select:not(.vq-form-value) {
   appearance:none;
   -webkit-appearance:none;
+  width:auto;
   border-radius:22px;
   height:42px;
   padding-inline:14px 30px;
 }
-.vf-unit label svg { position:absolute; top:calc(50% - 8px); inset-inline-end:8px; pointer-events:none; }
+.vf-unit .vq-select-field > svg { position:absolute; top:calc(50% - 8px); inset-inline-end:8px; pointer-events:none; }
+.vf-unit .vq-form-value ~ svg { display:none; }
+.vf-unit .vq-select {
+  /* Reserve the check column of the touch menu, even for a one-letter unit. */
+  width:7rem;
+  justify-content:space-between;
+  padding-inline:14px;
+  min-height:44px;
+  border-radius:inherit;
+  box-shadow:none;
+  background-color:transparent;
+}
+.vf-unit-options > button { overflow-wrap:anywhere; }
 .vf-unit option { color:var(--vq-ink); background:var(--vq-surface); }
 @media (prefers-reduced-motion:reduce) {
   .vf-drum :is(div,span) { transition:none !important; }

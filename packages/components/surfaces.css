@@ -1,5 +1,6 @@
 @import "./surfaces/layers.css";
 @import "./surfaces/navigation.css";
+@import "./shared/disclosure.css";
 
 .vq-sf {
   display: flex;
@@ -135,22 +136,21 @@
   .vq-sf :is(button,summary) {
     transition: scale var(--sf-return), background-color var(--sf-morph), color var(--sf-morph), border-color var(--sf-morph);
   }
-  .vq-sf :is(button,summary):active:not(:disabled,[data-drag],[data-choice],[role=toolbar] button) {
+  .vq-sf button:active:not(:disabled,[data-drag],[data-choice],[data-trigger],[data-quick] button,[role=toolbar] button) {
     scale: var(--sf-touch,1);
     transition: scale var(--sf-press), background-color var(--sf-press), color var(--sf-press);
   }
-  .vq-sf :is(summary,[data-trigger]) > svg { transition: rotate var(--sf-return); }
+  .vq-sf :is(summary,[data-trigger]) > svg { transition: rotate var(--vq-disclosure-motion); }
   .vq-sf .vq-sf-track i { transition: background-color var(--sf-morph); }
   .vq-sf details i { transition: opacity var(--sf-morph),scale var(--sf-return),visibility var(--sf-morph); }
   @supports selector(details::details-content) {
     .vq-sf details::details-content {
       display: grid;
       grid-template-rows: 0fr;
-      opacity: 0;
-      transition: grid-template-rows var(--sf-morph),opacity var(--sf-morph),content-visibility var(--sf-morph) allow-discrete;
+      transition: grid-template-rows var(--vq-disclosure-motion),content-visibility var(--vq-disclosure-motion) allow-discrete;
     }
     .vq-sf .vq-sf-reveal { overflow: hidden; min-block-size: 0; }
-    .vq-sf details[open]::details-content { grid-template-rows: 1fr; opacity: 1; }
+    .vq-sf details[open]::details-content { grid-template-rows: 1fr; }
   }
 }
 @media (forced-colors:active) {

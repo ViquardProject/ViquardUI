@@ -31,10 +31,11 @@ const plate='class="vq-crystal" data-glass="panel"'
 function button(key:string,label:string,inner=esc(label),accent=false) {
   return `<button type="button" class="vq-crystal" data-glass="${accent?'accent':'control'}" data-cmd="${key}" aria-label="${esc(label)}">${inner}</button>`
 }
+const marker = '<b class="vq-crystal vc-selection" aria-hidden="true"></b>'
 function menu(entries:readonly Entry[],kind:Group['kind']) {
   return entries.map(({label,note},i)=>{
     const icon=kind==='sidebar' ? symbol((['box','star','folder'] as const)[i%3]!) : kind==='timeline'?'<i></i>':''
-    return `<button type="button" data-item="${i}" aria-pressed="${!i && kind!=='tour'}" data-note="${esc(note??'')}"><b class="vc-selection" aria-hidden="true"></b>${icon}<span>${esc(label)}</span></button>`
+    return `<button type="button" data-item="${i}" aria-pressed="${!i && kind!=='tour'}" data-note="${esc(note??'')}">${marker}${icon}<span>${esc(label)}</span></button>`
   }).join('')
 }
 function lists({kind,items}:Group,copy:Copy) {
@@ -52,7 +53,7 @@ function lists({kind,items}:Group,copy:Copy) {
     <div class="vc-guide-actions">${button('end',label('skip'))}${button('advance',label('start'),undefined,true)}</div>`
   const find=esc(label('search'))
   return `<div ${plate}><input type="search" placeholder="${find}" aria-label="${find}"><div class="vc-directory">${items.map(({label,note},i)=>
-    `<details ${i?'':'open'}><summary>${esc(label)}</summary>${(note||label).split('|').map(n=>`<button type="button" data-item="" aria-pressed="false"><b class="vc-selection" aria-hidden="true"></b>${symbol('chevron',13)}<span>${esc(n)}</span></button>`).join('')}</details>`).join('')}</div></div>
+    `<details class="vq-crystal" data-glass="row" ${i?'':'open'}><summary>${esc(label)}</summary>${(note||label).split('|').map(n=>`<button type="button" data-item="" aria-pressed="false">${marker}${symbol('chevron',13)}<span>${esc(n)}</span></button>`).join('')}</details>`).join('')}</div></div>
     <output>${esc(label('unselected'))}</output>`
 }
 function chart(o:Extract<CollectionOptions,{kind:'chart'}>,copy:Copy) {
@@ -78,7 +79,7 @@ function number(n:number,max=100) {
 function content(o:CollectionOptions,copy:Copy) {
   const label=(key:string)=>word(copy,key)
   switch(o.kind){
-    case 'badge':return `<div class="vc-badge"><div class="vq-crystal" data-glass="control">${symbol('bell',30)}<output aria-label="${esc(label('unread'))}" ${o.count?'':'hidden'}>${number(o.count,999)}</output></div></div>
+    case 'badge':return `<div class="vc-badge"><div class="vq-crystal" data-glass="control">${symbol('bell',30)}<output class="vq-crystal" data-glass="accent" aria-label="${esc(label('unread'))}" ${o.count?'':'hidden'}>${number(o.count,999)}</output></div></div>
       <div>${button('add',label('add'))}${button('read',label('read'))}</div><span role="status"></span>`
     case 'composer':return `<div class="vc-thread" role="log" aria-label="${esc(label('log'))}"><p class="vq-crystal" data-glass="control">${esc(o.initial)}</p></div>
       <div class="vq-crystal vc-compose" data-glass="panel"><input maxlength="160" aria-label="${esc(word(copy,'message',{},o.placeholder))}" placeholder="${esc(o.placeholder)}">${button('send',label('send'),symbol('send'),true)}</div>`

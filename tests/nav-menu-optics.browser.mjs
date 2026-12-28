@@ -27,7 +27,7 @@ export function menuFrames(touch) {
   trigger.scrollIntoView({ behavior: 'instant', block: 'center' })
   click()
   const frames = Array.from({ length: 21 }, (_, i) => read(i / 20.1))
-  const turns = []
+  const turns = [], returns = []
   for (const fraction of [.27, .64, .83]) {
     const before = read(.35)
     click()
@@ -35,12 +35,20 @@ export function menuFrames(touch) {
     const closing = read(fraction, true)
     click()
     turns.push([closing, read(0)])
+    if (touch) {
+      const { x, y, width, height } = panel.getBoundingClientRect()
+      returns.push([closing.box, read(.68).box, [x, y, width, height]])
+    }
   }
   click()
-  return { touch, turns, frames }
+  return { touch, turns, frames, returns }
 }
 
-export function inspect({ touch, turns, frames }) {
+export function inspect({ touch, turns, frames, returns }) {
+  for (const [start, sample, end] of returns) {
+    assert(sample.every((v,i) => v >= Math.min(start[i],end[i]) - .1 && v <= Math.max(start[i],end[i]) + .1),
+      'Reopening a moving menu must not repeat the initial overshoot')
+  }
   for (const [a, b] of turns) {
     assert(a.box.every((value, i) => Math.abs(value - b.box[i]) < .1), JSON.stringify([a.box, b.box]))
     assert(Math.abs(a.opacity - b.opacity) < .005, 'shell opacity')

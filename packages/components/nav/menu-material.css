@@ -21,31 +21,26 @@
 :root[data-contrast=true] .vq-nav-menu :is(:disabled,[aria-disabled=true]) { text-decoration: line-through; }
 :root[data-contrast=true] .vq-nav-menu[data-fine] button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  /* Keep the long sides quiet. Light returns at the two horizontal tangents.
-     The translucent colour sits behind the projection and the type stays crisp. */
+  /* One reflection layer. The desktop aperture animates the second layer
+     (the projection) separately from the stationary coat and text. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
-    --vq-graze: linear-gradient(to bottom,#ffffff29,transparent 7px,transparent calc(100% - 6px),#ffffff12);
-    --vq-rim-shadow: inset 0 1px .85px -.25px var(--vq-sky), inset 0 -1px .85px -.25px var(--vq-return);
+    --vq-graze: linear-gradient(157deg,#ffffff68,transparent 23%,transparent 72%,#ffffff32);
+    --vq-rim-shadow: inset .5px 1px .8px var(--vq-sky), inset -.5px -.8px .8px var(--vq-return),
+      inset 0 -3px 5px #18335f0e;
     --vq-pane-alpha: calc(.955 + .045 * var(--vq-glass-tint,.5));
-    --vq-frost-alpha: calc(.51 + .41 * var(--vq-glass-tint,.5));
+    --vq-frost-alpha: calc(.36 + .46 * var(--vq-glass-tint,.5));
     border-color: transparent;
   }
   :root[data-theme=dark]:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
-    --vq-pane-rgb: 82 82 85;
+    --vq-pane-rgb: 52 52 56;
     --vq-pane-depth: #0007;
-    --vq-sky: #ffffff48;
-    --vq-return: #ffffff4a;
-    --vq-graze: linear-gradient(to bottom,#ffffff21,transparent 9px,transparent calc(100% - 5px),#ffffff19);
+    --vq-sky: #ffffff60;
+    --vq-return: #ffffff35;
+    --vq-graze: linear-gradient(157deg,#ffffff22,transparent 23%,transparent 72%,#ffffff13);
   }
-  /* A touch menu catches a narrow return at either tangent. Side columns
-     cast the long part of their shadow away from the open parent row. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
-    .vq-nav-menu:not([data-fine]) {
-    --vq-rim-shadow: inset 0 1px .85px -.25px var(--vq-sky), inset 0 -1px .85px -.25px var(--vq-return),
-      inset 1px 0 1px -.25px var(--vq-return), inset -1px 0 1px -.25px var(--vq-return);
-  }
+  /* Side columns cast the long part of their shadow away from the parent. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-nav-menu.vq-menu-column[data-vq-spread],
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
@@ -85,15 +80,26 @@
       --vq-frost-alpha: var(--vq-pane-alpha);
     }
   }
-  /* On a tall menu only the small sampling strip is live. Fade the filter
-     inside the rim and carry the background across the centre by projection. */
+  /* Keep the sharp page behind the reading area hidden. Only the live strip
+     opens up, with its fade sized to the actual sampling budget. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine])[data-rim]::before {
-    top: 1.5px;
-    mask-image: linear-gradient(transparent,#0009 4px,transparent);
+    mask-image: linear-gradient(black,#000c 35%,transparent);
   }
-  :is(:root[data-tier=L1] [data-soft-rim]:not([data-small]),:root[data-tier=L2] [data-rim]:not([data-frost])):is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
-    --vq-coat: linear-gradient(rgb(var(--vq-pane-rgb) / .74),rgb(var(--vq-pane-rgb) / calc(.9 + .1 * var(--vq-glass-tint,.5))) 8px);
+  /* Sample the strip directly inside the callout edge for its tip. Reuse
+     the panel bitmap even if the anchor is offset by the viewport. */
+  .vq-callout[data-vq-pane]::after {
+    background-image: var(--vq-environment,none);
+    background-size: var(--vq-tip-width) auto;
+    background-position-x: calc(18px - clamp(40px,var(--vq-tip-x),var(--vq-tip-width) - 40px));
+  }
+  .vq-callout[data-vq-pane][data-side=above]::after {
+    transform: scaleY(-1);
+    background-position-y: bottom;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    :is(.vq-nav-confirm p.vq-muted,.vq-union-menu [data-thread-context]) {
+    color: color-mix(in srgb,var(--vq-ink) 64%,var(--vq-muted));
   }
 }
 @media (forced-colors:active) {

@@ -1,5 +1,8 @@
 .vq-sf :is(details,summary) { min-width: 0; }
+.vq-sf details { --vq-row-inset: 2px -6px; }
 .vq-sf details + details { border-top: 1px solid var(--vq-contour); }
+:where(:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]))
+  .vq-sf :is(details[open],details[open] + details) { border-top-color: transparent; }
 .vq-sf details p { margin: 0; padding: 2px 8px 13px 36px; line-height: 1.62; color: var(--sf-sub); }
 .vq-sf details > summary {
   display: flex;
@@ -13,7 +16,7 @@
 .vq-sf summary::-webkit-details-marker { display: none; }
 .vq-sf summary > span { flex: 1; }
 .vq-sf summary svg:first-child, .vq-sf[data-vq-surface=notifications] .vq-sf-bar svg { color: var(--vq-accent); }
-.vq-sf details[open] summary { font-weight: 600; }
+.vq-sf details summary { font-weight: 550; }
 .vq-sf details[open] summary svg:last-child { rotate: 180deg; }
 .vq-sf[data-vq-surface=accordion] > [data-glass=panel] { padding-block: 7px; }
 .vq-sf[data-vq-surface=notifications] > [data-glass=panel] { padding: 9px 14px 7px; }
@@ -43,8 +46,7 @@
 .vq-sf[data-vq-surface=wizard] [data-choice][aria-pressed=true] {
   color: var(--vq-accent);
   font-weight: 600;
-  background-color: var(--sf-tint);
-  border-color: currentColor;
+  border-color: transparent;
 }
 .vq-sf[data-vq-surface=wizard] button[data-next] { padding-inline: 18px; }
 .vq-sf [data-slides] { touch-action: pan-y pinch-zoom; cursor: grab; }
@@ -71,9 +73,16 @@
 .vq-sf[data-vq-surface=dial] [data-trigger] { z-index: 1; }
 .vq-sf[data-vq-surface=dial] [data-quick] { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
 .vq-sf[data-vq-surface=dial] [data-trigger][aria-expanded=true] svg { rotate: 45deg; }
-.vq-sf[data-vq-surface=dial] [data-quick] [aria-pressed=true] { color: var(--vq-accent); }
+:where(.vq-sf[data-vq-surface=dial] output) {
+  background-color: var(--vq-film-color);
+}
+.vq-sf[data-vq-surface=dial] [data-quick] button[aria-pressed=true] {
+  --vq-film-color: var(--vq-accent);
+  --vq-body-tint: calc(79% + 16% * var(--vq-glass-tint,.5));
+  color: var(--vq-on-accent);
+}
 .vq-sf[data-vq-surface=dial] [data-quick] [aria-pressed=true] svg { fill: currentColor; }
-.vq-sf[data-vq-surface=dial] output {
+.vq-sf[data-vq-surface=dial] .vq-sf-postcard output.vq-crystal {
   position: absolute;
   inset-inline-start: 13px;
   top: 13px;
@@ -82,7 +91,8 @@
   padding: 5px 10px;
   font-size: .82rem;
   max-width: calc(100% - 26px);
-  background: #13163299;
+  --vq-film-color: #131632;
+  --vq-body-tint: calc(57% + 22% * var(--vq-glass-tint,.5));
 }
 .vq-sf[data-vq-surface=dock] { gap: 18px; }
 .vq-sf[data-vq-surface=dock] [data-pages] { text-align: center; }
@@ -188,13 +198,16 @@
   border-color:transparent;
   transition:none;
 }
-.vq-sf .vq-sf-selection {
+.vq-sf [data-choice] > i { inset: -1px; }
+.vq-sf [data-choice]:is([aria-pressed=false],[data-in-flight]) > i { display: none; }
+.vq-sf .vq-sf-selection, .vq-sf [data-choice] > i {
   position:absolute;
   z-index:-1;
   pointer-events:none;
   border-radius:13px;
   border:1px solid var(--vq-accent);
-  background:var(--sf-tint);
-  box-shadow:inset 0 1px .5px var(--vq-edge),0 2px 6px var(--vq-depth);
+  --vq-film-color:var(--vq-wash);
+  --vq-body-tint:calc(50% + 30% * var(--vq-glass-tint,.5));
+  --vq-depth-shadow:0 2px 6px var(--vq-depth);
 }
 .vq-sf .vq-sf-results { overflow:clip; overflow-clip-margin:4px; }

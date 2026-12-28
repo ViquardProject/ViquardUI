@@ -1,4 +1,4 @@
-import { bounds, expose, moving as flightState, paneRadius, projecting, type Layer } from './surfaces-projection.js'
+import { bounds, clearProjection, expose, moving as flightState, paneRadius, projecting, type Layer } from './surfaces-projection.js'
 import { registerPlane } from './planes.js'
 import { projection, type Shape } from './setting-rim.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
@@ -71,10 +71,10 @@ function optics(layer: Layer, menu = false, movingPane = false) {
       cards = new WeakMap()
       rows = measure(viewport,cards)
     }
-    zoomable = paintScene(source,rows,area,dark)
+    zoomable = paintScene(source,rows,area,dark,layer === 'pane')
     const soft = wash && diffuse(low,source.canvas,area,menu ? 7 : 10)
     dst.clearRect(0,0,area.w,area.h)
-    const density = tint()
+    const density = tint(), photo = layer === 'pane' && !!rows[0]?.paper
     for (const shape of shapes) {
       if (soft) {
         dst.save()
@@ -85,7 +85,9 @@ function optics(layer: Layer, menu = false, movingPane = false) {
           dst.fillRect(0,0,area.w,area.h)
         }
         const transmission = dark ? .30 - .21 * density : .34 - .23 * density
-        dst.globalAlpha = Math.min(.74,transmission * wash)
+        // Keep dark-theme labels legible on bright sky and water.
+        dst.globalAlpha = photo ? Math.min(dark ? .29 : .42,transmission * Math.max(wash,1.4)) :
+          Math.min(.74,transmission * wash)
         const lens = Math.min(.035,4/Math.max(shape.w,shape.h))
         const x = shape.x + shape.w/2 + 16, y = shape.y + shape.h/2 + 16
         dst.drawImage(soft.canvas,0,0,soft.w,soft.h,-16-lens*x,-16-lens*y,(area.w + 32)*(1+lens),(area.h + 32)*(1+lens))
@@ -119,7 +121,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     registerPlane(panel)
     surface?.canvas.remove()
     surface = area = undefined
-    if (pane) { panel.style.removeProperty('--vq-environment'); key = '' }
+    if (pane) { clearProjection(panel); key = '' }
   }
   function render() {
     frame = 0
@@ -128,7 +130,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     // Fixed bars and the sticky settings shell share the window's delta.
     // Re-read layout only for an actual invalidation or a moving popup.
     const next: Rect = !pane && !dirty && area ? { ...area,y:area.y + scrollY - lastY } : bounds(panel,layer,project)
-    if (next.w < 1 || next.h < 1 || (!flight && (next.w<28 || next.h<24 || panel.matches('[data-full]')))) return clear()
+    if (next.w < 1 || next.h < 1 || (!flight && (next.w<28 || next.h<24 || panel.matches('[data-full]:not(.vq-nav-sheet)')))) return clear()
     const full = panel.hasAttribute(root.dataset.tier === 'L2' ? 'data-frost' : 'data-small')
     const state = [next.x,next.y,next.w,next.h,tint(),full,flight].join('/')
     const changed = dirty || area?.x !== next.x || area?.w !== next.w || area?.h !== next.h
@@ -149,7 +151,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash,diffuseOnly)
     cancelExposure?.()
     registerPlane(panel,canvas)
-    const publish = expose(panel,canvas,pane,scroll,flight)
+    const publish = expose(panel,canvas,pane,scroll,flight,next.w)
     cancelExposure = publish ? settleAfterScroll(publish,canvas.isConnected) : undefined
     if (shift) schedule()
   }

@@ -128,7 +128,12 @@
   overscroll-behavior: contain;
   background: var(--vq-folder-page);
 }
-.vq-nav-side form { position: sticky; top: 0; z-index: 1; background: inherit; margin-bottom: 10px; }
+/* The page owns the artwork. Inheriting its background would paint a
+   second, miniature copy of the image across the return button. */
+.vq-nav-side form { position: sticky; top: 0; z-index: 1; margin-bottom: 10px; }
+@media (max-height: 320px) {
+  .vq-nav-side form { background-color: var(--vq-folder-page); }
+}
 .vq-nav-side h3, .vq-nav-file strong, .vq-nav-side [data-depart]::before {
   display: grid;
   place-items: center;
@@ -198,9 +203,6 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-split {
     --vq-folder-press: 128ms cubic-bezier(.33,0,.58,.94);
   }
-  .vq-nav-split [data-dock] nav:focus-within [aria-current] svg {
-    animation: vq-folder-mark var(--vq-folder-press,0s);
-  }
   :is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-file button:not(.vq-nav-icon) {
     transition: transform var(--vq-folder-press);
   }
@@ -234,7 +236,6 @@
     }
     .vq-nav-side [data-depart]::after { content: attr(data-label); }
     .vq-nav-side:not([data-from-back]) [data-depart]::after {
-      transform: scale(1.1);
       animation: vq-folder-lift var(--vq-side-delay,0s) cubic-bezier(.19,.67,.24,1);
     }
     .vq-nav-side[open] [data-arrow] {
@@ -244,25 +245,16 @@
       opacity: 0;
       animation: vq-folder-dismiss 168ms linear var(--vq-side-delay,0s) backwards;
     }
-    .vq-nav-side[open] [data-arrow] svg {
-      animation: vq-folder-defocus 168ms linear var(--vq-side-delay,0s) backwards;
-    }
   }
 }
 @keyframes vq-folder-enter {
-  from { transform: translateX(calc(-30% * var(--vq-sign))); opacity: .89; }
+  from { transform: translateX(calc(-30% * var(--vq-sign))); }
 }
 @keyframes vq-folder-depart {
   from { transform: none; visibility: visible; }
 }
 @keyframes vq-folder-lift { from { transform: scale(var(--vq-file-lift,1)); } }
 @keyframes vq-folder-dismiss { 0%, 20% { opacity: 1; } 50% { opacity: .66; } }
-@keyframes vq-folder-defocus {
-  0%, 18% { filter: none; }
-  40% { filter: blur(2px); }
-  to { filter: blur(5.5px); }
-}
-@keyframes vq-folder-mark { from { transform: scale(.85); } 65% { transform: scale(1.065); } }
 
 .vq-nav-mark { pointer-events: none; font-style: normal; }
 .vq-nav-split [data-dock] nav button[aria-current],

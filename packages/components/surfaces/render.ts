@@ -7,6 +7,7 @@ import type { SurfaceItem, SurfaceOptions, InspectorSlider } from './model.js'
 export const control = 'class="vq-crystal" data-glass="control"'
 export const accent = 'class="vq-crystal" data-glass="accent"'
 const panel = 'class="vq-crystal" data-glass="panel"'
+const row = 'class="vq-crystal" data-glass="row"'
 const dialog = 'data-open aria-haspopup="dialog" aria-expanded="false"'
 const button = '<button type="button" '
 const details = (note?: string) => note ? `<small>${escape(note)}</small>` : ''
@@ -45,7 +46,7 @@ function actions(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
   return `${tile(o,'folder',t)}${output}
     <dialog ${panel} aria-label="${escape(o.label)}">
       <div class="vq-sf-bar"><strong>${escape(o.label)}</strong></div>
-      ${list.map(it=>`${button}data-pick ${value(it)}${it.destructive?' data-danger':''}>
+      ${list.map(it=>`${button}${row} data-pick ${value(it)}${it.destructive?' data-danger':''}>
         ${mark(it.icon)}${caption(it)}</button>`).join('')}
       ${button}data-close ${control}>${t('cancel')}</button>
     </dialog>`
@@ -55,7 +56,7 @@ function commands(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
   return `${button}${panel} ${dialog} aria-label="${t('open')}">${mark('search',21)}
     <span>${escape(o.label)}</span><kbd>${mark('command',14)} ${t('shortcut',{},'')}</kbd></button>${output}
     ${modal(o,t,`<label>${mark('search')}<input type="search" aria-label="${t('search')}" placeholder="${t('placeholder',{},'')}" autocomplete="off"></label>
-      <div class="vq-sf-results">${list.map(it=>`${button}data-pick ${value(it)}>
+      <div class="vq-sf-results">${list.map(it=>`${button}${row} data-pick ${value(it)}>
         ${mark(it.icon)}${caption(it)}${mark('right',14)}</button>`).join('')}
         <p role="status" hidden>${t('empty',{},'')}</p></div>`)}`
 }
@@ -75,7 +76,7 @@ function notifications(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
   return `<div ${panel}><div class="vq-sf-bar">${mark('bell')}<strong>${escape(o.label)}</strong>
     <output aria-label="${t('unread')}" aria-live="polite">${list.length}</output>
     ${button}data-read>${t('all')}</button></div>
-    ${list.map(it=>`<details ${value(it)}><summary>${mark(it.icon ?? 'person')}<span>${escape(it.label)}</span><i role="img" aria-label="${t('unread')}"></i></summary>
+    ${list.map(it=>`<details ${row} ${value(it)}><summary>${mark(it.icon ?? 'person')}<span>${escape(it.label)}</span><i role="img" aria-label="${t('unread')}"></i></summary>
       <div class="vq-sf-reveal"><p>${escape(it.detail ?? '')}</p></div></details>`).join('')}</div>`
 }
 
@@ -83,7 +84,7 @@ function wizard(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
   const track = list.map((it,i)=>`<i ${!i?'data-done':''}></i>`).join('')
   const steps = list.map((it,i)=>`<section ${i?'hidden':''}><strong>${escape(it.label)}</strong>
     <div class="vq-sf-options">${(it.choices?.length ? it.choices : [it.detail ?? it.label]).map((op,j)=>
-      `${button}data-choice aria-pressed="${!j}">${escape(op)}</button>`).join('')}</div></section>`).join('')
+      `${button}data-choice aria-pressed="${!j}"><i class="vq-crystal" aria-hidden="true"></i>${escape(op)}</button>`).join('')}</div></section>`).join('')
   return `<div ${panel}><div class="vq-sf-bar"><strong>${escape(o.label)}</strong>
     <output aria-live="polite">${t('count',{index:1,total:list.length},'1')}</output></div>
     <div class="vq-sf-track" aria-hidden="true">${track}</div><div data-steps>${steps}
@@ -101,16 +102,16 @@ function carousel(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
   return `<div class="vq-sf-postcard" aria-roledescription="${t('role',{},'')}" role="region" aria-label="${escape(o.label)}">
     <div data-slides>${list.map((it,i)=>`<div ${i===active?'':'hidden'}>${art(it,i)}</div>`).join('')}</div>
     <div ${panel}>
-      ${button}data-back aria-label="${t('previous')}">${mark('left',18)}</button>
+      ${button}${row} data-back aria-label="${t('previous')}">${mark('left',18)}</button>
       <output aria-live="polite">${list.map((it,i)=>`<span ${i===active?'':'hidden'}>${escape(it.label)}<small>${t('count',{index:i+1,total:list.length},String(i+1))}</small></span>`).join('')}</output>
-      ${button}data-ahead aria-label="${t('next')}">${mark('right',18)}</button></div></div>`
+      ${button}${row} data-ahead aria-label="${t('next')}">${mark('right',18)}</button></div></div>`
 }
 
 function dial(o:SurfaceOptions, list:readonly SurfaceItem[]) {
   return `<div class="vq-sf-postcard">${art(list[0]!,2)}
     <div data-quick hidden>${list.map(it=>`${button}${control} ${value(it)} aria-label="${escape(it.label)}" title="${escape(it.label)}" aria-pressed="false">${mark(it.icon)}</button>`).join('')}</div>
     ${button}${accent} data-trigger aria-label="${escape(o.label)}" aria-expanded="false">${mark('plus',25)}</button>
-    <output aria-live="polite">${escape(o.description ?? '')}</output></div>`
+    <output ${control} aria-live="polite">${escape(o.description ?? '')}</output></div>`
 }
 
 function dock(o:SurfaceOptions, list:readonly SurfaceItem[]) {
@@ -128,13 +129,13 @@ function viewer(o:SurfaceOptions, list:readonly SurfaceItem[],t:Text) {
     ${button}${control} ${dialog} aria-label="${t('open')}">${mark('expand')}${escape(o.label)}</button></div>
     ${modal(o,t,`<div tabindex="0" role="group" data-viewport aria-label="${t('viewport')}">${art(item,1)}</div>
       <div ${control} role="group" aria-label="${t('zoom')}">
-        ${button}data-out aria-label="${t('out')}" disabled>${mark('minus')}</button>
-        <output>${t('percent',{value:100},'100')}</output>${button}data-in aria-label="${t('in')}">${mark('plus')}</button>
-        ${button}data-fit aria-label="${t('fit')}">${mark('fit')}</button></div>`)}`
+        ${button}${row} data-out aria-label="${t('out')}" disabled>${mark('minus')}</button>
+        <output>${t('percent',{value:100},'100')}</output>${button}${row} data-in aria-label="${t('in')}">${mark('plus')}</button>
+        ${button}${row} data-fit aria-label="${t('fit')}">${mark('fit')}</button></div>`)}`
 }
 
 function accordion(o:SurfaceOptions,list:readonly SurfaceItem[]) {
-  return `<div ${panel}>${list.map((it,i)=>`<details ${value(it)} ${i===initial(o,list)?'open':''}>
+  return `<div ${panel}>${list.map((it,i)=>`<details ${row} ${value(it)} ${i===initial(o,list)?'open':''}>
     <summary>${mark(it.icon ?? 'folder')}<span>${escape(it.label)}</span>${mark('down',16)}</summary>
     <div class="vq-sf-reveal"><p>${escape(it.detail ?? '')}</p></div></details>`).join('')}</div>`
 }

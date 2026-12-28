@@ -53,12 +53,16 @@
       box-shadow: var(--vq-coat-inlay),calc(5px * var(--vq-sign)) 0 16px -9px var(--vq-coat-weight);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex]) {
+  /* Transfer the selected plate to the travelling marker. Keep its moving
+     highlight until the marker hands the plate back to the destination. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav :is(button[aria-current]:not([data-vq-flex],[data-vq-mark]),.vq-nav-mark) {
     color: var(--vq-ink);
     background-color: color-mix(in srgb,var(--vq-accent) 12%,var(--vq-coat-vitreous));
-    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
     border-radius: 14px;
     box-shadow: var(--vq-coat-inlay);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex],[data-vq-mark]) {
+    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button:not([aria-current]):is(:hover,:focus-visible,:active) {
     background-image: var(--vq-spark,none),var(--vq-coat-gradient);
@@ -112,21 +116,35 @@
     :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-safe] { padding-inline: 18px; }
   }
 
-  /* Single continuous backing for each disclosure, route or list.
+  /* Single continuous backing for each route or list.
      Rays are painted in the scrolling frame's coordinates, never per row. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-nav-folders .vq-nav-list,.vq-nav-route,.vq-nav-table,.vq-data-list,.vq-order,.vq-data-scroll):not([hidden]) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-nav-route,.vq-nav-table,.vq-data-list,.vq-order,.vq-data-scroll):not([hidden]) {
     background-color: var(--vq-coat-window);
     background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
     background-size: 100% 100%;
     background-origin: border-box;
     box-shadow: var(--vq-coat-inlay);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list .vq-btn { padding-inline: 12px; }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list .vq-btn[aria-pressed=true]:not([data-vq-flex]) {
-    background-color: color-mix(in srgb,var(--vq-accent) 9%,transparent);
-    border-radius: 13px;
+  /* The directory shares one outer surface. Keep the tick and indentation
+     visible without raising a separate card for each open folder. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list:not([hidden]) {
+    position: relative;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders :is(summary,.vq-nav-list .vq-btn)[data-vq-lit],
+  .vq-glass-host .vq-nav-folders .vq-nav-list[style*="--vq-ray-image"]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--vq-ray-image,none) center / 100% 100%;
+    opacity: .08;
+  }
+  .vq-glass-host .vq-nav-folders [data-vq-elastic=row] {
+    --vq-contact-face: var(--vq-press-fill);
+    --vq-glass-shadow: none;
+  }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table thead th button[data-vq-lit] {
     background-image: var(--vq-spark,none);
   }
@@ -147,6 +165,11 @@
     background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
     background-size: 100% 100%;
     background-color: color-mix(in srgb,var(--vq-surface) 94%,transparent);
+    transition: background-color var(--vq-fade,100ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+  }
+  /* Increase transmission once the list underneath has finished receding. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route nav[hidden][inert] + article {
+    background-color: var(--vq-coat-vitreous);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn {
     color: color-mix(in srgb,var(--vq-ink) 80%,transparent);

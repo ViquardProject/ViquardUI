@@ -59,4 +59,79 @@ export async function check(page) {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#vq-tip')).pointerEvents !== 'none')
   await page.keyboard.press('Escape')
   await tip.waitFor({ state: 'hidden' })
+  await disclosure(page)
+  await stablePreview(page)
+}
+
+// Folding one directory must not recrop the picture behind the others.
+async function disclosure(page) {
+  await page.setViewportSize({width:390,height:844})
+  await page.evaluate(()=>{ location.hash='C14' })
+  const details = page.locator('#lab-example #C14 details').last()
+  await details.waitFor()
+  await selectTier(page,'L1','folding a directory')
+  const samples = await details.evaluate(async box=>{
+    const frame = box.closest('.lab-viewport')
+    const title = box.querySelector('summary'), list = box.querySelector('.vq-nav-list')
+    const samples = []
+    function measure() {
+      const css = getComputedStyle(list)
+      samples.push({
+        frame:frame.offsetHeight, title:title.getBoundingClientRect().top-frame.getBoundingClientRect().top,
+        height:list.offsetHeight, opacity:css.opacity, transform:css.transform, shadow:css.boxShadow
+      })
+    }
+    // The edited example above starts with both folders expanded.
+    if (!box.open) box.open = true
+    measure()
+    for (let i=0;i<2;i++) {
+      title.click()
+      const [fold] = list.getAnimations()
+      fold.pause()
+      fold.currentTime = fold.effect.getTiming().duration * .3
+      measure()
+      fold.finish()
+      await fold.finished
+    }
+    measure()
+    return samples
+  })
+  const [open,closing,opening,final] = samples
+  assert.deepEqual(final,open)
+  for (const sample of [closing,opening]) {
+    assert(sample.height>0 && sample.height<open.height)
+    assert.equal(sample.frame,open.frame)
+    assert.equal(sample.title,open.title)
+    assert.deepEqual([sample.opacity,sample.transform,sample.shadow],['1','none','none'])
+  }
+}
+
+// The panel changes height inside the photo. Its top, the crop and the
+// editor below it stay put, including with longer copy in the live editor.
+async function stablePreview(page) {
+  for (const id of ['C02','C54','C60']) {
+    await page.evaluate(key=>{ location.hash=key },id)
+    const stage = page.locator('#lab-example #'+id+' .lab-stage')
+    await stage.waitFor()
+    if (id==='C60') await page.locator('#lab-code').evaluate(code=>{
+      const config = JSON.parse(code.value)
+      config.details[1] = config.details[1].repeat(5)
+      code.value = JSON.stringify(config)
+      code.dispatchEvent(new Event('input',{bubbles:true}))
+    })
+    const samples = await stage.evaluate(async el=>{
+      const frame = el.closest('.lab-viewport')
+      const read = ()=>[frame.offsetHeight,el.getBoundingClientRect().top-frame.getBoundingClientRect().top]
+      const positions = [read()]
+      const rows = [...el.querySelectorAll('summary')]
+      for (const button of rows.length ? rows : [el.querySelector('[data-remove]')]) {
+        button.click()
+        await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>
+          a.effect.getTiming().iterations===1).map(a=>a.finished))
+        positions.push(read())
+      }
+      return positions
+    })
+    for (const point of samples) assert.deepEqual(point,samples[0],id+' should keep its photo and first row still')
+  }
 }

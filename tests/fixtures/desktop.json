@@ -42,7 +42,7 @@
   {"id":"C41","steps":[["click",".vf-pigments [data-vf-at='0']"],["click",".vf-pigments [data-vf-at='5']"]]},
   {"id":"C42","steps":[["press",".vf-drum:first-of-type","PageDown"],["press",".vf-drum:first-of-type","PageUp"]]},
   {"id":"C43","steps":[["click","[data-vf-at='4']"],["click","[data-clear-filters]"]]},
-  {"id":"C44","steps":[["fill","input[type=number]","12.5"],["press",".vf-unit select","ArrowDown"],["press",".vf-unit select","ArrowDown"]]},
+  {"id":"C44","steps":[["fill","input[type=number]","12.5"],["press",".vf-unit .vq-select","ArrowDown"],["click","[role=menu] [data-value='1']"],["click",".vf-unit .vq-select"],["click","[role=menu] [data-value='2']"]]},
   {"id":"C45","steps":[["click","[data-vf-at='0']"],["click","[data-vf-side='1']"],["click","[data-vf-side='0']"]]},
   {"id":"C46","steps":[["click",".vf-times [data-vf-at='2']"],["click",".vf-days [data-vf-at='2']"],["click",".vf-times [data-vf-at='1']"]]},
   {"id":"C47","steps":[["click",".vf-people [data-vf-at='4']"],["click",".vf-contact button:last-child"]]},

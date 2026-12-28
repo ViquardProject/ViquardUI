@@ -31,6 +31,14 @@ async function touchSheet(page) {
   assert.notEqual(rim.content, 'none')
   assert.equal(rim.height, '12px')
   const image = () => phone.evaluate(el => el.style.getPropertyValue('--vq-environment'))
+  const singlePlate = async () => {
+    const list = await phone.locator('.vq-nav-list').evaluate(el => {
+      const css = getComputedStyle(el)
+      return [css.backgroundColor, css.boxShadow]
+    })
+    assert.deepEqual(list, ['rgba(0, 0, 0, 0)', 'none'], 'The rows must share the picker glass')
+  }
+  await singlePlate()
   await page.waitForFunction(() => document.querySelector('#C23 dialog').style.getPropertyValue('--vq-environment'))
   const neutral = await image()
   assert.match(neutral, /data:image\/png/)
@@ -71,6 +79,11 @@ async function touchSheet(page) {
   assert(Math.abs(full.y + full.height - page.viewportSize().height) < 1)
   assert.equal((await material(panel)).blur, 'none')
   assert.equal(await panel.evaluate(node => getComputedStyle(node, '::before').content), 'none')
+  await singlePlate()
+  await page.waitForFunction(() => {
+    const pane = document.querySelector('#C23 dialog[data-full]:not([data-landing])')
+    return pane && getComputedStyle(pane).backgroundImage.includes('data:image/png')
+  })
   await sheet.getByRole('button', { name: '南京' }).tap()
   assert.match(await sheet.locator('output').innerText(), /南京/)
   await sheet.locator('dialog').waitFor({ state: 'hidden' })

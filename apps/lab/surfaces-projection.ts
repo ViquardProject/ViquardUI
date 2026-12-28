@@ -2,7 +2,7 @@ import { restingRadius } from '../../packages/dom/morph.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 
 export type Layer = 'setting' | 'player' | 'tool' | 'pane'
-export const projecting=(panel:HTMLElement)=>panel.matches('.vq-sf dialog,.vq-callout,.vq-nav-confirm,.vq-nav-modal,.vq-nav-sheet')
+export const projecting=(panel:HTMLElement)=>panel.matches('.vq-sf dialog,.vq-note-menu,.vq-calendar,.vq-callout,.vq-nav-confirm,.vq-nav-modal,.vq-nav-sheet')
 
 // A stationary finger does not require polling. Style changes on a grabbed
 // panel wake the projection. WAAPI owns the continuous clock after release.
@@ -28,11 +28,18 @@ export function bounds(panel: HTMLElement, layer: Layer, projected:boolean) {
   return { x:r.left + scrollX + (parent ? panel.offsetLeft : 0), y:r.top + scrollY + (parent ? panel.offsetTop : 0),w,h }
 }
 
+export function clearProjection(panel: HTMLElement) {
+  panel.style.removeProperty('--vq-environment')
+  panel.style.removeProperty('--vq-tip-width')
+}
+
 // Moving panes use the live canvas. Return the PNG publisher only when
 // scrolling needs a delayed hand-off. Lists keep their option children intact.
-export function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, scroll: boolean, flight: boolean) {
+export function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, scroll: boolean, flight: boolean, width: number) {
   function settle() {
     if (!enabled() || !panel.isConnected) return
+    // Align the tip with the same crop once motion settles.
+    if (panel.matches('.vq-callout')) panel.style.setProperty('--vq-tip-width',width+'px')
     panel.style.setProperty('--vq-environment','url("' + canvas.toDataURL() + '")')
     canvas.remove()
   }

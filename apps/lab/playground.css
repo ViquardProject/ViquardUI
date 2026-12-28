@@ -2,14 +2,15 @@
   --soft: radial-gradient(ellipse 85% 110% at 95% 120%, #fda2ab 0%, transparent 75%),
     radial-gradient(ellipse 70% 90% at 20% 20%, #b9eafe 5%, transparent 90%), linear-gradient(155deg,#9c80fc,#f6c4d5);
   --plain: var(--gallery-soft);
-  --sheet: #ffffffc9;
+  --sheet: #ffffff94;
   --paper: var(--plain);
   padding: clamp(26px, 3.6vh, 46px) 0 24px;
 }
-[data-theme=dark] #lab-workbench { --sheet: #191a21dc; }
+[data-theme=dark] #lab-workbench { --sheet: #191a21ac; }
 #lab-workbench[data-paper=lake] { --paper: var(--lake); }
 #lab-workbench[data-paper=coast] { --paper: var(--coast); }
 #lab-workbench[data-paper=soft] { --paper: var(--soft); }
+#lab-workbench[data-paper=plain] .lab-viewport { --vq-control-art: none; }
 #lab-example .lab-card {
   background: transparent;
   padding: 0;
@@ -58,8 +59,24 @@
   padding: 74px 0 78px;
   border-radius: 22px;
   background: var(--paper) center / cover;
+  --vq-control-art: var(--paper);
   isolation: isolate;
 }
+#lab-example #C02 .lab-stage { min-height: var(--lab-space,0); align-items: flex-start; }
+#lab-example :is(#C54,#C60) .lab-viewport { align-items: flex-start; }
+#lab-example :is(#C54,#C60) .lab-viewport::after { content: ''; height: var(--lab-space,0); }
+#lab-example :is(#C54,#C60) .lab-stage { margin-block: 0; }
+/* Reserve the two headings and four file rows so a fold cannot recrop
+   the photo or push the controls and editor down the page. */
+#lab-example #C14 .lab-viewport:has(.vq-nav-folders) {
+  align-items: flex-start;
+}
+#lab-example #C14 .lab-viewport:has(.vq-nav-folders)::after {
+  content: '';
+  font-size: var(--vq-body);
+  height: calc(6 * max(52px,3em) + 19px);
+}
+#lab-example #C14 .lab-stage:has(.vq-nav-folders) { margin-block: 0; }
 /* Give a preview exactly the columns and insets of its card. In particular,
    preserve the hit regions and the measurements used by the glass layer. */
 #lab-example .lab-stage {
@@ -86,6 +103,11 @@
   box-shadow: inset 0 1px 1px var(--vq-edge), 0 10px 40px #13193320;
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   backdrop-filter: blur(18px) saturate(135%);
+}
+:is([data-tier=L0],[data-solid=true],[data-contrast=true],[data-motion=reduce]) #lab-example .lab-stage::before {
+  background-color: var(--vq-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* Preserve the dock's own type metrics in both the hit row and its glass copies.
    A long edited title must not add a second line to any of the four slots. */
@@ -172,3 +194,31 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   --sheet: var(--vq-surface);
 }
 :is([data-solid=true],[data-contrast=true]) :is(#lab-zoom,#lab-backgrounds) { background-color: #3b414c; }
+
+/* Keep the refracted illustration opaque, then tint the reading area.
+   Let the colour of the scene come through the shoulders of the lens. */
+#lab-main .vq-sf [data-vq-lens] {
+  --lens-density: calc(28% + var(--vq-glass-tint,.5) * 34%);
+  --lens-film: color-mix(in srgb,var(--vq-film-color) var(--lens-density),transparent);
+  --lens-edge: color-mix(in srgb,var(--lens-film) 16%,transparent);
+  --vq-depth-shadow: 0 3px 5px #0a123322,0 9px 16px -5px #0e143e40;
+  --vq-key: .88;
+}
+#lab-main .vq-sf [data-vq-lens]::before {
+  background-image: var(--vq-spark,none),
+    linear-gradient(180deg,var(--lens-edge),var(--lens-film) 29% 73%,var(--lens-edge)),
+    var(--vq-ray-image);
+  background-size: 100% 100%;
+  box-shadow: inset 0 1px 1px #fffc,inset 0 -1px 2px #e2f3ff96,inset 0 -4px 6px #0e163133;
+}
+#lab-main .vq-sf [data-vq-lens]:is([data-glass=accent],[aria-pressed=true]) {
+  --lens-density: 68%;
+  --lens-edge: color-mix(in srgb,var(--vq-accent) 24%,transparent);
+}
+#lab-main .vq-sf [data-vq-lens] small { color: inherit; }
+
+#lab-main .vq-sf output[data-vq-lens] { --lens-density: 70%; }
+[data-theme=dark] #lab-main .vq-sf [data-vq-lens]:not([data-glass=accent],[aria-pressed=true]) {
+  --lens-density: calc(41% + var(--vq-glass-tint,.5) * 34%);
+  --vq-key: .35;
+}

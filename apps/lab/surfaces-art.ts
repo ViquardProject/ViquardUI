@@ -1,3 +1,5 @@
+import { surfaceLandscape } from '../../packages/components/surfaces.js'
+
 // Local vector artwork keeps the samples self-contained when saved as a single page.
 function scene(paths:string) {
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 358">'+paths+'</svg>'
@@ -38,3 +40,9 @@ export const folds=scene(`
   <path fill="url(#c)" d="M0 11C293 378 454-84 640 83V358H0z"/>
   <path fill="url(#b)" d="M0 230C108 40 421 368 640 31v327H0z"/>
   <path fill="url(#a)" d="M135 358C307 72 581 439 640 156v202z"/>`)
+
+// A data URI alone isn't evidence that an image belongs to the gallery.
+const allowed = new Set([coast, folds, pathMap, ...[0,1,2].map(surfaceLandscape)])
+export function approvedArt(img: HTMLImageElement) {
+  return allowed.has(img.currentSrc || img.src)
+}

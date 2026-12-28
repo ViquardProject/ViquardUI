@@ -62,6 +62,7 @@ export async function collection(page) {
   assert.equal(await count.textContent(),'已选 975')
   await stage.locator('[data-clear]').click()
   await view.locator('[data-key="note-1"] [data-more]').click()
+  await stage.locator('dialog.vq-note-menu[open][data-vq-pane]').waitFor()
   await stage.locator('[data-remove]').click()
   await view.locator('[data-key="note-2"] input:focus').waitFor()
   await page.keyboard.press('ArrowUp')
@@ -183,7 +184,27 @@ async function split(page) {
   await page.setViewportSize({width:320,height:770})
   await stage.locator('[data-fold][aria-haspopup=dialog]').waitFor()
   await toggle.click()
-  await stage.locator('dialog[open] [aria-current]').waitFor()
+  await stage.locator('dialog[open][data-vq-pane] [aria-current]').waitFor()
+  const handoff = await toggle.evaluate(button => {
+    const dialog = button.closest('.vq-fold').querySelector('dialog')
+    const read = () => [dialog.getBoundingClientRect().x, Number(getComputedStyle(dialog).opacity)]
+    dialog.getAnimations().forEach(a => a.finish())
+    dialog.dispatchEvent(new Event('cancel', { cancelable:true }))
+    const exit = dialog.getAnimations().find(a => a.effect.target === dialog)
+    if (exit) {
+      exit.pause()
+      exit.currentTime = exit.effect.getTiming().duration * .4
+    }
+    const before = read()
+    button.click()
+    return { before, after:read(), active:dialog.contains(document.activeElement),
+      animated:document.documentElement.dataset.tier !== 'L0' && document.documentElement.dataset.motion !== 'reduce' }
+  })
+  assert(handoff.active)
+  if (handoff.animated) {
+    assert(handoff.before[1] > 0 && handoff.before[1] < 1)
+    assert(Math.abs(handoff.before[0] - handoff.after[0]) < 1 && Math.abs(handoff.before[1] - handoff.after[1]) < .02)
+  }
   await page.keyboard.press('Escape')
   await stage.locator('dialog').waitFor({state:'hidden'})
   await stage.locator('[data-fold]:focus').waitFor()

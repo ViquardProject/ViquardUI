@@ -1,5 +1,6 @@
+import { surface } from '../../packages/dom/surface.js'
 import { bindCollection, bindPageWindow, bindCollapsible, bindReorder, listen, type CollectionItem } from '../../packages/components/data.js'
-import { dismissModal, travel } from '../../packages/components/nav.js'
+import { modalExit, travel } from '../../packages/dom/presence.js'
 import { icon } from './icons.js'
 import { board } from './alt-collections-board.js'
 import type { Demo } from './types.js'
@@ -41,6 +42,7 @@ function library(root: HTMLElement, signal: AbortSignal) {
       current = item
       dialog.querySelector('strong')!.textContent = item.title + ' · ' + item.detail
       dialog.showModal()
+      surface(dialog)
       travel(dialog,'alert',true)
     }
   })
@@ -51,7 +53,7 @@ function library(root: HTMLElement, signal: AbortSignal) {
     collection.focus(index)
     status.textContent = '已移除 ' + keys.size + ' 项，剩余 ' + items.length + ' 项'
   }
-  listen(signal,dialog.querySelector('[data-remove]')!,'click',()=>dismissModal(dialog,'remove'))
+  modalExit(dialog,signal)
   listen(signal,dialog,'close',()=>{
     if (dialog.returnValue==='remove' && current) remove(new Set([current.key]))
     dialog.returnValue = ''
@@ -83,9 +85,9 @@ const files: Demo = {
     </div>
     <label class="vq-test-condition"><input type="checkbox" data-offline>模拟归档断线</label>
     <small class="vq-muted" role="status">方向键移动，按住 Shift 扩选</small>
-    <dialog class="vq-note-menu" aria-label="手记操作"><strong></strong>
+    <dialog class="vq-note-menu" data-vq-alert aria-label="手记操作"><strong></strong>
       <form method="dialog"><button class="vq-btn" autofocus>取消</button>
-      <button type="button" class="vq-btn" data-remove>移除手记</button></form>
+      <button value="remove" class="vq-btn" data-remove>移除手记</button></form>
     </dialog>
   </div>`,
   mount:library

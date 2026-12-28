@@ -1,3 +1,4 @@
+import { surface } from '../../dom/surface.js'
 import { word } from '../shared/copy.js'
 import { layoutMotion } from '../../dom/transitions.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
@@ -78,38 +79,72 @@ function fold(pane: HTMLElement, closing: boolean, start?: Keyframe) {
   return animation
 }
 
-function slide(panel: HTMLElement) {
-  if (!motionAllowed() || !panel.animate) return
-  const direction = getComputedStyle(panel).direction === 'rtl' ? 1 : -1
-  const animation = panel.animate([
-    { transform:'translateX(' + direction * 20 + 'px)', opacity:.4 },
-    { transform:'none', opacity:1 },
-  ], { duration:motion.morph.ms, easing:'cubic-bezier(.2,.76,.27,1)' })
+// An interrupted dismissal starts at the visible edge, including in RTL.
+function slideDrawer(drawer: HTMLDialogElement, opening: boolean, previous?: Animation) {
+  const style = getComputedStyle(drawer)
+  const shown = { transform:'none', opacity:1 }
+  const hidden = { transform:style.direction === 'rtl' ? 'translateX(12px)' : 'translateX(-12px)', opacity:0 }
+  const start = previous ? { transform:style.transform, opacity:Number(style.opacity) } : opening ? hidden : shown
+  previous?.cancel()
+  if (!motionAllowed() || !drawer.animate) return
+  const distance = Math.abs(Number(opening) - start.opacity)
+  if (!distance) return
+  const animation = drawer.animate([start,opening ? shown : hidden], {
+    duration: (opening ? motion.present.ms : motion.fade.ms) * Math.sqrt(distance),
+    easing:'cubic-bezier(.2,.76,.27,1)', fill:'both',
+  })
   watchMotion(animation)
   return animation
 }
 
 function modalPane({drawer, toggle, pane}: Collapsible, signal: AbortSignal) {
-  let entering: Animation | undefined
+  let sliding: Animation | undefined
   function close() {
-    entering?.cancel()
+    sliding?.cancel()
+    sliding = undefined
+    drawer.inert = false
     if (drawer.open) drawer.close()
     toggle.setAttribute('aria-expanded','false')
   }
+  // The modal stays in the top layer until its last frame. Resize and
+  // teardown still close synchronously before the pane changes parent.
+  function slide(opening: boolean) {
+    const animation = sliding = slideDrawer(drawer, opening, sliding)
+    if (!animation) {
+      if (!opening) close()
+      return
+    }
+    animation.onfinish = () => {
+      if (sliding !== animation) return
+      if (!opening) return close()
+      animation.cancel()
+      sliding = undefined
+    }
+  }
+  function dismiss() {
+    if (!drawer.open || drawer.inert) return
+    toggle.setAttribute('aria-expanded','false')
+    drawer.inert = true
+    slide(false)
+  }
   function open() {
-    drawer.showModal()
+    if (drawer.open && !drawer.inert) return
+    drawer.inert = false
+    if (!drawer.open) drawer.showModal()
+    surface(drawer)
     toggle.setAttribute('aria-expanded','true')
-    entering = slide(drawer)
+    slide(true)
     const active = pane.querySelector<HTMLElement>('[aria-current]') ?? pane.querySelector('button:not(:disabled)')
     active?.focus({preventScroll:true})
   }
   listen(signal, drawer, 'close', () => {
     if (drawer.open || !drawer.contains(pane)) return
-    toggle.setAttribute('aria-expanded','false')
+    close()
     toggle.focus({preventScroll:true})
   })
+  listen(signal, drawer, 'cancel', event => { event.preventDefault(); dismiss() })
   listen(signal, drawer, 'click', event => {
-    if (event.target === drawer || event.target instanceof Element && event.target.closest('button')) close()
+    if (event.target === drawer || event.target instanceof Element && event.target.closest('button')) dismiss()
   })
   signal.addEventListener('abort', close, {once:true})
   return {open, close}

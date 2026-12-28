@@ -92,6 +92,30 @@ function tour(el:HTMLElement,signal:AbortSignal) {
   },{signal})
   show(-1)
 }
+// Scroll only far enough to expose the first available file. Let the user
+// decide when to scroll through the rest of a long folder.
+function revealFolder(directory:HTMLElement,folder:HTMLDetailsElement,signal:AbortSignal) {
+  const first=folder.querySelector('button:not([hidden])')
+  if(!first)return
+  const fit=()=> {
+    if(signal.aborted||!folder.open||directory.hasAttribute('data-filter'))return
+    const view=directory.getBoundingClientRect(), row=folder.getBoundingClientRect()
+    const overflow=Math.min(row.top-view.top,row.bottom-view.bottom,first.getBoundingClientRect().bottom-view.bottom)
+    if(overflow>.5)directory.scrollTop+=overflow
+  }
+  fit()
+  const runs=folder.getAnimations?.({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime))
+  if(!runs?.length||!window.ResizeObserver)return
+  const observer=new ResizeObserver(fit)
+  observer.observe(folder)
+  const stop=()=>observer.disconnect()
+  signal.addEventListener('abort',stop,{once:true})
+  void Promise.allSettled(runs.map(a=>a.finished)).then(()=>{
+    stop()
+    signal.removeEventListener('abort',stop)
+    fit()
+  })
+}
 function tree(el:HTMLElement,signal:AbortSignal) {
   const search=el.querySelector('input')!, output=one(el,'output')
   const nodes=Array.from(el.querySelectorAll('details')), buttons=all(el,'button')
@@ -121,7 +145,10 @@ function tree(el:HTMLElement,signal:AbortSignal) {
     output.textContent=nodes.every(n=>n.hidden)?word(el,'empty'):selection
   }
   directory.addEventListener('click',e=>{
-    if(e.target instanceof Element&&e.target.closest('summary'))directory.removeAttribute('data-filter')
+    const folder=e.target instanceof Element&&e.target.closest('summary')?.parentElement
+    if(!(folder instanceof HTMLDetailsElement))return
+    directory.removeAttribute('data-filter')
+    if(!folder.open)folder.addEventListener('toggle',()=>revealFolder(directory,folder,signal),{once:true,signal})
   },{signal})
   search.addEventListener('input',()=>arrange.layout(filter),{signal})
   search.addEventListener('keydown',e=>{

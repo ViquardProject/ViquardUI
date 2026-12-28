@@ -169,6 +169,13 @@
     .vq-nav-sheet[data-enter][data-frost][data-small] {
     backdrop-filter: var(--vq-pane-blur) var(--vq-bend,);
   }
+  /* Let the dialog's projection show through the scrolling rows. */
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+    .vq-liquid .vq-nav-sheet[data-vq-pane] .vq-nav-list:not([hidden]) {
+    background-color: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
 }
 .vq-nav-sheet:not([data-compact]) :is([data-expand],[data-handle]) { display: none; }
 /* A single-choice list can stand on its own on desktop. The same labelled
@@ -248,10 +255,11 @@
   transform: translateY(var(--vq-snap-shift));
   border-radius: var(--vq-snap-radius) var(--vq-snap-radius) var(--vq-snap-foot) var(--vq-snap-foot);
 }
+/* Keep the projected colour at full height without a screen-sized blur. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
-  .vq-nav-sheet[data-compact]:is([data-grab],[data-landing]) {
+  .vq-nav-sheet[data-compact]:is([data-grab],[data-landing],[data-full]) {
   background: var(--vq-graze),var(--vq-environment,none),var(--vq-coat,none),
-    color-mix(in srgb,rgb(var(--vq-pane-rgb) / var(--vq-alpha,1)) var(--vq-snap-veil),var(--vq-surface));
+    color-mix(in srgb,rgb(var(--vq-pane-rgb) / var(--vq-alpha,1)) var(--vq-snap-veil,0%),var(--vq-surface));
   background-size: 100% 100%;
   box-shadow: var(--vq-rim-shadow),0 10px 27px -4px var(--vq-pane-depth);
 }

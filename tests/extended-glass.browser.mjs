@@ -18,7 +18,7 @@ export async function check(page) {
       const thumb=card.querySelector('.vc-compare i')
       const lens=thumb.querySelector('canvas')
       if(document.documentElement.dataset.tier==='L2')return lens?.width===64 && lens.height===64
-      return getComputedStyle(thumb,'::after').backgroundImage.includes('gradient')
+      return lens?.width===48 && lens.height===48 && getComputedStyle(thumb,'::after').backgroundImage.includes('gradient')
     }
     return [...card.querySelectorAll('.vq-crystal')].some(node=>
       node.offsetWidth && node.style.getPropertyValue('--vq-ray-image') &&
@@ -60,6 +60,25 @@ export async function check(page) {
     await panel.waitFor({state:'hidden'})
     await page.waitForFunction(n=>!document.querySelector('#C'+n+' dialog').style.getPropertyValue('--vq-environment'),id)
   }
+  await page.locator('[data-grade=L1]').evaluate(el=>el.click())
+  await page.locator('#C71').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}))
+  await page.waitForFunction(painted,[71])
+  // At each stop the whole handle samples just one side of the comparison.
+  for(const key of ['Home','End']) {
+    await page.locator('#C71 input').press(key)
+    await page.waitForFunction(colour=>{
+      const lens=document.querySelector('#C71 .vc-compare i canvas')
+      if(lens?.width!==48 || lens.height!==48)return false
+      const pixels=lens.getContext('2d').getImageData(0,0,48,48).data
+      let painted=0, chroma=0
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){
+        painted++
+        chroma=Math.max(chroma,Math.abs(pixels[i]-pixels[i+2]))
+      }
+      return painted>1500 && (colour ? chroma>8 : chroma===0)
+    },key==='Home')
+  }
+  assert.equal(await page.locator('html').getAttribute('data-tier'),'L1')
   await page.locator('#lab-solid').evaluate(el=>el.click())
   await page.waitForFunction(()=>!document.querySelector('[data-shell-art],.lab-card [style*="--vq-ray-image:"],.vc-compare canvas'))
   assert.equal(await page.locator('html').getAttribute('data-tier'),'L0')

@@ -157,6 +157,7 @@
   background: var(--vq-tint);
 }
 .vq-fold .vq-note-menu { margin-inline-start: 10px; }
+.vq-fold .vq-note-menu::backdrop { opacity: inherit; }
 .vq-long-order [data-scroll] {
   max-height: min(380px,max(224px,15em));
   padding-inline: 4px;

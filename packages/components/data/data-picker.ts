@@ -185,19 +185,22 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
 }
 
 function regionRows(select: HTMLSelectElement, panel: HTMLElement) {
+  // A touch menu may still be morphing back into its button. Keep the
+  // rendered rows so the reverse transition can inherit their current pose.
+  const previous = panel.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')
   const rows = Array.from(select.options, option => {
-    const row = document.createElement('button')
+    const row = previous[option.index] ?? document.createElement('button')
     row.type = 'button'
     row.tabIndex = -1
     row.setAttribute('role', 'menuitemradio')
     row.setAttribute('aria-checked', String(option.selected))
-    row.textContent = option.label
+    if (row.textContent !== option.label) row.textContent = option.label
     row.disabled = option.matches(':disabled')
     row.value = String(option.index)
     row.dataset.value = option.value
     return row
   })
-  panel.replaceChildren(...rows)
+  if (previous.length !== rows.length) panel.replaceChildren(...rows)
   return rows.filter(row => !row.disabled)
 }
 

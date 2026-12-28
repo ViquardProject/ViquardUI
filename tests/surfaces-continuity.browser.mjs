@@ -164,7 +164,40 @@ async function transfers(page,id){
   assert(report.max<1,'C'+id+' gap '+JSON.stringify(report))
 }
 
+// A registered outer panel alone does not prove the expanding row or
+// the travelling selection still paints its own independent face.
+async function inlineGlass(page) {
+  await selectTier(page,'L1','inline glass')
+  const result=await page.evaluate(()=>{
+    const lit=node=>{
+      const face=getComputedStyle(node,'::before')
+      return face.content!=='none'&&Number(face.opacity)>0&&face.boxShadow!=='none'
+    }
+    const rows=[54,60,65].map(id=>{
+      const [first,second]=document.querySelectorAll('#C'+id+' .lab-stage details')
+      first.open=true
+      first.getAnimations({subtree:true}).forEach(a=>a.finish())
+      // The outer shell retains its refracting rim. No second moving
+      // highlight may cross the newly revealed label.
+      return lit(first)&&!lit(second)&&getComputedStyle(first,'::before').backgroundImage==='none'&&
+        getComputedStyle(first,'::after').display==='none'
+    })
+    const wizard=document.querySelector('#C55 section:not([hidden])')
+    const seated=wizard.querySelector('[aria-pressed=true] i')
+    const tint=getComputedStyle(seated).backgroundColor
+    const selected=lit(seated)
+    wizard.querySelector('[aria-pressed=false]').click()
+    const moving=document.querySelector('#C55 .vq-sf-selection')
+    const carried=lit(moving)&&getComputedStyle(moving).backgroundColor===tint&&!seated.offsetWidth
+    return {rows,selected,carried}
+  })
+  assert.deepEqual(result,{rows:[true,true,true],selected:true,carried:true})
+  await page.locator('#C55 .vq-sf-selection').waitFor({state:'detached'})
+  await page.locator('#C55 .lab-reset').evaluate(el=>el.click())
+}
+
 export async function check(page){
+  await inlineGlass(page)
   for(const id of [50,52,59])for(const early of [false,true])await panel(page,id,early)
   for(const id of [52,65])await filter(page,id)
   for(const id of [55,63,66,72])await transfers(page,id)
@@ -175,4 +208,5 @@ export async function check(page){
     return document.querySelectorAll('.vc-transfer,.vq-sf-selection,.vc-guide-panel:not([hidden])').length
   })
   assert.equal(live,0)
+  assert.equal(await page.locator('#C54 details[open]').evaluate(el=>getComputedStyle(el,'::before').content),'none')
 }

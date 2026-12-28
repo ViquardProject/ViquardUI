@@ -48,7 +48,21 @@ async function keyboard(page) {
   assert.equal(await start.inputValue(), original)
   assert.equal(await page.locator(startButton).evaluate(el => el === document.activeElement), true)
   await page.locator(startButton).click()
-  await dialog.locator('[data-period]').click()
+  const period = await dialog.evaluate(el => {
+    el.querySelector('[data-period]').click()
+    const grid = el.querySelector('[role=grid]')
+    const transition = grid.getAnimations().find(a => a.id === 'vq-period')
+    if (transition) {
+      transition.pause()
+      transition.currentTime = 0
+    }
+    const style = getComputedStyle(grid)
+    const start = { clip:style.clipPath, opacity:Number(style.opacity) }
+    transition?.finish()
+    return start
+  })
+  assert.equal(period.clip, 'none')
+  assert(period.opacity >= .7, 'Keep the month labels readable throughout the switch')
   assert.equal(await dialog.locator('[data-date]').count(), 12)
   await dialog.locator('[data-earlier]').click()
   await page.locator(date('2027-02-01')).click()

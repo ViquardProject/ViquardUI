@@ -42,7 +42,7 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
   const run=playback(signal)
   let selected:HTMLElement|undefined
   const plate=document.createElement('i')
-  plate.className='vq-sf-selection'
+  plate.className='vq-crystal vq-sf-selection'
   plate.setAttribute('aria-hidden','true')
   function clear() {
     selected?.removeAttribute('data-in-flight')
@@ -68,12 +68,12 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
     wrap.append(plate)
     const dx=x(start)-x(end),dy=y(start)-y(end),d=Math.hypot(dx,dy)
     const sx=start.width/end.width,sy=start.height/end.height
-    const long=Math.min(.24,d/680)
+    const long=Math.min(.065,d/1400)
     const frame=(u:number,stretch=0)=>{
       const k=stretch*long,vertical=Math.abs(dy)>Math.abs(dx)
       const w=1+(sx-1)*(1-u)+k*(vertical?-.38:1)
       const h=1+(sy-1)*(1-u)+k*(vertical?1:-.38)
-      const r=13+stretch*11
+      const r=13+stretch*4
       return {offset:u,transform:'translate('+px(dx*(1-u))+','+px(dy*(1-u))+') scale('+w+','+h+')',
         borderRadius:px(r/w)+' / '+px(r/h)}
     }
@@ -83,33 +83,23 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
   return {move,stop}
 }
 
-// Each tool branches from the actual centre of the trigger. A row that
-// wraps on a narrow display uses the measured vertical offset as well.
-// The icon remains close to its final size even at the point of separation.
+// Separate from the trigger at the final icon size. Sample the current
+// translation and opacity before replacing an interrupted animation.
 export function branch(button:HTMLButtonElement,origin:DOMRect,hidden:boolean,on:boolean) {
   const rect=button.getBoundingClientRect()
   const style=getComputedStyle(button)
   const m=new DOMMatrixReadOnly(style.transform==='none'?undefined:style.transform)
   const dx=x(origin)-x(rect)+m.e,dy=y(origin)-y(rect)+m.f
   const fromX=hidden?dx:m.e,fromY=hidden?dy:m.f
-  const fromW=hidden ? .91 : m.a,fromH=hidden ? .91 : m.d
   const tx=on?0:dx,ty=on?0:dy
-  const distance=Math.hypot(tx-fromX,ty-fromY),horizontal=Math.abs(dx)>=Math.abs(dy)
-  const clip=Math.min(1,distance/85),end=on?1:.91
-  const start=hidden?0:Number(style.opacity)
-  function pose(u:number,amount=0) {
-    const lift=amount*clip
-    const w=fromW+(end-fromW)*u+lift*(horizontal ? .14 : -.07)
-    const h=fromH+(end-fromH)*u+lift*(horizontal?-.07:.14)
-    const a=fromX+(tx-fromX)*u,b=fromY+(ty-fromY)*u-lift*4
-    const alpha=on?Math.min(u*2.6,1):u*u
-    return {offset:u,opacity:start+((on?1:0)-start)*alpha,
-      transform:'translate('+px(a)+','+px(b)+') scale('+w+','+h+')',
-      borderRadius:px(22/w)+' / '+px(22/h)}
-  }
-  const duration=(on?138:109)+Math.min(on?162:132,Math.sqrt(distance)*(on?10.8:8.3))
-  return {frames:[pose(0),pose(.35,1),pose(.71,.57),pose(1)],
-    closed:pose(1).transform,timing:{duration,easing:on?glideCurve:seatCurve}}
+  const distance=Math.hypot(tx-fromX,ty-fromY)
+  const translate=(a:number,b:number)=>'translate('+px(a)+','+px(b)+')'
+  const frames=[
+    {transform:translate(fromX,fromY),opacity:hidden?0:Number(style.opacity)},
+    {transform:translate(tx,ty),opacity:on?1:0}
+  ]
+  const duration=(on?105:85)+Math.min(95,Math.sqrt(distance)*7)
+  return {frames,closed:translate(dx,dy),timing:{duration,easing:on?glideCurve:seatCurve}}
 }
 
 // A short form of the page reveal for a changing count or action result.

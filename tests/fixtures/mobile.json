@@ -42,7 +42,7 @@
   {"id":"C41","steps":[["tap",".vf-pigments [data-vf-at=\"0\"]",410],["tap",".vf-pigments [data-vf-at=\"5\"]",62],["pan",".vf-pigments .vf-lens",[[-56,0,215]],504,130,false]]},
   {"id":"C42","steps":[["pan",".vf-drum",[[0,-81,298]],152,85,false],["pan",".vf-drum",[[0,47,216]],567,84,false]]},
   {"id":"C43","steps":[["tap","[data-vf-at='4']",350],["tap","[data-clear-filters]",350]]},
-  {"id":"C44","steps":[["fill","input[type=number]","12.5"],["select",".vf-unit select",1],["select",".vf-unit select",2]]},
+  {"id":"C44","steps":[["fill","input[type=number]","12.5"],["tap",".vf-unit .vq-select",350],["tap","[role=menu] [data-value='1']",350],["tap",".vf-unit .vq-select",350],["tap","[role=menu] [data-value='2']",350]]},
   {"id":"C45","steps":[["tap","[data-vf-at='0']",350],["tap","[data-vf-side='1']",350],["tap","[data-vf-side='0']",350]]},
   {"id":"C46","steps":[["tap",".vf-times [data-vf-at=\"2\"]",428],["tap",".vf-days [data-vf-at=\"2\"]",170],["tap",".vf-times [data-vf-at=\"1\"]",440]]},
   {"id":"C47","steps":[["tap",".vf-people [data-vf-at='4']",350],["tap",".vf-contact button:last-child",350]]},

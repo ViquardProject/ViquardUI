@@ -98,11 +98,15 @@ async function interrupt(page, { trigger, pair, panel }) {
     const outline = menu.getAnimations().find(a => a.effect.getKeyframes().some(k => k.transform))
     if (!outline) return null
     const duration = outline.effect.getTiming().duration
-    const sizes = [.01,.15,.59,1].map(t => {
+    const sizes = [.01,.15,.59,1,.84].map(t => {
       outline.currentTime = duration * t
       const r = menu.getBoundingClientRect()
       return [r.width,r.height]
     })
+    const commands = menu.querySelector('[role=menu]')
+    for (const a of commands.getAnimations()) a.currentTime = duration * .30
+    if (getComputedStyle(commands).transform !== 'none' || getComputedStyle(commands).filter !== 'none')
+      throw Error('The labels should travel with the glass without a second zoom or blur')
     outline.currentTime = duration * .35
     click()
     click()
@@ -112,6 +116,7 @@ async function interrupt(page, { trigger, pair, panel }) {
   near(shape[0][0],40)
   near(shape[1][0],shape[1][1])
   assert(shape[2][0]>shape[3][0])
+  assert(shape[4][0]>=shape[3][0]-.01 && shape[4][0]<=shape[2][0], 'Settle after a single crest')
   await ready(page)
   assert.equal(await trigger.getAttribute('aria-expanded'),'true')
   await page.keyboard.press('Escape')

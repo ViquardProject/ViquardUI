@@ -70,6 +70,7 @@
 .vq-calendar[data-touch] {
   --vq-day-h: clamp(40px,11.45vw,46px);
   --vq-cal-active: var(--vq-accent);
+  --vq-cal-cover: 43%;
   --vq-heading-h: 28px;
   --vq-cal-side: 10px;
   width: min(320px,calc(100vw - 20px));
@@ -87,6 +88,17 @@
   box-shadow: inset 0 1px 0 #ffffff0b, 0 14px 36px #0007;
 }
 [data-theme=dark] .vq-calendar::backdrop { background: #0002; }
+/* Keep the rim clear. The denser desktop grid also shows muted dates
+   from neighbouring months and needs more separation from the photo. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+    .vq-calendar[data-vq-pane] {
+    --vq-cal-wash: color-mix(in srgb,var(--vq-surface) calc(var(--vq-cal-cover,55%) - 30% * var(--vq-glass-tint,.5)),transparent);
+    --vq-graze: linear-gradient(transparent,var(--vq-cal-wash) 13px,var(--vq-cal-wash) calc(100% - 13px),transparent);
+    --vq-muted: color-mix(in srgb,var(--vq-ink) 86%,var(--vq-surface));
+    --vq-cal-link: color-mix(in srgb,var(--vq-accent) 55%,var(--vq-ink));
+  }
+}
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
     animation: vq-calendar-shade-in 180ms cubic-bezier(.169,0,.214,1);
@@ -106,7 +118,7 @@
 .vq-calendar-head button, .vq-calendar-actions button {
   height: var(--vq-day-h);
   min-width: var(--vq-day-h);
-  color: var(--vq-accent);
+  color: var(--vq-cal-link,var(--vq-accent));
   font-weight: 500;
 }
 .vq-calendar-head [data-period] {
@@ -195,7 +207,7 @@
   border-radius: 18px;
 }
 .vq-calendar-body button[data-endpoint]::before { box-shadow: inset 0 0 0 1.5px var(--vq-accent); }
-.vq-calendar-body button[aria-current] { font-weight: var(--vq-semibold, 600); color: var(--vq-accent); }
+.vq-calendar-body button[aria-current] { font-weight: var(--vq-semibold, 600); color: var(--vq-cal-link,var(--vq-accent)); }
 @media (hover:hover) and (pointer:fine) {
   .vq-calendar-body :where([aria-selected=false]) button:where(:enabled):hover::before,
   .vq-calendar :is(.vq-calendar-head,.vq-calendar-actions) button:hover:not(:disabled,[data-accept]) {

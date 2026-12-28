@@ -137,4 +137,4 @@
   width: calc(100% + 2px);
   height: calc(100% + 2px);
 }
-[data-vq-pane]:is([data-flow],[data-full],[data-grab],[data-landing]):not(.vq-nav-sheet:is([data-grab],[data-landing],[data-enter])) > [data-pane-glass] { display: none; }
+[data-vq-pane]:is([data-flow],[data-full],[data-grab],[data-landing]):not(.vq-nav-sheet:is([data-full],[data-grab],[data-landing],[data-enter])) > [data-pane-glass] { display: none; }
