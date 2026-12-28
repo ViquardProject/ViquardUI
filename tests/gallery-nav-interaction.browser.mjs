@@ -59,4 +59,48 @@ export async function check(page) {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#vq-tip')).pointerEvents !== 'none')
   await page.keyboard.press('Escape')
   await tip.waitFor({ state: 'hidden' })
+  await disclosure(page)
+}
+
+// Folding one directory must not recrop the picture behind the others.
+async function disclosure(page) {
+  await page.setViewportSize({width:390,height:844})
+  await page.evaluate(()=>{ location.hash='C14' })
+  const details = page.locator('#lab-example #C14 details').last()
+  await details.waitFor()
+  await selectTier(page,'L1','folding a directory')
+  const samples = await details.evaluate(async box=>{
+    const frame = box.closest('.lab-viewport')
+    const title = box.querySelector('summary'), list = box.querySelector('.vq-nav-list')
+    const samples = []
+    function measure() {
+      const css = getComputedStyle(list)
+      samples.push({
+        frame:frame.offsetHeight, title:title.getBoundingClientRect().top-frame.getBoundingClientRect().top,
+        height:list.offsetHeight, opacity:css.opacity, transform:css.transform, shadow:css.boxShadow
+      })
+    }
+    // The edited example above starts with both folders expanded.
+    if (!box.open) box.open = true
+    measure()
+    for (let i=0;i<2;i++) {
+      title.click()
+      const [fold] = list.getAnimations()
+      fold.pause()
+      fold.currentTime = fold.effect.getTiming().duration * .3
+      measure()
+      fold.finish()
+      await fold.finished
+    }
+    measure()
+    return samples
+  })
+  const [open,closing,opening,final] = samples
+  assert.deepEqual(final,open)
+  for (const sample of [closing,opening]) {
+    assert(sample.height>0 && sample.height<open.height)
+    assert.equal(sample.frame,open.frame)
+    assert.equal(sample.title,open.title)
+    assert.deepEqual([sample.opacity,sample.transform,sample.shadow],['1','none','none'])
+  }
 }

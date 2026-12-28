@@ -27,6 +27,8 @@ const shells = /* @__PURE__ */ [
 ].join(',')
 const excluded = /* @__PURE__ */ [
   '.vc-compare','[hidden]','[popover]','[data-vq-pane]','dialog','[role=dialog]','.vq-float','.vq-choices',
+  // Don't chase the changing height of a clipping edge with a new reflection.
+  '.vq-nav-folders summary[aria-expanded] + .vq-nav-list',
   '.vq-calendar','.vq-union','.vq-nav-scroll *','.vq-nav-list *',
   '[aria-disabled=true]',':disabled'
 ].join(',')

@@ -62,6 +62,17 @@
   --vq-control-art: var(--paper);
   isolation: isolate;
 }
+/* Reserve the two headings and four file rows so a fold cannot recrop
+   the photo or push the controls and editor down the page. */
+#lab-example #C14 .lab-viewport:has(.vq-nav-folders) {
+  align-items: flex-start;
+}
+#lab-example #C14 .lab-viewport:has(.vq-nav-folders)::after {
+  content: '';
+  font-size: var(--vq-body);
+  height: calc(6 * max(52px,3em) + 19px);
+}
+#lab-example #C14 .lab-stage:has(.vq-nav-folders) { margin-block: 0; }
 /* Give a preview exactly the columns and insets of its card. In particular,
    preserve the hit regions and the measurements used by the glass layer. */
 #lab-example .lab-stage {

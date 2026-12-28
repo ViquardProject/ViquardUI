@@ -136,13 +136,15 @@
   min-height: max(52px,3em);
   border-block-end: .5px solid var(--vq-divider);
   font-weight: 400;
-  padding-inline: 2px;
+  padding-inline: 10px;
   color: inherit;
 }
+.vq-nav-folders summary { font-weight: 500; }
+.vq-nav-folders .vq-nav-list .vq-btn { padding-inline-start: 28px; }
 .vq-nav-folders summary::-webkit-details-marker { display: none; }
 .vq-nav-folders svg { color: var(--vq-muted); opacity: .55; stroke-width: 3; transform: scaleX(var(--vq-sign)); }
 .vq-nav-folders summary svg { transition: transform var(--vq-select,160ms) var(--vq-ease); }
-.vq-nav-folders [open] summary svg { transform: rotate(90deg); }
+.vq-nav-folders [open] summary svg { transform: scaleX(var(--vq-sign)) rotate(90deg); }
 .vq-nav-folders .vq-nav-list .vq-btn[aria-pressed=true] {
   color: var(--vq-ink);
   font-weight: 400;
