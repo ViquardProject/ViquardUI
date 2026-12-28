@@ -146,9 +146,27 @@ const samples = [...layers, ...navigation]
 export const surfaceOptions = Object.fromEntries(samples.map(([, , , options]) =>
   [options.kind, options])) as Record<SurfaceKind, SurfaceOptions>
 
+// Keep the gallery's artwork out of the reusable dock and its editable data.
+// Move the original nodes so the toolbar keeps its roving focus and hit areas.
+function dockScene(root:HTMLElement) {
+  const toolbar=root.querySelector('[data-vq-surface=dock] > [role=toolbar]')
+  if(!toolbar)return
+  const pages=root.querySelector('[data-pages]')!
+  const scene=document.createElement('div')
+  scene.className='vq-sf-postcard lab-dock-coast'
+  const image=document.createElement('img')
+  image.className='vq-sf-art'
+  image.alt=''
+  image.draggable=false
+  pages.before(scene)
+  scene.append(image,pages,toolbar)
+  image.src=coast
+}
+
 export const surfaces:Demo[]=samples.map(([id,title,name,options])=>({
   id:'C'+id,title,name,...authored(options,surfaceCopy[options.kind],surfaceMarkup),
   mount(root,signal) {
+    if(options.kind==='dock') dockScene(root)
     bindSurface(root,signal)
     if(options.kind==='commands'||options.kind==='actions') files(root,signal,options.kind)
   }

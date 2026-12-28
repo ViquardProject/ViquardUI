@@ -1,3 +1,4 @@
+import { approvedArt } from './surfaces-art.js'
 import { backdrop } from './scenery-swatch.js'
 import { paintPaper, previewPaper } from './preview-paper.js'
 
@@ -28,7 +29,7 @@ interface Sample extends Rect {
 // Keep the mirror local to public fixture labels. In particular, generated
 // captions, document text, project previews, outputs and filenames are not sources.
 const labels = /* @__PURE__ */ [
-  '.lab-pair-water', '.lab-pair [data-thread-title]', '.lab-pair [data-thread-subtitle]',
+  '.vq-sf-postcard img.vq-sf-art', '.lab-pair-water', '.lab-pair [data-thread-title]', '.lab-pair [data-thread-subtitle]',
   '.lab-pair [data-thread-body]', '.lab-pair [data-thread-body] strong',
   '.lab-pair [data-thread-body] li > span', '.lab-pair [data-added]', '.lab-pair [data-removed]',
   '.lab-heading h3', '.lab-heading h3 span', '.vq-actions .vq-btn', '.vq-chip > button',
@@ -48,7 +49,7 @@ const studio = /* @__PURE__ */ [
 ].join(',')
 const excluded = '[data-personal],[data-private],[contenteditable],input,textarea,select,output,[hidden],dialog,[popover],.vq-float,' +
   '.vq-password,.vq-drop,.vq-data-file,.pjt-input,.pjt-sample,.var-caption,#doc-stage'
-const ports = '.song-sleeves,.var-frame,.vq-nav-scroll,.vq-data-scroll,.vq-page-content,.pjt-tree-body,.pjt-tabs'
+const ports = '.vq-sf-postcard,.song-sleeves,.var-frame,.vq-nav-scroll,.vq-data-scroll,.vq-page-content,.pjt-tree-body,.pjt-tabs'
 
 function position(box: DOMRect) {
   return { x: box.left + scrollX, y: box.top + scrollY, w: box.width, h: box.height }
@@ -79,7 +80,8 @@ export function overlaps(port: Element | Rect, area?: Rect) {
 
 function geometry(el: HTMLElement, css: CSSStyleDeclaration, rect: Rect): Sample | undefined {
   if (el instanceof HTMLImageElement) {
-    if (!el.complete || !el.naturalWidth || !/^data:image\/(?:webp|svg\+xml);base64,/.test(el.src)) return
+    if (!el.complete || !el.naturalWidth) return
+    if (el.matches('.vq-sf-art') ? !approvedArt(el) : !/^data:image\/(?:webp|svg\+xml);base64,/.test(el.src)) return
     const position = parseFloat(css.objectPosition.split(' ')[1] ?? '50')/100
     return { ...rect, ink:'', radius: parseFloat(css.borderRadius) || 0, cover:el,position }
   }
@@ -117,6 +119,23 @@ function geometry(el: HTMLElement, css: CSSStyleDeclaration, rect: Rect): Sample
     font:css.fontStyle + ' ' + css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily }
 }
 
+function previewLayers(rows: Sample[],sample: (el: HTMLElement) => void,cards?: WeakMap<Element,Rect>) {
+  const preview = document.querySelector<HTMLElement>('#lab-workbench:not([hidden]) .lab-viewport')
+  if (preview) {
+    const plane = previewPaper(preview)
+    if (plane) {
+      const rect = position(plane.bounds)
+      cards?.set(preview.parentElement!,rect)
+      rows.push({ ...rect, paper:plane.canvas, ink:'', radius:0 })
+    }
+    // The component's illustration is in front of the selected paper.
+    // Sample only the built-in pictures, never edited captions or fields.
+    preview.querySelectorAll<HTMLElement>('.vq-sf-postcard img.vq-sf-art,.lab-pair-water').forEach(sample)
+    return true
+  }
+  return false
+}
+
 // Public scroll ports clip their own children. Cache only a strip near the
 // panel, in document coordinates, so ordinary page scroll needs no reflow.
 export function measure(area: Rect, cards?: WeakMap<Element,Rect>) {
@@ -148,16 +167,7 @@ export function measure(area: Rect, cards?: WeakMap<Element,Rect>) {
     if (clip) item.clip = clip
     rows.push(item)
   }
-  const preview = document.querySelector<HTMLElement>('#lab-workbench:not([hidden]) .lab-viewport')
-  if (preview) {
-    const plane = previewPaper(preview)
-    if (plane) {
-      const rect = position(plane.bounds)
-      cards?.set(preview.parentElement!,rect)
-      rows.push({ ...rect, paper:plane.canvas, ink:'', radius:0 })
-    }
-    return rows
-  }
+  if (previewLayers(rows,sample,cards)) return rows
   const scene = document.getElementById('lab-studio')
   if (scene && !scene.hidden) scene.querySelectorAll<HTMLElement>(studio).forEach(sample)
   else for (const group of document.querySelectorAll<HTMLElement>('.lab-section')) {

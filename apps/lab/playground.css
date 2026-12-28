@@ -194,3 +194,31 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   --sheet: var(--vq-surface);
 }
 :is([data-solid=true],[data-contrast=true]) :is(#lab-zoom,#lab-backgrounds) { background-color: #3b414c; }
+
+/* Keep the refracted illustration opaque, then tint the reading area.
+   Let the colour of the scene come through the shoulders of the lens. */
+#lab-main .vq-sf [data-vq-lens] {
+  --lens-density: calc(28% + var(--vq-glass-tint,.5) * 34%);
+  --lens-film: color-mix(in srgb,var(--vq-film-color) var(--lens-density),transparent);
+  --lens-edge: color-mix(in srgb,var(--lens-film) 16%,transparent);
+  --vq-depth-shadow: 0 3px 5px #0a123322,0 9px 16px -5px #0e143e40;
+  --vq-key: .88;
+}
+#lab-main .vq-sf [data-vq-lens]::before {
+  background-image: var(--vq-spark,none),
+    linear-gradient(180deg,var(--lens-edge),var(--lens-film) 29% 73%,var(--lens-edge)),
+    var(--vq-ray-image);
+  background-size: 100% 100%;
+  box-shadow: inset 0 1px 1px #fffc,inset 0 -1px 2px #e2f3ff96,inset 0 -4px 6px #0e163133;
+}
+#lab-main .vq-sf [data-vq-lens]:is([data-glass=accent],[aria-pressed=true]) {
+  --lens-density: 68%;
+  --lens-edge: color-mix(in srgb,var(--vq-accent) 24%,transparent);
+}
+#lab-main .vq-sf [data-vq-lens] small { color: inherit; }
+
+#lab-main .vq-sf output[data-vq-lens] { --lens-density: 70%; }
+[data-theme=dark] #lab-main .vq-sf [data-vq-lens]:not([data-glass=accent],[aria-pressed=true]) {
+  --lens-density: calc(41% + var(--vq-glass-tint,.5) * 34%);
+  --vq-key: .35;
+}

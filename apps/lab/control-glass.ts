@@ -1,16 +1,18 @@
 import { bindGlassBackdrop } from '../../packages/components/basic.js'
+import { approvedArt } from './surfaces-art.js'
 import { previewPaper } from './preview-paper.js'
 import { backdrop } from './scenery-swatch.js'
 
 type Plane={canvas:HTMLCanvasElement,bounds:DOMRect}
-type ImageCache=WeakMap<HTMLImageElement,HTMLCanvasElement>
+type ImageCache=WeakMap<HTMLImageElement,{url:string,canvas:HTMLCanvasElement}>
 
 // The backing plane is the cover-fitted illustration before clipping.
 function picture(img:HTMLImageElement,cache:ImageCache):Plane|undefined {
-  if(!img.complete || !img.naturalWidth || !img.src.startsWith('data:image/svg+xml;charset=utf-8,'))return
+  if(!img.complete || !img.naturalWidth || !approvedArt(img))return
   const rect=img.getBoundingClientRect()
   if(!rect.width || !rect.height)return
-  let canvas=cache.get(img)
+  const url=img.currentSrc || img.src, previous=cache.get(img)
+  let canvas=previous?.url===url ? previous.canvas : undefined
   if(!canvas) {
     canvas=document.createElement('canvas')
     const scale=480/Math.max(img.naturalWidth,img.naturalHeight)
@@ -19,7 +21,7 @@ function picture(img:HTMLImageElement,cache:ImageCache):Plane|undefined {
     const ctx=canvas.getContext('2d')
     if(!ctx)return
     ctx.drawImage(img,0,0,canvas.width,canvas.height)
-    cache.set(img,canvas)
+    cache.set(img,{url,canvas})
   }
   const zoom=Math.max(rect.width/img.naturalWidth,rect.height/img.naturalHeight)
   const w=img.naturalWidth*zoom,h=img.naturalHeight*zoom
@@ -58,7 +60,7 @@ function postcards() {
   const last=new WeakMap<Element,{left:HTMLCanvasElement,right:HTMLCanvasElement,key:string,canvas:HTMLCanvasElement}>()
   return (el:HTMLElement) => {
     const owner=el.closest('.vq-sf-postcard')
-    if(!owner || owner.closest('[data-private],[contenteditable]'))return
+    if(!owner || owner.closest('[data-private],[data-personal],[contenteditable]'))return
     const [first,second]=owner.querySelectorAll<HTMLImageElement>(':scope > img.vq-sf-art,[data-slides] > div:not([hidden]) img.vq-sf-art')
     if(!first)return
     const a=picture(first,cache)
@@ -78,9 +80,14 @@ function postcards() {
 }
 
 export function controlGlass(signal:AbortSignal) {
+  document.addEventListener('load',e=>{
+    if(e.target instanceof HTMLImageElement && e.target.closest('.vq-sf-postcard'))
+      e.target.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))
+  },{signal,capture:true})
   bindGlassBackdrop(document.body,signal,{
     viewport:host=>host.querySelector<HTMLElement>(':scope > .lab-viewport') ?? undefined,
     background:host=>host.matches('.lab-viewport') ? previewPaper(host)?.canvas : backdrop(Number(host.dataset.print)||0),
+    hasLocal:host=>!!host.querySelector('.vq-sf-postcard'),
     local:postcards()
   })
 }

@@ -36,7 +36,14 @@ function landscape(palette: number) {
   </svg>`
 }
 
+const scenes = new Map<number,string>()
+export function surfaceLandscape(index: number) {
+  const key = index % colors.length
+  if (!scenes.has(key)) scenes.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(landscape(key)))
+  return scenes.get(key)!
+}
+
 export function art(item: SurfaceItem, index = 0) {
-  const src = item.image ?? ('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(landscape(index)))
+  const src = item.image ?? surfaceLandscape(index)
   return `<img class="vq-sf-art" alt="${escape(item.alt ?? '')}" draggable="false" src="${escape(src)}">`
 }

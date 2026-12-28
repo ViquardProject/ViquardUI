@@ -57,3 +57,35 @@
   [data-examples] .lab-section #C17, [data-examples] .lab-section #C36 { grid-column: 1 / -1; }
 }
 [data-examples] .lab-section .lab-card .lab-stage[data-example] { max-width: 100%; }
+
+/* The caption stays on the photograph. Only the toolbar samples the coast. */
+.lab-stage [data-vq-surface=dock] { container-type: inline-size; }
+.vq-sf .lab-dock-coast {
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 10px;
+  aspect-ratio: auto;
+  min-height: max(166px, 100cqw / 1.84);
+}
+.vq-sf .lab-dock-coast [data-pages] {
+  width: 100%;
+  padding: 14px 17px 42px;
+  background: linear-gradient(#072535a8, #07253585 calc(100% - 42px), transparent);
+  color: white;
+  text-align: start;
+}
+.lab-dock-coast [data-pages] span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.vq-sf .lab-dock-coast [data-pages] strong { margin: 0; font-size: var(--vq-title); }
+.vq-sf .lab-dock-coast [data-pages] small { color: inherit; font-size: inherit; }
+.vq-sf .lab-dock-coast [role=toolbar] { flex: none; max-width: calc(100% - 16px); }
+:root:is([data-contrast=true],[data-solid=true]) .lab-dock-coast [data-pages] {
+  background: var(--vq-surface);
+  color: var(--vq-ink);
+  padding-block: 12px;
+}

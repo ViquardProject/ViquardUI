@@ -11,6 +11,7 @@ import type { Copy } from './shared/copy.js'
 import type { SurfaceKind, SurfaceOptions } from './surfaces/model.js'
 
 export type { SurfaceKind, SurfaceChange, SurfaceOptions, SurfaceItem } from './surfaces/model.js'
+export { surfaceLandscape } from './surfaces/art.js'
 export type { SurfaceIcon } from './surfaces/icons.js'
 export function surfaceMarkup(options:SurfaceOptions,copy:Copy={}) {
   return renderSurface(options,copy,sliderMarkup)

@@ -1,3 +1,4 @@
+import { pictureLens, releaseLens } from './picture-lens.js'
 import { facet } from './facet.js'
 import { glassAllowed } from '../../dom/preferences.js'
 import { paintedBounds, trackMaterial } from './live-rim.js'
@@ -11,6 +12,8 @@ export interface GlassSource {
   viewport?:(host:HTMLElement)=>HTMLElement|undefined
   /** Immutable, same-origin image matching the host's background. */
   background:(host:HTMLElement)=>HTMLCanvasElement|undefined
+  /** Hosts with their own artwork can paint even without a shared backdrop. */
+  hasLocal?:(host:HTMLElement)=>boolean
   /** Optional local artwork in viewport coordinates, e.g. a slide. */
   local?:(surface:HTMLElement)=>GlassPlane|undefined
 }
@@ -121,9 +124,8 @@ function detached(el:HTMLElement,card:HTMLElement) {
 interface Ray { source:ImageData, key:string }
 type Layers = Map<HTMLElement,Ray>
 
-function surfaces(card: HTMLElement,field: Field) {
+function surfaces(card: HTMLElement,bounds: DOMRect,crop: number) {
   const entries = []
-  const {card:bounds,crop} = field
   const density = document.documentElement.dataset.tier==='L2' ? 1.25 : .88
   for (const el of card.querySelectorAll<HTMLElement>(shells)) {
     if (el.closest(excluded) || el.parentElement?.closest(shells)) continue
@@ -142,23 +144,24 @@ function surfaces(card: HTMLElement,field: Field) {
   return entries
 }
 
-function project(card:HTMLElement,source:ImageData,layers:Layers,art:GlassSource,read:ReturnType<typeof field>) {
+function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:GlassSource,read:ReturnType<typeof field>) {
   const bounds = card.getBoundingClientRect()
   const left=card.clientLeft, top=card.clientTop
   const area = new DOMRect(bounds.left+left,bounds.top+top,bounds.width-2*left,bounds.height-2*top)
   const css=getComputedStyle(card)
   const zoom=css.backgroundSize.split(' ')[0]?.endsWith('%') ? parseFloat(css.backgroundSize)/100 : 1
-  const field = { source, sample:radiometry(source), card:area,zoom:zoom||1,
+  const field = source && { source, sample:radiometry(source), card:area,zoom:zoom||1,
     crop:parseFloat(css.backgroundPositionX)/100 || 0 }
   const dark=document.documentElement.dataset.theme==='dark'
   const stale = new Set(layers.keys())
   const nested = !card.classList.contains('vq-glass-host')
-  const entries = area.width>0 && area.height>0 ? surfaces(card,field) : []
+  const entries = area.width>0 && area.height>0 ? surfaces(card,area,field?.crop ?? 0) : []
   for (const entry of entries) {
     const {el,b,radius,scale}=entry
     const local=art.local?.(el)
     const data=local && read(local.canvas)
     const plane=local && data ? { source:data,sample:radiometry(data),card:local.bounds,crop:0,zoom:1 } : field
+    if(!plane)continue
     const box=plane.card
     // A saturated photo needs a thinner reflection over small controls.
     const opacity = nested && !local ? (el.matches('[data-glass=accent],.vq-primary') ? 58 : 112) : 205
@@ -166,14 +169,15 @@ function project(card:HTMLElement,source:ImageData,layers:Layers,art:GlassSource
     stale.delete(el)
     const previous=layers.get(el)
     if (previous?.key===key && previous.source===plane.source) continue
-    const image = render(plane,b,radius,scale,dark,opacity)
+    const image = data ? pictureLens(el,b,radius,box,data,dark) : render(plane,b,radius,scale,dark,opacity)
     if (image) {
+      el.toggleAttribute('data-vq-lens',!!data)
       el.style.setProperty('--vq-ray-image',image)
       layers.set(el,{source:plane.source,key})
     }
   }
   for (const n of stale) {
-    n.style.removeProperty('--vq-ray-image')
+    releaseLens(n)
     layers.delete(n)
   }
 }
@@ -240,7 +244,7 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     frame = idle ? window.requestIdleCallback(flush,{timeout:130}) : window.setTimeout(flush,42)
   }
   const clear = (el:HTMLElement) => {
-    maps.get(el)?.forEach((_,n)=>n.style.removeProperty('--vq-ray-image'))
+    maps.get(el)?.forEach((_,n)=>releaseLens(n))
     maps.delete(el)
   }
   function flush(deadline?: IdleDeadline) {
@@ -257,14 +261,17 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     queue.delete(card)
     const host=viewport(card)
     const source=read(art.background(host))
-    if (source && shown.has(card)) {
+    if (shown.has(card) && (source || glassAllowed() && art.hasLocal?.(host))) {
       const layers = maps.get(card) ?? new Map<HTMLElement,Ray>()
       project(host,source,layers,art,read)
       maps.set(card,layers)
     }
   }
   const update = (el:HTMLElement) => {
-    if (!shown.has(el) || !read(art.background(viewport(el)))) { clear(el);queue.delete(el);return }
+    const host=viewport(el)
+    if (!shown.has(el) || !glassAllowed() || (!art.hasLocal?.(host) && !read(art.background(host)))) {
+      clear(el);queue.delete(el);return
+    }
     queue.add(el)
     schedule()
   }
