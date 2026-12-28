@@ -58,6 +58,24 @@ export async function check(page) {
       await p.clock.runFor(900)
       assert.ok(Math.abs((await point(lens))[0] - (await point(destination))[0]) < 1, id + ' lost selection')
     }
+    const search = p.locator('#C15 [aria-controls=vq-searchbar]')
+    await reveal(search)
+    // Reproduce a release-only coordinate adjustment. A genuine fast
+    // pull still suppresses the click even without an intermediate move.
+    const states = await search.evaluate(button => [14,7].map(delta => {
+      const r=button.getBoundingClientRect()
+      const event = (type,dy) => new PointerEvent(type,{
+        bubbles:true,cancelable:true,isPrimary:true,pointerType:'touch',pointerId:72,
+        detail:type==='click'?1:0,clientX:r.x+r.width/2,clientY:r.y+r.height/2-dy
+      })
+      button.dispatchEvent(event('pointerdown',0))
+      button.dispatchEvent(event('pointerup',delta))
+      button.dispatchEvent(event('click',0))
+      return button.getAttribute('aria-expanded')
+    }))
+    assert.deepEqual(states,['false','true'])
+    await p.keyboard.press('Escape')
+    await p.clock.runFor(700)
     inspect(await p.evaluate(menuFrames, true))
     const source = p.locator('#C23 .vq-glass-source')
     await reveal(source)

@@ -79,7 +79,6 @@ type Begin = (event: PointerEvent) => Pull | undefined
 export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, finish: (suppress: boolean) => void) {
   const scope = new AbortController()
   const signal = scope.signal, id = start.pointerId
-  const slop = start.pointerType === 'touch' ? 6 : 3
   let moved = false, frame = 0, dx = 0, dy = 0
   function draw() {
     frame = 0
@@ -99,6 +98,9 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
     dx = event.clientX - start.clientX
     dy = event.clientY - start.clientY
     const up = event.type === 'pointerup'
+    // A compositor-adjusted touchend may differ from the original tap by
+    // a few pixels without any move. Preserve the normal drag threshold.
+    const slop = start.pointerType === 'touch' ? (up ? 8 : 6) : 3
     if (!moved && dx*dx + dy*dy > slop*slop) {
       if (!up) {
         try { el.setPointerCapture(id) } catch { return end() }
