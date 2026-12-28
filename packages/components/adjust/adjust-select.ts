@@ -104,8 +104,10 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
     const raw = rect.left - layout.left;
     const left = clamp(raw, layout.inset, layout.width - rect.width - layout.inset);
     light.position(left,rect.width,'grab',raw-left);
-    light(true, x, ms, 0.5);
   }
+  // A key can commit a new label before the shell arrives. Holding that
+  // destination must lift the incoming lens even with no pointermove.
+  if (!transfer || pressed.input === input) light(true, x, ms, 0.5);
 
   return {
     input, pause: light.pause,
@@ -117,7 +119,8 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
       const raw = point - grab - layout.left - width / 2;
       const offset = clamp(raw, layout.inset, layout.width - width - layout.inset);
       if (transfer) {
-        light.catchUp!((rect.left + rect.right - width) / 2 - layout.left - offset, time);
+        const live = shell.getBoundingClientRect();
+        light.catchUp!((live.left + live.right - width) / 2 - layout.left - offset, time);
         transfer = false;
       }
       light.position(offset, width, 'drag', raw - offset);

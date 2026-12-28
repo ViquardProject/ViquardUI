@@ -147,6 +147,34 @@ async function regrab(page,id) {
   await release(page,thumb)
 }
 
+async function pressAhead(page) {
+  const host=page.locator('#C08 [data-adjust=segments]')
+  const labels=host.locator('label')
+  await host.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await labels.nth(2).locator('input').evaluate(el=>{el.click();el.focus()})
+  await page.clock.runFor(700)
+  const b=await labels.nth(1).boundingBox()
+  const x=b.x+b.width/2, y=b.y+b.height/2
+  await page.keyboard.press('ArrowLeft')
+  assert(await labels.nth(1).locator('input').isChecked())
+  // Press the logical selection while its painted shell is still a slot away.
+  const slide=host.locator('.vq-adjust-slide')
+  assert((await slide.boundingBox()).x>x)
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.clock.runFor(550)
+  assert.equal(await host.locator('.vq-adjust-glyphs').count(),1)
+  const arrived=await slide.boundingBox()
+  assert(Math.abs(arrived.x+arrived.width/2-x)<1)
+  await page.mouse.move(x-12,y)
+  await page.clock.runFor(40)
+  const moved=await slide.boundingBox()
+  assert(moved.x<arrived.x && moved.x>arrived.x-13)
+  await page.mouse.up()
+  await page.clock.runFor(900)
+  assert.equal(await host.locator('.vq-adjust-glyphs').count(),0)
+}
+
 export async function check(page) {
   const epoch=Date.now()
   await page.clock.install({time:new Date(epoch)})
@@ -161,5 +189,6 @@ export async function check(page) {
   await fallback(page,'C04')
   await regrab(page,'C08')
   await regrab(page,'C03')
+  await pressAhead(page)
   assert.equal(await page.locator('html').getAttribute('data-tier'),'L2')
 }

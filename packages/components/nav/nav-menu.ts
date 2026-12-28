@@ -1,6 +1,6 @@
 import { revealCurve, menu as msFor } from '../../tokens/timing.js'
 import { interruption } from '../../dom/preferences.js'
-import { motion } from '../../tokens/index.js'
+import { controlMotion as motion } from '../../tokens/index.js'
 import { menuColumns } from './nav-menu-columns.js'
 import { desktopMenu, menuTrail, motionAllowed as enabled } from './nav-menu-trail.js'
 

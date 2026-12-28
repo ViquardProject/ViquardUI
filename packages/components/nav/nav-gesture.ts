@@ -25,13 +25,12 @@ function enabled(bar: HTMLElement, item: HTMLElement) {
 
 function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: PointerEvent): Touch | undefined {
   if (!event.isPrimary || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-  const target = event.target
-  if (!(target instanceof Node)) return
-  const slot=items.findIndex(item=>item.contains(target))
+  // The pointerdown listener is on the rail, so its target is a DOM node.
+  const slot = items.findIndex(item => item.contains(event.target as Node))
   const owner = items[slot]
   if (!owner || !enabled(bar, owner)) return
   const { left, width } = owner.getBoundingClientRect()
-  if (!(width > 0)) return
+  if (!width) return
   const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
   const point = slot + (event.clientX - left - width / 2) / pitch
   const start = lens.press(slot, owner, event, pitch)

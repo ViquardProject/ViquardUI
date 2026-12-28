@@ -21,15 +21,13 @@ export function focus(input: HTMLInputElement) {
 
 // reset 事件早于浏览器恢复默认值，取消本次拖动，等原生事务完成后再同步装饰层。
 export function onReset(input: HTMLInputElement, signal: AbortSignal, cancel: () => void, sync: () => void) {
-  const form = input.form;
-  if (!form) return;
-  function reset(event: Event) {
+  input.form?.addEventListener('reset', event => {
     cancel();
-    queueMicrotask(() => {
-      if (!event.defaultPrevented && !signal.aborted) sync();
-    });
-  }
-  form.addEventListener('reset', reset, { signal });
+    const restore = () => {
+      if (!event.defaultPrevented && !signal.aborted && input.form === event.target) sync();
+    };
+    queueMicrotask(() => event.eventPhase ? setTimeout(restore, 0) : restore());
+  }, { signal });
 }
 
 // 仅拖动期间绑定环境事件。输入所属的指针不随装饰层位置、材质或档位变化。
@@ -133,7 +131,6 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
   trackFocus(host, signal);
   function down(event: PointerEvent) {
     if (active || !event.isPrimary || event.button !== 0) return;
-    suppress = false;
     const session = begin(event.clientX, performance.now(), event.clientY, event.pointerType === 'touch');
     if (!session) return;
     suppress = true;
@@ -153,8 +150,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
 
   function click(event: MouseEvent) {
     // Chromium 触摸的合成 click 也可能 detail=0，用指针来源与键盘激活区分。
-    const pointerClick = event instanceof PointerEvent && event.pointerType;
-    if (suppress && (event.detail > 0 || pointerClick)) {
+    if (suppress && (event.detail > 0 || (event as PointerEvent).pointerType)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       suppress = false;

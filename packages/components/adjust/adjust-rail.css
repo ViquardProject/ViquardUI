@@ -25,6 +25,8 @@
 .vq-adjust-range .vq-adjust-slide, [data-adjust='range'] .vq-adjust-fill { left: auto; }
 [data-adjust='range']:dir(rtl) .vq-adjust-fill { transform-origin: right center; }
 [data-adjust='slider']:dir(rtl) .vq-adjust-fill { transform: scaleX(-1); }
+/* Keep both palette colors available to the optical renderer at zero. */
+[data-vq-empty] .vq-adjust-fill, [data-vq-empty] .vq-adjust-bend::after { visibility: hidden; }
 .vq-adjust-range .vq-adjust-bend {
   --vq-cap-start: clamp(0px, (var(--vq-ink-span, 0px) - 14px) * 1.8, 5.25px);
   --vq-cap-end: clamp(0px, (var(--vq-to, 0px) - 14px) * 1.5, 6px);
@@ -36,6 +38,7 @@
     radial-gradient(ellipse var(--vq-cap-end) 7px at 100% 50%,var(--vq-adjust-rail) 18%,transparent 82%),
     linear-gradient(#15152533,transparent 39%,transparent 70%,#ffffff17), var(--vq-surface);
 }
+[data-vq-empty] .vq-adjust-bend { --vq-cap-start: 0px; }
 .vq-adjust-range .vq-adjust-bend::before,
 .vq-adjust-range .vq-adjust-bend::after {
   content: '';

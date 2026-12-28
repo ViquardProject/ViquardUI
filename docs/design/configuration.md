@@ -33,7 +33,7 @@
 | version | 当前格式为 1。未知字段和未知画廊编号会中止构建并给出路径 |
 | theme、palette | 主题选 system、light、dark。画廊配色选 system、blue、green、orange、rose、violet。查询参数 theme、accent 可临时替换 |
 | tier、holdOptics | auto 在常规入口启动 L1，离线增强入口启动 L2。也可选 L0、L1、L2。开启保持玻璃档位时，L1 不因一段长帧切到 L0，L2 优先降低采样成本。关闭后允许按负载降档。系统辅助模式以及光学不可用时保留降级路径 |
-| navigation、tint | compact 为默认，wide 切换导航比例和运动模型。浓度为 0 到 100 的整数 |
+| navigation、tint | compact 为默认，wide 切换导航的尺寸、拉伸与抬升比例。浓度为 0 到 100 的整数 |
 | tokens、light、dark | 同一作用域先使用 tokens，再合入当前明暗主题。组件局部设置覆盖继承值。高对比度优先于自定义颜色 |
 | components | 画廊按 C01 至 C72 编号。每项可设置 tokens、light、dark、copy、variant。空字符串键代表附注。保留原文中的占位符，按完整原文匹配。构建时输出 dist/components.json |
 | copy、variant | 分别对应基础和替代示例中的可编辑文案。应用自有的数据、资源、事件逻辑和演示业务生成的状态句仍由宿主提供。更新上游原文时需同步检查翻译键 |

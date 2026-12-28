@@ -1,4 +1,4 @@
-import { motion } from '../../tokens/index.js'
+import { controlMotion as motion } from '../../tokens/index.js'
 import { interruption, watchMotion } from '../../dom/preferences.js'
 import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
 // Optional material installs a reversible reveal for fine pointers.

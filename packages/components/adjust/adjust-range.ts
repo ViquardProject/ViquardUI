@@ -50,6 +50,9 @@ function draw(state: State, active?: State['handles'][number], at?: number, cap 
     b.slide.style.insetInlineStart = end * 100 + '%';
     fill.transform = 'scaleX(' + (end - start) + ')';
   } else {
+    // WebKit can round the two edges of a zero-width projection apart.
+    // Suppress both ink layers when the raised cap reaches the minimum.
+    state.path.toggleAttribute('data-vq-empty', !start && cap === -1);
     fill.setProperty('--vq-progress', start * 100 + '%');
     fill.setProperty('--vq-cap-shift', String(2 * start - 1 - cap));
   }

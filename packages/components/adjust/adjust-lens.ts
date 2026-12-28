@@ -5,9 +5,9 @@ import { motionAllowed as animated, glassAllowed, watchPreferences } from '../..
 import { strainFor } from '../../core/geometry.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
-import { filteredSpeed, springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
+import { filteredSpeed, controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
 import { switchProjection } from './adjust-optics.js';
-import { motion } from '../../tokens/index.js';
+import { controlMotion as motion } from '../../tokens/index.js';
 
 type Kind = 'slider' | 'range' | 'switch' | 'segments';
 type Position = (x: number, size: number) => void;
