@@ -4,7 +4,7 @@ import { projection, type Shape } from './setting-rim.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
-import { observe } from './setting-watch.js'
+import { observe, settleAfterScroll } from './setting-watch.js'
 import { box, measure, paintScene, type Rect } from './scenery.js'
 
 /** Some engines accept backdrop-filter but fail to blur fixed descendants. */
@@ -13,7 +13,9 @@ export const needsProjection = () => !CSS.supports('backdrop-filter: blur(1px)')
 
 type Brush = CanvasRenderingContext2D
 const root = document.documentElement
-const tint = () => Number(root.style.getPropertyValue('--vq-glass-tint') || '.5')
+// The input owns the new value before the root's inherited tint is
+// committed. Both projections and CSS read the same value in this frame.
+const tint = () => (document.getElementById('lab-tint') as HTMLInputElement).valueAsNumber / 100
 
 function brush(willReadFrequently = false) {
   return document.createElement('canvas').getContext('2d',{willReadFrequently})
@@ -96,15 +98,22 @@ function optics(layer: Layer, menu = false, movingPane = false) {
   return { canvas,draw,card:(node:Element)=>cards.get(node),hasCover:() => zoomable }
 }
 
+function washStrength(layer: Layer, menu: boolean, full: boolean) {
+  if (menu) return full && !needsProjection() ? .62 : 1.83
+  if (layer === 'pane') return full ? 1.35 : 2.05
+  if (layer === 'player') return root.dataset.theme === 'dark' ? 3 : 2.3
+  return 1
+}
+
 function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
-  let surface: ReturnType<typeof optics>
+  let surface: ReturnType<typeof optics>, cancelExposure: ReturnType<typeof settleAfterScroll> | undefined
   const pane = layer === 'pane', live = layer === 'player' && panel.hasAttribute('data-live')
   const menu = panel.matches('.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]')
   const project = pane && projecting(panel)
-  let frame = 0, timer = 0, dirty = true, moving = false, key = '', lastY = scrollY, radius = 0
-  let area: Rect | undefined
+  let frame = 0, dirty = true, moving = false, key = '', lastY = scrollY, radius = 0, area: Rect | undefined
   function clear() {
-    clearTimeout(timer)
+    cancelExposure?.()
+    cancelExposure = undefined
     cancelFrame(frame)
     frame = 0
     registerPlane(panel)
@@ -135,13 +144,13 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     if (changed || project) radius = paneRadius(panel,next.h,project ? next.w/panel.offsetWidth : undefined)
     const shift = pane || live ? 0 : Math.min(2,Math.max(-2,(scrollY - lastY) * .09))
     lastY = scrollY
-    const wash = menu ? (full && !needsProjection() ? .62 : 1.83) :
-      pane ? (full ? 1.35 : 2.05) : layer === 'player' ? (root.dataset.theme === 'dark' ? 3 : 2.3) : 1
+    const wash = live ? 0 : washStrength(layer,menu,full)
     const diffuseOnly=project&&!full&&panel.matches('.vq-sf dialog')
-    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,live ? 0 : wash,diffuseOnly)
-    clearTimeout(timer)
+    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash,diffuseOnly)
+    cancelExposure?.()
     registerPlane(panel,canvas)
-    timer = expose(panel,canvas,pane,scroll,flight)
+    const publish = expose(panel,canvas,pane,scroll,flight)
+    cancelExposure = publish ? settleAfterScroll(publish,canvas.isConnected) : undefined
     if (shift) schedule()
   }
   function schedule(stale = false, scroll = false) {

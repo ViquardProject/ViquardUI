@@ -44,14 +44,15 @@ export function applyDesign(root:HTMLElement, input:Design, signal?:AbortSignal)
   owners.get(root)?.()
   const profile=railProfile(root,design)
   const before=root.dataset.theme
-  const setTheme=root===root.ownerDocument.documentElement && design.theme && design.theme!=='system'
-  if(setTheme) root.dataset.theme=design.theme!
+  const setTheme=root===root.ownerDocument.documentElement && design.theme!==undefined
   const general=apply(root), doc=root.ownerDocument.documentElement
   const local=new Map<HTMLElement,ReturnType<typeof apply>>()
   const refresh=()=>{
     const flags=preferences()
-    const dark=design.theme && design.theme!=='system' ? design.theme==='dark' :
-      doc.dataset.theme ? doc.dataset.theme==='dark' : flags.dark.matches
+    const theme=design.theme==='system' ? (flags.dark.matches ? 'dark' : 'light') :
+      design.theme ?? doc.dataset.theme ?? (flags.dark.matches ? 'dark' : 'light')
+    if(setTheme && root.dataset.theme!==theme) root.dataset.theme=theme
+    const dark=theme==='dark'
     const high=doc.dataset.contrast==='true' || flags.contrast.matches || flags.forced.matches
     const plain=high || doc.dataset.solid==='true' || flags.solid.matches
     const tokens=(s:Scope)=>{

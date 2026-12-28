@@ -103,7 +103,7 @@ function header() {
       <label>减少动态效果<input class="vq-choice" type="checkbox" id="lab-reduce"></label>
       <label>降低透明度<input class="vq-choice" type="checkbox" id="lab-solid"></label>
       <label>增强对比度<input class="vq-choice" type="checkbox" id="lab-contrast"></label>
-      <label title="负载升高时保留真实折射，优先减少采样密度">保持 L2 光学<input class="vq-choice" type="checkbox" id="lab-hold-optics" checked></label>
+      <label title="负载升高时保留当前玻璃档位，L2 优先减少采样密度">保持玻璃档位<input class="vq-choice" type="checkbox" id="lab-hold-optics" checked></label>
       <label>彩色衬底<input class="vq-choice" type="checkbox" id="lab-scenery" aria-controls="lab-main"></label>
       <label>文字折射测试<input class="vq-choice" type="checkbox" id="lab-specimen" aria-controls="lab-hero"></label>
       </div><div class="lab-setting-links"><button class="vq-action" type="button" id="lab-system">跟随系统</button>

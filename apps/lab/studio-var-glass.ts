@@ -15,8 +15,14 @@ function placement(plate: HTMLElement, frame: HTMLElement) {
   const {width,height,left,top} = plate.getBoundingClientRect()
   const cover = frame.getBoundingClientRect()
   if (!width || !height || !cover.width || !cover.height) return
-  return {width,height,dx:left-cover.left-cover.width/2,dy:top-cover.top-cover.height/2,
-    coverWidth:cover.width,coverHeight:cover.height}
+  // The column can enter with different horizontal and vertical scales.
+  // Cache the crop in layout pixels. Neither the cover nor the toolbar
+  // receives a resize event when their shared transform finishes.
+  const style = getComputedStyle(frame)
+  const coverWidth = parseFloat(style.width), coverHeight = parseFloat(style.height)
+  const sx = coverWidth / cover.width, sy = coverHeight / cover.height
+  return {width:width*sx,height:height*sy,dx:(left-cover.left)*sx-coverWidth/2,
+    dy:(top-cover.top)*sy-coverHeight/2,coverWidth,coverHeight}
 }
 type Placement = NonNullable<ReturnType<typeof placement>>
 

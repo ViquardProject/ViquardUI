@@ -34,6 +34,9 @@ export async function measureMaterial(page) {
     const sample=async values=>{
       trigger.click()
       const all=el.parentElement.getAnimations({subtree:true}).filter(a=>a.id==='vq-rail')
+      // A competing CSS transition can hide the new layout so railMotion
+      // sees zero displacement. In that case the clock below controls nothing.
+      if(!all.some(a=>a.effect.target===el))throw new Error('The dock did not start its rail animation')
       for(const a of all)a.playbackRate=0
       const buffers=new Set(), poses=new Set()
       for (const t of values){

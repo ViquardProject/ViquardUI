@@ -25,7 +25,7 @@ export function onReset(input: HTMLInputElement, signal: AbortSignal, cancel: ()
   if (!form) return;
   function reset(event: Event) {
     cancel();
-    void Promise.resolve().then(() => {
+    queueMicrotask(() => {
       if (!event.defaultPrevented && !signal.aborted) sync();
     });
   }
@@ -38,7 +38,7 @@ function watch(host: HTMLElement, session: Session, cancel: () => void, invalida
   const observer = new MutationObserver(() => {
     if (!session.input.isConnected || session.input.matches(':disabled')) cancel();
   });
-  observer.observe(host, { attributes: true, subtree: true, attributeFilter: ['disabled'], childList: true });
+  observer.observe(host, { subtree: true, attributeFilter: ['disabled'], childList: true });
   window.addEventListener('blur', cancel, {signal});
   window.addEventListener('pagehide', cancel, {signal});
   window.addEventListener('resize', invalidate, {signal});
@@ -87,7 +87,7 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     delete host.dataset.holding;
     cleanup();
     release();
-    if (frame) cancelFrame(frame);
+    cancelFrame(frame);
     if (host.hasPointerCapture(start.pointerId)) host.releasePointerCapture(start.pointerId);
     session.finish(action);
   }
@@ -101,7 +101,7 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     dragging = decision === 'drag';
     pending = event;
     if (event.type === 'pointerup') {
-      if (frame) cancelFrame(frame);
+      cancelFrame(frame);
       paint();
       finish(dragging ? 'drag' : 'tap');
     } else if (dragging && !frame) {
@@ -153,7 +153,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
 
   function click(event: MouseEvent) {
     // Chromium 触摸的合成 click 也可能 detail=0，用指针来源与键盘激活区分。
-    const pointerClick = event instanceof PointerEvent && Boolean(event.pointerType);
+    const pointerClick = event instanceof PointerEvent && event.pointerType;
     if (suppress && (event.detail > 0 || pointerClick)) {
       event.preventDefault();
       event.stopImmediatePropagation();

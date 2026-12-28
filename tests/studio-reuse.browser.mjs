@@ -109,29 +109,33 @@ async function reverse(page,panel,trigger,closer = trigger) {
   const state = await page.evaluate(async ([selector,key,close]) => {
     const node = document.querySelector(selector)
     const button = document.querySelector(key)
-    const frame = () => new Promise(requestAnimationFrame)
     const settle = () => Promise.allSettled(document.getAnimations().map(a => a.finished))
     await settle()
     const origin = node.getBoundingClientRect()
     document.querySelector(close).click()
     const inactive = node.inert
-    // Sample between the endpoints without seeking a running compositor transition.
-    const move = node.getAnimations().find(a => a.transitionProperty === 'transform')
-    if (!move) throw Error(selector + ' did not start a transform transition')
-    const limit = move.effect.getTiming().duration * .2
-    for (let i = 0; i < 12 && move && move.currentTime < limit; i++) await frame()
+    // dockMotion animates the live panel and its contents together. Seek
+    // the shared flight so a slow frame cannot skip over the interruption.
+    const move = node.getAnimations().find(a => a.id === 'vq-morph')
+    if (!move || !move.effect.getKeyframes().some(k => k.transform)) throw Error(selector + ' did not start a transform animation')
+    for (const animation of node.getAnimations({subtree:true})) {
+      if (!animation.id.startsWith('vq-morph')) continue
+      animation.pause()
+      animation.currentTime = animation.effect.getTiming().duration * .5
+    }
     const before = node.getBoundingClientRect()
+    if (Math.abs(before.width-origin.width) + Math.abs(before.height-origin.height) < 1)
+      throw Error(selector + ' did not move before reversal')
     const reflow = document.getAnimations().some(a => a.transitionProperty?.startsWith('grid-template'))
     button.click()
     const after = node.getBoundingClientRect()
     await settle()
-    // Gecko and WebKit may advance the compositor between reads. A reset to the
-    // open position would discard all prior travel, not a fraction of one frame.
-    const continuous = dir => Math.abs(after[dir]-before[dir]) <= 2 + Math.abs(before[dir]-origin[dir]) * .2
+    const continuous = dir => Math.abs(after[dir]-before[dir]) < 1
     const restored = node.getBoundingClientRect()
     const flags = [inactive,!node.inert,button.getAttribute('aria-expanded'),!reflow && restored.width > 0,
-      continuous('x') && Math.abs(restored.x-origin.x) < 2,continuous('y') && Math.abs(restored.y-origin.y) < 2]
-    const positions = [origin,before,after,restored].map(r => [r.x,r.y])
+      continuous('x') && continuous('width') && Math.abs(restored.x-origin.x) < 2,
+      continuous('y') && continuous('height') && Math.abs(restored.y-origin.y) < 2]
+    const positions = [origin,before,after,restored].map(r => [r.x,r.y,r.width,r.height])
     return { flags, positions, tier:document.documentElement.dataset.tier }
   },[panel,trigger,closer])
   console.log(panel,'interrupted motion',JSON.stringify(state))

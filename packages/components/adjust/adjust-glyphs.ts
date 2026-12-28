@@ -1,4 +1,3 @@
-import { limitDetail } from '../../dom/pressure.js'
 import { localPixels } from '../../tokens/budget.js'
 import { watchPreferences, glassAllowed as permitted } from '../../dom/preferences.js'
 // 只重排分段控件自己声明的单行字形。外部节点、输入值与宿主图像不进入字稿。
@@ -11,7 +10,8 @@ interface LensShape {
   strength: number;
 }
 
-function lettering(host: HTMLElement, width: number, height: number) {
+function lettering(host: HTMLElement) {
+  const origin = host.getBoundingClientRect(), { width, height } = origin;
   const density = Math.min(Math.sqrt((localPixels.glyph - 100) / (width * height)), window.devicePixelRatio > 2 ? 2.25 : Math.max(1.5, window.devicePixelRatio || 1));
   if (density < 1.5) return;
   const w = Math.round(width * density), h = Math.round(height * density);
@@ -23,22 +23,20 @@ function lettering(host: HTMLElement, width: number, height: number) {
   source.height = h;
   const ink = source.getContext('2d', { willReadFrequently: true });
   if (!ink) return;
-  const origin = host.getBoundingClientRect();
-  const base = getComputedStyle(host);
+  ink.fillStyle = getComputedStyle(host).color;
   ink.scale(density, density);
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
   for (const node of captions) {
     const style = getComputedStyle(node);
     const box = node.getBoundingClientRect();
-    const text = node.textContent || '';
+    const text = node.textContent;
     if (node.childElementCount || !text || text.length > 96 || box.height > parseFloat(style.lineHeight) + 1) return;
     ink.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
-    ink.direction = style.direction === 'rtl' ? 'rtl' : 'ltr';
+    ink.direction = style.direction as CanvasDirection;
     const metrics = ink.measureText(text);
     if (Math.abs(metrics.width - box.width) > 2) return;
     const center = box.left - origin.left + box.width / 2;
-    ink.fillStyle = base.color;
     ink.globalAlpha = Number(style.opacity);
     ink.fillText(text, center, box.top - origin.top + box.height / 2);
   }
@@ -67,7 +65,9 @@ function stamp({ context, src, target, density, color }: Sheet, shape: LensShape
   const rx = Math.min(half, (height / 2 - 6 * density) * shape.stretch);
   const ry = rx * shape.height / shape.stretch;
   const paper = src[color]! < 128 ? 235 : 52;
-  const disperse = limitDetail() ? 0 : .39 * density * strength;
+  // The three ink samples share one displacement field. Keep their
+  // spacing stable throughout a crossing, even on a late frame.
+  const disperse = .39 * density * strength;
   data.set(src);
   function sample(x: number, y: number) {
     if (x < .5 || x >= width - .5 || y < .5 || y >= height - .5) return 0;
@@ -121,11 +121,11 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
   const shape: LensShape = { x: 0, size: 0, stretch: 1, height: 1, strength: 0 };
   function release() {
     if (!sheet) return;
-    const { context } = sheet;
+    const { canvas } = sheet.context;
     sheet = undefined;
     delete host.dataset.glyphs;
-    context.canvas.remove();
-    context.canvas.width = 0;
+    canvas.remove();
+    canvas.width = 0;
     preferences.disconnect();
   }
   const preferences = new MutationObserver(release);
@@ -134,13 +134,12 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
   function begin() {
     release();
     if (!permitted() || signal.aborted) return;
-    const { width, height } = host.getBoundingClientRect();
-    sheet = lettering(host, width, height);
+    sheet = lettering(host);
     if (!sheet) return;
     moved = true;
     sheet.context.canvas.addEventListener('contextlost', release, { once: true });
     preferences.observe(document.documentElement, {
-      attributes: true, attributeFilter: ['data-theme', 'data-accent'],
+      attributeFilter: ['data-theme', 'data-accent'],
     });
   }
   function position(x: number, size: number) {
@@ -149,9 +148,10 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
     shape.size = size;
   }
   function paint(strength: number, stretch: number, height: number, settled: boolean) {
-    if (settled || (strength < .01 && sheet && sheet.context.canvas.parentElement)) return release();
-    if (!sheet || strength < 0.01 || !shape.size) return;
-    if (signal.aborted || !permitted()) return release();
+    if (!sheet) return;
+    const { canvas } = sheet.context;
+    if (settled || signal.aborted || !permitted() || (strength < .01 && canvas.parentElement)) return release();
+    if (strength < .01 || !shape.size) return;
     if (!moved && Math.abs(shape.strength - strength) < 0.003
       && Math.abs(shape.stretch - stretch) * shape.size < 0.15 && Math.abs(shape.height - height) < 0.003) return;
     shape.strength = strength;
@@ -159,10 +159,10 @@ export function glyphLens(host: HTMLElement, signal: AbortSignal) {
     shape.height = height;
     stamp(sheet, shape);
     moved = false;
-    if (!sheet.context.canvas.parentElement) {
-      host.append(sheet.context.canvas);
+    if (!canvas.parentElement) {
+      host.append(canvas);
       host.dataset.glyphs = 'true';
     }
   }
-  return { begin, position, paint, release };
+  return { begin, position, paint };
 }

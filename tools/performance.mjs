@@ -30,7 +30,7 @@ async function baseContract(page) {
 async function instrument(page) {
   await page.addInitScript(threshold => {
     const request = window.requestAnimationFrame.bind(window)
-    const sample = { count: 0, draws: 0, writes: 0, maxPixels: 0, recording: false, times: [], tasks: [] }
+    const sample = { count: 0, draws: 0, glyphDraws: 0, writes: 0, maxPixels: 0, recording: false, times: [], tasks: [] }
     window.requestAnimationFrame = function (fn) {
       return request(t => {
         sample.count++
@@ -40,11 +40,15 @@ async function instrument(page) {
     const draw = CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       sample.draws++
+      if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
       return draw.apply(this, args)
     }
     const write = CanvasRenderingContext2D.prototype.putImageData
     CanvasRenderingContext2D.prototype.putImageData = function (image, ...args) {
       sample.writes++
+      // The CPU refraction pass submits ImageData directly. Only count the
+      // mounted C08 sheet, never an unrelated repaint or an offscreen copy.
+      if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
       sample.maxPixels = Math.max(sample.maxPixels, image.width * image.height)
       return write.call(this, image, ...args)
     }
@@ -144,18 +148,18 @@ async function segments(page, key = 'segments') {
   await canvas.waitFor()
   const heldDraws = await page.evaluate(async () => {
     await new Promise(resolve => setTimeout(resolve, 750))
-    const start = window.observation.draws
+    const start = window.observation.glyphDraws
     await new Promise(resolve => setTimeout(resolve, 500))
-    return window.observation.draws - start
+    return window.observation.glyphDraws - start
   })
   assert.equal(heldDraws, 0)
-  const before = await page.evaluate(() => { window.begin(); return window.observation.draws })
+  const before = await page.evaluate(() => { window.begin(); return window.observation.glyphDraws })
   for (const target of [1, 0, 1, 0, 1]) {
     await page.mouse.move(x + target * box.width, y, { steps: 36 })
   }
   await page.mouse.up()
   const stats = await finish(page)
-  const draws = await page.evaluate(() => window.observation.draws) - before
+  const draws = await page.evaluate(() => window.observation.glyphDraws) - before
   const final = await page.locator('#C08 input:checked').inputValue()
   const endTier = await root.getAttribute('data-tier')
   const result = { startTier, endTier, heldDraws, draws, final, ...stats.summary }

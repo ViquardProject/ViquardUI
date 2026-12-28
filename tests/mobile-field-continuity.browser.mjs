@@ -4,25 +4,29 @@ const groups=[[40,'.vf-stars'],[41,'.vf-pigments'],[46,'.vf-days'],[47,'.vf-peop
 
 // Pause one real transition in its middle. The next press must take over
 // this painted position, even in the gap between two native buttons.
-async function intercept(page,id,selector){
+async function intercept(page,id,selector,tier){
   const row=page.locator('#C'+id+' '+selector)
-  const point=await row.evaluate(el=>{
+  const {point,previous}=await row.evaluate(async (el,tier)=>{
     el.scrollIntoView({block:'center',behavior:'instant'})
+    // A pending downgrade may land between two Playwright calls. Restore
+    // the original tier in the same task that starts the next transition.
+    const previous=document.documentElement.dataset.tier
+    if(previous!==tier) document.querySelector('[data-grade='+tier+']').click()
     const buttons=el.querySelectorAll('button')
     buttons[0].click()
     for(const a of el.getAnimations({subtree:true}))a.finish()
-    return Promise.resolve().then(()=>{
-      buttons[buttons.length-1].click()
-      const lens=el.querySelector('.vf-lens')
-      if(!lens)return null
-      for(const a of lens.getAnimations()){
-        a.pause()
-        a.currentTime=83
-      }
-      const r=lens.getBoundingClientRect()
-      return {x:r.left+r.width/2,y:r.top+r.height/2,value:buttons.length-1}
-    })
-  })
+    await Promise.resolve()
+    buttons[buttons.length-1].click()
+    const lens=el.querySelector('.vf-lens')
+    if(!lens)return {point:null,previous}
+    for(const a of lens.getAnimations()){
+      a.pause()
+      a.currentTime=83
+    }
+    const r=lens.getBoundingClientRect()
+    return {point:{x:r.left+r.width/2,y:r.top+r.height/2,value:buttons.length-1},previous}
+  },tier)
+  if(previous!==tier)console.log('Selecting',tier,'for C'+id+' selection lens after',previous)
   assert(point,'Missing selection lens C'+id)
   return {row,point}
 }
@@ -44,9 +48,9 @@ async function sample(row,x,value,label){
   return state
 }
 
-async function trace(page,dispatch) {
+async function trace(page,tier,dispatch) {
   for(const [id,selector] of groups){
-    const {row,point}=await intercept(page,id,selector)
+    const {row,point}=await intercept(page,id,selector,tier)
     const {x,y,value}=point
     await dispatch('Start',{x,y})
     const initial=await sample(row,x,value,'grab C'+id)
@@ -63,9 +67,9 @@ async function trace(page,dispatch) {
 }
 
 export async function check(page){
-  if(!await page.evaluate(()=>['L1','L2'].includes(document.documentElement.dataset.tier)&&
-    !matchMedia('(prefers-reduced-motion: reduce),(forced-colors: active)').matches))return
-  await trace(page,async(type,point)=>{
+  const tier=await page.locator('html').getAttribute('data-tier')
+  if(!['L1','L2'].includes(tier) || await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce),(forced-colors: active)').matches))return
+  await trace(page,tier,async(type,point)=>{
     if(point)await page.mouse.move(point.x,point.y)
     if(type==='Start')await page.mouse.down()
     if(type==='Cancel'){await page.keyboard.press('Escape');await page.mouse.up()}
@@ -75,8 +79,14 @@ export async function check(page){
   const cdp=await page.context().newCDPSession(page)
   try{
     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true})
-    await trace(page,async(type,point)=>{
+    // Chromium can acknowledge a coalesced touch move before its pointer
+    // event reaches the row. Synchronize on input, independently of the lens.
+    await page.evaluate(()=>window.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch') window.touchX=event.clientX
+    },{capture:true}))
+    await trace(page,tier,async(type,point)=>{
       await cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:point?[{...point,id:1}]:[]})
+      if(type==='Move') await page.waitForFunction(x=>Math.abs(window.touchX-x)<1,point.x)
     })
   }finally{
     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false})

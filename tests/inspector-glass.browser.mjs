@@ -22,8 +22,16 @@ async function grab(page,control,dx) {
     const program=gl?.getParameter(gl.CURRENT_PROGRAM)
     const region=program && gl.getUniform(program,gl.getUniformLocation(program,'paperRegion'))
     const box=panel.getBoundingClientRect()
+    // During a scroll the registered plane is still the live canvas. Check
+    // its pixels here and the hand-off to a PNG separately after release.
+    const live=panel.querySelector(':scope > canvas[data-pane-glass]')
+    const painted=live && live.offsetWidth && live.offsetHeight &&
+      getComputedStyle(live).visibility==='visible' && Number(getComputedStyle(live).opacity)>.4 &&
+      live.getContext('2d').getImageData(0,0,live.width,live.height).data.some((v,i)=>i%4===3 && v>4)
+    const png=panel.style.getPropertyValue('--vq-environment').includes('data:image/png') &&
+      getComputedStyle(panel).backgroundImage.includes('data:image/png')
     return {
-      source:!!panel.style.getPropertyValue('--vq-environment'),
+      source:png || !!painted,
       alpha:canvas&&Number(getComputedStyle(canvas).opacity),
       geometry:region && Array.from(region),width:box.width,x:axis.left-box.left,
       value:+stage.querySelector('input[type=range]').value, entry:+stage.querySelector('input[type=number]').value,
@@ -69,6 +77,7 @@ export async function check(page) {
   assert.equal(await page.locator('.vq-adjust-thumb canvas').count(),1)
   await page.clock.runFor(1420)
   assert.equal(await card.locator('canvas').count(),0)
+  assert.match(await card.locator('dialog').evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/png/)
   await card.locator('[data-apply]').evaluate(el=>el.click())
   await card.locator('dialog').evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
   await page.clock.runFor(260)

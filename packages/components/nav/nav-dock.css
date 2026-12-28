@@ -1,12 +1,31 @@
+.vq-nav-dock [data-vq-sample], .vq-nav-dock .vq-nav-print > span {
+  flex-direction: column;
+  font-weight: 500;
+  font-size: .625rem;
+  gap: 1px;
+  line-height: 1.2;
+  padding-block: 3px;
+}
+.vq-nav-dock :is(.vq-nav-print,[data-vq-sample]) svg { width: 28px; height: 28px; transform: translateY(-.5px); }
+.vq-nav-dock .vq-nav-print svg { color: var(--vq-dock-ink, currentColor); }
+.vq-nav-print [data-solid-icon] { fill: currentColor; stroke: none; fill-rule: evenodd; }
+/* The filled variant fades while its outline is still fully inside the
+   lens. The same continuous lift drives both paths on retarget and grab. */
+.vq-nav-dock .vq-nav-print svg { --outline: clamp(0,(var(--vq-lifted) - .07) * 2.8,1); }
+.vq-nav-dock .vq-nav-print [data-outline-icon]:has(+ [data-solid-icon]) { opacity: var(--outline); }
+.vq-nav-dock .vq-nav-print [data-outline-icon] + [data-solid-icon] { opacity: calc(1 - var(--outline)); }
 /* The substrate and its glyphs travel together. Hit regions remain fixed. */
 .vq-nav-rail[data-vq-touch] > a:focus-visible { outline: none; }
-.vq-nav-dock { --vq-dock-selection: #e9e9eb; }
-[data-theme="dark"] .vq-nav-dock { --vq-dock-selection: #353537; }
+.vq-nav-dock { --vq-dock-selection: #e9e9eb; --vq-dock-clear: #f3f3f7; }
+[data-theme="dark"] .vq-nav-dock { --vq-dock-selection: #353537; --vq-dock-clear: #252529; }
 .vq-nav-dock[data-vq-liquid] {
+  --cap: 27px;
+  /* The clear centre persists into the last part of the contraction. */
+  --clarity: min(1,sqrt(3 * var(--vq-lifted)));
   --spread: calc(var(--vq-dock-spread) * var(--vq-lifted));
   --sx: calc(var(--vq-dock-width) + var(--vq-lifted) * var(--vq-dock-growth) + var(--vq-stretch) * var(--vq-dock-stretch));
   --sy: calc(1 + var(--vq-lifted) * var(--vq-dock-rise) - var(--vq-stretch) * var(--vq-dock-squeeze));
-  --vq-magnify: calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / var(--sx));
+  --vq-magnify: calc((1 + var(--spread)) / var(--sx));
   --tall: calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / var(--sy));
 }
 [data-theme="dark"] .vq-nav-edge .vq-nav-dock[data-vq-liquid] {
@@ -17,7 +36,7 @@
 [data-theme="dark"] .vq-nav-dock[data-vq-liquid]::after {
   background: rgb(37 37 39 / var(--vq-lifted));
 }
-[data-theme="dark"] .vq-nav-dock .vq-nav-glass { color: var(--vq-dock-ink); }
+.vq-nav-dock .vq-nav-glass { color: var(--vq-dock-ink); }
 [data-theme="dark"] .vq-nav-dock .vq-nav-glass::after {
   box-shadow: inset .72px .42px .45px #deffff80, inset -.4px -.68px .45px #fff7, 0 5px 14px #0001;
 }
@@ -52,30 +71,74 @@
 .vq-nav-dock[data-vq-liquid] > .vq-nav-glass {
   transform: translateX(calc(100% * (var(--vq-unit) + var(--spread) * var(--vq-sign) * (var(--vq-position) + .5 - var(--vq-count) / 2))));
 }
-.vq-nav-dock[data-vq-liquid] > a[aria-current] { color: inherit; }
+.vq-nav-dock[data-vq-liquid] > :is(a,button)[aria-current] { color: inherit; }
+/* FLIP reads the collapsed geometry before the attribute observer runs.
+   Don't lay out a temporary miniature copy of the full optical face. */
+.vq-nav-dock[data-vq-liquid]:is([data-compact],[data-collapsed]) > .vq-nav-glass {
+  display: none;
+}
+/* Keep each copy in its own paint boundary as the transform reaches
+   identity. Otherwise Chromium can snap the whole row by a CSS pixel
+   on the last frame, even when the lens itself moves less than .1px. */
+.vq-nav-dock[data-vq-liquid] :is([data-vq-sample],.vq-nav-face .vq-nav-print > span) {
+  contain: paint;
+}
 .vq-nav-dock[data-vq-liquid] [data-vq-sample] {
-  mask-image: none;
+  /* At full lift the refracted copy owns the aligned slot. Suppress
+     residual ink from composited masks only while it is fully covered.
+     The moving contour takes over within 1/16 of a slot in either direction. */
+  --vq-slot-distance: max(var(--vq-position) - var(--vq-slot),var(--vq-slot) - var(--vq-position));
+  --vq-source-alpha: clamp(0,(1 - var(--vq-lifted) + var(--vq-slot-distance) + max(var(--vq-stretch),-1 * var(--vq-stretch))) * 16,1);
+  opacity: var(--vq-source-alpha);
+  /* WebKit can repaint a filtered edge when transparent ink changes.
+     Cull only a fully occluded sample. The link and its hit box stay put. */
+  scale: sign(var(--vq-source-alpha));
   transform: translateX(calc(100% * var(--spread) * var(--vq-sign) * (var(--vq-slot) + .5 - var(--vq-count) / 2))) scale(calc(1 + var(--spread)));
+}
+/* At rest the opaque, settled selection covers the aligned source.
+   Don't allocate off-slot masks for the other stationary icons. */
+.vq-nav-dock[data-vq-liquid]:not([data-vq-moving],:has(> [data-prism])) > :not([aria-current]) [data-vq-sample] {
+  mask-image: none;
 }
 .vq-nav-dock .vq-nav-glass > span {
   overflow: hidden;
   clip-path: none;
-  border-radius: calc(27px * var(--sy) / var(--sx)) / 50%;
+  border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));
 }
 .vq-nav-dock .vq-nav-glass::before, .vq-nav-dock .vq-nav-glass::after {
-  border-radius: calc(27px * var(--sy) / var(--sx)) / 50%;
+  border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));
 }
+/* Keep the filtered SVG on the same surface across source repaints.
+   Release the compositing hint when the lifted face has landed. */
+.vq-nav-dock .vq-nav-glass[data-prism] > .vq-nav-face { will-change: transform; }
 .vq-nav-dock .vq-nav-glass::before {
   background: var(--vq-dock-selection);
-  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-surface) calc(var(--vq-lifted) * 54%));
+  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-dock-clear) calc(100% * var(--clarity)));
   opacity: 1;
   box-shadow: none;
 }
 .vq-nav-dock .vq-nav-glass::after {
-  box-shadow: inset 0 0 0 .76px #fffffff2, inset 0 4px 5px #50373d09, 0 6px 10px -1px #32292127;
+  opacity: var(--clarity);
+  box-shadow: inset 0 0 0 .6px #24263330, inset 0 4px 7px #35293918,
+    inset 0 -2px 3px #fff8, 0 4px 9px #16162216;
 }
-.vq-nav-dock .vq-nav-rim {
-  mask-image: linear-gradient(90deg, black,transparent 17% 83%,black);
+.vq-nav-dock .vq-nav-face .vq-nav-print > span {
+  transform: scaleX(calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / (1 + var(--spread))));
+}
+
+.vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
+  --hot: var(--vq-gleam-pos,50%);
+  background-image:
+    radial-gradient(ellipse 23% 2.6px at var(--hot) calc(100% - 1.86px),#ffffffe3,transparent),
+    radial-gradient(ellipse 20% 2.45px at calc(100% - var(--hot)) 1.6px,#ffffffbb,transparent),
+    radial-gradient(ellipse 13% 40% at var(--hot) 104%,#ffffff42,transparent);
+}
+/* At night the edge catches room tone only. Preserve the moving
+   contour and refraction without a white spot crossing the capsule. */
+[data-theme=dark] .vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
+  background-image: none;
+  box-shadow: inset var(--vq-gleam-shift,0px) .69px .8px #d4e4ff40,
+    inset 0 -.7px .8px #ffffff30, 0 5px 13px #0002;
 }

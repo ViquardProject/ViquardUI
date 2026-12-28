@@ -179,9 +179,6 @@
 @media (hover:hover) and (pointer:fine) {
   .vq-liquid .vq-split .vq-divider:hover::after { background: var(--vq-accent); }
 }
-@keyframes vq-field-in {
-  from { opacity: .65; transform: translateY(-5px) scale(.985); }
-}
 @media (prefers-reduced-motion:no-preference) {
   .vq-liquid { --vq-travel: var(--vq-select) var(--vq-ease); }
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid {
@@ -194,11 +191,8 @@
         1.064, 1.049, 1.031, 1.016, 1.005, .998, .996, .995, 1);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid
-  .vq-options[data-enter] {
-    animation: vq-field-in var(--vq-select) var(--vq-ease);
-    transform-origin: top;
-  }
+  .vq-liquid .vq-options[role=listbox] { transform-origin: top; }
+  .vq-liquid .vq-options[role=listbox][data-above] { transform-origin: bottom; }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-data-strip i::before {
     transition: opacity var(--vq-fade) linear, transform var(--vq-travel);
   }

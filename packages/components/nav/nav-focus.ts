@@ -8,7 +8,7 @@ import { navigationLens, selectionTrack } from './nav-lens.js'
 import { unavailable } from './nav-gesture.js'
 
 /** 同一组只有一个 Tab 入口。由原生按钮负责 Enter 和空格。 */
-export function roving(group: HTMLElement, signal: AbortSignal, vertical = false): void {
+export function roving(group: HTMLElement, signal: AbortSignal, vertical = false) {
   const buttons = () => Array.from(group.querySelectorAll('button'))
   const items = () => buttons().filter(button => !button.matches(unavailable))
   const set = (target?: HTMLButtonElement) => {
@@ -22,7 +22,7 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
   group.addEventListener('keydown', event => {
     if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return
     const list = items()
-    const index = list.findIndex(item => item === event.target)
+    const index = list.indexOf(event.target as HTMLButtonElement)
     if (index < 0) return
     const step = !vertical && getComputedStyle(group).direction === 'rtl' ? -1 : 1
     const key = event.key
@@ -35,6 +35,7 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
     event.preventDefault()
     list[(next + list.length) % list.length]!.focus()
   }, { signal })
+  return set
 }
 
 export function tabs(root: HTMLElement, signal: AbortSignal) {
@@ -43,30 +44,22 @@ export function tabs(root: HTMLElement, signal: AbortSignal) {
 
 export function baseTabs(root: HTMLElement, signal: AbortSignal) {
   // Hidden panels stop CSS animations natively, including fast reversals.
-  let active: HTMLElement | undefined
-  function clear() { if (active) active.removeAttribute('data-vq-enter') }
-  signal.addEventListener('abort', clear, { once:true })
-  bindTabs(root, signal, selectionTrack, panel=>{
-    clear()
-    active=panel
-    panel.setAttribute('data-vq-enter','')
-  })
+  signal.addEventListener('abort',()=>root.removeAttribute('data-vq-enter'),{once:true})
+  bindTabs(root,signal,selectionTrack,()=>root.toggleAttribute('data-vq-enter',true))
 }
 
 function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navigationLens,
   enter: (panel:HTMLElement)=>void) {
   const bar = root.querySelector<HTMLElement>('[role="tablist"]')
   if (!bar) return
-  roving(bar, signal)
+  const focus=roving(bar, signal)
   const choices = Array.from(bar.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
   const panels = root.querySelectorAll<HTMLElement>('[role="tabpanel"]')
   const move = indicator(bar, choices, signal)
   let selected: number | undefined
   const activate = (button: HTMLButtonElement, index: number) => {
-    for (const item of choices) {
-      item.tabIndex = button === item ? 0 : -1
-      item.setAttribute('aria-selected', String(button === item))
-    }
+    focus(button)
+    for(const item of choices)item.setAttribute('aria-selected',String(button===item))
     const previous = selected
     selected = index
     panels.forEach(panel => {
@@ -83,7 +76,7 @@ function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navi
   })
   bar.addEventListener('focusout', event => {
     if (event.relatedTarget instanceof Node && bar.contains(event.relatedTarget)) return
-    for (const item of choices) item.tabIndex = item.matches('[aria-selected=true]') ? 0 : -1
+    focus(choices[selected!])
   }, { signal })
 }
 

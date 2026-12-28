@@ -149,7 +149,7 @@
     --vc-down:.965;
     --vc-turn:254ms cubic-bezier(.32,0,.495,1);
   }
-  .vq-collection button {transition:scale var(--vc-press,0s),opacity var(--vc-press,0s),color var(--vc-switch,0s)}
+  .vq-collection button {transition:scale var(--vc-press,0s),opacity var(--vc-press,0s)}
   .vq-collection button:not(:disabled,[data-item]):active {scale:var(--vc-down,1)}
   .vc-work nav.vq-crystal {transition:width var(--vc-turn,0s)}
   .vc-work nav span {transition:opacity var(--vc-press,0s),translate var(--vc-switch,0s)}

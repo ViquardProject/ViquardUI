@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { selectTier } from './motion-setup.mjs'
 
 const photo = async (page, file) => {
   if (process.env.VQ_CAPTURE && page.context().browser().browserType().name() === 'chromium') {
@@ -148,6 +149,7 @@ async function sidebars(page) {
   await page.setViewportSize({width:390,height:790})
   const card = page.locator('#C13')
   await card.evaluate(el => el.scrollIntoView({block:'center'}))
+  await selectTier(page,'L1','compact sidebar parallax')
   const trigger = card.locator('[aria-controls=vq-sidebar][aria-haspopup=dialog]')
   await trigger.click()
   const box = card.locator('dialog')

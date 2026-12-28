@@ -120,9 +120,9 @@
 }
 /* The floating shell diffuses the scene. The smaller lens is above the
    ink and transmits it sharply, even between two adjacent buttons. */
-@media (prefers-reduced-motion:no-preference) and (not (prefers-reduced-transparency:reduce)) and (forced-colors:none) and (prefers-contrast:no-preference) {
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-    .vq-sf[data-vq-surface=dock] [role=toolbar] {
+    .vq-sf[data-vq-surface=dock] [role=toolbar][data-vq-optical] {
     --vq-haze: 3.5px;
     --vq-body-tint: calc(24% + 33% * var(--vq-glass-tint,.5));
     -webkit-backdrop-filter: saturate(1.22) blur(var(--vq-haze));

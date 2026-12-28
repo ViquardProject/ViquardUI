@@ -127,6 +127,7 @@ async function lens(page) {
   await page.mouse.up()
   await page.waitForFunction(()=>!document.querySelector('#lab-lens').style.getPropertyValue('--vq-strain'))
   assert(Math.abs((await glass.boundingBox()).x-box.x)<.5)
+  await selectTier(page,'L1','free lens pull')
   await page.locator('#lab-free').click()
   await page.mouse.move(x,y)
   await page.mouse.down()

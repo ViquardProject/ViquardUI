@@ -28,25 +28,25 @@ export function bounds(panel: HTMLElement, layer: Layer, projected:boolean) {
   return { x:r.left + scrollX + (parent ? panel.offsetLeft : 0), y:r.top + scrollY + (parent ? panel.offsetTop : 0),w,h }
 }
 
-// Moving panes use the live canvas. Lists keep their option children intact
-// and wait for scrolling to stop before encoding a fresh background.
+// Moving panes use the live canvas. Return the PNG publisher only when
+// scrolling needs a delayed hand-off. Lists keep their option children intact.
 export function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, scroll: boolean, flight: boolean) {
   function settle() {
     if (!enabled() || !panel.isConnected) return
     panel.style.setProperty('--vq-environment','url("' + canvas.toDataURL() + '")')
     canvas.remove()
   }
-  if (pane && scroll && panel.matches('.vq-choices,[role=listbox],ul,ol')) return window.setTimeout(settle,125)
-  if (pane && !scroll) { settle(); return 0 }
+  if (pane && scroll && panel.matches('.vq-choices,[role=listbox],ul,ol')) return settle
+  if (pane && !scroll) return settle()
   if (!canvas.isConnected) {
     panel.prepend(canvas)
   }
   if (pane) {
     canvas.style.transform = panel.scrollTop ? 'translateY(' + panel.scrollTop + 'px)' : ''
     panel.style.removeProperty('--vq-environment')
-    return flight ? 0 : window.setTimeout(settle,125)
+    if (!flight) return settle
   }
-  return 0
+  return undefined
 }
 
 export function paneRadius(panel:HTMLElement,height:number,scale?:number) {

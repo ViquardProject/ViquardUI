@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { gzipSync, brotliCompressSync } from 'node:zlib'
+import { gzipSync, brotliCompressSync, constants } from 'node:zlib'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { sliderMarkup } from '../dist/packages/components/adjust.js'
@@ -17,7 +17,7 @@ const base = { bundle: true, write: false, minify: true, target: 'es2017', chars
 function measure(name, text, max) {
   const bytes = Buffer.byteLength(text)
   const gzip = gzipSync(text, { level: 9 }).length
-  report[name] = { bytes, gzip, brotli: brotliCompressSync(text).length }
+  report[name] = { bytes, gzip, brotli6: brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }).length }
   if (max) assert.ok(gzip <= max * 1024, `${name} gzip ${gzip} > ${max} KiB`)
 }
 

@@ -163,7 +163,9 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
     anchor.setAttribute('aria-expanded', 'true')
     panel.inert = false
     track(false)
-    if (!panel.matches('[role=menu]') || matchMedia('(pointer:coarse)').matches) anchorMorph(panel,anchor)
+    // Keep typeahead input and its caret exposed at every frame. A standalone
+    // touch menu can still grow from its trigger, which owns no editable text.
+    if (panel.matches('[role=menu]') && matchMedia('(pointer:coarse)').matches) anchorMorph(panel,anchor)
     if (panel.hidden) {
       panel.hidden = false
       panel.showPopover?.()

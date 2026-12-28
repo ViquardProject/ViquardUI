@@ -28,7 +28,7 @@ function plan(el: HTMLElement, kind: View, incoming: boolean, fresh: boolean) {
   const sign = edge && getComputedStyle(el).direction === 'rtl' ? -1 : 1
   const closed = edge ? 'translateX(calc(' + sign*100 + '% + ' + sign*24 + 'px))' :
     sheet ? 'translateY(calc(100% + 18px))' : alert ? 'scale(.96)' :
-    small ? 'translateY(-3px) scale(.958)' : touch ? 'scale(.30)' : 'scale(.90)'
+    el.matches('[role=listbox]') ? 'scale(.968,.79)' : small ? 'translateY(-3px) scale(.958)' : touch ? 'scale(.30)' : 'scale(.90)'
   return { touch, edge, sheet, small, pivot, retreat, closed, ms:duration*(small ? .81 : 1) }
 }
 
@@ -65,7 +65,7 @@ function frames(p: Plan, first: Pose, incoming: boolean, fresh: boolean): Keyfra
 function remaining(el: HTMLElement, p: Plan, first: Pose, incoming: boolean) {
   const m = new DOMMatrixReadOnly(first.transform === 'none' ? undefined : first.transform)
   const gap = p.edge ? Math.abs(m.m41)/(el.offsetWidth+24) : p.sheet ? Math.abs(m.m42)/(el.offsetHeight+18) :
-    Math.abs(1-m.a)/(1-Number(p.closed.match(/scale\(([^)]+)/)?.[1] || 0))
+    Math.abs(1-m.a)/(1-Number(p.closed.match(/scale\(([0-9.]+)/)?.[1] || 0))
   return Math.max(.26,Math.sqrt(Math.min(1,Math.max(incoming ? gap : 1-gap,Math.abs(Number(incoming)-first.opacity)))))
 }
 

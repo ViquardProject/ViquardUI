@@ -26,7 +26,20 @@ export async function check(page) {
   })
   for(const ids of groups){
     await page.locator('#C'+ids[0]).evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}))
-    await page.waitForFunction(painted,ids,{timeout:12000})
+    try {
+      await page.waitForFunction(painted,ids,{timeout:12000})
+    } catch (error) {
+      const state=await page.evaluate(ids=>ids.map(id=>{
+        const card=document.getElementById('C'+id)
+        const faces=[...card.querySelectorAll('.vq-crystal')].filter(el=>el.offsetWidth)
+        return {id,top:card.getBoundingClientRect().top,faces:faces.length,
+          registered:faces.some(el=>el.style.getPropertyValue('--vq-ray-image').includes('data:image/png')),
+          painted:faces.some(el=>getComputedStyle(el,'::before').backgroundImage.includes('data:image/png')),
+          lens:card.querySelector('.vc-compare canvas')?.width}
+      }),ids)
+      console.error('Glass registration',JSON.stringify(state))
+      throw error
+    }
   }
   if(full) {
     const lens=page.locator('#C71 .vc-compare canvas')

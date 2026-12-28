@@ -152,8 +152,8 @@ function toolbarMotion(signal: AbortSignal) {
     const start = from.getBoundingClientRect()
     stop()
     stopSurface(from)
-    from.inert = from.hidden = true
-    to.inert = to.hidden = false
+    from.inert = true
+    to.inert = false
     if (touch) return travel(to, 'list', true)
     if (!motionAllowed() || !to.animate || !start.width) return
     const end = to.getBoundingClientRect()
@@ -187,7 +187,7 @@ const toolbar: Demo = {
       ).join('')}
       <button class="vq-data-icon" aria-label="收起格式栏">${icon('x', 17)}</button>
     </div>
-    <button hidden data-vq-reopen class="vq-btn" aria-controls="vq-format"><span>显示格式栏</span></button>
+    <button inert data-vq-reopen class="vq-btn" aria-controls="vq-format"><span>显示格式栏</span></button>
     <textarea rows="2" aria-label="示例段落" class="vq-field">设计始于好奇。&#10;Stay curious.</textarea>
   </div>`,
   mount(root, signal) {

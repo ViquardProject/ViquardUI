@@ -332,7 +332,8 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
     transition:none;
     transform:none;
     visibility:visible;
-    overflow:clip;
+    /* Preserve the scroll port so reopening can reset it during a reversal. */
+    overflow:hidden;
   }
   #lab-sidebar[data-morph]:not(.open) .lab-side-panel { pointer-events:none; }
 }

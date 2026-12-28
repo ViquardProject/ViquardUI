@@ -142,15 +142,15 @@ export function switchMotion() {
     if (!held) downAt = undefined;
     const raised = held || lowerAt > 0;
     lowering = raised ? Infinity : now;
-    if (direct || phase !== 'press') {
-      const flick = Math.abs(point - lastX) > Math.max(.185, (now - lastTime) * .008);
-      const lifting = downAt !== undefined && now - downAt < 230;
-      // After the clear cap has lifted on an empty rail it follows the
-      // finger directly. A filled rail still resists a sudden reversal.
-      const tracking = (flick && checked) || lifting ? 'switchFlick' : 'switchTrack';
-      const landing = phase === 'tap' ? 'switchTravel' : glide ? 'switchGlide' : 'switchSnap';
-      position.set(point, direct ? 'direct' : held ? tracking : landing, now);
-    }
+    const flick = Math.abs(point - lastX) > Math.max(.185, (now - lastTime) * .008);
+    const lifting = downAt !== undefined && now - downAt < 230;
+    // After the clear cap has lifted on an empty rail it follows the
+    // finger directly. A filled rail still resists a sudden reversal.
+    const tracking = (flick && checked) || lifting ? 'switchFlick' : 'switchTrack';
+    const landing = phase === 'tap' ? 'switchTravel' : glide ? 'switchGlide' : 'switchSnap';
+    // A regrab takes ownership of the displayed position immediately. Keep
+    // the independent lift and tint springs running through the reversal.
+    position.set(point, direct || phase === 'press' ? 'direct' : held ? tracking : landing, now);
     lastX = point;
     lastTime = now;
     const rising = tintedAt > -Infinity ? 'switchLiftOn' : 'switchLift';

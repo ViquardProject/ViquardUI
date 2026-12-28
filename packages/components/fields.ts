@@ -47,12 +47,14 @@ function mount(root: HTMLElement, signal: AbortSignal) {
   attach(root,current.signal,source)
   const form=root.closest('form')
   function reset(event: Event) {
-    queueMicrotask(()=>{
+    function restore(){
       if(signal.aborted || event.defaultPrevented || form!==root.closest('form')) return
       current.abort()
       current=new AbortController()
       attach(root,current.signal,source)
-    })
+    }
+    // For native reset buttons the first checkpoint can precede the default action.
+    queueMicrotask(()=>event.eventPhase===Event.NONE ? restore() : setTimeout(restore,0))
   }
   const stop=()=>{
     current.abort()

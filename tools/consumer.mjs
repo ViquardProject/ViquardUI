@@ -99,6 +99,19 @@ async function controls(name, tabs) {
 try {
   install()
   await installedVariants()
+  const form=await bundle(`
+    import '@viquard/ui/style.css'
+    import {bindFields,fieldMarkup} from '@viquard/ui/components/fields'
+    import {applyDesign} from '@viquard/ui/config'
+    const root=document.documentElement, host=document.querySelector('form')
+    root.dataset.theme='light'
+    const controller=new AbortController()
+    applyDesign(root,{version:1,theme:'system',dark:{accent:'#aabbcc'},light:{accent:'#334455'}},controller.signal)
+    host.innerHTML=fieldMarkup({kind:'code',label:'PIN',length:4},{})+'<button type="reset">Reset</button>'
+    bindFields(host,controller.signal)
+    document.querySelector('#dispose').onclick=()=>controller.abort()
+  `,true)
+  writeFileSync('dist/form.html',shell+'<style>'+form.css+'</style><form></form><button id="dispose">Dispose</button><script>'+form.js+'</script></body></html>')
   const gallery=await bundle(`
     import '@viquard/ui/style.css'
     import {bindGlassBackdrop,bindRadiance,bindSpecular} from '@viquard/ui/components/basic'

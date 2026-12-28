@@ -179,7 +179,9 @@ function afterInteraction(signal: AbortSignal, lower: () => void) {
   for (const type of ['pointerup','pointercancel'] as const)
     document.addEventListener(type,e => { if (e.pointerId === pointer) release() },opts)
   for (const type of ['keydown','click','scroll']) document.addEventListener(type,wait,opts)
-  window.addEventListener('blur',release,opts)
+  // Switching focus between controls during a grab also blurs the old control.
+  // Listen only for the window itself losing focus.
+  window.addEventListener('blur',release,{signal})
   signal.addEventListener('abort',cancel,{once:true})
   return { cancel, request() { if(!pending) { pending = true; wait() } } }
 }
@@ -248,8 +250,9 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
   const hold = get('hold-optics') as HTMLInputElement
   hold.checked=design.holdOptics ?? true
   exportDesign(signal,design,hold,()=>requested)
+  hold.addEventListener('change', () => { if (hold.checked) fallback.cancel() }, {signal})
   monitorOptics(signal, () => hold.checked, base => {
-    if (requested === 'L1') fallback.request()
+    if (requested === 'L1' && !hold.checked) fallback.request()
     else if (requested === 'L2') select(base ? 'L0' : 'L1', '已自动降档')
   })
 }

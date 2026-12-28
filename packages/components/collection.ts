@@ -58,6 +58,7 @@ function tour(el:HTMLElement,signal:AbortSignal) {
     step=i===list.length?-1:i
     const visible=step>=0
     const source=list[step] ?? next
+    if(visible)origin.focus({preventScroll:true})
     if(visible&&previous<0){
       anchorMorph(panel,origin)
       panel.hidden=false

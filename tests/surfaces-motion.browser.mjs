@@ -1,20 +1,27 @@
 import assert from 'node:assert/strict'
 
 const card=(p,id)=>p.locator('#C'+id+' .lab-stage .vq-sf')
-const settle=node=>node.evaluate(async el=>{
-  const animations=el.getAnimations().filter(animation=>Number.isFinite(animation.effect.getComputedTiming().endTime))
+const settle=(node,subtree=false)=>node.evaluate(async (el,subtree)=>{
+  const animations=el.getAnimations({subtree}).filter(animation=>Number.isFinite(animation.effect.getComputedTiming().endTime))
   await Promise.allSettled(animations.map(a=>a.finished))
-})
+},subtree)
 
 async function press(page,target,dx,dy,cancel=false) {
   await target.scrollIntoViewIfNeeded()
   const {x,y,width,height}=await target.boundingBox()
   const start={x:x+width/2,y:y+height/2}
+  // The browser assigns the mouse pointer ID. Cancel the active grab only.
+  if(cancel) await target.evaluate(el=>el.addEventListener('pointerdown',event=>{
+    el.dataset.cancelId=String(event.pointerId)
+  },{once:true}))
   await page.mouse.move(start.x,start.y)
   await page.mouse.down()
   await page.mouse.move(start.x+dx,start.y+dy,{steps:5})
   if(cancel) {
-    await target.dispatchEvent('pointercancel',{pointerId:1,isPrimary:true,pointerType:'mouse'})
+    const pointer=await target.getAttribute('data-cancel-id')
+    assert.notEqual(pointer,null,'Missing pointerdown on the drag target')
+    await target.dispatchEvent('pointercancel',{pointerId:Number(pointer),isPrimary:true,pointerType:'mouse'})
+    await target.evaluate(el=>delete el.dataset.cancelId)
     await page.mouse.up()
   }
 }
@@ -109,6 +116,10 @@ async function navigation(p) {
   const rows=card(p,60)
   await rows.evaluate(root=>{ for(const summary of root.querySelectorAll('summary')) summary.click() })
   assert.equal(await rows.locator('details[open]').count(),1)
+  // The accordion and inspector share a grid row. Finish the accordion's
+  // height change before targeting the neighbouring inspector button.
+  await settle(rows,true)
+  assert(await rows.locator('details:last-of-type[open]').isVisible())
 }
 
 async function values(modal,radius,saturation) {

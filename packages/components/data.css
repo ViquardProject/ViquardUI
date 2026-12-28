@@ -7,7 +7,8 @@
 
 .vq-editor { grid-template-rows: minmax(54px, auto) auto; align-items: center; }
 .vq-editor > :is([role=toolbar],[data-vq-reopen]) { grid-area: 1 / 1; }
-.vq-editor > [inert] { pointer-events: none; }
+/* Both faces size the same grid row, even when the toolbar has to wrap. */
+.vq-editor > :is([role=toolbar],[data-vq-reopen])[inert] { visibility: hidden; pointer-events: none; }
 .vq-editor > textarea { grid-area: 2 / 1; }
 .vq-data {
   max-width: 100%;

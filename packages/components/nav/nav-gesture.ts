@@ -1,6 +1,7 @@
+import { intent } from '../../core/adjust.js'
 export interface Lens {
   readonly commit: (slot: number) => void
-  readonly press: (slot: number, point: number, width: number) => number
+  readonly press: (slot: number, owner: HTMLElement, event: PointerEvent, pitch: number) => number
   readonly track: (slot: number, width: number, beyond: number) => void
   readonly release: (tap?: boolean) => void
 }
@@ -25,24 +26,22 @@ function enabled(bar: HTMLElement, item: HTMLElement) {
 function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: PointerEvent): Touch | undefined {
   if (!event.isPrimary || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const target = event.target
-  const slot = items.findIndex(item => target instanceof Node && item.contains(target))
+  if (!(target instanceof Node)) return
+  const slot=items.findIndex(item=>item.contains(target))
   const owner = items[slot]
   if (!owner || !enabled(bar, owner)) return
   const { left, width } = owner.getBoundingClientRect()
   if (!(width > 0)) return
-  const sign = getComputedStyle(bar).direction === 'rtl' ? -1 : 1
-  const point = slot + (event.clientX - left - width / 2) / (sign * width)
-  const start = lens.press(slot, point, width)
-  return { id: event.pointerId, x: event.clientX, y: event.clientY, width: sign * width, start,
-    offset: point - start, owner, moved: false }
+  const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
+  const point = slot + (event.clientX - left - width / 2) / pitch
+  const start = lens.press(slot, owner, event, pitch)
+  return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start,
+    offset: event.pointerType==='touch' && start!==slot ? 0 : point - start, owner, moved: false }
 }
 
 function capture(touch: Touch, event: PointerEvent): boolean {
-  const threshold = event.pointerType === 'touch' ? 6 : 3
-  const dx = Math.abs(event.clientX - touch.x)
-  const dy = Math.abs(event.clientY - touch.y)
-  if (Math.max(dx, dy) < threshold) return true
-  if (dx <= 1.25 * dy) return Math.max(dx, dy) < threshold * 2
+  const direction=intent(event.clientX-touch.x,event.clientY-touch.y,event.pointerType==='touch')
+  if(direction!=='drag')return direction==='wait'
   try {
     touch.owner.setPointerCapture(event.pointerId)
     touch.moved = true
@@ -58,15 +57,14 @@ function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => vo
   window.addEventListener('pointercancel', lost, options)
   owner.addEventListener('lostpointercapture', lost, options)
   owner.addEventListener('blur', () => { if (input.moved) cancel() }, options)
-  window.addEventListener('blur', cancel, options)
-  window.addEventListener('resize', cancel, options)
+  for (const event of ['blur','resize','pagehide']) window.addEventListener(event,cancel,options)
   document.addEventListener('visibilitychange', cancel, options)
   document.addEventListener('focusin', e => {
     // WebKit can focus the nearest focusable container on mousedown.
     // Once the drag is locked, moving focus must still cancel it.
     if (e.target !== owner && (input.moved || !(e.target instanceof Node && e.target.contains(owner)))) cancel()
   }, options)
-  document.addEventListener('keydown', cancel, { signal: options.signal, capture: true })
+  document.addEventListener('keydown', cancel, { signal: options.signal, capture:true })
 }
 
 function track(input: Touch, x: number, count: number, lens?: Lens) {

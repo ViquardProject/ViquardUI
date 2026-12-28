@@ -7,7 +7,7 @@ export function galleryDesign(signal:AbortSignal) {
   const source=document.getElementById('lab-design')!
   const design=parseDesign(JSON.parse(source.textContent!))
   // Preferences own the current theme and tint, even after changing tier.
-  const {tint, ...style}=design
-  applyDesign(root,{...style,theme:'system'},signal)
+  const {tint,theme,...style}=design
+  applyDesign(root,style,signal)
   return design
 }

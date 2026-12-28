@@ -1,5 +1,4 @@
-import { anchorMorph } from '../../dom/morph.js'
-import { travel, stopSurface } from '../../dom/presence.js'
+import { stopSurface } from '../../dom/presence.js'
 import { word } from '../shared/copy.js'
 import { calendar as msFor } from '../../tokens/timing.js'
 import { CalendarGrid } from './data-calendar-grid.js'
@@ -16,10 +15,7 @@ interface Options {
 }
 
 function reveal(panel: HTMLDialogElement, opening: boolean, previous?: Animation, done?: () => void) {
-  if (panel.hasAttribute('data-touch')) {
-    travel(panel,'panel',opening,done)
-    return
-  }
+  const compact=panel.hasAttribute('data-touch')
   const current = getComputedStyle(panel)
   const start = { opacity: Number(current.opacity), transform: current.transform }
   if (previous) previous.onfinish = null
@@ -30,12 +26,15 @@ function reveal(panel: HTMLDialogElement, opening: boolean, previous?: Animation
   }
   // On desktop the grid stays flush with its field. Keep the reading
   // surface stationary as the short AppKit opacity tail disappears.
-  const enter = previous ? [start, { transform:'none',opacity:1 }] : [{ transform:'scale(.987)',opacity:0 },
-    { opacity:1,transform:'scale(1.005)',offset:.78 }, { transform:'none',opacity:1 }]
-  const exit = [start, { ...start, offset:.25 }, { ...start, opacity:0 }]
+  // A swipe can start on the very first frame. Keep the grid close to its
+  // final bounds while lifting from the field, including after cancellation.
+  const shown={transform:'none',opacity:1}
+  const enter = previous ? [start,shown] : [{transform:compact ? 'scale(.93,.94)' : 'scale(.987)',opacity:0},
+    { opacity:1,transform:compact ? 'scale(1.009)' : 'scale(1.005)',offset:.78 },shown]
+  const exit = compact ? [start,{transform:'scale(.91)',opacity:0}] : [start,{...start,offset:.25},{...start,opacity:0}]
   const animation = panel.animate(opening ? enter : exit, {
-    duration: opening ? msFor.enter * (previous ? Math.max(.22, 1 - start.opacity) : 1) : msFor.exit,
-    easing: opening ? 'cubic-bezier(.22,.65,.28,1)' : 'linear',
+    duration: opening ? (compact ? 262 : msFor.enter) * (previous ? Math.max(.22,1-start.opacity) : 1) : compact ? 181 : msFor.exit,
+    easing: opening ? 'cubic-bezier(.22,.65,.28,1)' : compact ? 'cubic-bezier(.35,.04,.63,.89)' : 'linear',
     fill: opening ? 'none' : 'forwards',
   })
   if (done) animation.onfinish = done
@@ -163,7 +162,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     if (field.disabled || field.readOnly || signal.aborted) return clear()
     // Re-grabbing a desktop calendar during its fade keeps the same anchor,
     // top layer and opacity. Other fields still get a fresh placement.
-    if (trigger === opened && !touch && !panel.hasAttribute('data-touch')) panel.removeAttribute('data-closing')
+    if (trigger === opened && touch===panel.hasAttribute('data-touch')) panel.removeAttribute('data-closing')
     else clear()
     const scope = session = new AbortController()
     opened = trigger
@@ -187,7 +186,6 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
       })
     }
     dismiss = () => close(false)
-    if (touch) anchorMorph(panel,trigger)
     openPanel(panel, touch)
     place(panel, trigger, touch)
     grid.focus()

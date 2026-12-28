@@ -42,16 +42,16 @@ function limits({ pair, handles, domain }: State) {
 // and change events always remain on the declared numeric scale.
 function draw(state: State, active?: State['handles'][number], at?: number, cap = 0) {
   const [a, b] = state.handles;
-  const high = at ?? a!.ratio();
-  if (state.pair) {
-    const start = active === a ? high : a!.ratio(), end = active === b ? high : b!.ratio();
-    a!.slide.style.insetInlineStart = state.fill.style.insetInlineStart = start * 100 + '%';
-    b!.slide.style.insetInlineStart = end * 100 + '%';
-    state.fill.style.transform = 'scaleX(' + (end - start) + ')';
+  const start = active === a ? at! : a!.ratio(), fill = state.fill.style;
+  a!.slide.style.insetInlineStart = start * 100 + '%';
+  if (b) {
+    const end = active === b ? at! : b.ratio();
+    fill.insetInlineStart = start * 100 + '%';
+    b.slide.style.insetInlineStart = end * 100 + '%';
+    fill.transform = 'scaleX(' + (end - start) + ')';
   } else {
-    a!.slide.style.insetInlineStart = high * 100 + '%';
-    state.fill.style.setProperty('--vq-progress', high * 100 + '%');
-    state.fill.style.setProperty('--vq-cap-shift', String(2 * high - 1 - cap));
+    fill.setProperty('--vq-progress', start * 100 + '%');
+    fill.setProperty('--vq-cap-shift', String(2 * start - 1 - cap));
   }
 }
 
@@ -121,6 +121,10 @@ function raise(state: State, slide: HTMLElement) {
 
 // A finger catches the visible return. The mouse keeps its offset
 // from the value on the rail, including during an end-stop rebound.
+// A thumb crossing a seek target after a keypress must not intercept
+// the next mouse click there.
+// Subpixel tracking is limited to the interior, leaving both end caps flush.
+// On layout changes keep the initial grip, adjusting for horizontal shifts only.
 function start(state: State, x: number, ms: number, y: number, touch: boolean): Session | undefined {
   const rtl = getComputedStyle(state.host).direction === 'rtl';
   const { domain, pair } = state;
@@ -132,17 +136,16 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
   if (!handle || handle.input.matches(':disabled')) return;
   const { input, slide, light, ratio } = handle;
   const original = input.valueAsNumber;
+  let preview = original;
   const reversed = (pair && handle === state.handles[0]) !== rtl;
   const hit = handle.thumb.getBoundingClientRect(), at = hit.left + hit.width / 2;
   const thumbOnly = state.host.dataset.trackAction === 'thumb';
   if (thumbOnly && Math.abs(x - at) > Math.max(22, hit.width / 2)) return;
-  const caught = thumbOnly || x >= hit.left && x <= hit.right;
-  const limit = (v: number) => clamp(v,domain.ratio(+input.min),domain.ratio(+input.max));
-  let physical = touch && caught ? limit(locate(at)!) : ratio();
+  const caught = thumbOnly || (touch ? Math.abs(x-at) : Math.abs(raw-ratio())*bounds.width) <= hit.width / 2;
+  let physical = touch && caught ? clamp(locate(at)!,domain.ratio(+input.min),domain.ratio(+input.max)) : ratio();
   const center = () => bounds.left + (rtl ? 1 - physical : physical) * bounds.width;
   let grab = caught ? x - (touch ? at : center()) : 0;
   light.touch(touch ? x : grab + at, y, hit);
-  let preview = original;
   raise(state, slide);
   handle.thumb.dataset.reversed = String(reversed);
   const updateBend = (at?: number) => bendLimits(state, handle, bounds, reversed, physical, at);
@@ -155,15 +158,17 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
     const last = preview;
     preview = clamp(domain.fromRatio(next), +input.min, +input.max);
     if (preview !== last) write(state, input, preview, true);
-    physical = domain.step * bounds.width <= 5 * (domain.max - domain.min) ? limit(next) : ratio();
+    physical = preview > +input.min && preview < +input.max &&
+      domain.step * bounds.width <= 5 * (domain.max - domain.min) ? next : ratio();
     updateBend(point - grab);
     light(true, center(), time, physical, reversed);
   }
   return {
     input, move, pause: light.pause,
-    rebase(point) {
+    rebase() {
+      const before = center();
       bounds = state.path.getBoundingClientRect();
-      grab = point - center();
+      grab += before - center();
       updateBend();
     },
     finish(action) {
@@ -207,10 +212,7 @@ export function bindRange(host: HTMLElement, signal: AbortSignal) {
     };
     input.addEventListener('focus', () => raise(state, slide), { signal });
     for (const type of ['input', 'change', 'vq-sync']) input.addEventListener(type, native, { signal });
-    if (entry !== input) {
-      entry.addEventListener('change', edit, { signal });
-      entry.addEventListener('input', edit, { signal });
-    }
+    if (entry !== input) for (const type of ['input', 'change']) entry.addEventListener(type, edit, { signal });
   }
   sync(state);
 }

@@ -47,7 +47,7 @@
 }
 :where([data-theme=dark]) .vq-crystal:where([data-glass=track]) { --vq-key:.21; }
 :where(dialog.vq-crystal,[popover].vq-crystal) { --vq-body-tint:calc(65% + 22% * var(--vq-glass-tint,.5)); }
-@media (not (prefers-reduced-transparency:reduce)) and (forced-colors:none) and (prefers-contrast:no-preference) {
+@media (forced-colors:none) and (prefers-contrast:no-preference) {
   :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal {
     background-color:color-mix(in srgb,var(--vq-film-color) var(--vq-body-tint),transparent);
     box-shadow:var(--vq-depth-shadow);
@@ -93,6 +93,17 @@
     background:linear-gradient(#fff,#ffffff70);
     opacity:var(--vq-key);
   }
+}
+/* A negated unknown media feature can still evaluate to unknown. Keep the
+   opt-out separate so browsers without this preference can paint the rim. */
+@media (prefers-reduced-transparency:reduce) {
+  :root .vq-crystal {
+    background-color:var(--vq-film-color);
+    box-shadow:inset 0 0 0 1px var(--vq-contour);
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  :root .vq-crystal::before, :root .vq-crystal::after { display:none; }
 }
 /* Avoid painting an unmasked specular layer over the entire face. */
 @supports not (mask-composite:exclude) {

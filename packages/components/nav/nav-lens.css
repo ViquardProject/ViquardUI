@@ -1,10 +1,13 @@
-/* 几何单位是一个等宽标签。原字与投影的裁切椭圆共享同一中心。 */
+/* Mirror at the rail, including a local direction override. */
+.vq-nav-rail:dir(rtl) { --vq-sign: -1; }
+.vq-nav-rail:dir(ltr) { --vq-sign: 1; }
 .vq-nav .vq-nav-rail {
   --vq-position: var(--vq-index,0);
   --vq-lifted: 0;
   --vq-stretch: 0;
   --vq-unit: calc(var(--vq-sign) * var(--vq-position));
   --vq-magnify: calc(1 + var(--vq-lifted) * .025);
+  --spread: 0;
   --vq-film: var(--vq-surface);
   background: var(--vq-soft);
   box-shadow: none;
@@ -26,17 +29,6 @@
   gap: 2px;
   pointer-events: none;
 }
-.vq-nav-dock [data-vq-sample], .vq-nav-dock .vq-nav-print > span {
-  flex-direction: column;
-  font-weight: 500;
-  font-size: .625rem;
-  gap: 1px;
-  line-height: 1.2;
-  padding-block: 3px;
-}
-.vq-nav-dock :is(.vq-nav-print,[data-vq-sample]) svg { width: 28px; height: 28px; transform: translateY(-.5px); }
-.vq-nav-dock .vq-nav-print svg { color: var(--vq-dock-ink, currentColor); }
-.vq-nav-dock .vq-nav-print [data-solid-icon] { fill: currentColor; stroke: none; fill-rule: evenodd; }
 .vq-nav-glass { display: none; }
 .vq-nav .vq-nav-rail[data-vq-track]::before { transition: none; }
 .vq-nav-rail[data-vq-track] { cursor: grabbing; }
@@ -46,6 +38,20 @@
   mask-image: linear-gradient(black,black),
     radial-gradient(ellipse 50% 50% at var(--vq-center) 50%, black 99%, transparent 100%);
   mask-composite: exclude;
+}
+/* Subtract the same capsule that clips the selected artwork. Invert
+   the dock's spread here because its source labels are already scaled. */
+.vq-nav-rail[data-vq-liquid]:is([role=tablist],.vq-nav-dock) [data-vq-sample] {
+  --half: calc(50% * var(--sx) / (1 + var(--spread)));
+  --r: calc(var(--cap) * var(--sy) / (1 + var(--spread)));
+  --l: calc(var(--vq-center) - var(--half) + var(--r));
+  --end: calc(var(--vq-center) + var(--half) - var(--r));
+  /* Intersect the three complements. No opaque backing layer or
+     subtraction from an empty off-slot gradient is necessary. */
+  mask-image: linear-gradient(90deg,black var(--l),transparent var(--l) var(--end),black var(--end)),
+    radial-gradient(circle var(--r) at var(--l) 50%,transparent 98%,black),
+    radial-gradient(circle var(--r) at var(--end) 50%,transparent 98%,black);
+  mask-composite: intersect,intersect,add;
 }
 .vq-nav-rail[data-vq-liquid] > .vq-nav-glass {
   position: absolute;
@@ -111,7 +117,10 @@
   transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
   transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count))) scale(.91,1.12);
 }
-.vq-nav-rail[data-vq-liquid] > :is(a,button):active { background: none; }
+.vq-nav-rail:is([data-vq-liquid],[data-vq-track]) > :is(a,button):active {
+  background: none;
+  --vq-tap: none;
+}
 [data-contrast="true"] .vq-nav .vq-nav-rail, [data-solid="true"] .vq-nav .vq-nav-rail {
   background: var(--vq-soft);
 }
@@ -119,20 +128,13 @@
   background: var(--vq-surface);
 }
 
-.vq-nav-glass[data-prism] :is(.vq-nav-face,.vq-nav-print) { visibility: hidden; }
-.vq-nav-glass[data-prism] .vq-nav-rim { mask-image: none; opacity: 1; }
-
-.vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
-  --hot: var(--vq-gleam-pos,50%);
-  background-image:
-    radial-gradient(ellipse 23% 2.6px at var(--hot) calc(100% - 1.86px),#ffffffe3,transparent),
-    radial-gradient(ellipse 20% 2.45px at calc(100% - var(--hot)) 1.6px,#ffffffbb,transparent),
-    radial-gradient(ellipse 13% 40% at var(--hot) 104%,#ffffff42,transparent);
+:is([role=tablist],.vq-nav-dock) .vq-nav-rim .vq-nav-print { visibility: hidden; }
+/* These rims paint a contour canvas. Keep their mirrored labels in
+   sync, without laying out an invisible row of flex boxes and SVGs. */
+:is([role=tablist],.vq-nav-dock) .vq-nav-rim .vq-nav-print > span { display: none; }
+/* Apply the silhouette after the displacement too. Clipping just the
+   source would allow a refracted stroke to escape through a corner. */
+.vq-nav-rail .vq-nav-glass[data-prism] .vq-nav-face {
+  clip-path: inset(0 round calc(var(--cap) * var(--sy) / var(--sx)) / 50%);
 }
-/* At night the edge catches room tone only. Preserve the moving
-   contour and refraction without a white spot crossing the capsule. */
-[data-theme=dark] .vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
-  background-image: none;
-  box-shadow: inset var(--vq-gleam-shift,0px) .69px .8px #d4e4ff40,
-    inset 0 -.7px .8px #ffffff30, 0 5px 13px #0002;
-}
+.vq-nav-glass[data-prism] .vq-nav-rim { mask-image: none; opacity: var(--vq-lifted); }
