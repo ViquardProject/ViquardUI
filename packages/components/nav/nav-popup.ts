@@ -142,7 +142,21 @@ export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
 }
 
 export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): void {
-  const layer = anchor(trigger, panel, signal, undefined, callout(trigger))
+  // The hint starts over its trigger. Let pointer-up reach the button
+  // during that flight, then restore hover even if the motion reverses.
+  const animate = callout(trigger)
+  let pointer = panel.style.pointerEvents
+  const restore = () => { panel.style.pointerEvents = pointer }
+  const layer = anchor(trigger, panel, signal, undefined, (el, kind, opening, done) => {
+    if (!opening) {
+      restore()
+      return animate(el, kind, false, done)
+    }
+    pointer = panel.style.pointerEvents
+    panel.style.pointerEvents = 'none'
+    animate(el, kind, true, restore)
+  })
+  signal.addEventListener('abort', restore, { once: true })
   let timer = 0
   let hovered = false
   const cancel = () => window.clearTimeout(timer)

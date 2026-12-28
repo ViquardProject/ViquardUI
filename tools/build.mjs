@@ -55,7 +55,7 @@ const library = ['packages/tokens/theme', 'packages/components/basic', 'packages
   'packages/components/fields', 'packages/components/surfaces', 'packages/components/collection','packages/components/basic/registered']
 // Inert data is decoded only when an application example requests its cover.
 const studio = path => readFileSync('assets/studio/' + path)
-const covers = ['coast.webp','night.webp','sun.webp','hour.svg','motion.svg','homeward.svg'].map(file => {
+const covers = ['lake.webp','coast.webp','night.webp','sun.webp','hour.svg','motion.svg','homeward.svg'].map(file => {
   const [key,ext] = file.split('.')
   const mime = ext === 'svg' ? 'svg+xml' : 'webp'
   return `<script type="application/octet-stream" id="art-${key}">data:image/${mime};base64,${studio(file).toString('base64')}</script>`
@@ -72,7 +72,8 @@ for (const [id, item] of Object.entries(config.components ?? {})) {
 const embedded = JSON.stringify(config).replaceAll('<', '\\u003c')
 writeFileSync('dist/components.json', JSON.stringify(catalog,null,2)+'\n')
 const html = `<!-- ${readFileSync('LICENSE','utf8')} --><!-- ${studio('LICENSE-Phosphor')} -->${studio('phosphor.svg')}${gallery(demos)}${covers.join('')}`
-const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero', 'apps/lab/chrome'])
+const shell = await styles('gallery.css', [...library, 'apps/lab/shell', 'apps/lab/hero', 'apps/lab/chrome',
+  'apps/lab/gallery-layout', 'apps/lab/playground', 'apps/lab/playground-editor'])
 const interaction = await script('gallery.js', 'apps/lab/index.ts')
 const engine = await script('optics', 'apps/lab/optical.ts', limits.extraOptics)
 const page = `<!doctype html>

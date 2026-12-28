@@ -87,8 +87,15 @@ async function main(page) {
 async function options(page) {
   await selectTier(page,'L1','city menu pull')
   const city = page.locator('#vq-city-picker')
-  await page.locator('#C23 .lab-stage [aria-haspopup]').click()
+  const trigger = page.locator('#C23 .lab-stage [aria-haspopup]')
+  await trigger.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await trigger.click()
   const row = city.getByRole('button',{name:'北京'})
+  // The panel grows from the trigger. Measure the row where the
+  // pointer will actually land, after the entrance has settled.
+  await city.evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)))
+  await paint(page)
+  await selectTier(page,'L1','open city menu')
   const pull = await contact(page,row)
   await pull(48)
   assert((await offset(city)) > 5)

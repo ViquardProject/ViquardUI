@@ -1,3 +1,5 @@
+import { directoryIcon } from './directory-icons.js'
+import { playground } from './playground-markup.js'
 import { sliderMarkup } from '../../packages/components/adjust.js'
 import { palette } from './palette.js'
 import { scenes } from './studio-parts.js'
@@ -32,20 +34,20 @@ function category(id: number, title: string, glyph: string, count: number, child
     <button class="lab-nav vq-action" data-group="${id}" aria-pressed="${id === -1}">
       <i aria-hidden="true"></i>${icon(glyph, 19)}${title}<span>${count}</span>
     </button>${children ? `
-    <button class="lab-disclose vq-action" aria-label="${title}目录" aria-expanded="false"
+    <button class="lab-disclose vq-action" aria-label="${title}目录" aria-expanded="true"
       aria-controls="lab-directory-${id}">${icon('chevron-right', 15)}</button>` : ''}
-  </div>${children ? `<div class="lab-directory" id="lab-directory-${id}" hidden>${children}</div>` : ''}`
+  </div>${children ? `<div class="lab-directory" id="lab-directory-${id}">${children}</div>` : ''}`
 }
 
 function sidebar(lookup: Map<number, Demo>) {
   const directory = groups.map((g, i) => category(i, g.title, g.icon, g.ids.length,
     g.ids.map(key => {
       const item = lookup.get(key)!
-      return `<a href="#${item.id}">${item.title}<small>${item.id}</small></a>`
+      return `<a href="#${item.id}">${directoryIcon(item.id)}${item.title}</a>`
     }).join(''))).join('')
   return `<aside id="lab-sidebar" aria-label="组件分类与画质">
     <div class="lab-side-panel" data-vq-shell>
-    <div class="lab-brand">${brand}Viquard UI
+    <div class="lab-brand"><a href="#all">${brand}Viquard UI</a>
       <button id="lab-close" class="lab-icon mobile vq-action vq-inline-icon" aria-label="关闭导航">${icon('x',18)}</button>
     </div>
     <nav aria-label="组件分类">
@@ -75,6 +77,7 @@ function header() {
       ${icon('menu')}</button>
     <button type="button" class="lab-rail-toggle vq-action vq-crystal" data-glass="control" data-vq-elastic="inline" aria-label="收起画廊侧栏" title="收起画廊侧栏"
       id="lab-rail" aria-controls="lab-sidebar" aria-expanded="true">${glyph('sidebar',21)}</button>
+    <div id="lab-path" hidden><a href="#all">组件画廊</a>${icon('chevron-right',16)}</div>
     <h1 id="lab-title">组件画廊</h1>
     <div id="lab-scene-tools" hidden></div><div class="lab-actions">
       <button type="button" class="vq-action vq-crystal" data-glass="control" id="lab-showcase" aria-haspopup="dialog">
@@ -148,6 +151,7 @@ function card(demo: Demo) {
     <div class="lab-heading">
       <h3 id="title-${demo.id}">${demo.title} <span hidden lang="en">${demo.name}</span></h3>
       <div class="lab-card-actions">
+        <a class="lab-source" href="#${demo.id}" aria-label="编辑${demo.title}代码" title="编辑代码">${glyph('code',21)}</a>
         <button type="button" class="lab-write vq-action" data-vq-elastic="inline" aria-haspopup="dialog" aria-label="编辑${demo.title}文字" title="编辑文字">${icon('edit',16)}</button>
         <button class="lab-reset vq-action" data-vq-elastic="inline" aria-label="重置${demo.title}" title="重置">${icon('rotate', 16)}</button>
         <button class="lab-more vq-action" data-vq-elastic="inline" aria-label="${demo.title}的操作" title="更多操作" aria-keyshortcuts="Shift+F10">${glyph('dots-three',20)}</button>
@@ -168,7 +172,7 @@ export function gallery(demos: Demo[]) {
   </section>`)
   return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至组件</a>
     ${sidebar(lookup)}<main id="lab-main">
-      ${header()}<section id="lab-studio" aria-labelledby="lab-title" hidden></section>${hero()}
+      ${header()}<section id="lab-studio" aria-labelledby="lab-title" hidden></section>${hero()}${playground()}
       <p id="lab-results" role="status" hidden></p>
       ${body.join('')}
       <div id="lab-empty" hidden>没有匹配的组件<button id="lab-clear" class="vq-btn">清除搜索</button></div>

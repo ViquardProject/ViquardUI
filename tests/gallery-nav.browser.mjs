@@ -50,6 +50,9 @@ async function directory(page) {
   await sidebar.locator('[data-group="1"]').click()
   assert.equal(await page.locator('.lab-card:visible').count(), 11)
   const folder = sidebar.locator('[aria-controls="lab-directory-0"]')
+  assert.equal(await folder.getAttribute('aria-expanded'), 'true')
+  await folder.click()
+  assert.equal(await folder.getAttribute('aria-expanded'), 'false')
   await folder.click()
   assert.equal(await folder.getAttribute('aria-expanded'), 'true')
   assert.equal(await page.locator('.lab-card:visible').count(), 11)
@@ -91,7 +94,7 @@ async function compact(page) {
     assert(await page.evaluate(() => document.querySelector('#lab-tiers [aria-pressed=true]').dataset.grade ===
       document.documentElement.dataset.tier))
   }
-  await drawer.locator('[aria-controls="lab-directory-1"]').click()
+  assert.equal(await drawer.locator('[aria-controls="lab-directory-1"]').getAttribute('aria-expanded'), 'true')
   await drawer.locator('a[href="#C11"]').click()
   await page.waitForURL(/#C11$/)
   assert(await drawer.isHidden())
@@ -128,7 +131,7 @@ async function largeText(page) {
     document.documentElement.style.fontSize = '200%'
   })
   await page.locator('#lab-open').click()
-  await page.locator('[aria-controls="lab-directory-5"]').click()
+  assert.equal(await page.locator('[aria-controls="lab-directory-5"]').getAttribute('aria-expanded'), 'true')
   await page.locator('#lab-sidebar a[href="#C36"]').scrollIntoViewIfNeeded()
   assert.deepEqual(await page.evaluate(() => {
     const nodes = document.querySelectorAll('.lab-side-panel, #lab-sidebar nav, #lab-tiers, .lab-toolbar')

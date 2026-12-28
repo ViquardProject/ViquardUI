@@ -26,13 +26,14 @@ const inputs: Demo = {
   mount(root, signal) {
     const name = root.querySelector('input')!
     const hint = root.querySelector('small')!
+    const limit = hint.textContent!
     const password = root.querySelector<HTMLInputElement>('input[type=password]')!
     bindPassword(password, root.querySelector('button')!, signal)
     bindAutoSize(root.querySelector('textarea')!, signal)
     const validate = () => {
       const valid = Boolean(name.value.trim())
       name.setAttribute('aria-invalid', String(!valid))
-      hint.textContent = valid ? '昵称最多 20 个字符' : '请填写昵称'
+      hint.textContent = valid ? limit : '请填写昵称'
     }
     listen(signal, name, 'blur', validate)
     listen(signal, name, 'input', () => {
@@ -173,11 +174,13 @@ const files: Demo = {
     const cancel = root.querySelector<HTMLButtonElement>('button:last-child')!
     const filename = root.querySelector<HTMLSpanElement>('.vq-data-file span')!
     const showFile = statusLine(filename, signal)
+    const types = input.accept.split(',')
+    const max = Number(input.dataset.maxMb ?? 2)
     bindFileSelection({
       input, zone: root.querySelector('label')!, multiple: '一次仅可选一张图片',
       accept: file => {
-        if (!['image/jpeg', 'image/png'].includes(file.type)) return '仅支持 PNG 和 JPEG'
-        if (file.size > 2 * 1024 * 1024) return '文件大于 2 MB'
+        if (!types.includes(file.type)) return '仅支持 ' + types.map(type => type.slice(6).toUpperCase()).join(' 和 ')
+        if (file.size > max * 1024 * 1024) return '文件大于 ' + max + ' MB'
         return undefined
       },
       accepted: file => {

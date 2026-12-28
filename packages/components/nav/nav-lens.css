@@ -12,6 +12,18 @@
   background: var(--vq-soft);
   box-shadow: none;
 }
+/* WebKit can snap a percentage transform's reference box before
+   multiplying it by the slot index. Take the pitch from the whole
+   grid instead. Clip the prints without a scroll origin in RTL. */
+.vq-nav-rail {
+  container-type: inline-size;
+  --vq-pitch: calc(100cqi / var(--vq-count));
+}
+/* When a hidden pseudo-element returns, Gecko can transition from
+   the viewport width. Its own width is already one exact grid slot. */
+@supports (-moz-appearance: none) {
+  .vq-nav-rail::before { --vq-pitch: 100%; }
+}
 .vq-nav-rail:not([data-compact]) > :is(a,button) {
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -62,7 +74,7 @@
   display: block;
   pointer-events: none;
   user-select: none;
-  transform: translateX(calc(100% * var(--vq-unit)));
+  transform: translateX(calc(var(--vq-pitch) * var(--vq-unit)));
   border-radius: 100px;
   color: var(--vq-accent);
   font-weight: 650;
@@ -94,7 +106,7 @@
   width: calc(100% * var(--vq-count));
   height: 100%;
   inset-inline-start: 0;
-  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count)));
+  transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
 }
 .vq-nav-print svg {
   fill: none;
@@ -103,10 +115,9 @@
   stroke-linejoin: round;
 }
 .vq-nav-face .vq-nav-print {
-  transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
-  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count))) scale(var(--vq-magnify),var(--tall,var(--vq-magnify)));
+  transform: translateX(calc(-1 * var(--vq-pitch) * var(--vq-unit))) scale(var(--vq-magnify),var(--tall,var(--vq-magnify)));
 }
-.vq-nav-rail:dir(rtl) :is(.vq-nav-face, .vq-nav-rim) .vq-nav-print {
+.vq-nav-rail:dir(rtl) .vq-nav-print {
   transform-origin: calc(100% - (50% + var(--vq-position) * 100%) / var(--vq-count)) center;
 }
 .vq-nav-rim {
@@ -114,8 +125,7 @@
   opacity: calc(var(--vq-lifted) * .72);
 }
 .vq-nav-rim .vq-nav-print {
-  transform-origin: calc((50% + var(--vq-position) * 100%) / var(--vq-count)) center;
-  transform: translateX(calc(-100% * var(--vq-unit) / var(--vq-count))) scale(.91,1.12);
+  transform: translateX(calc(-1 * var(--vq-pitch) * var(--vq-unit))) scale(.91,1.12);
 }
 .vq-nav-rail:is([data-vq-liquid],[data-vq-track]) > :is(a,button):active {
   background: none;

@@ -13,7 +13,8 @@ import { groups } from './gallery.js'
 import { installLens } from './lens.js'
 import { settingGlass } from './setting-glass.js'
 import { preferences } from './preferences.js'
-import { contentMotion, folderMotion, railMotion } from '../../packages/components/nav.js'
+import { directory } from './gallery-route.js'
+import { contentMotion, railMotion } from '../../packages/components/nav.js'
 import { exampleKeywords, mountGallery } from './examples.js'
 
 const get = (id: string) => document.getElementById('lab-' + id)!
@@ -113,44 +114,6 @@ function desktopRail() {
   layout()
 }
 
-function directory(close: () => void, reveal: () => void) {
-  const side = get('sidebar')
-  side.querySelectorAll<HTMLElement>('.lab-disclose').forEach(button => {
-    const list = document.getElementById(button.getAttribute('aria-controls')!)!
-    const fold = folderMotion(button, list, signal)
-    button.addEventListener('click', () => fold(button.getAttribute('aria-expanded') !== 'true'), { signal })
-    list.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      fold(false)
-      button.focus()
-    }, { signal })
-  })
-  const links = side.querySelectorAll<HTMLAnchorElement>('.lab-directory a')
-  const mark = () => {
-    const target = location.hash.split('-')[0]
-    for (const link of links) {
-      if (link.hash === target) link.setAttribute('aria-current', 'location')
-      else link.removeAttribute('aria-current')
-    }
-    const card = target && document.getElementById(target.slice(1))
-    if (card && card.matches('.lab-card[hidden]')) {
-      reveal()
-      card.scrollIntoView({ block: 'start' })
-    }
-  }
-  for (const link of links) link.addEventListener('click', e => {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
-    const card = document.getElementById(link.hash.slice(1))!
-    close()
-    if (card.hidden || get('main').dataset.scene) reveal()
-    for(const a of card.getAnimations())if(a.id==='vq-match'||a.id==='vq-swap')a.finish()
-    card.focus({ preventScroll: true })
-  }, { signal })
-  window.addEventListener('hashchange', mark, { signal })
-  mark()
-}
-
 function selection() {
   let animation: Animation | undefined
   let release:(()=>void)|undefined
@@ -221,6 +184,7 @@ function applyFilter(items: HTMLElement[], labels: string[], query: string, acti
 }
 
 function filter() {
+  let leaveEditor = () => {}
   const items = Array.from(document.querySelectorAll<HTMLElement>('.lab-card'))
   const labels = searchLabels(items)
   const categories = document.querySelectorAll<HTMLElement>('#lab-sidebar [data-group]')
@@ -230,7 +194,7 @@ function filter() {
     get('hero').hidden = !specimen.checked || active !== -1 || !!search.value.trim()
   }
   specimen.addEventListener('change', () => {
-    if (specimen.checked && (get('main').dataset.scene || active !== -1 || search.value.trim())) {
+    if (specimen.checked && (!get('workbench').hidden || get('main').dataset.scene || active !== -1 || search.value.trim())) {
       search.value = ''
       active = -1
       apply()
@@ -244,6 +208,7 @@ function filter() {
   const arrange=galleryMotion(get('main'),signal)
   const apply=()=>arrange(refresh)
   function refresh() {
+    leaveEditor()
     leaveScene()
     const query = search.value.trim().toLowerCase()
     const group = groups[active]
@@ -266,7 +231,7 @@ function filter() {
   const leaveScene = setupScenes(get('main'),signal,select,close,reset)
   // Native fragment scrolling measures the current box, including any
   // transform. Land at the real anchor even during a filter change.
-  directory(close,()=>{active=-1;search.value='';arrange(refresh,true)})
+  const start = directory(signal,close,()=>{active=-1;search.value='';arrange(refresh,true)})
   categories.forEach(el => el.addEventListener('click', () => {
     active = Number(el.dataset.group)
     search.value = ''; close()
@@ -275,6 +240,7 @@ function filter() {
   search.addEventListener('input', () => { active = -1; apply() }, { signal })
   get('clear').addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
   searchControl(close, apply)
+  return () => { leaveEditor = start(mountGallery(demos, search, signal, design)) }
 }
 
 function searchControl(close: () => void, apply: () => void) {
@@ -293,6 +259,14 @@ function searchControl(close: () => void, apply: () => void) {
     apply()
     search.blur()
   }
+  search.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing || !search.value.trim()) return
+    const result = document.querySelector<HTMLAnchorElement>('.lab-card:not([hidden]) .lab-source, #lab-results a')
+    if (!result) return
+    event.preventDefault()
+    shape(false)
+    result.click()
+  }, { signal })
   search.addEventListener('focus', () => shape(true), { signal })
   toolbar.addEventListener('focusout', e => {
     if (e.relatedTarget !== search && e.relatedTarget !== cancel && e.relatedTarget !== erase) shape(false)
@@ -300,7 +274,7 @@ function searchControl(close: () => void, apply: () => void) {
   cancel.addEventListener('pointerdown', e => e.preventDefault(), { signal })
   cancel.addEventListener('click', () => { leave(); get('open').focus({ preventScroll: true }) }, { signal })
   document.addEventListener('keydown', e => {
-    if (e.isComposing || e.defaultPrevented) return
+    if (e.isComposing || e.defaultPrevented || get('workbench').hasAttribute('data-zoom')) return
     if ((e.target === search || e.target === cancel || e.target === erase) && e.key === 'Escape') {
       e.preventDefault()
       leave()
@@ -319,7 +293,7 @@ const design=galleryDesign(signal)
 accents(signal,design.palette)
 bindSpecular(document.body, signal)
 bindRadiance(document.body, signal)
-filter()
+const startGallery = filter()
 desktopRail()
 const lens = installLens(signal)
 preferences(signal, lens.enableLens, design)
@@ -331,7 +305,7 @@ if (new URLSearchParams(location.search).get('specimen') === 'pull') get('specim
 const tiers = get('tiers')
 tiers.addEventListener('click', () => tiers.toggleAttribute('data-interactive', true),
   { signal, capture: true, once: true })
-mountGallery(demos, search, signal, design)
+startGallery()
 galleryViewport(get('main'), signal)
 window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort() }, { signal })
 document.documentElement.dataset.ready = 'true'

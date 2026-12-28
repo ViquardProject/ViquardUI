@@ -82,7 +82,7 @@ export async function tabGestures(page) {
   await page.locator('[data-grade=L1]').evaluate(el => el.click())
 }
 
-async function atOrigin(page, card, lift = '0') {
+export async function atOrigin(page, card, lift = '0') {
   await page.waitForFunction(({ id, lift }) => {
     // Lift is clamped at one during overshoot. Wait for the physical
     // spring and its edge pull to finish before comparing two stills.
@@ -111,36 +111,11 @@ async function pullEndpoint(page, card, x, y, pitch) {
   assert.equal(await rail.evaluate(el => +el.style.getPropertyValue('--vq-index')), 0)
 }
 
-export async function lens(page, card, selectors) {
-  const rail = page.locator(card + ' .vq-nav-rail')
-  const items = rail.locator(selectors)
-  await rail.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
-  await page.locator('[data-grade=L1]').evaluate(node => node.click())
-  const glass = rail.locator('.vq-nav-glass')
-  await glass.waitFor()
-  assert.equal(await glass.getAttribute('aria-hidden'), 'true')
-  assert.equal(await glass.locator('button, a, [id], [tabindex]').count(), 0)
-  assert.equal(await glass.locator('.vq-nav-face .vq-nav-print > span').count(), await items.count())
-  if (card === '#C10') await dockIcons(glass.locator('.vq-nav-face'), true)
-  const first = await items.first().boundingBox()
-  const second = await items.nth(1).boundingBox()
-  assert(first && second)
-  const x = first.x + first.width / 2
-  const y = first.y + first.height / 2
-  const step = second.x - first.x
-  const rim = glass.locator('.vq-nav-rim')
-  assert.equal(await rim.evaluate(node => getComputedStyle(node).opacity), '0')
-  assert.equal(await glass.locator('.vq-nav-echo').count(), 0)
-  await pullEndpoint(page, card, x, y, step)
-  await page.mouse.move(x, y)
-  const clip = { x: x - 15, y: y - 12, width: 30, height: 24 }
-  const resting = await paintedFrame(page, { clip })
-  await page.mouse.down()
+export async function liftedInk(page, card, original, glass, clip) {
   await atOrigin(page, card, '1')
   // A lifted lens must fully replace the underlying ink, even at low tint.
   // Change only the original ink. Removing a masked layer with
   // visibility:hidden can change the compositing of the lens above it.
-  const original = items.first().locator('[data-vq-sample]')
   const ink = () => original.evaluate(el => {
     const path = el.querySelector('svg path:not([data-vq-filled])')
     return [getComputedStyle(el).color, ...(path ? [getComputedStyle(path).stroke] : [])]
@@ -152,7 +127,7 @@ export async function lens(page, card, selectors) {
   let inkClip = clip, bounds
   if (card === '#C10') {
     // WebKit paints the requested snapshot rectangle. Capture the entire
-    // filtered face on pixel boundaries, including the original 30×24 area.
+    // filtered face on pixel boundaries, including the requested icon and label area.
     bounds = await glass.locator('.vq-nav-face').boundingBox()
     assert(bounds)
     const left = Math.floor(Math.min(bounds.x, clip.x))
@@ -185,6 +160,34 @@ export async function lens(page, card, selectors) {
     console.error('Restored ink matches', {held:held.equals(restored), masked:masked.equals(restored)})
     assert.fail(card + ' source ink leaked through the lifted face')
   }
+}
+
+export async function lens(page, card, selectors) {
+  const rail = page.locator(card + ' .vq-nav-rail')
+  const items = rail.locator(selectors)
+  await rail.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await page.locator('[data-grade=L1]').evaluate(node => node.click())
+  const glass = rail.locator('.vq-nav-glass')
+  await glass.waitFor()
+  assert.equal(await glass.getAttribute('aria-hidden'), 'true')
+  assert.equal(await glass.locator('button, a, [id], [tabindex]').count(), 0)
+  assert.equal(await glass.locator('.vq-nav-face .vq-nav-print > span').count(), await items.count())
+  if (card === '#C10') await dockIcons(glass.locator('.vq-nav-face'), true)
+  const first = await items.first().boundingBox()
+  const second = await items.nth(1).boundingBox()
+  assert(first && second)
+  const x = first.x + first.width / 2
+  const y = first.y + first.height / 2
+  const step = second.x - first.x
+  const rim = glass.locator('.vq-nav-rim')
+  assert.equal(await rim.evaluate(node => getComputedStyle(node).opacity), '0')
+  assert.equal(await glass.locator('.vq-nav-echo').count(), 0)
+  await pullEndpoint(page, card, x, y, step)
+  await page.mouse.move(x, y)
+  const clip = { x: x - 15, y: y - 12, width: 30, height: 24 }
+  const resting = await paintedFrame(page, { clip })
+  await page.mouse.down()
+  await liftedInk(page, card, items.first().locator('[data-vq-sample]'), glass, clip)
   await facePixels(page, card, glass, false)
   await page.mouse.move(x + .5 * step, y, { steps: 4 })
   await page.waitForFunction(id => {

@@ -58,7 +58,7 @@
 .vq-nav-rail.vq-nav-dock::before {
   background: var(--vq-dock-selection);
   box-shadow: none;
-  transform: translateX(calc(100% * var(--vq-unit))) scaleX(var(--vq-dock-width));
+  transform: translateX(calc(var(--vq-pitch) * var(--vq-unit))) scaleX(var(--vq-dock-width));
 }
 .vq-nav-dock path[data-vq-filled] { display: none; }
 .vq-nav-dock:not([data-vq-liquid]) [aria-current] path[data-vq-filled] {
@@ -69,7 +69,7 @@
 }
 .vq-nav-dock:not([data-vq-liquid]) [aria-current] path:has(+ [data-vq-filled]) { display: none; }
 .vq-nav-dock[data-vq-liquid] > .vq-nav-glass {
-  transform: translateX(calc(100% * (var(--vq-unit) + var(--spread) * var(--vq-sign) * (var(--vq-position) + .5 - var(--vq-count) / 2))));
+  transform: translateX(calc(var(--vq-pitch) * (var(--vq-unit) + var(--spread) * var(--vq-sign) * (var(--vq-position) + .5 - var(--vq-count) / 2))));
 }
 .vq-nav-dock[data-vq-liquid] > :is(a,button)[aria-current] { color: inherit; }
 /* FLIP reads the collapsed geometry before the attribute observer runs.
@@ -101,7 +101,7 @@
   mask-image: none;
 }
 .vq-nav-dock .vq-nav-glass > span {
-  overflow: hidden;
+  overflow: clip;
   clip-path: none;
   border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx),var(--sy));

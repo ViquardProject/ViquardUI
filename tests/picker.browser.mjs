@@ -5,7 +5,12 @@ async function desktopPicker(button, menu) {
   const current = menu.locator('[aria-checked=true]')
   const box = await current.boundingBox()
   assert(Math.abs(box.y + box.height / 2 - anchor.y - anchor.height / 2) < 1)
-  assert(box.height >= 24 && box.height <= 30)
+  // Gecko returns the four corners separately to Playwright. Subtracting
+  // fractional screen coordinates can lose precision at the 24px boundary.
+  const height = await current.evaluate(el => el.getBoundingClientRect().height)
+  console.log('Desktop picker row', { height, bounds:box.height })
+  assert(height >= 24 && height <= 30, 'Desktop menu row height ' + height)
+  assert(Math.abs(box.height - height) < .001, JSON.stringify({ box, height }))
   assert.equal(await current.getAttribute('data-hot'), '')
   assert.equal(await menu.evaluate(el => getComputedStyle(el).transform), 'none')
 }

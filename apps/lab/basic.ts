@@ -25,6 +25,8 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
   },{signal})
   signal.addEventListener('abort',()=>change?.cancel(),{once:true})
   const add = root.querySelector<HTMLButtonElement>('.vq-primary')!
+  const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!
+  const action = add.querySelector('span')!.textContent
   const status = root.querySelector('output')!
   const arrival=contentMotion(signal)
   function feedback(message:string,direction=1){
@@ -36,17 +38,17 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
   add.addEventListener('click', () => {
     if (add.getAttribute('aria-busy') === 'true') return
     add.setAttribute('aria-busy', 'true')
-    feedback('正在添加')
+    feedback('正在' + action)
     timer = window.setTimeout(() => {
       add.removeAttribute('aria-busy')
-      feedback(`已添加 ${++count} 项`)
+      feedback(`已${action} ${++count} 项`)
     }, motion.present.ms)
   }, { signal })
-  root.querySelector('[data-clear]')!.addEventListener('click', () => {
+  clear.addEventListener('click', () => {
     window.clearTimeout(timer)
     add.removeAttribute('aria-busy')
     count = 0
-    feedback('已清空',-1)
+    feedback('已' + clear.textContent, -1)
   }, { signal })
   signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
 }

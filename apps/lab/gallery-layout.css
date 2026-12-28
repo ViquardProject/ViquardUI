@@ -1,0 +1,120 @@
+:root {
+  --lab-nav-size: 1rem;
+  --gallery-soft: #f6f7f9;
+  --gallery-blue: #0563d8;
+  --gallery-selected: #e1edff;
+  --gallery-dim: #606675;
+  --gallery-rule: #e5e7ec;
+}
+:root[data-theme=dark] {
+  --lab-bg: #151619;
+  --gallery-soft: #212328;
+  --gallery-blue: #75bbff;
+  --gallery-selected: #213753;
+  --gallery-dim: #b4b9c4;
+  --gallery-rule: #34363c;
+}
+:root[data-contrast=true] {
+  --gallery-blue: var(--vq-ink);
+  --gallery-dim: var(--vq-ink);
+  --gallery-rule: var(--vq-ink);
+}
+#lab-sidebar .lab-side-panel { padding-inline: 16px; border-color: var(--gallery-rule); }
+.lab-brand { min-height: 75px; padding: 10px 11px 20px; }
+.lab-brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.375rem;
+  font-weight: 740;
+  letter-spacing: -.04em;
+}
+.lab-side-panel nav { padding-right: 2px; scrollbar-color: transparent transparent; }
+.lab-side-panel nav:hover { scrollbar-color: var(--vq-contour) transparent; }
+#lab-sidebar :is(.lab-label,.lab-nav:not(:only-child)) { color: var(--gallery-dim); font-size: .9375rem; font-weight: 550; }
+.lab-category:has(.lab-disclose) { margin-top: 18px; }
+.lab-nav { gap: 12px; padding: 8px 13px; }
+.lab-nav:not(:only-child) { padding: 6px 12px; }
+.lab-nav[aria-pressed=true] i { background: var(--gallery-selected); }
+.lab-nav[aria-pressed=true] { color: var(--gallery-blue); }
+.lab-nav span, .lab-section h2 small { font-size: .9375rem; }
+body:has([data-editing]) .lab-nav[data-group="-1"] { color: var(--vq-ink); }
+body:has([data-editing]) .lab-nav[data-group="-1"] i { visibility: hidden; }
+.lab-brand a svg { color: var(--vq-accent); flex: none; }
+.lab-directory a svg { flex: none; }
+#lab-sidebar .lab-directory a {
+  margin-inline-start: 0;
+  margin-block-end: 2px;
+  gap: 13px;
+  padding: 8px 14px;
+  font-size: var(--lab-nav-size);
+  min-height: 41px;
+  line-height: 1.4;
+  border-radius: 11px;
+}
+.lab-directory a:not([aria-current]) svg { color: var(--gallery-dim); }
+.lab-directory a[aria-current] {
+  color: var(--gallery-blue);
+  background: var(--gallery-selected);
+  font-weight: 600;
+}
+#lab-sidebar .lab-quality { padding: 15px 6px 20px; border-color: var(--gallery-rule); }
+#lab-sidebar #lab-quality-label { margin: 0 4px 10px; }
+#lab-tiers {
+  background-color: var(--lab-active);
+  box-shadow: none;
+  font-size: .9375rem;
+  padding: 3px;
+  border-radius: 14px;
+}
+#lab-tiers button { min-height: 34px; }
+#lab-tiers::before, #lab-tiers .vq-nav-glass { border-radius: 12px; }
+#lab-state, #lab-copied:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#lab-example .lab-heading { flex-wrap: wrap; }
+#lab-main[data-scene] :is(#lab-path, #lab-workbench) { display: none; }
+#lab-path, #lab-path a { display: flex; align-items: center; gap: 12px; color: var(--gallery-dim); text-decoration: none; }
+#lab-path a:hover { color: var(--gallery-blue); }
+#lab-main:not([data-scene]) :is(#lab-title,#lab-path) { font-size: 1rem; letter-spacing: normal; }
+#lab-main:not([data-scene]) #lab-title { font-weight: 550; }
+.lab-search input::placeholder { color: var(--gallery-dim); }
+#lab-settings, #lab-results { --vq-body: 1rem; --vq-subhead: .9375rem; }
+.lab-source {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  color: var(--gallery-blue);
+}
+.lab-source:hover { background: var(--vq-hover-fill); }
+.lab-heading { margin-inline-end: 0; }
+#lab-main .lab-card-actions { gap: 0; }
+.lab-grid .lab-heading { flex-wrap: wrap; }
+.lab-grid .lab-card-actions { margin-inline-start: auto; }
+.lab-grid .lab-heading h3 { flex: 1 1 76px; }
+@media (min-width: 901px) {
+  .lab-grid .lab-card-actions :is(.lab-more,.lab-reset) { width: 28px; }
+  .lab-grid .lab-card-actions .lab-source { order: 1; }
+}
+@media (max-width: 900px) {
+  #lab-sidebar .lab-directory a, #lab-tiers button, .lab-source { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  #lab-path { display: none; }
+  #lab-main:not([data-scene]) #lab-title { font-size: 1.125rem; }
+  .lab-brand { padding-inline: 4px; }
+  .lab-brand a { min-width: 0; font-size: 1.1875rem; gap: 6px; }
+  .lab-brand a > svg { width: 30px; }
+}
+@media (max-width: 355px) {
+  #lab-main:not([data-scene]) #lab-title { font-size: 1rem; }
+}

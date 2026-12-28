@@ -1,0 +1,174 @@
+#lab-workbench {
+  --soft: radial-gradient(ellipse 85% 110% at 95% 120%, #fda2ab 0%, transparent 75%),
+    radial-gradient(ellipse 70% 90% at 20% 20%, #b9eafe 5%, transparent 90%), linear-gradient(155deg,#9c80fc,#f6c4d5);
+  --plain: var(--gallery-soft);
+  --sheet: #ffffffc9;
+  --paper: var(--plain);
+  padding: clamp(26px, 3.6vh, 46px) 0 24px;
+}
+[data-theme=dark] #lab-workbench { --sheet: #191a21dc; }
+#lab-workbench[data-paper=lake] { --paper: var(--lake); }
+#lab-workbench[data-paper=coast] { --paper: var(--coast); }
+#lab-workbench[data-paper=soft] { --paper: var(--soft); }
+#lab-example .lab-card {
+  background: transparent;
+  padding: 0;
+  border: none;
+  min-height: 0;
+  scroll-margin-block-start: 36px;
+}
+#lab-example .lab-card:focus-visible { outline: none; }
+#lab-example .lab-card:focus-visible:not(:target) h3 { text-decoration: underline; text-underline-offset: 5px; }
+#lab-example .lab-heading { padding: 0; gap: 10px; }
+#lab-example h3[id^=title-] {
+  font-size: clamp(2rem, 2.7vw, 2.625rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  gap: 6px 16px;
+}
+#lab-example h3[id^=title-] span {
+  font-size: 1.5rem;
+  color: var(--gallery-dim);
+  font-weight: 450;
+  letter-spacing: -.025em;
+}
+#lab-example .lab-source { display: none; }
+#lab-example .lab-card-actions { gap: 8px; }
+#lab-example .lab-card-actions button {
+  width: 40px;
+  height: 40px;
+  opacity: 1;
+  color: var(--vq-ink);
+  border: 1px solid var(--gallery-rule);
+}
+#lab-example .lab-card-actions svg { width: 20px; height: 20px; }
+#lab-intro {
+  color: var(--gallery-dim);
+  font-size: 1.0625rem;
+  margin: 10px 0 24px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.lab-viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(250px, 36vh, 430px);
+  padding: 74px 0 78px;
+  border-radius: 22px;
+  background: var(--paper) center / cover;
+  isolation: isolate;
+}
+/* Give a preview exactly the columns and insets of its card. In particular,
+   preserve the hit regions and the measurements used by the glass layer. */
+#lab-example .lab-stage {
+  --span: 1;
+  --column: calc((100% + var(--grid-gap)) / var(--columns));
+  width: calc(var(--column) * var(--span) - var(--grid-gap) - 2 * (var(--card-pad) + 1px));
+  border-radius: 24px;
+  flex: none;
+  position: relative;
+}
+#lab-example .lab-wide .lab-stage { --span: min(2, var(--columns)); }
+@media (min-width:1181px) and (max-width:1689px) {
+  #lab-example #C07 .lab-stage { --span: 2; }
+}
+/* A separate glass surface leaves fixed menus anchored to the viewport. */
+#lab-example .lab-stage::before {
+  content: '';
+  pointer-events: none;
+  border-radius: inherit;
+  position: absolute;
+  inset: -8px calc(-1 * var(--card-pad));
+  z-index: -1;
+  background-color: var(--sheet);
+  box-shadow: inset 0 1px 1px var(--vq-edge), 0 10px 40px #13193320;
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+/* Preserve the dock's own type metrics in both the hit row and its glass copies.
+   A long edited title must not add a second line to any of the four slots. */
+#C10 .vq-nav-dock:not([data-compact]) :is([data-vq-sample], .vq-nav-print > span) {
+  display: block;
+  align-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+#C10 .vq-nav-dock:not([data-compact]) :is([data-vq-sample], .vq-nav-print > span) svg {
+  display: block;
+  margin: 0 auto 1px;
+}
+#lab-example :is(#C01,#C02,#C06,#C20,#C21) .lab-stage::before { content: none; }
+#lab-example :is(.lab-example,.lab-write,.lab-caption) { display: none; }
+#lab-example .lab-heading { padding-inline: 0; }
+#lab-main[data-editing] > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
+#lab-stage-tools { display: contents; }
+#lab-zoom, #lab-backgrounds {
+  position: absolute;
+  inset-inline-end: 16px;
+  border: 1px solid #ffffff59;
+  border-radius: 32px;
+  background: #17253942;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: white;
+  box-shadow: 0 3px 12px #10122716;
+}
+#lab-zoom { top: 16px; display: grid; place-items: center; width: 40px; height: 40px; }
+#lab-workbench[data-paper=plain] :is(#lab-zoom,#lab-backgrounds), #lab-zoom:hover { background: #1b273b80; }
+#lab-zoom[aria-expanded=false] svg:last-child, #lab-zoom[aria-expanded=true] svg:first-child { display: none; }
+#lab-backgrounds { bottom: 16px; display: flex; padding: 6px 9px; gap: 10px; }
+#lab-backgrounds button {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid #ffffff94;
+  background: var(--swatch) center / cover;
+}
+#lab-backgrounds button::after { content: ''; position: absolute; inset: -6px; }
+#lab-backgrounds button[data-paper=lake] { --swatch: var(--lake); }
+#lab-backgrounds button[data-paper=coast] { --swatch: var(--coast); }
+#lab-backgrounds button[data-paper=soft] { --swatch: var(--soft); }
+#lab-backgrounds button[data-paper=plain] { --swatch: var(--plain); }
+#lab-backgrounds button[aria-checked=true] { outline: 2px solid white; outline-offset: 2px; }
+#lab-backgrounds button:focus-visible { box-shadow: 0 0 0 5px var(--gallery-blue); }
+#lab-workbench[data-zoom] .lab-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  border-radius: 0;
+  min-height: 0;
+  overflow: auto;
+}
+#lab-workbench[data-zoom] .lab-stage { margin-block: auto; }
+body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
+@media (min-width: 901px) and (max-height: 820px) {
+  #lab-workbench { padding-top: 22px; }
+  #lab-intro { margin: 7px 0 18px; }
+  #lab-workbench .lab-lower { margin-top: 22px; }
+  #lab-workbench #lab-tips { row-gap: 14px; }
+}
+@media (max-width:650px) {
+  #lab-workbench { padding: 16px 0; }
+  #lab-example h3[id^=title-] { font-size: 1.75rem; gap: 4px 10px; }
+  #lab-example h3[id^=title-] span { font-size: 1.1875rem; }
+  #lab-example .lab-card-actions { gap: 4px; }
+  #lab-example .lab-card-actions button { width: 42px; }
+  #lab-intro { margin: 6px 0 16px; font-size: 1rem; }
+  .lab-viewport { padding: 68px 0 74px; min-height: 265px; border-radius: 18px; }
+  #lab-backgrounds { bottom: 12px; }
+  #lab-zoom { top: 12px; }
+  #lab-zoom, #lab-backgrounds { inset-inline-end: 12px; }
+}
+@media (max-height: 480px) {
+  #lab-workbench[data-zoom] .lab-viewport { align-items: start; }
+}
+:is([data-solid=true],[data-contrast=true]) #lab-workbench {
+  --paper: var(--gallery-soft);
+  --sheet: var(--vq-surface);
+}
+:is([data-solid=true],[data-contrast=true]) :is(#lab-zoom,#lab-backgrounds) { background-color: #3b414c; }

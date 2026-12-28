@@ -1,7 +1,7 @@
 import { authored } from './copy-edit.js'
 import { surfaceCopy, fileFeedback } from './surfaces-copy.js'
 import { coast, folds, pathMap } from './surfaces-art.js'
-import { bindSurface, surfaceMarkup, type SurfaceOptions, type SurfaceChange } from '../../packages/components/surfaces.js'
+import { bindSurface, surfaceMarkup, type SurfaceOptions, type SurfaceKind, type SurfaceChange } from '../../packages/components/surfaces.js'
 import type { Demo } from './types.js'
 
 type Sample = [number, string, string, SurfaceOptions]
@@ -142,7 +142,11 @@ function files(root:HTMLElement,signal:AbortSignal,kind:string) {
   },{signal})
 }
 
-export const surfaces:Demo[]=[...layers,...navigation].map(([id,title,name,options])=>({
+const samples = [...layers, ...navigation]
+export const surfaceOptions = Object.fromEntries(samples.map(([, , , options]) =>
+  [options.kind, options])) as Record<SurfaceKind, SurfaceOptions>
+
+export const surfaces:Demo[]=samples.map(([id,title,name,options])=>({
   id:'C'+id,title,name,...authored(options,surfaceCopy[options.kind],surfaceMarkup),
   mount(root,signal) {
     bindSurface(root,signal)

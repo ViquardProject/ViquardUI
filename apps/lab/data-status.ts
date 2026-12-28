@@ -22,6 +22,9 @@ const progress: Demo = {
     const region = root.querySelector<HTMLElement>('[aria-busy]')!
     const value = root.querySelector('span')!
     const meter = root.querySelector('progress')!
+    const interval = Number(meter.dataset.interval ?? 360)
+    const count = () => { value.textContent = meter.value + ' / ' + meter.max }
+    count()
     const fill = meter.nextElementSibling as HTMLElement
     const start = root.querySelector('button')!
     const cancel = root.querySelector<HTMLButtonElement>('button + button')!
@@ -31,20 +34,20 @@ const progress: Demo = {
       thumbnails.forEach(item => item.removeAttribute('data-ready'))
       meter.value = 0
       fill.style.removeProperty('--vq-unfilled')
-      value.textContent = '0 / 5'
+      count()
       status('生成中…')
       cancel.setAttribute('aria-disabled', 'false')
       const render = () => {
         thumbnails[meter.value]?.setAttribute('data-ready', '')
         meter.value += 1
         fill.style.setProperty('--vq-unfilled', (meter.value / meter.max - 1) * 100 + '%')
-        value.textContent = meter.value + ' / 5'
+        count()
         if (meter.value === meter.max) {
           done()
           status('已完成')
-        } else timer = window.setTimeout(render, 360)
+        } else timer = window.setTimeout(render, interval)
       }
-      let timer = window.setTimeout(render, 360)
+      let timer = window.setTimeout(render, interval)
       task.addEventListener('abort', () => {
         window.clearTimeout(timer)
         cancel.setAttribute('aria-disabled', 'true')
@@ -62,7 +65,7 @@ const notice: Demo = {
   id: 'C29', title: '通知与撤销', name: 'Toast & Undo',
   html: `<div class="vq-stack vq-data">
     <div class="vq-data-line">
-      <span class="vq-data-file">${icon('file')}旅行手记</span>
+      <span class="vq-data-file">${icon('file')}<span>旅行手记</span></span>
       <button class="vq-btn">归档</button>
     </div>
     <div class="vq-data-line vq-notice">
@@ -74,7 +77,8 @@ const notice: Demo = {
     const button = root.querySelector('button')!
     const undo = root.querySelector<HTMLButtonElement>('.vq-notice button')!
     const status = root.querySelector<HTMLElement>('[role=status]')!
-    bindUndo(button, undo, status, signal, applied => applied ? '已移至归档' : '已还原至收件箱')
+    const { archived = '已移至归档', restored = '已还原至收件箱' } = status.dataset
+    bindUndo(button, undo, status, signal, applied => applied ? archived : restored)
   },
 }
 
@@ -131,6 +135,7 @@ const retry: Demo = {
     }
     listen(signal, scenario, 'change', reset)
     listen(signal, input, 'input', reset)
+    if (scenario.value !== 'offline') reset()
   },
 }
 
