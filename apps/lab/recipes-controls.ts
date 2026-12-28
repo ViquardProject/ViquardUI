@@ -1,7 +1,7 @@
-import { segmentsMarkup, switchMarkup } from '../../packages/components/adjust.js'
-import { stepperMarkup } from '../../packages/components/basic.js'
+import { switchMarkup } from '../../packages/components/adjust.js'
+import { reminderMarkup } from './basic.js'
 import { scale } from '../../packages/core/adjust.js'
-import { brightnessMarkup, volumeMarkup } from './adjust.js'
+import { brightnessMarkup, periodMarkup, volumeMarkup } from './adjust.js'
 import { albumDefaults } from './nav-bottom.js'
 import { checkIndex, recipe, type Recipe } from './recipe.js'
 
@@ -52,6 +52,7 @@ export const controls: Record<string, Recipe> = {
       const template = root.querySelector('.vq-chip')!
       root.querySelector('[role=group]')!.replaceChildren(...items.map((item, i) => {
         const chip = template.cloneNode(true) as HTMLElement
+        chip.dataset.tag = String(i)
         chip.querySelector('button span')!.textContent = item
         chip.querySelector('[aria-pressed]')!.setAttribute('aria-pressed', String(i === index))
         chip.querySelector('[data-remove]')!.setAttribute('aria-label', '移除' + item)
@@ -100,10 +101,10 @@ export const controls: Record<string, Recipe> = {
       root.innerHTML = brightnessMarkup(label, low, high, unit)
     }),
   C06: recipe(
-    '点加减号调整数量，到达上限或下限时，对应的按钮会变灰。',
+    '点加减号调整提前提醒的分钟数，也可以直接输入。',
     { value: 3, min: 0, max: 99, step: 1 },
     {
-      value: '起始数量，需要落在可选的刻度上。',
+      value: '初始分钟数，需要落在可选的刻度上。',
       min: '能选的最小值，也是计算步长的起点。',
       max: '能选的上限，需要大于最小值。',
       step: '每次点击增加或减少的数量。',
@@ -118,7 +119,7 @@ export const controls: Record<string, Recipe> = {
         throw new Error('请检查步长是否超过可选范围，或减少小数位数')
       }
       if (domain.snap(value) !== value) throw new Error('请从 min 开始，按 step 的间隔选择范围内的值')
-      root.innerHTML = stepperMarkup({ label: '数量', min, max: domain.max, value, step, decrease: '减少', increase: '增加' })
+      root.innerHTML = reminderMarkup({ min, max: domain.max, value, step })
     }),
   C07: recipe(
     '同步内容可以多选，图片质量只能选一种。',
@@ -144,11 +145,11 @@ export const controls: Record<string, Recipe> = {
     (root, { items, index }) => {
       if (items.length < 2 || items.length > 5) throw new Error('请填 2 到 5 个选项')
       checkIndex(index, items.length)
-      root.innerHTML = segmentsMarkup({ label: '查看周期', name: 'period', items, index })
+      root.innerHTML = periodMarkup(items,index)
     }),
   C09: recipe(
     '点不同的标签，下面的内容会跟着切换。',
-    { items: ['概览', '材质', '动效'], index: 0, headings: ['流动玻璃', '透明与散射', '轻触与回弹'] },
+    { items: ['概览', '材质', '动效'], index: 0, headings: ['切换页签', '降低透明度', '轻触与回弹'] },
     {
       items: '从左到右填写 3 个标签名。',
       index: '先显示哪一页，第一项从 0 开始。',

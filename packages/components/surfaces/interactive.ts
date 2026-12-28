@@ -13,9 +13,10 @@ export function disclosures(root:HTMLElement,signal:AbortSignal) {
     part<HTMLButtonElement>(root,'button[data-read]').disabled=!left
   }
   if(notices) listen(root,'button[data-read]',signal,b=>{
-    rows.forEach(row=>row.setAttribute('data-read',''))
+    const unread=rows.filter(row=>!row.hasAttribute('data-read'))
+    unread.forEach(row=>row.setAttribute('data-read',''))
     report(b)
-    emit(root,'read-all',String(rows.length))
+    emit(root,'read-all',String(unread.length))
   })
   root.addEventListener('transitionend',e=>{
     if(e.propertyName==='grid-template-rows') settled(root,signal)
@@ -31,7 +32,11 @@ export function disclosures(root:HTMLElement,signal:AbortSignal) {
         if(active===row) active=undefined
         return
       }
-      if(notices) { row.setAttribute('data-read',''); report(summary) }
+      if(notices) {
+        if(row.hasAttribute('data-read'))return
+        row.setAttribute('data-read','')
+        report(summary)
+      }
       else {
         if(active===row) return
         active=row
@@ -49,8 +54,32 @@ export function disclosures(root:HTMLElement,signal:AbortSignal) {
   }
 }
 
+function selectChoice(step:HTMLElement,selected?:HTMLElement) {
+  step.querySelectorAll<HTMLElement>('[data-choice]').forEach((b,i)=>{
+    const on=selected?b===selected:i===0
+    b.setAttribute('aria-pressed',String(on))
+    b.tabIndex=on?0:-1
+  })
+}
+function choiceKeys(wrap:HTMLElement,signal:AbortSignal) {
+  wrap.addEventListener('keydown',event=>{
+    const choice=event.target
+    if(!(choice instanceof HTMLButtonElement)||!choice.hasAttribute('data-choice'))return
+    if(event.altKey||event.metaKey||event.ctrlKey||event.isComposing)return
+    const choices=[...choice.parentElement!.querySelectorAll('button')]
+    const i=choices.indexOf(choice), n=choices.length
+    const dir=getComputedStyle(choice).direction==='rtl'?-1:1
+    const to={ArrowLeft:i-dir,ArrowRight:i+dir,ArrowDown:i+1,ArrowUp:i-1,Home:0,End:n-1}[event.key]
+    if(to===undefined)return
+    event.preventDefault()
+    const next=choices[(to+n)%n]!
+    next.focus()
+    next.click()
+  },{signal})
+}
 export function wizard(root:HTMLElement,signal:AbortSignal) {
   const wrap=part(root,'[data-steps]')
+  choiceKeys(wrap,signal)
   const steps=[...wrap.querySelectorAll('section')]
   const dots=[...root.querySelectorAll<HTMLElement>('.vq-sf-track i')]
   const back=part<HTMLButtonElement>(root,'[data-prev]')
@@ -67,7 +96,7 @@ export function wizard(root:HTMLElement,signal:AbortSignal) {
     index=i
     back.disabled=i===0
     dots.forEach((item,k)=>item.toggleAttribute('data-done',k<=i))
-    output.textContent=done?word(root,'check',{},String(n)):word(root,'count',{index:i+1,total:n},String(i+1))
+    output.textContent=word(root,done?'check':'count',{index:Math.min(i+1,n),total:n},String(Math.min(i+1,n)))
     next.textContent=word(root,done?'restart':i===n-1?'finish':'next',{},root.getAttribute('aria-label') ?? '')
     if(done) {
       const choices=[...root.querySelectorAll('[data-choice][aria-pressed=true]')].map(el=>el.textContent)
@@ -80,18 +109,18 @@ export function wizard(root:HTMLElement,signal:AbortSignal) {
       const to=wrap.offsetHeight
       if(from!==to) size.start(wrap,[{height:from+'px'},{height:to+'px'}],undefined,()=>settled(root,signal))
     })
-    if(!i) part(steps[i]!,'[data-choice]').focus({preventScroll:true})
+    if(!i) selected(steps[i]!)?.focus({preventScroll:true})
   }
   for(const step of steps) listen(step,'[data-choice]',signal,button=>{
     const prior=step.querySelector<HTMLElement>('[aria-pressed=true]')??undefined
     cursor.move(prior,button,()=>{
-      step.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+      selectChoice(step,button)
     })
   })
   back.addEventListener('click',()=>show(index-1),{signal})
   next.addEventListener('click',()=>{
     if(index===steps.length-1) {
-      steps.forEach(step=>step.querySelectorAll('[data-choice]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===0))))
+      steps.forEach(step=>selectChoice(step))
       show(0)
     } else show(index+1)
   },{signal})
@@ -153,7 +182,7 @@ export function dial(root:HTMLElement,signal:AbortSignal) {
   listen(group,'button',signal,button=>{
     const on=button.getAttribute('aria-pressed')!=='true'
     button.setAttribute('aria-pressed',String(on))
-    const labels=buttons.filter(b=>b.matches('[aria-pressed=true]')).map(b=>b.title)
+    const labels=buttons.filter(b=>b.matches('[aria-pressed=true]')).map(b=>b.getAttribute('aria-label'))
     announce(labels.join(word(root,'separator',{},' '))||empty,button)
     emit(root,on?'enable':'disable',button.dataset.value ?? '')
   })

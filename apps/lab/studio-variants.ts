@@ -121,7 +121,7 @@ function favorite(node: HTMLElement, on: boolean) {
   pressed(node,'star',on)
   button.innerHTML = glyph(on ? 'heart-fill' : 'heart')
   button.setAttribute('aria-label', label)
-  button.title = label
+  button.dataset.vqTip = label
   part(node,'[data-value=star]').innerHTML = glyph(on ? 'heart-fill' : 'heart',18) + label
 }
 

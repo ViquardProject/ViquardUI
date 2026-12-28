@@ -11,7 +11,7 @@ const right=icon('M4 12H20M13.5 5.5 20 12 13.5 18.5',16)
 const left=icon('M20 12H4 M10.5 5.5 4 12 10.5 18.5',16)
 function side(label:string,selected:boolean,all:string) {
   return `<section class="vf-column" aria-label="${label}"><div><strong>${label}</strong>
-    <button type="button" aria-label="${all}" title="${all}" data-vf-side="${Number(selected)}">${selected?left:right}</button>
+    <button type="button" aria-label="${all}" data-vq-tip="${all}" data-vf-side="${Number(selected)}">${selected?left:right}</button>
     </div><div class="vf-list"></div></section>`
 }
 function memberTiles(people:readonly Member[]) {

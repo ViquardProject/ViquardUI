@@ -1,4 +1,5 @@
 import { copyAttr, type Copy } from './shared/copy.js'
+import { afterFormReset } from './shared/field-reset.js'
 import { esc, navigate, validate, type FieldOptions } from './fields/model.js'
 import { basicMarkup, code, password, rating, tags, color } from './fields/entry.js'
 import { measureMarkup, time, unit } from './fields/measure.js'
@@ -30,7 +31,7 @@ function attach(root: HTMLElement, signal: AbortSignal, o: FieldOptions) {
     case 'color': return color(root,signal,o.value ?? o.colors[0]!,o.colors)
     case 'time': return time(root,signal,o.time ?? '00:00',o.step ?? 1)
     case 'filters': return filters(root,signal,o.items,o.selected ?? [])
-    case 'unit': return unit(root,signal,o.units)
+    case 'unit': return unit(root,signal,o)
     case 'transfer': return transfer(root,signal,o.items,o.selected ?? [])
     case 'slots': return slots(root,signal,o.days)
     case 'members': return members(root,signal,o.members)
@@ -46,22 +47,16 @@ function mount(root: HTMLElement, signal: AbortSignal) {
   let current=new AbortController()
   attach(root,current.signal,source)
   const form=root.closest('form')
-  function reset(event: Event) {
-    function restore(){
-      if(signal.aborted || event.defaultPrevented || form!==root.closest('form')) return
-      current.abort()
-      current=new AbortController()
-      attach(root,current.signal,source)
-    }
-    // For native reset buttons the first checkpoint can precede the default action.
-    queueMicrotask(()=>event.eventPhase===Event.NONE ? restore() : setTimeout(restore,0))
-  }
+  afterFormReset(form,signal,()=>{
+    if(form!==root.closest('form')) return
+    current.abort()
+    current=new AbortController()
+    attach(root,current.signal,source)
+  })
   const stop=()=>{
     current.abort()
     sessions.delete(root)
-    form?.removeEventListener('reset',reset)
   }
-  form?.addEventListener('reset',reset)
   sessions.set(root,stop)
   signal.addEventListener('abort',stop,{once:true})
 }

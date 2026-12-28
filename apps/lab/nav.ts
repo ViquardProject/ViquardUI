@@ -10,9 +10,9 @@ import { reading } from './nav-reading.js'
 import type { Demo } from './types.js'
 
 const sections = [
-  ['概览', '流动玻璃', '左右拖动选区，观察弧边经过文字。'],
-  ['材质', '透明与散射', '让背景的色彩透过表面。'],
-  ['动效', '轻触与回弹', '形状随指尖移动，松开后归位。'],
+  ['概览', '切换页签', '按方向键移动焦点，回车打开对应内容。'],
+  ['材质', '降低透明度', '在显示设置里开启，面板会改用不透明底色。'],
+  ['动效', '轻触与回弹', '开启减少动态效果，可以直接切换到目标页。'],
 ]
 const tabDemo: Demo = {
   id: 'C09', title: '标签页', name: 'Tabs', mount: tabs,
@@ -28,6 +28,30 @@ const tabDemo: Demo = {
 }
 
 export const defaultPath = ['资料库', '设计', '组件', '导航']
+const folderRows = [
+  ['工作手册', '读书笔记', '参考资料', '样片归档', '会议记录', '常用链接'],
+  ['版面网格', '颜色与材质', '字号表', '图标规范', '动效研究', '原型评审'],
+  ['按钮与开关', '表单控件', '状态反馈', '列表与表格', '弹窗与菜单', '图片工具'],
+  ['标签页', '栏目导航', '顶栏与面包屑', '工具栏', '侧边栏与抽屉', '折叠目录', '搜索栏'],
+]
+function fileRows(index: number, next?: string) {
+  const rows = folderRows[Math.min(index,folderRows.length - 1)]!.map(title => {
+    const row = document.createElement('div')
+    row.textContent = title
+    return row
+  })
+  if (next) {
+    const row = document.createElement('div')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'vq-action lab-subfolder'
+    button.innerHTML = icon('folder',18) + '<span>' + escape(next) + '</span>' + icon('chevron-right',16)
+    row.append(button)
+    rows.unshift(row)
+  }
+  return rows
+}
+
 const crumbs: Demo = {
   id: 'C11', title: '顶栏与面包屑', name: 'Breadcrumbs',
   html: `<div class="vq-stack vq-nav vq-nav-edge vq-nav-edge-top"><header>
@@ -48,17 +72,17 @@ const crumbs: Demo = {
     const transfer = titleTransfer(signal)
     const reflow = flipGroup(trail, signal)
     trail.innerHTML = paths.slice(0, -1).map((title, i) =>
-      `<button type="button" data-vq-elastic="row" data-level="${i}" title="${escape(title)}">${escape(title)}</button>`).join(icon('chevron-right', 11))
+      `<button type="button" data-vq-elastic="row" data-level="${i}" data-vq-tip="${escape(title)}">${escape(title)}</button>`).join(icon('chevron-right', 11))
     const crumbs = [...trail.children]
     let current = Number(trail.dataset.index ?? paths.length - 1)
     const show = (index: number) => {
       const origin = index === current ? null : trail.querySelector('[data-level="' + index + '"]') ??
-        scroll.children[index + 1]
+        scroll.querySelector('.lab-subfolder span')
       current = index
       back.disabled = index === 0
       const active = part(root, '[aria-current]')
       active.textContent = paths[index] ?? ''
-      active.title = paths.slice(0, index + 1).join(' / ')
+      active.dataset.vqTip = paths.slice(0, index + 1).join(' / ')
       const heading = document.createElement('div')
       heading.setAttribute('data-vq-heading', '')
       heading.setAttribute('aria-hidden', 'true')
@@ -69,15 +93,15 @@ const crumbs: Demo = {
           trail.replaceChildren(...crumbs.slice(0, Math.max(0, index * 2 - 1)))
           part(root, '.vq-nav-crumbs').style.setProperty('--vq-fold', '0')
         })
-        if (scroll.firstElementChild) scroll.firstElementChild.replaceWith(heading)
-        else scroll.append(heading, ...[...paths, '首页', '最近浏览', '海岸日记', '山间漫步', '晨雾'].map(title => {
-          const row = document.createElement('div')
-          row.textContent = title
-          return row
-        }))
+        scroll.replaceChildren(heading,...fileRows(index, paths[index+1]))
         scroll.scrollTop = 0
       })
     }
+    scroll.addEventListener('click', event => {
+      if (!(event.target instanceof Element && event.target.closest('.lab-subfolder'))) return
+      show(current + 1)
+      back.focus({preventScroll:true})
+    }, {signal})
     trail.addEventListener('click', event => {
       const level = event.target instanceof HTMLElement ? event.target.dataset.level : undefined
       if (level === undefined) return
@@ -132,8 +156,8 @@ const toolbar: Demo = {
       share.hidden = edit
       start.innerHTML = edit ? '<span>取消</span>' : glyph('pencil-simple') + '<span>编辑</span>'
       end.innerHTML = edit ? '<span>完成</span>' : glyph('dots-three')
-      start.setAttribute('aria-label', start.title = edit ? '取消' : '编辑')
-      end.setAttribute('aria-label', end.title = edit ? '完成' : '更多操作')
+      start.setAttribute('aria-label', start.dataset.vqTip = edit ? '取消' : '编辑')
+      end.setAttribute('aria-label', end.dataset.vqTip = edit ? '完成' : '更多操作')
       if (edit) {
         end.removeAttribute('aria-haspopup')
         end.removeAttribute('aria-controls')
@@ -193,7 +217,7 @@ const sidebar: Demo = {
     <dialog id="vq-sidebar" aria-label="文件分类" class="vq-nav-side">
       <div data-index>
         <form method="dialog"><h3>
-          <button type="submit" data-safe aria-label="关闭分类" title="返回当前文件夹">分类</button>
+          <button type="submit" data-safe aria-label="关闭分类" data-vq-tip="返回当前文件夹">分类</button>
         </h3></form>
       </div>
       <div data-depart aria-hidden="true"></div>
@@ -230,7 +254,7 @@ const folders: Demo = {
       <summary data-vq-elastic="row">${title}${icon('chevron-right', 16)}</summary>
       <div class="vq-nav-list">
         ${defaultDocuments.slice(i * 2, i * 2 + 2).map((item, j) =>
-          `<button type="button" data-vq-elastic="row" class="vq-btn" aria-pressed="${i === 0 && j === 0}">${item}${icon('chevron-right', 16)}</button>`).join('')}
+          `<button type="button" data-vq-elastic="row" class="vq-btn" aria-pressed="${i === 0 && j === 0}">${item}</button>`).join('')}
       </div></details>`).join('')}
   </div>`,
   mount(root, signal) {
@@ -257,15 +281,33 @@ const search: Demo = {
       <button type="button" class="vq-action vq-inline-icon" data-clear aria-label="清除" hidden>${icon('x', 16)}</button></div>
       ${navIconMarkup({ icon: 'close', label: '取消搜索', marker: 'cancel' })}
     </form>
+    <div class="lab-find" aria-label="搜索示例" role="group"></div>
     <output class="vq-muted"></output>
   </div>`,
   mount(root, signal) {
     const output = part(root, 'output')
     const documents: string[] = output.dataset.documents ? JSON.parse(output.dataset.documents) : defaultDocuments
+    const suggestions = part(root,'.lab-find')
+    const trigger = part(root,'[aria-expanded]')
+    const field = part<HTMLInputElement>(root,'input')
+    for (const title of documents.slice(0,2)) {
+      const item = document.createElement('button')
+      item.type = 'button'
+      item.className = 'vq-action'
+      item.textContent = title
+      item.addEventListener('click', () => {
+        if (!trigger.hidden) trigger.click()
+        field.value = title
+        field.dispatchEvent(new Event('input',{bubbles:true}))
+        field.select()
+      }, {signal})
+      suggestions.append(item)
+    }
     searchBar(root, signal, query => {
+      suggestions.hidden = !!query.trim()
       const hits = documents.filter(item => item.includes(query.trim()))
       output.textContent = query.trim() ? hits.join(' · ') || output.dataset.empty || '未找到文档' : ''
-    }, () => { output.textContent = '' })
+    }, () => { output.textContent = ''; suggestions.hidden = false })
   },
 }
 

@@ -1,16 +1,16 @@
+import { colorMarkup } from './color.js'
+export { color } from './color.js'
 import { feedback } from './motion.js'
-import { reflow } from './reflow.js'
+import { tagMarkup } from './tags.js'
+export { tags } from './tags.js'
 import { selectLens } from './selection.js'
 import { cursor, morphLabel } from './ink.js'
 import { word, type Copy } from '../shared/copy.js'
-import { clicks, commit, esc, icon, isColor, output, panel, radio, type FieldOptions } from './model.js'
+import { clicks, commit, esc, icon, output, radio, type FieldOptions } from './model.js'
 
 const star=icon('M12 2.2 15.2 8.5 22.2 9.5 17.1 14.5 18.3 21.6 12 18.2 5.7 21.6 6.9 14.5 1.8 9.5 8.8 8.5Z',30)
 const eye=icon('M2 12Q12 -2 22 12Q12 26 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0')
 const hide=icon('M3 3 21 21 M9.5 5.5Q16 3.5 22 12L19 15 M5.1 8Q3 10 2 12Q8 21 16 18 M9 9a4 4 0 0 0 6 6')
-const plus=icon('M5 12H19 M12 5V19')
-const cross=icon('M6 6 18 18 M18 6 6 18',15)
-const pipette=icon('M14 3 21 10M16 5 19 2Q22 1 22 4L19 7M17 9 6 20 2 21 3 17 14 6M7 13H13')
 export function basicMarkup(o:FieldOptions,formKey:string,copy:Copy) {
   const label=(key:string)=>esc(word(copy,key,{label:o.label},'{label}'))
   if(o.kind==='code'){
@@ -20,17 +20,10 @@ export function basicMarkup(o:FieldOptions,formKey:string,copy:Copy) {
       <input ${formKey} type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="${esc(o.label)}" pattern="[0-9]{${n}}"></div>
       <output></output>`
   }
-  if(o.kind==='tags') return `<div class="vf-tags"><div></div><div class="vf-tag-slot"><div class="vf-tag-editor">
-    <input type="text" aria-label="${esc(o.label)}" autocomplete="off" maxlength="36" placeholder="${esc(word(copy,'add'))}">
-    <button type="button" aria-label="${label('add')}">${plus}</button></div></div></div><output></output>`
+  if(o.kind==='tags') return tagMarkup(o.label,copy)
   if(o.kind==='rating') return `<div class="vf-stars" dir="ltr" role="radiogroup" aria-label="${esc(o.label)}">
     ${[1,2,3,4,5].map(i=>radio(i-1,word(copy,'star',{count:i},'{count}'),star)).join('')}</div><output></output>`
-  if(o.kind==='color') return `<div class="vf-pigments" role="radiogroup" aria-label="${esc(o.label)}">
-    ${o.colors.map((v,i)=>radio(i,v,`<i style="background-color:${v}"></i>`)).join('')}</div>
-    <div class="vf-mix">
-    <label><span ${panel}>${pipette}</span><input type="color" aria-label="${label('custom')}"></label>
-    <label ${panel}><i></i><input spellcheck="false" autocapitalize="characters" aria-label="${label('hex')}" maxlength="7" dir="ltr"></label>
-    </div><output></output>`
+  if(o.kind==='color') return colorMarkup(o,copy)
   if(o.kind==='password') return `<div class="vf-password">
     <input type="password" autocomplete="new-password" ${formKey} aria-label="${esc(o.label)}" placeholder="${esc(word(copy,'placeholder'))}">
     <button type="button" aria-label="${label('show')}" aria-pressed="false">${eye}${hide}</button></div>
@@ -85,57 +78,6 @@ export function code(root: HTMLElement, signal: AbortSignal, length:number) {
   sync()
 }
 
-function tagButton(root:HTMLElement,s:string,index:number) {
-  return `<button type="button" data-remove-tag="${index}" aria-label="${esc(word(root,'remove',{name:s},'{name}'))}">
-    <span>${esc(s)}</span>${cross}</button>`
-}
-
-export function tags(root:HTMLElement,signal:AbortSignal,initial:readonly string[],limit:number) {
-  const list=[...initial],input=root.querySelector('input')!
-  const arrange=reflow(root,signal)
-  const items=root.querySelector<HTMLElement>('.vf-tags > div')!
-  const add=root.querySelector<HTMLButtonElement>('.vf-tag-editor button')!
-  function sync(msg='',notify=true) {
-    arrange(()=>{
-      items.innerHTML=list.map((s,i)=>tagButton(root,s,i)).join('')
-      output(root,word(root,msg||'count',{count:list.length,limit}))
-    },notify)
-    add.disabled=list.length>=limit
-    input.placeholder=word(root,add.disabled?'full':'add')
-    commit(root,JSON.stringify(list),notify)
-  }
-  function insert() {
-    const parts=input.value.split(/[,，、\n]/).map(t=>t.trim()).filter(Boolean)
-    const pending:string[]=[]
-    let duplicate=false
-    for(const t of parts) {
-      if(list.includes(t)) duplicate=true
-      else if(list.length<limit) list.push(t)
-      else pending.push(t)
-    }
-    input.value=pending.join(word(root,'separator',{},','))
-    sync(pending.length?'full':duplicate?'duplicate':'')
-    input.focus()
-  }
-  input.addEventListener('keydown',e=>{
-    if(e.isComposing) return
-    if(['Enter',',','，'].includes(e.key)) {e.preventDefault();insert()}
-    if(e.key==='Backspace' && !input.value && list.length){list.pop();sync()}
-  },{signal})
-  clicks(root,signal,b=>{
-    if(b===add) return insert()
-    const i=Number(b.dataset.removeTag)
-    if(!Number.isInteger(i)) return
-    const focus=b.matches(':focus-visible')
-    list.splice(i,1)
-    sync()
-    const neighbor=items.querySelectorAll('button')[Math.min(i,list.length-1)]
-    if(focus) (neighbor ?? input).focus()
-    else input.focus({preventScroll:true})
-  })
-  sync('',false)
-}
-
 export function rating(root:HTMLElement,signal:AbortSignal,initial:number) {
   const play=feedback(signal)
   let score=initial
@@ -161,49 +103,6 @@ export function rating(root:HTMLElement,signal:AbortSignal,initial:number) {
   },{signal}))
   row.addEventListener('pointerleave',()=>{if(!row.hasAttribute('data-vf-scrub')) paint(score)},{signal})
   sync(false)
-}
-
-export function color(root:HTMLElement,signal:AbortSignal,initial:string,colors:readonly string[]) {
-  const select=selectLens(root.querySelector<HTMLElement>('.vf-pigments')!,signal,true)
-  const native=root.querySelector<HTMLInputElement>('input[type=color]')!
-  const hex=root.querySelector<HTMLInputElement>('.vf-mix input:not([type=color])')!
-  const swatches=Array.from(root.querySelectorAll('button'))
-  const choice=(b:HTMLButtonElement)=>colors[Number(b.dataset.vfAt)]!.toLowerCase()
-  let value=initial.toLowerCase()
-  function preview(next:string,animate=true) {
-    root.querySelector<HTMLElement>('.vf-mix i')!.style.backgroundColor=next
-    select(swatches.findIndex(b=>choice(b)===next),animate)
-    hex.setAttribute('aria-invalid','false')
-    hex.value=next.toUpperCase()
-    output(root,'')
-  }
-  function choose(next:string,notify=true) {
-    value=next
-    native.value=value
-    preview(value,notify)
-    commit(root,value,notify)
-  }
-  clicks(root,signal,b=>choose(choice(b)))
-  native.addEventListener('input',()=>preview(native.value),{signal})
-  native.addEventListener('change',()=>choose(native.value),{signal})
-  function accept() {
-    const s=hex.value.trim().toLowerCase()
-    const next=s.startsWith('#')?s:'#'+s
-    if(isColor(next)) choose(next)
-    else {
-      hex.setAttribute('aria-invalid','true')
-      output(root,word(root,'invalid'))
-    }
-  }
-  hex.addEventListener('change',accept,{signal})
-  hex.addEventListener('keydown',e=>{
-    if(e.key==='Enter' || e.key==='Escape'){
-      e.preventDefault()
-      if(e.key==='Enter') accept()
-      else choose(value)
-    }
-  },{signal})
-  choose(value,false)
 }
 
 export function password(root:HTMLElement,signal:AbortSignal) {

@@ -119,7 +119,7 @@ async function searchRow(page) {
   assert(await input.evaluate(el => el === document.activeElement))
   await input.fill('C11')
   await cancel.click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 72)
+  assert.equal(await page.locator('.lab-card:visible').count(), 74)
   assert((await page.locator('#lab-title').boundingBox()).width > 1)
 }
 
@@ -179,7 +179,7 @@ async function distantSection(page) {
   assert.equal(await section.evaluate(el=>getComputedStyle(el).contentVisibility ?? 'visible'),'visible')
   await scroll(first)
   assert.ok(Math.abs(await height()-before)<=1,'Returning to the first section changed the page height')
-  assert.equal(await page.locator('.lab-card:visible').count(),72)
+  assert.equal(await page.locator('.lab-card:visible').count(),74)
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
 }
 

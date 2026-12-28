@@ -53,6 +53,7 @@ export function inspector(root:HTMLElement,modal:HTMLDialogElement,signal:AbortS
     const name=title.value.trim()||defaults.name
     state={name,radius:radius.read(),saturation:saturation.read()}
     caption.textContent=name
+    root.setAttribute('aria-label',name)
     paint(picture,true)
     dismiss(modal,'apply')
     emit(root,'apply',JSON.stringify({title:name,radius:+state.radius,saturation:+state.saturation}))

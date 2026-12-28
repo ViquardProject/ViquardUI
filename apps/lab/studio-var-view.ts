@@ -1,3 +1,4 @@
+import { tints } from './palette.js'
 import { segmentsMarkup, sliderMarkup, switchMarkup } from '../../packages/components/adjust.js'
 import { stepperMarkup } from '../../packages/components/basic.js'
 import { swatchMarkup } from '../../packages/components/nav.js'
@@ -18,7 +19,6 @@ export const alignments = ['左对齐','居中','右对齐']
 export const styles = ['玻璃','实色','轻量']
 export const tones = ['原色','鲜明','黑白']
 export const labels = ['图标与文字','仅图标','仅文字']
-const tints = [['blue','蓝色'],['orange','橙色'],['rose','玫红色'],['violet','紫色']] as const
 const rows = ['工具栏','按钮','文本框','分段选择','弹出菜单','步进器','滑块','复选框']
 type Size = typeof sizes[number]
 

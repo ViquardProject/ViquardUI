@@ -24,7 +24,9 @@ function entries(labels: string[], notes: string[]) {
 
 // Use the same escaped markup, copy and bindings as the gallery cards.
 function render(root: HTMLElement, options: CollectionOptions) {
-  root.innerHTML = collectionMarkup(options, collectionCopy[options.kind])
+  const host = root.querySelector<HTMLElement>('[data-collection]')
+  const copy = { ...collectionCopy[options.kind], ...JSON.parse(host?.dataset.vqCopy || '{}') }
+  root.innerHTML = collectionMarkup(options, copy)
 }
 
 export const collection: Record<string, Recipe> = {
@@ -37,8 +39,9 @@ export const collection: Record<string, Recipe> = {
   }, (root, { labels, notes, folded }) => {
     render(root, { kind: 'sidebar', items: entries(labels, notes) })
     if (folded) {
-      root.querySelector('.vq-collection')!.setAttribute('data-folded', '')
-      root.querySelector('[data-cmd=fold]')!.setAttribute('aria-label', collectionCopy.sidebar.expand)
+      const host = root.querySelector<HTMLElement>('.vq-collection')!
+      host.setAttribute('data-folded', '')
+      root.querySelector('[data-cmd=fold]')!.setAttribute('aria-label', JSON.parse(host.dataset.vqCopy!).expand)
     }
   }),
 
@@ -56,7 +59,7 @@ export const collection: Record<string, Recipe> = {
     render(root, { kind: 'timeline', items: entries(labels, notes) })
   }),
 
-  C65: recipe('输入文件名找一找，清空搜索后目录会回到原来的展开状态。', {
+  C65: recipe('输入文件名筛选，用方向键浏览目录。按 Esc 清空搜索并还原展开状态。', {
     folders: samples.tree.items.map(item => item.label),
     files: samples.tree.items.map(item => item.note),
   }, {

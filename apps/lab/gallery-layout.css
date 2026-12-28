@@ -118,3 +118,24 @@ body:has([data-editing]) .lab-nav[data-group="-1"] i { visibility: hidden; }
 @media (max-width: 355px) {
   #lab-main:not([data-scene]) #lab-title { font-size: 1rem; }
 }
+
+/* The example is the primary action. Editor affordances gain colour on use. */
+#lab-main .lab-grid .lab-source { color: var(--gallery-dim); }
+#lab-main .lab-grid .lab-source:is(:focus-visible,:hover) { color: var(--vq-accent); }
+:root[data-accent] {
+  --gallery-blue: var(--vq-accent);
+  --gallery-selected: color-mix(in srgb,var(--vq-accent) 11%,var(--lab-bg));
+}
+#lab-main .lab-heading .lab-card-actions { flex-wrap: wrap; max-width: 100%; }
+@media (pointer:coarse) {
+  #lab-main .lab-card-actions :is(.lab-source,.lab-write,.lab-more,.lab-reset) { width: 44px; min-height: 44px; }
+}
+/* Let a long label claim a full line before the action cluster wraps.
+   On narrow phones Reset is also available in the existing More menu. */
+.lab-grid .lab-heading h3 { text-wrap: balance; }
+@media (max-width: 650px) {
+  #lab-main .lab-grid .lab-heading h3 { flex-basis: max-content; }
+}
+@media (max-width: 379px) {
+  #lab-main .lab-grid .lab-card-actions .lab-reset { display: none; }
+}

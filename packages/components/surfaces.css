@@ -82,7 +82,7 @@
 }
 .vq-sf .vq-sf-options button { justify-content: center; padding-inline: 10px; text-align: center; }
 .vq-sf :is(input[type=text],input[type=search],textarea) { font: inherit; color: inherit; min-width: 0; width: 100%; accent-color: var(--vq-accent); }
-.vq-sf :is(input[type=text],textarea),.vq-sf[data-vq-surface=commands] dialog label {
+.vq-sf :is(input[type=text],textarea),.vq-sf[data-vq-surface=commands] .vq-sf-search {
   border: 1px solid var(--vq-contour);
   padding: 10px 12px;
   border-radius: 13px;
@@ -97,7 +97,7 @@
   display: flex;
   align-items: flex-end;
   padding: 9px;
-  background: #467496;
+  background: var(--vq-surface);
   min-height: 166px;
   aspect-ratio: 1.84;
   height: auto;

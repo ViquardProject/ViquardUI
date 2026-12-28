@@ -68,9 +68,10 @@ export function select(items:HTMLElement[], index:number, signal:AbortSignal) {
 export function navigate(items:HTMLElement[],signal:AbortSignal,vertical=false) {
   items.forEach((item,i)=>item.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
-    const rtl=!vertical&&getComputedStyle(item).direction==='rtl'
-    const forward=vertical?'ArrowDown':rtl?'ArrowLeft':'ArrowRight'
-    const backward=vertical?'ArrowUp':rtl?'ArrowRight':'ArrowLeft'
+    const stacked=vertical||getComputedStyle(item.parentElement!).flexDirection==='column'
+    const rtl=!stacked&&getComputedStyle(item).direction==='rtl'
+    const forward=stacked?'ArrowDown':rtl?'ArrowLeft':'ArrowRight'
+    const backward=stacked?'ArrowUp':rtl?'ArrowRight':'ArrowLeft'
     const n=items.length
     const j=e.key===forward?(i+1)%n:e.key===backward?(i+n-1)%n:
       e.key==='Home'?0:e.key==='End'?n-1:-1

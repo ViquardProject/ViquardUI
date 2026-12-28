@@ -39,7 +39,7 @@
   {"id":"C38","steps":[["fill",".vf-code input","38210"],["press",".vf-code input","5"],["press",".vf-code input","Backspace"]]},
   {"id":"C39","steps":[["fill",".vf-tag-editor input","草稿"],["tap",".vf-tag-editor button",420],["tap","[data-remove-tag=\"0\"]",470]]},
   {"id":"C40","steps":[["pan",".vf-stars [data-vf-at=\"0\"]",[[164,0,313],[52,0,203]],480,98,false]]},
-  {"id":"C41","steps":[["tap",".vf-pigments [data-vf-at=\"0\"]",410],["tap",".vf-pigments [data-vf-at=\"5\"]",62],["pan",".vf-pigments .vf-lens",[[-56,0,215]],504,130,false]]},
+  {"id":"C41","steps":[["tap",".vf-pigments [data-vf-at=\"0\"]",410],["tap",".vf-pigments [data-vf-at=\"5\"]",62],["pan",".vf-pigments .vf-lens",[[-56,0,215]],504,130,false],["tap",".vf-mix button",310],["pan",".vq-color-plane",[[62,-27,225]],335,80,false],["tap","[data-accept]",280]]},
   {"id":"C42","steps":[["pan",".vf-drum",[[0,-81,298]],152,85,false],["pan",".vf-drum",[[0,47,216]],567,84,false]]},
   {"id":"C43","steps":[["tap","[data-vf-at='4']",350],["tap","[data-clear-filters]",350]]},
   {"id":"C44","steps":[["fill","input[type=number]","12.5"],["tap",".vf-unit .vq-select",350],["tap","[role=menu] [data-value='1']",350],["tap",".vf-unit .vq-select",350],["tap","[role=menu] [data-value='2']",350]]},
@@ -70,5 +70,7 @@
   {"id":"C69","steps":[["tap","[data-cmd=play]",350],["tap","[data-cmd=extend]",350],["tap","[data-cmd=play]",350]]},
   {"id":"C70","steps":[["tap","[data-cmd=copy]",350]]},
   {"id":"C71","steps":[["pan",".vc-compare input",[[113,0,253]],100,84,false],["pan",".vc-compare input",[[-71,0,238]],493,84,false]]},
-  {"id":"C72","steps":[["tap","[data-cmd=advance]",350],["tap","[data-cmd=advance]",350],["tap","[data-cmd=end]",350]]}
+  {"id":"C72","steps":[["tap","[data-cmd=advance]",350],["tap","[data-cmd=advance]",350],["tap","[data-cmd=end]",350]]},
+  {"id":"C73","steps":[["tap",".lab-contrast-pair > button",350],["tap",".lab-contrast-result button",350]]},
+  {"id":"C74","steps":[["tap","[data-weekdays]:nth-child(2)",350],["tap","label:nth-child(1)",350]]}
 ]

@@ -36,7 +36,8 @@ async function sample(panel) {
 async function panels(page) {
   for (const [id,trigger] of [
     ['C19','.vq-menu-source'],['C25','.vq-choice-host button'],['C26','.vq-calendar-open'],
-    ['C44','.vf-unit [aria-haspopup]'],['C50','[data-open]'],['C51','[data-open]']
+    ['C44','.vf-unit [aria-haspopup]'],['C50','[data-open]'],['C51','[data-open]'],
+    ['C73','.vq-color']
   ]) {
     await visit(page,id)
     const card = page.locator('#lab-example #'+id)

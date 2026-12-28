@@ -80,16 +80,11 @@
 /* Give a preview exactly the columns and insets of its card. In particular,
    preserve the hit regions and the measurements used by the glass layer. */
 #lab-example .lab-stage {
-  --span: 1;
   --column: calc((100% + var(--grid-gap)) / var(--columns));
   width: calc(var(--column) * var(--span) - var(--grid-gap) - 2 * (var(--card-pad) + 1px));
   border-radius: 24px;
   flex: none;
   position: relative;
-}
-#lab-example .lab-wide .lab-stage { --span: min(2, var(--columns)); }
-@media (min-width:1181px) and (max-width:1689px) {
-  #lab-example #C07 .lab-stage { --span: 2; }
 }
 /* A separate glass surface leaves fixed menus anchored to the viewport. */
 #lab-example .lab-stage::before {
@@ -123,7 +118,17 @@
   display: block;
   margin: 0 auto 1px;
 }
-#lab-example :is(#C01,#C02,#C06,#C20,#C21) .lab-stage::before { content: none; }
+#lab-example :is(#C01,#C02,#C20,#C21) .lab-stage::before { content: none; }
+/* Leave the buttons on the photo, but back the result text with the
+   theme's reading surface. Plain backgrounds need no extra layer. */
+#lab-workbench:not([data-paper=plain]) :is(.lab-buttons,.lab-filter) output {
+  color: var(--vq-ink);
+  background: var(--vq-panel);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+#lab-example #C06 .lab-stage::before { max-width: 22rem; margin-inline: auto; }
+#lab-example #C37 .lab-stage::before { inset-inline: -10px; max-width: 1180px; margin-inline: auto; }
 #lab-example :is(.lab-example,.lab-write,.lab-caption) { display: none; }
 #lab-example .lab-heading { padding-inline: 0; }
 #lab-main[data-editing] > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
@@ -159,14 +164,29 @@
 #lab-backgrounds button[aria-checked=true] { outline: 2px solid white; outline-offset: 2px; }
 #lab-backgrounds button:focus-visible { box-shadow: 0 0 0 5px var(--gallery-blue); }
 #lab-workbench[data-zoom] .lab-viewport {
+  --inset: 16px;
   position: fixed;
   inset: 0;
   z-index: 20;
   border-radius: 0;
   min-height: 0;
+  display: grid;
+  grid-template: minmax(min-content,1fr) auto / minmax(0,1fr);
+  justify-items: center;
+  row-gap: 20px;
+  padding-bottom: max(var(--inset),env(safe-area-inset-bottom));
   overflow: auto;
 }
-#lab-workbench[data-zoom] .lab-stage { margin-block: auto; }
+/* The reserved height for folding panels shares the preview row. A tall
+   preview pushes the background tools down instead of passing under them. */
+#lab-workbench[data-zoom] .lab-viewport::after { grid-area: 1 / 1; }
+#lab-workbench[data-zoom] .lab-stage { grid-area: 1 / 1; margin-block: auto; }
+#lab-workbench[data-zoom] #lab-backgrounds {
+  position: static;
+  grid-area: 2 / 1;
+  justify-self: end;
+  margin-inline-end: var(--inset);
+}
 body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
 @media (min-width: 901px) and (max-height: 820px) {
   #lab-workbench { padding-top: 22px; }
@@ -182,6 +202,7 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   #lab-example .lab-card-actions button { width: 42px; }
   #lab-intro { margin: 6px 0 16px; font-size: 1rem; }
   .lab-viewport { padding: 68px 0 74px; min-height: 265px; border-radius: 18px; }
+  #lab-workbench[data-zoom] .lab-viewport { --inset: 12px; }
   #lab-backgrounds { bottom: 12px; }
   #lab-zoom { top: 12px; }
   #lab-zoom, #lab-backgrounds { inset-inline-end: 12px; }

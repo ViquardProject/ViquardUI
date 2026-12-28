@@ -186,7 +186,7 @@ export async function check(page) {
   assert.equal(await page.locator('#C06 input').inputValue(), '18')
   await returnTargets(page)
   await page.locator('[data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 72)
+  assert.equal(await page.locator('.lab-card:visible').count(), 74)
   for (const query of ['变体','联动']) {
     await page.locator('#lab-search').fill(query)
     assert.equal(await page.locator('.lab-card:visible').count(), query === '联动' ? 6 : 12)

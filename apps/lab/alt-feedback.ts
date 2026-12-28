@@ -227,7 +227,10 @@ const recovery: Demo = {
   id: 'C30', title: '权限与帮助', name: 'Request recovery',
   html: `<div class="vq-data vq-stack vq-jobs">
     ${banner}
-    <input class="vq-field" type="search" aria-label="查找文稿" value="旅行">
+    <div class="vq-search-field">${icon('search',18)}
+      <input type="search" aria-label="查找文稿" value="旅行">
+      <button type="button" class="vq-action" data-clear aria-label="清除关键词">${icon('x',15)}</button>
+    </div>
     ${meter('资料库连接进度')}${controls('重试')}
     <div class="vq-row">
       <button type="button" class="vq-data-action" data-permission>撤销授权</button>
@@ -274,7 +277,14 @@ const recovery: Demo = {
       tip.hidden = !tip.hidden
       help.setAttribute('aria-expanded', String(!tip.hidden))
     })
+    const clear = part(root,'[data-clear]')
+    listen(signal, clear, 'click', () => {
+      input.value = ''
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+      input.focus()
+    })
     listen(signal, input, 'input', () => {
+      clear.hidden = !input.value
       progress.cancel()
       if (granted) show('关键词已更改，请重新查找')
     })

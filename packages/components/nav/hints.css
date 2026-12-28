@@ -1,0 +1,13 @@
+.vq-float.vq-quick-hint {
+  user-select: none;
+  width: max-content;
+  max-width: min(19rem,calc(100vw - 16px));
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: var(--vq-subhead);
+  line-height: var(--vq-leading);
+  overflow-wrap: anywhere;
+  color: var(--vq-ink);
+  background: var(--vq-surface);
+  text-align: center;
+}

@@ -14,7 +14,7 @@ export function artwork(id: string) {
 }
 
 export function tool(id: string, name: string, symbol: string, attrs = '', label = '') {
-  return `<button type="button" class="vq-action" data-tool="${id}" title="${name}" aria-label="${name}" ${attrs}>${symbol ? glyph(symbol) : ''}${label}</button>`
+  return `<button type="button" class="vq-action" data-tool="${id}" data-vq-tip="${name}" aria-label="${name}" ${attrs}>${symbol ? glyph(symbol) : ''}${label}</button>`
 }
 
 export function group(priority: number, ...commands: string[]) {

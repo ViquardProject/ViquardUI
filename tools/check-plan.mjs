@@ -229,7 +229,7 @@ export function checkPlan(files) {
   checkCoverage(files, owners)
   checkBudgets(JSON.parse(files.get('spec/budgets.json')), files.get('docs/engineering/performance.md'))
   const totals = {}
-  for (const [kind, count] of Object.entries({ C: 72, M: 11, S: 12, V: 6, D: 6 })) {
+  for (const [kind, count] of Object.entries({ C: 74, M: 11, S: 12, V: 6, D: 6 })) {
     totals[kind] = [...ids].filter(id => id.startsWith(kind)).length
     assert.equal(totals[kind], count, kind)
   }

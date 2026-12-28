@@ -1,3 +1,4 @@
+import { utilityRecipes } from './utilities.js'
 import type { mountGallery } from './examples.js'
 import { fields } from './recipes-fields.js'
 import { surfaces } from './recipes-surfaces.js'
@@ -11,7 +12,7 @@ import { refreshPaper, selectPaper } from './preview-paper.js'
 import { artwork } from './studio-parts.js'
 import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
 
-const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection }
+const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection, ...utilityRecipes }
 const get = (key: string) => document.getElementById('lab-' + key)!
 type Tab = 'json' | 'css'
 interface Draft {
@@ -56,7 +57,7 @@ function describe(info: Recipe, tab: Tab, field: HTMLTextAreaElement) {
     if (tab === 'json') {
       const link = document.createElement('button')
       link.textContent = name
-      link.title = '选中 ' + name + ' 的值'
+      link.dataset.vqTip = '选中 ' + name + ' 的值'
       link.addEventListener('click', () => selectValue(field, name))
       term.append(link)
     } else term.textContent = name
@@ -116,8 +117,8 @@ function preview(signal: AbortSignal) {
   const expand = (state: boolean) => {
     bench.toggleAttribute('data-zoom', state)
     zoom.setAttribute('aria-expanded', String(state))
-    zoom.title = state ? '退出放大预览' : '放大预览'
-    zoom.setAttribute('aria-label', zoom.title)
+    zoom.dataset.vqTip = state ? '退出放大预览' : '放大预览'
+    zoom.setAttribute('aria-label', zoom.dataset.vqTip)
     for (const item of document.querySelectorAll<HTMLElement>('#lab-main > :not(#lab-workbench), .lab-lower, #lab-example .lab-heading')) {
       item.inert = state
     }

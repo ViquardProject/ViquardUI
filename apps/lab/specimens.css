@@ -1,0 +1,98 @@
+/* The conversation preview is a document with a tool strip.
+   In a wide row the photograph has its own column beside the file list. */
+#C37 .lab-stage { container: thread / inline-size; }
+@container thread (min-width: 46rem) {
+  .lab-pair {
+    display: grid;
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    column-gap: 22px;
+    max-width: 1140px;
+    align-items: center;
+  }
+  /* The rename form replaces the file list. The other two rows are
+     reserved for feedback and the slider. */
+  .lab-pair-head { grid-area: 1 / 1 / span 3 / 2; margin: 0; align-self: stretch; }
+  .lab-pair > :not(.lab-pair-head) { grid-column: 2; min-width: 0; }
+  .lab-pair-gap { margin: 8px 0 0; }
+}
+#C07 .lab-stage { container: checks / inline-size; }
+@container checks (min-width: 27rem) {
+  .vq-checks.vq-stack { width: 100%; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+  .vq-check-set { grid-template-columns: minmax(0,1fr); gap: 7px; }
+  .vq-check-set + .vq-check-set { border-inline-start: 1px solid var(--vq-contour); padding-inline-start: 20px; }
+}
+
+/* 封面在解码前就占好方形位置，取消和续传不改变面板高度。 */
+.lab-previews .vq-data-meter > div:first-child {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lab-previews .vq-data-strip i {
+  position: relative;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.lab-previews .vq-data-strip i[data-ready]::before { content: none; }
+.lab-previews .vq-data-strip img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Feedback has its own row, including for large type and edited labels. */
+.lab-buttons, .lab-filter { text-align: center; gap: 10px; }
+.lab-buttons output, .lab-filter output { overflow-wrap: anywhere; justify-self: center; }
+.lab-filter [role=group] { min-height: 40px; }
+.lab-period > :last-child, .lab-filter output, .lab-buttons output {
+  font-size: var(--vq-subhead);
+  color: var(--vq-muted);
+  font-variant-numeric: tabular-nums;
+}
+.lab-period > :last-child, .lab-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lab-period > :last-child { justify-content: space-between; padding-inline: 5px; }
+.lab-period-bars {
+  display: flex;
+  align-items: end;
+  height: 24px;
+  width: 30%;
+  max-width: 84px;
+  gap: 4px;
+}
+.lab-period-bars i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--vq-accent);
+  opacity: .52;
+}
+.lab-period-bars i:last-child { opacity: 1; }
+@media (forced-colors: active) { .lab-period-bars { display: none; } }
+.lab-photo { justify-content: center; gap: 16px; }
+.lab-photo img { width: 72px; height: 62px; object-fit: cover; border-radius: 10px; }
+#C21 .vq-glass-source[aria-pressed=true] svg { fill: currentColor; color: var(--vq-accent); }
+
+.lab-find, .lab-subfolder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lab-find { justify-content: center; padding-block-start: 8px; }
+.lab-find .vq-action { color: var(--vq-accent); min-height: 36px; padding-inline: 5px; font-size: var(--vq-subhead); }
+.lab-subfolder { width: 100%; padding-inline: 1px 8px; min-height: 50px; }
+.lab-subfolder > span, .lab-find .vq-action {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-subfolder > svg:last-child { margin-inline-start: auto; transform: scaleX(var(--vq-sign)); }
+@media (pointer: coarse) { .lab-find .vq-action { min-height: 44px; } }

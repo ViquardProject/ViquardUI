@@ -1,3 +1,5 @@
+@import './data-clock.css';
+
 .vq-calendar-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
@@ -5,7 +7,7 @@
   gap: 5px;
 }
 .vq-calendar-line .vq-data-field { min-width: 0; }
-.vq-calendar-line .vq-local-time { display: block; }
+.vq-calendar-line .vq-local-time { display: grid; grid-template-columns: minmax(0,1fr); }
 .vq-calendar-line input::-webkit-calendar-picker-indicator { display: none; }
 .vq-calendar-open, .vq-calendar button {
   appearance: none;
@@ -32,8 +34,9 @@
 .vq-calendar-open:enabled:active:not([aria-expanded=true]) { background: var(--vq-press-fill); }
 .vq-calendar-open[aria-expanded=true] { background: var(--vq-wash); }
 .vq-calendar {
-  --vq-day-h: 27px;
-  --vq-heading-h: 24px;
+  container: vq-calendar / inline-size;
+  --vq-day-h: max(27px, 1.6875rem);
+  --vq-heading-h: max(24px, 1.5rem);
   --vq-card: #fafafd;
   --vq-cal-edge: #16161e18;
   --vq-cal-key: #fff;
@@ -45,7 +48,7 @@
   z-index: 50;
   margin: 0;
   padding: 6px var(--vq-cal-side) 7px;
-  width: min(218px, calc(100vw - 16px));
+  width: min(max(218px, 13.625rem), calc(100vw - 16px));
   max-width: none;
   max-height: calc(100vh - 16px);
   max-height: calc(100dvh - 16px);
@@ -65,15 +68,17 @@
   line-height: var(--vq-leading, 1.43);
 }
 .vq-calendar:not([open]), .vq-calendar [hidden] { display: none; }
+.vq-calendar-line[data-calendar-side=below] .vq-field { border-end-start-radius: 0; border-end-end-radius: 0; }
+.vq-calendar-line[data-calendar-side=above] .vq-field { border-start-start-radius: 0; border-start-end-radius: 0; }
 .vq-calendar[data-side=above] { transform-origin: var(--vq-tip-x, 50%) 100%; }
 .vq-calendar[data-closing] { pointer-events: none; }
 .vq-calendar[data-touch] {
-  --vq-day-h: clamp(40px,11.45vw,46px);
+  --vq-day-h: max(clamp(40px,11.45vw,46px), 1.375rem);
   --vq-cal-active: var(--vq-accent);
   --vq-cal-cover: 43%;
-  --vq-heading-h: 28px;
-  --vq-cal-side: 10px;
-  width: min(320px,calc(100vw - 20px));
+  --vq-heading-h: max(28px, 1.25rem);
+  --vq-cal-side: calc(6px + .25rem);
+  width: min(max(320px, 20rem),calc(100vw - 20px));
   border-radius: 32px;
   font-size: var(--vq-body,1rem);
   padding-block: 12px 9px;
@@ -163,6 +168,7 @@
 }
 .vq-calendar-body [role=row].vq-calendar-week {
   height: var(--vq-heading-h);
+  line-height: 1.1;
   color: var(--vq-muted);
   font-size: var(--vq-caption, .75rem);
   text-align: center;
@@ -244,28 +250,19 @@
   display: none;
 }
 .vq-calendar:not([data-touch]) .vq-calendar-actions { display: none; }
+.vq-calendar:not([data-touch]) .vq-clock ~ .vq-calendar-actions { display: flex; }
 .vq-calendar:not([data-touch]) .vq-calendar-head { gap: 0; }
 .vq-calendar:not([data-touch]) .vq-calendar-head [data-period] { padding-inline: 3px; }
 .vq-calendar:not([data-touch]) .vq-calendar-head button:not([data-period]) {
   color: var(--vq-muted);
-  font-size: 0;
-  min-width: 24px;
+  font-size: var(--vq-caption);
+  min-width: max(24px, 1.5rem);
 }
-.vq-calendar:not([data-touch]) .vq-calendar-head svg { display: none; }
-.vq-calendar:not([data-touch]) .vq-calendar-head button:not([data-period])::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  background: currentColor;
-  border-radius: 50%;
+.vq-calendar:not([data-touch]) .vq-calendar-head button[data-today] {
+  color: var(--vq-accent);
+  padding-inline: 5px;
+  white-space: nowrap;
 }
-.vq-calendar:not([data-touch]) .vq-calendar-head :is([data-earlier],[data-later])::before {
-  clip-path: polygon(12% 0,100% 50%,12% 100%);
-  border-radius: 0;
-}
-.vq-calendar:not([data-touch]) .vq-calendar-head [data-earlier]::before { transform: rotate(180deg); }
-[dir=rtl] .vq-calendar:not([data-touch]) .vq-calendar-head [data-earlier]::before { transform: none; }
-[dir=rtl] .vq-calendar:not([data-touch]) .vq-calendar-head [data-later]::before { transform: rotate(180deg); }
 .vq-calendar:not([data-touch]) .vq-calendar-week {
   border-bottom: 1px solid var(--vq-line);
   margin-bottom: 1px;
@@ -290,8 +287,24 @@
 .vq-calendar[data-side=below][data-flush] { border-start-end-radius: 0; }
 .vq-calendar[data-side=above][data-flush] { border-end-end-radius: 0; }
 @media (max-height:480px) {
-  .vq-calendar[data-touch] { --vq-day-h: 34px; --vq-heading-h: 22px; padding-block: 7px; }
-
+  .vq-calendar[data-touch] { --vq-day-h: max(34px,1.25rem); --vq-heading-h: max(22px,1.125rem); padding-block: 7px; }
+}
+/* At large text sizes use the compact weekday label, retaining the full
+   accessible name. Keep both time controls together below the caption. */
+@container vq-calendar (width < 13.5rem) {
+  .vq-calendar[data-touch] [role=columnheader] span { display: none; }
+  .vq-calendar[data-touch] [role=columnheader]::before { content: attr(data-compact); }
+  .vq-calendar[data-touch] .vq-calendar-head [data-period] { font-size: min(var(--vq-title), 9cqi); }
+  .vq-calendar[data-touch] .vq-calendar-body:not([data-months]) button { font-size: min(1em, 10cqi); }
+  .vq-calendar[data-touch] .vq-clock > span { flex-basis: 100%; }
+  .vq-calendar[data-touch] .vq-calendar-actions { flex-wrap: wrap; }
+  .vq-calendar[data-touch] .vq-calendar-actions button {
+    padding-inline: .4em;
+    height: auto;
+    min-height: var(--vq-day-h);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
 }
 @media (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar-body:not([data-dragging]) {

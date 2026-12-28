@@ -184,14 +184,16 @@ async function optics(page) {
     await page.locator('.lab-pair-water').evaluate(async (img,ramp) => {
       let url = document.getElementById('art-coast').textContent
       if (ramp) {
-        // A linear red ramp makes vertical source positions measurable.
+        // Match the cover's rendered dimensions so one level of red
+        // measures one CSS pixel even when the file list sets its height.
+        const box=img.getBoundingClientRect()
         const source=document.createElement('canvas')
-        source.width=600
-        source.height=158
+        source.width=Math.round(box.width)
+        source.height=Math.round(box.height)
         const ctx=source.getContext('2d')
-        for (let y=0;y<158;y++) {
+        for (let y=0;y<source.height;y++) {
           ctx.fillStyle='rgb('+y+',0,0)'
-          ctx.fillRect(0,y,600,1)
+          ctx.fillRect(0,y,source.width,1)
         }
         url=source.toDataURL()
       }

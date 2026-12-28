@@ -11,9 +11,9 @@ export function playground() {
     <div id="lab-example"></div>
     <p id="lab-intro"></p>
     <div id="lab-stage-tools">
-      <button id="lab-zoom" aria-label="放大预览" title="放大预览" aria-expanded="false">${expand}${icon('x')}</button>
+      <button id="lab-zoom" aria-label="放大预览" data-vq-tip="放大预览" aria-expanded="false">${expand}${icon('x')}</button>
       <div role="radiogroup" aria-label="预览背景" id="lab-backgrounds">
-        ${backgrounds.map(([value, title]) => `<button data-paper="${value}" aria-label="${title}背景" title="${title}背景"
+        ${backgrounds.map(([value, title]) => `<button data-paper="${value}" aria-label="${title}背景" data-vq-tip="${title}背景"
           role="radio" aria-checked="false"></button>`).join('')}
       </div>
     </div>
@@ -24,8 +24,8 @@ export function playground() {
             <button id="lab-json" aria-pressed="true">${glyph('code',21)}编辑配置</button>
             <button id="lab-css" aria-pressed="false">CSS</button>
           </div>
-          <button id="lab-restore" aria-label="还原当前代码" title="还原当前代码">${glyph('arrow-counter-clockwise')}</button>
-          <button id="lab-copy-code" aria-label="复制代码" title="复制代码">${glyph('copy')}${icon('check')}</button>
+          <button id="lab-restore" aria-label="还原当前代码" data-vq-tip="还原当前代码">${glyph('arrow-counter-clockwise')}</button>
+          <button id="lab-copy-code" aria-label="复制代码" data-vq-tip="复制代码">${glyph('copy')}${icon('check')}</button>
           <span id="lab-copied" role="status"></span>
         </div>
         <div class="lab-code" dir="ltr">

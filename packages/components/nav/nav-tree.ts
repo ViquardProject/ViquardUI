@@ -76,7 +76,7 @@ function treeRow(item: TreeItem, selected: boolean, level: number) {
   row.tabIndex = -1
   const label = document.createElement('span')
   label.textContent = item.label
-  label.title = item.label
+  label.dataset.vqTip = item.label
   row.append(label)
   return row
 }

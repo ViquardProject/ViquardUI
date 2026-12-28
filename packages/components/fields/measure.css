@@ -49,12 +49,15 @@
 }
 .vf-unit { display:flex; align-items:center; gap:10px; }
 .vq-vf .vf-unit input {
+  appearance:textfield;
   flex:1 1 6ch;
   min-height:46px;
   padding:3px 5px;
   font-size:1.45rem;
   font-weight:550;
 }
+.vf-unit input::-webkit-inner-spin-button,
+.vf-unit input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 .vf-unit .vq-select-field {
   position:relative;
   width:auto;
@@ -68,14 +71,14 @@
   -webkit-appearance:none;
   width:auto;
   border-radius:22px;
-  height:42px;
+  height:44px;
   padding-inline:14px 30px;
 }
 .vf-unit .vq-select-field > svg { position:absolute; top:calc(50% - 8px); inset-inline-end:8px; pointer-events:none; }
 .vf-unit .vq-form-value ~ svg { display:none; }
 .vf-unit .vq-select {
   /* Reserve the check column of the touch menu, even for a one-letter unit. */
-  width:7rem;
+  width:clamp(5.5rem,28vw,7rem);
   justify-content:space-between;
   padding-inline:14px;
   min-height:44px;

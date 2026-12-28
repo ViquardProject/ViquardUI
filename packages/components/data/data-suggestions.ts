@@ -167,7 +167,10 @@ function connectSuggestions({ input, list, retry }: Suggestions, signal: AbortSi
   })
   listen(signal, input, 'keydown', event => {
     if (actions.composing() || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey) return
-    if (event.key === 'Escape' && actions.hasResults()) close()
+    if (event.altKey && event.key === 'ArrowDown') search()
+    else if (event.altKey && event.key === 'ArrowUp' && actions.hasResults()) close()
+    else if (event.altKey) return
+    else if (event.key === 'Escape' && actions.hasResults()) close()
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') search(event.key === 'ArrowDown' ? 1 : -1)
     else if (event.key === 'Enter' && active()) select(active()!)
     else return

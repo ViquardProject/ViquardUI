@@ -1,7 +1,19 @@
 /* Keep native form values, including indeterminate and radio group navigation.
    The mark remains mounted in both directions so reversing a tap cannot erase it. */
+.vq-checks { container-type: inline-size; gap: 8px; }
+.vq-check-set {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4.25em minmax(0, 1fr);
+  gap: 8px;
+}
+.vq-check-set > span { color: var(--vq-muted); font-size: var(--vq-subhead); }
+.vq-check-set .vq-row { justify-content: start; gap: 4px 6px; }
+@container (width < 19em) {
+  .vq-check-set { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+}
 @media (forced-colors: none) {
-  :root:not([data-contrast=true]) input.vq-choice {
+  :root input.vq-choice {
     -webkit-appearance: none;
     appearance: none;
     display: inline-grid;
@@ -17,11 +29,11 @@
       inset 0 1px 2px #0001, 0 1px .5px #fff1;
   }
   [data-theme=dark] { --vq-choice-edge: #a0a0a5; }
-  :root:not([data-contrast=true]) input.vq-choice:is(:checked,:indeterminate) {
+  :root input.vq-choice:is(:checked,:indeterminate) {
     background-color: var(--vq-accent);
     box-shadow: inset 0 1px .5px #ffffff52, inset 0 -1px .5px #0002, 0 .5px 1.5px #0002;
   }
-  :root:not([data-contrast=true]) .vq-choice::before {
+  :root .vq-choice::before {
     content: '';
     background: currentColor;
     width: 72%;
@@ -30,25 +42,30 @@
     transform: scale(.55);
     clip-path: polygon(2% 50%,16% 36%,40% 61%,83% 9%,98% 22%,42% 92%);
   }
-  :root:not([data-contrast=true]) .vq-choice:indeterminate::before {
+  :root .vq-choice:indeterminate::before {
     clip-path: inset(41% 4% round 2px);
   }
-  :root:not([data-contrast=true]) input.vq-choice[type=radio] { border-radius: 50%; }
-  :root:not([data-contrast=true]) .vq-choice[type=radio]::before {
+  :root input.vq-choice[type=radio] { border-radius: 50%; }
+  :root .vq-choice[type=radio]::before {
     clip-path: circle(34% at 50% 50%);
   }
-  :root:not([data-contrast=true]) .vq-choice:is(:checked,:indeterminate)::before {
+  :root .vq-choice:is(:checked,:indeterminate)::before {
     opacity: 1;
     transform: scale(1);
   }
   input.vq-choice:disabled { opacity: .6; cursor: default; }
+  :root[data-contrast=true] input.vq-choice { box-shadow: inset 0 0 0 2px var(--vq-ink); }
+  :root[data-contrast=true] input.vq-choice:is(:checked,:indeterminate) {
+    background-color: var(--vq-ink);
+    color: var(--vq-surface);
+  }
   @media (pointer: coarse) {
     .vq-checks label { min-height: 44px; gap: 9px; }
-    :root:not([data-contrast=true]) .vq-checks input.vq-choice {
+    :root .vq-checks input.vq-choice {
       width: 24px;
       height: 24px;
-      border-radius: 50%;
     }
+    :root .vq-checks input.vq-choice[type=checkbox] { border-radius: 7px; }
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

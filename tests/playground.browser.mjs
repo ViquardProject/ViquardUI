@@ -74,6 +74,8 @@ const edits = {
   C70: [{ text: 'display: grid' }, 'code', 'display: grid'],
   C71: [{ position: 68 }, '.vc-compare input[value="68"]'],
   C72: [{ labels: ['创建', '保存', '发布'] }, '.vc-guide button', '创建'],
+  C73: [{ sample:'背景可读性' }, '.lab-contrast-proof','背景可读性'],
+  C74: [{ weekdays:'办公日' }, '[data-weekdays]', '办公日'],
 }
 
 const links = '#lab-sidebar .lab-directory a'

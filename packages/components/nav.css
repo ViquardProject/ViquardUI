@@ -12,6 +12,8 @@
 @import "./nav/nav-tools.css";
 @import "./nav/nav-variants.css";
 @import "./nav/controls.css";
+@import "./nav/hints.css";
+@import "./nav/color.css";
 @import "./nav/nav-union.css";
 @import "./nav/nav-pair.css";
 @import "./nav/menu-material.css";

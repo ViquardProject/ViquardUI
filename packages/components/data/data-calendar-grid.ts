@@ -1,6 +1,8 @@
 import { word } from '../shared/copy.js'
 import { listen } from './data-events.js'
 import { monthMotion, trackCalendar } from './data-calendar-motion.js'
+import { bindClock } from './data-clock.js'
+import { localValue } from './data-local.js'
 
 /** 只对年月日做历法运算。datetime-local 的时分从不进入时区转换。 */
 function dayOf(year: number, month: number, day: number): Date {
@@ -48,7 +50,10 @@ function makeCells(grid: HTMLElement, months: boolean, touch: boolean) {
     for (let i=0;i<7;i++) {
       const day=weekday(grid,i)
       const heading = group('columnheader')
-      heading.textContent = touch ? word(grid,'shortDay',{day},day) : day
+      const label = document.createElement('span')
+      label.textContent = touch ? word(grid,'shortDay',{day},day) : day
+      heading.dataset.compact = day
+      heading.append(label)
       heading.setAttribute('aria-label', word(grid,'weekday',{day},day))
       header.append(heading)
     }
@@ -75,6 +80,7 @@ interface CalendarModel {
   panel: HTMLDialogElement
   field: HTMLInputElement
   other: HTMLInputElement
+  isStart: boolean
   touch: boolean
   apply: () => void
 }
@@ -89,7 +95,7 @@ export class CalendarGrid {
   private readonly max: string
   private readonly peer: string
   private readonly role: string
-  private readonly time: string
+  private time: string
   private readonly today: string
   private readonly rtl: number
   private readonly animate: ReturnType<typeof monthMotion>
@@ -108,14 +114,20 @@ export class CalendarGrid {
     this.preview = panel.querySelector<HTMLElement>('[data-preview]')!
     const now = new Date()
     const today = this.today = keyOf(dayOf(now.getFullYear(), now.getMonth() + 1, now.getDate()))
-    this.min = field.min.slice(0, 10) || '0001-01-01'
-    this.max = field.max.slice(0, 10) || '9999-12-31'
-    this.peer = other.value.slice(0, 10)
-    this.role = word(panel,other === other.form?.querySelector('input') ? 'peerStart' : 'peerEnd')
-    this.time = (field.value || field.defaultValue).slice(11) || '00:00'
+    this.min = (field.dataset.min || field.min).slice(0, 10) || '0001-01-01'
+    this.max = (field.dataset.max || field.max).slice(0, 10) || '9999-12-31'
+    this.peer = localValue(other).slice(0, 10)
+    this.role = word(panel,model.isStart ? 'peerEnd' : 'peerStart')
+    const value = localValue(field)
+    this.time = value.slice(11) || field.defaultValue.match(/T([01]\d|2[0-3]):[0-5]\d/)?.[0].slice(1) || '00:00'
     this.rtl = getComputedStyle(panel).direction === 'rtl' ? -1 : 1
     this.animate = monthMotion(grid, signal)
-    this.cursor = this.selected = this.limit(field.value.slice(0, 10) || today)
+    this.cursor = this.selected = this.limit(value.slice(0, 10) || today)
+    const label = word(panel,model.isStart ? 'startTime' : 'endTime')
+    bindClock(panel, this.time, label, signal, next => {
+      this.time = next
+      this.preview.textContent = this.selected + '  ' + this.time
+    }, model.apply)
     todayButton.disabled = this.limit(today) !== today
     listen(signal, todayButton, 'click', () => {
       this.months = false

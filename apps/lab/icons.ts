@@ -91,6 +91,5 @@ export function icon(name: string, size = 20): string {
   const key = name.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
   const weight = ['more', 'grip'].includes(key) ? 3 : 1.85
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round">
-    <path d="${paths[key] ?? paths.info}"/></svg>`
+    stroke="currentColor" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key] ?? paths.info}"/></svg>`
 }

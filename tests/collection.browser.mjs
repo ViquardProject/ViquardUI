@@ -17,7 +17,7 @@ export async function check(page) {
   await item(64,1)
   assert.match(await text(64),/分拣中心/)
   await control(65,'input').fill('代码')
-  await control(65,'button:visible').click()
+  await control(65,'.vc-directory button:visible').click()
   assert.equal(await text(65),'开发 / 示例代码')
   await control(65,'input').fill('no-result')
   assert.equal(await text(65),'没有匹配目录')

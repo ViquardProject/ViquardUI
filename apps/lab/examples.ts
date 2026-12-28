@@ -56,7 +56,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     if (extra) {
       toggle.toggleAttribute('data-active', other)
       toggle.textContent = other ? '基础' : kind(base.id)
-      toggle.title = other ? '返回基础示例' : extra.title
+      toggle.dataset.vqTip = other ? '返回基础示例' : extra.title
       toggle.setAttribute('aria-label', other ? '基础示例 · ' + base.title : kind(base.id) + ' · ' + extra.title)
       heading.textContent = other ? next.title : base.name
       heading.lang = other ? 'zh' : 'en'

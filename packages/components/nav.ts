@@ -1,3 +1,6 @@
+export { bindContrast, type ContrastPair } from "./nav/contrast.js"
+export { contrastRatio } from "./shared/color.js"
+export { bindHints } from "./nav/hints.js"
 export { rowTransfer, titleTransfer, stackTitle } from './nav/nav-match.js'
 export { dismissModal, travel, stopSurface } from '../dom/presence.js'
 export { glassUnion, type UnionOptions } from './nav/nav-union.js'

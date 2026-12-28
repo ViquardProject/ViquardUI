@@ -6,7 +6,7 @@ const valid = loadPlan()
 test('the submitted plan is traceable', () => {
   const plan = checkPlan(valid)
   assert.equal(plan.version, JSON.parse(valid.get('package.json')).version)
-  assert.equal(plan.C, 72)
+  assert.equal(plan.C, 74)
   assert.equal(plan.work, 12)
 })
 
@@ -23,7 +23,7 @@ function reject(name, file, from, to, reason) {
 
 const delivery = 'docs/delivery.md'
 const source = 'spec/budgets.json'
-reject('unknown component', delivery, 'C36', 'C73', /C73/)
+reject('unknown component', delivery, 'C36', 'C75', /C75/)
 reject('missing motion case', 'docs/design/motion.md', '| M09 ', '| M08 ', /M08/)
 reject('duplicate work package', delivery, '| WP02 |', '| WP01 |', /WP01/)
 reject('dependency on later work', delivery, '| WP01 | WP00 |', '| WP01 | WP11 |', /WP11/)

@@ -4,7 +4,7 @@ import { word } from './shared/copy.js'
 import { motionAllowed, watchPreferences } from '../dom/preferences.js'
 import { handoff, resumeCount, unfold, glyph, meterMotion } from './collection/handoff.js'
 import { anchorMorph } from '../dom/morph.js'
-import { stackRows } from './shared/stack-rows.js'
+import { tree } from './collection/tree.js'
 import { travel, stopSurface } from '../dom/presence.js'
 export { collectionMarkup, type CollectionOptions, type Entry } from './collection/views.js'
 
@@ -29,15 +29,19 @@ function menu(el:HTMLElement,signal:AbortSignal) {
     cmd(el,'fold',signal,()=>{
       const folded=el.toggleAttribute('data-folded')
       button.setAttribute('aria-expanded',String(!folded))
-      button.setAttribute('aria-label',word(el,folded?'expand':'collapse'))
+      button.setAttribute('aria-label',button.dataset.vqTip=word(el,folded?'expand':'collapse'))
     })
+    button.dataset.vqTip=button.getAttribute('aria-label')??''
   }
   navigate(items,signal,rail)
   items.forEach((item,i)=>{
     item.setAttribute('aria-label',item.textContent!)
-    item.title=item.textContent!
+    item.dataset.vqTip=item.textContent!
     item.addEventListener('click',()=>{
       if(!select(items,i,signal))return
+      const bounds=item.parentElement!.getBoundingClientRect(),pos=item.getBoundingClientRect()
+      if(pos.left<bounds.left||pos.right>bounds.right||pos.top<bounds.top||pos.bottom>bounds.bottom)
+        item.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
       const heading=el.querySelector('strong')
       if(heading)heading.textContent=item.textContent!
       one(el,'output,p').textContent=item.dataset.note!
@@ -49,6 +53,7 @@ function menu(el:HTMLElement,signal:AbortSignal) {
 function tour(el:HTMLElement,signal:AbortSignal) {
   let step=-1
   const list=all(el,'[data-item]'), next=one(el,'[data-cmd=advance]'), exit=one(el,'[data-cmd=end]')
+  const previousButton=one(el,'[data-cmd=previous]')
   const hint=one(el,'.vc-explain'), note=one(hint,'p')
   const panel=one(el,'.vc-guide-panel')
   function close(){panel.hidden=true;panel.style.removeProperty('height')}
@@ -68,9 +73,11 @@ function tour(el:HTMLElement,signal:AbortSignal) {
     }
     select(list,step,signal)
     exit.hidden=hint.hidden=!visible
+    previousButton.hidden=step<=0
     one(hint,'small').textContent=visible?word(el,'progress',{step:step+1,count:list.length},String(step+1)):''
     note.textContent=list[step]?.dataset.note??''
-    next.textContent=word(el,visible?step===list.length-1?'finish':'next':'start')
+    const action=visible?step===list.length-1?'finish':'next':i===list.length?'restart':'start'
+    next.textContent=word(el,action,{},word(el,'start'))
     next.setAttribute('aria-label',next.textContent)
     if(!visible){
       stop(note)
@@ -85,77 +92,13 @@ function tour(el:HTMLElement,signal:AbortSignal) {
   navigate(list,signal)
   list.forEach((b,i)=>b.addEventListener('click',()=>show(i,b),{signal}))
   cmd(el,'advance',signal,()=>show(step+1))
+  cmd(el,'previous',signal,()=>{if(step>0)show(step-1,step>1?previousButton:next)})
   const dismiss=()=>{show(-1);next.focus({preventScroll:true})}
   cmd(el,'end',signal,dismiss)
   el.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&step>=0){e.preventDefault();dismiss()}
   },{signal})
   show(-1)
-}
-// Scroll only far enough to expose the first available file. Let the user
-// decide when to scroll through the rest of a long folder.
-function revealFolder(directory:HTMLElement,folder:HTMLDetailsElement,signal:AbortSignal) {
-  const first=folder.querySelector('button:not([hidden])')
-  if(!first)return
-  const fit=()=> {
-    if(signal.aborted||!folder.open||directory.hasAttribute('data-filter'))return
-    const view=directory.getBoundingClientRect(), row=folder.getBoundingClientRect()
-    const overflow=Math.min(row.top-view.top,row.bottom-view.bottom,first.getBoundingClientRect().bottom-view.bottom)
-    if(overflow>.5)directory.scrollTop+=overflow
-  }
-  fit()
-  const runs=folder.getAnimations?.({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime))
-  if(!runs?.length||!window.ResizeObserver)return
-  const observer=new ResizeObserver(fit)
-  observer.observe(folder)
-  const stop=()=>observer.disconnect()
-  signal.addEventListener('abort',stop,{once:true})
-  void Promise.allSettled(runs.map(a=>a.finished)).then(()=>{
-    stop()
-    signal.removeEventListener('abort',stop)
-    fit()
-  })
-}
-function tree(el:HTMLElement,signal:AbortSignal) {
-  const search=el.querySelector('input')!, output=one(el,'output')
-  const nodes=Array.from(el.querySelectorAll('details')), buttons=all(el,'button')
-  let expanded:Set<HTMLDetailsElement>|undefined, selection=output.textContent!
-  const directory=one(el,'.vc-directory')
-  const visible=()=>all(directory,'details:not([hidden]) > summary,details[open]:not([hidden]) > button:not([hidden])')
-  const arrange=stackRows(directory,visible,signal)
-  for(const b of buttons)b.addEventListener('click',()=>{
-    select(buttons,buttons.indexOf(b),signal)
-    const parent=b.closest('details')!.querySelector('summary')!.textContent!, item=b.textContent!
-    output.textContent=selection=word(el,'path',{parent,item},item)
-    unfold(output,b,signal)
-    change(el,selection)
-  },{signal})
-  function filter(){
-    directory.setAttribute('data-filter','')
-    const query=search.value.trim().toLowerCase()
-    if(query)expanded??=new Set(nodes.filter(n=>n.open))
-    for(const node of nodes){
-      const whole=node.querySelector('summary')!.textContent!.toLowerCase().includes(query)
-      for(const b of all(node,'button'))b.hidden=!whole&&!b.textContent!.toLowerCase().includes(query)
-      node.hidden=!node.querySelector('button:not([hidden])')
-      if(query)node.open=!node.hidden
-      else if(expanded)node.open=expanded.has(node)
-    }
-    if(!query)expanded=undefined
-    output.textContent=nodes.every(n=>n.hidden)?word(el,'empty'):selection
-  }
-  directory.addEventListener('click',e=>{
-    const folder=e.target instanceof Element&&e.target.closest('summary')?.parentElement
-    if(!(folder instanceof HTMLDetailsElement))return
-    directory.removeAttribute('data-filter')
-    if(!folder.open)folder.addEventListener('toggle',()=>revealFolder(directory,folder,signal),{once:true,signal})
-  },{signal})
-  search.addEventListener('input',()=>arrange.layout(filter),{signal})
-  search.addEventListener('keydown',e=>{
-    if(e.key!=='ArrowDown'||e.isComposing)return
-    const first=buttons.find(b=>!b.hidden&&b.closest('details')!.open)
-    if(first){e.preventDefault();first.focus()}
-  },{signal})
 }
 function badge(el:HTMLElement,signal:AbortSignal) {
   const out=one(el,'output'), icon=one(el,'.vc-badge svg')
@@ -226,12 +169,19 @@ function appendMessage(list:HTMLElement,line:HTMLElement,signal:AbortSignal,emit
 function compose(el:HTMLElement,signal:AbortSignal) {
   const input=el.querySelector('input')!, list=one(el,'.vc-thread')
   const button=one(el,'[data-cmd=send]') as HTMLButtonElement
-  const state=()=>{button.disabled=!input.value.trim()}
+  const count=one(el,'.vc-compose small')
+  const state=()=>{
+    button.disabled=!input.value.trim()
+    const remaining=input.maxLength-input.value.length
+    count.hidden=remaining>20
+    count.textContent=count.hidden?'':word(el,'remaining',{count:remaining},String(remaining))
+  }
   const pass=handoff(el,signal)
   function send(){
     const value=input.value.trim()
     if(!value)return
     const line=document.createElement('p')
+    line.dir='auto'
     line.className='vq-crystal'
     line.dataset.glass='accent'
     line.textContent=value
@@ -269,9 +219,9 @@ function clock(el:HTMLElement,signal:AbortSignal){
     if(toggle.dataset.icon!==key){
       if(toggle.dataset.icon)glyph(toggle,signal,key==='play'?'pause':'play',key)
       toggle.dataset.icon=key
-      toggle.setAttribute('aria-label',word(el,key))
+      toggle.setAttribute('aria-label',toggle.dataset.vqTip=word(el,key))
     }
-    extend.disabled=total>=5999000
+    extend.disabled=total>=5999000&&!!remaining
     if(finished)change(el,'done')
   }
   cmd(el,'play',signal,()=>{
@@ -285,6 +235,7 @@ function clock(el:HTMLElement,signal:AbortSignal){
     sync(true,one(el,'[data-cmd=reset]'))
   })
   cmd(el,'extend',signal,()=>{
+    if(!remaining)total=0
     const extra=Math.min(10000,5999000-total)
     if(end)end+=extra
     remaining+=extra;total+=extra;status.textContent='';sync(true,extend)
@@ -333,7 +284,7 @@ export function bindCollection(root:HTMLElement,signal:AbortSignal,opts:Collecti
       case 'badge':badge(el,signal);break
       case 'composer':compose(el,signal);break
       case 'timer':clock(el,signal);break
-      case 'tree':tree(el,signal);break
+      case 'tree':tree(el,signal,value=>change(el,value));break
       case 'tour':tour(el,signal);break
       case 'code':code(el,signal);break
       case 'sidebar':case 'timeline':menu(el,signal);break

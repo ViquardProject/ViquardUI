@@ -50,7 +50,7 @@ async function words(page) {
   assert.equal(text,'<4> 4')
   const tree=root(page,65),search=tree.locator('input')
   await search.fill('代码')
-  await tree.locator('button:visible').click()
+  await tree.locator('.vc-directory button:visible').click()
   const selected=await tree.locator('output').textContent()
   await search.fill('---')
   await search.fill('')

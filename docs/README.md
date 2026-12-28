@@ -7,7 +7,7 @@
 | 目标 | 入口 |
 | --- | --- |
 | 打开离线示例 | [画廊操作](gallery/README.md) · [侧栏与搜索](gallery/navigation.md) · [12 个变体与 6 组联动](design/component-variants.md) |
-| 查找组件 | [72 组示例与测试](implementation.md) · [源码索引](design/sources.md) · [组件行为](design/components.md) |
+| 查找组件 | [74 组示例与测试](implementation.md) · [源码索引](design/sources.md) · [组件行为](design/components.md) |
 | 安装和配置 | [安装包与代码示例](usage.md) · [主题、文案与导出](design/configuration.md) · [配置文件](../viquard.config.json) |
 | 组合控件 | [表单、面板与内容组件](design/extended.md) · [颜色选择与组合示例](design/compositions.md) |
 | 试用完整场景 | [音乐资料库](gallery/music.md) · [文稿编辑](gallery/document.md) · [项目导航](gallery/project.md) · [尺寸与样式](gallery/variants.md) |

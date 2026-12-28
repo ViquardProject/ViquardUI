@@ -22,7 +22,7 @@ const agents = [
   ['菜单动效', '展开与收回'],
   ['交互测试', '焦点与触控'],
 ] as const
-const sections = { agents: 'Subagents', changes: 'Changes', files: 'Files' }
+const sections = { agents: '子任务', changes: '文件更改', files: '项目文件' }
 
 function showList(body: HTMLElement, thread: Thread) {
   const { section } = thread
@@ -65,10 +65,10 @@ function updateHeader(root: HTMLElement, thread: Thread, subtitle: string) {
   const status = thread.archived ? '已归档' : thread.pinned ? '已置顶' : ''
   part(root, '[data-thread-subtitle]').textContent = status ? status + ' · ' + subtitle : subtitle
   const pin = part(root, '[data-value=pin]')
-  part(pin, 'span').textContent = thread.pinned ? 'Unpin' : 'Pin'
+  part(pin, 'span').textContent = thread.pinned ? '取消置顶' : '置顶'
   pin.querySelector('use')?.setAttribute('href', thread.pinned ? '#ph-push-pin-fill' : '#ph-push-pin')
   const archive = part(root, '[data-value=archive]')
-  part(archive, 'span').textContent = thread.archived ? 'Unarchive' : 'Archive'
+  part(archive, 'span').textContent = thread.archived ? '取消归档' : '归档'
   archive.toggleAttribute('data-unarchive', thread.archived)
 }
 
@@ -161,7 +161,7 @@ export function pairActions(root: HTMLElement, signal: AbortSignal): (key: strin
   const body = part(root, '[data-thread-body]')
   const enter = contentMotion(signal)
   let serial = 1, revision = 0
-  const initial = part(root, '[data-thread-title]').textContent?.trim() || '研究网页端 Liquid Glass 实现'
+  const initial = part(root, '[data-thread-title]').textContent?.trim() || '画廊工具栏的拖动反馈'
   let thread: Thread = { id: 1, title: initial, pinned: false, archived: false, section: 'changes' }
   const update = () => updateHeader(root, thread, subtitle)
   const history = historyButton(root, signal, before => {

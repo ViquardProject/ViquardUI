@@ -73,9 +73,11 @@ export function pickRadio(root:HTMLElement,signal:AbortSignal) {
       dot.setAttribute('aria-hidden','true')
       group.append(dot)
       bead=dot
-      const parent=dot.offsetParent?.getBoundingClientRect()??group.getBoundingClientRect()
-      dot.style.left=to.x+to.width/2-parent.x-5+'px'
-      dot.style.top=to.y+to.height/2-parent.y-5+'px'
+      // Absolute insets start at the padding edge, inside any group divider.
+      const box=dot.offsetParent??group
+      const parent=box.getBoundingClientRect()
+      dot.style.left=to.x+to.width/2-parent.x-box.clientLeft+box.scrollLeft-5+'px'
+      dot.style.top=to.y+to.height/2-parent.y-box.clientTop+box.scrollTop-5+'px'
       const dx=from.x+from.width/2-to.x-to.width/2,dy=from.y+from.height/2-to.y-to.height/2
       const stretch=Math.min(.54,Math.hypot(dx,dy)/125)
       const middle=Math.abs(dx)>Math.abs(dy)?1+stretch+' .88':'.88 '+(1+stretch)

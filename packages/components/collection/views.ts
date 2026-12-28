@@ -22,14 +22,17 @@ const paths = {
  copy:'M8 8h12v13H8zM4 16V3h11',
  play:'M6 3l14 9-14 9z',pause:'M8 4v16m8-16v16',
  reset:'M4 9a8.5 8.5 0 1 1 1 9M4 3v6h6',
- check:'m4 13 5 5L20 6',chevron:'m9 6 6 6-6 6',compare:'m7 7-5 5 5 5m10-10 5 5-5 5M12 3v18'
+ check:'m4 13 5 5L20 6',chevron:'m9 6 6 6-6 6',compare:'m7 7-5 5 5 5m10-10 5 5-5 5M12 3v18',
+ file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zM15 15l6 6',close:'M6 6l12 12M6 18 18 6'
 }
 export function symbol(key:keyof typeof paths,n=18) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" width="${n}" height="${n}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="${paths[key]}"/></svg>`
 }
 const plate='class="vq-crystal" data-glass="panel"'
 function button(key:string,label:string,inner=esc(label),accent=false) {
-  return `<button type="button" class="vq-crystal" data-glass="${accent?'accent':'control'}" data-cmd="${key}" aria-label="${esc(label)}">${inner}</button>`
+  const hint=inner===esc(label)?'':` data-vq-tip="${esc(label)}"`
+  return `<button type="button" class="vq-crystal" data-glass="${accent?'accent':'control'}" data-cmd="${key}" aria-label="${esc(label)}"${hint}>${inner}</button>`
 }
 const marker = '<b class="vq-crystal vc-selection" aria-hidden="true"></b>'
 function menu(entries:readonly Entry[],kind:Group['kind']) {
@@ -44,23 +47,29 @@ function lists({kind,items}:Group,copy:Copy) {
   const first=items[0]!
   if(kind==='sidebar') return `<div class="vc-work"><nav ${plate} aria-label="${esc(label('navigation'))}">
     ${button('fold',label('collapse'),symbol('rail'))}${menu(items,kind)}</nav>
-    <section aria-live="polite"><strong>${esc(first.label)}</strong><p>${esc(first.note??'')}</p></section></div>`
-  if(kind==='timeline') return `<div class="vc-steps">${menu(items,kind)}</div><output ${plate}>${esc(first.note??'')}</output>`
+    <section aria-live="polite"><strong>${esc(first.label)}</strong><p dir="auto">${esc(first.note??'')}</p></section></div>`
+  if(kind==='timeline') return `<div class="vc-steps">${menu(items,kind)}</div><output ${plate} dir="auto">${esc(first.note??'')}</output>`
   if(kind==='tour') return `<div class="vc-guide">${menu(items,kind)}</div>
     <div class="vq-crystal vc-guide-panel" data-glass="panel" hidden>
       <div class="vc-explain" hidden><small></small><p aria-live="polite"></p></div>
     </div>
-    <div class="vc-guide-actions">${button('end',label('skip'))}${button('advance',label('start'),undefined,true)}</div>`
+    <div class="vc-guide-actions">${button('previous',word(copy,'previous',{},label('start')),symbol('chevron',17))}
+      ${button('advance',label('start'),undefined,true)}${button('end',label('skip'))}</div>`
   const find=esc(label('search'))
-  return `<div ${plate}><input type="search" placeholder="${find}" aria-label="${find}"><div class="vc-directory">${items.map(({label,note},i)=>
-    `<details class="vq-crystal" data-glass="row" ${i?'':'open'}><summary>${esc(label)}</summary>${(note||label).split('|').map(n=>`<button type="button" data-item="" aria-pressed="false">${marker}${symbol('chevron',13)}<span>${esc(n)}</span></button>`).join('')}</details>`).join('')}</div></div>
+  const clear=esc(word(copy,'clear',{},label('search')))
+  return `<div ${plate}><div class="vc-search">${symbol('search',17)}
+    <input type="search" placeholder="${find}" aria-label="${find}" autocomplete="off">
+    <button type="button" data-clear-search aria-label="${clear}" data-vq-tip="${clear}" hidden>${symbol('close',16)}</button>
+    </div><div class="vc-directory">${items.map(({label,note},i)=>
+    `<details class="vq-crystal" data-glass="row" ${i?'':'open'}><summary>${symbol('chevron',15)}${esc(label)}</summary>${(note||label).split('|').map(n=>`<button type="button" data-item="" aria-pressed="false">${marker}${symbol('file',16)}<span>${esc(n.trim())}</span></button>`).join('')}</details>`).join('')}</div></div>
     <output>${esc(label('unselected'))}</output>`
 }
 function chart(o:Extract<CollectionOptions,{kind:'chart'}>,copy:Copy) {
   const {labels,values}=o
   if(values.length<2 || labels.length!==values.length || !values.every(Number.isFinite)) throw new RangeError('Invalid series')
-  const a=Math.min(...values), h=Math.max(...values)-a||1
-  const p=values.map((v,i)=>[i*300/(values.length-1),70-55*(v-a)/h])
+  const a=Math.min(...values), h=Math.max(...values)-a
+  if(!Number.isFinite(h))throw new RangeError('Invalid chart scale')
+  const p=values.map((v,i)=>[i*300/(values.length-1),h?70-55*((v-a)/h):42])
   const points=p.map(q=>q.join(',')).join(' ')
   const k=values.length-1
   return `<div ${plate}><header><span>${esc(o.label)}</span><output>${esc(word(copy,'point',{label:labels[k]!,value:values[k]!},String(values[k])))}</output></header>
@@ -81,16 +90,18 @@ function content(o:CollectionOptions,copy:Copy) {
   switch(o.kind){
     case 'badge':return `<div class="vc-badge"><div class="vq-crystal" data-glass="control">${symbol('bell',30)}<output class="vq-crystal" data-glass="accent" aria-label="${esc(label('unread'))}" ${o.count?'':'hidden'}>${number(o.count,999)}</output></div></div>
       <div>${button('add',label('add'))}${button('read',label('read'))}</div><span role="status"></span>`
-    case 'composer':return `<div class="vc-thread" role="log" aria-label="${esc(label('log'))}"><p class="vq-crystal" data-glass="control">${esc(o.initial)}</p></div>
-      <div class="vq-crystal vc-compose" data-glass="panel"><input maxlength="160" aria-label="${esc(word(copy,'message',{},o.placeholder))}" placeholder="${esc(o.placeholder)}">${button('send',label('send'),symbol('send'),true)}</div>`
-    case 'dial':return `<div class="vc-wheel" data-vq-shell style="--angle:${number(o.value)*2.7-135}deg"><div ${plate}></div><i></i><output>${o.value}</output>
+    case 'composer':return `<div class="vc-thread" role="log" aria-label="${esc(label('log'))}"><p dir="auto" class="vq-crystal" data-glass="control">${esc(o.initial)}</p></div>
+      <div class="vq-crystal vc-compose" data-glass="panel"><input dir="auto" maxlength="160" aria-label="${esc(word(copy,'message',{},o.placeholder))}" placeholder="${esc(o.placeholder)}">
+      <small hidden aria-live="polite"></small>${button('send',label('send'),symbol('send'),true)}</div>`
+    case 'dial':return `<div class="vc-wheel" data-vq-shell style="--angle:${number(o.value)*2.7-135}deg"><div ${plate}></div><i></i>
+      <div class="vc-reading" dir="ltr"><output>${o.value}</output><small aria-hidden="true">${esc(word(copy,'unit'))}</small></div>
       <input aria-label="${esc(o.label)}" type="range" min="0" max="100" value="${o.value}"></div><span>${esc(o.label)}</span>`
     case 'chart':return chart(o,copy)
     case 'timer':return `<div class="vc-clock vq-crystal" data-glass="panel" data-seconds="${number(o.seconds,5999)}">
       <div role="timer"></div><div class="vc-meter"><i></i></div>
       <footer>${button('reset',label('reset'),symbol('reset'))}${button('play',label('play'),symbol('play'),true)}${button('extend',label('extend'),esc(label('increment')))}</footer><span role="status"></span></div>`
     case 'code':return `<div ${plate}><header><span>${esc(o.language)}</span>${button('copy',label('copyLabel'),symbol('copy',15)+`<span>${esc(label('copy'))}</span>`)}</header>
-      <pre tabindex="0" aria-label="${esc(word(copy,'code',{},o.language))}"><code>${esc(o.text)}</code></pre><span role="status"></span></div>`
+      <pre tabindex="0" dir="ltr" aria-label="${esc(word(copy,'code',{},o.language))}"><code>${esc(o.text)}</code></pre><span role="status"></span></div>`
     case 'compare':return `<div class="vc-compare" data-vq-shell style="--cut:${number(o.position??52)}%">
       <img alt="" draggable="false"><img alt="" draggable="false">
       <span>${esc(o.before)}</span><span>${esc(o.after)}</span>

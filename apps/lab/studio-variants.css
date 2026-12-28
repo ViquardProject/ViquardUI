@@ -9,13 +9,6 @@
   --var-plate: #22242bd9;
   --var-edge: inset 0 .85px .85px #ffffff62, inset 0 -.55px .6px #ffffff36, 0 0 0 .6px #11131846, 0 3px 8px #0003;
 }
-:is(.var-studio,.var-tints .vq-swatch)[data-hue=blue] { --vq-color: #0767dd; }
-:is(.var-studio,.var-tints .vq-swatch)[data-hue=orange] { --vq-color: #ff9f0a; --vq-on-color: #341800; }
-:is(.var-studio,.var-tints .vq-swatch)[data-hue=rose] { --vq-color: #ce2251; }
-:is(.var-studio,.var-tints .vq-swatch)[data-hue=violet] { --vq-color: #7952cb; }
-[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=blue] { --vq-color: #5fb3ff; --vq-on-color: #091d38; }
-[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=rose] { --vq-color: #ff6683; --vq-on-color: #300211; }
-[data-theme=dark] :is(.var-studio,.var-tints .vq-swatch)[data-hue=violet] { --vq-color: #b79cff; --vq-on-color: #200d3f; }
 .var-studio {
   --vq-accent: var(--vq-color);
   --vq-on-accent: var(--vq-on-color, #fff);

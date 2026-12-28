@@ -7,6 +7,8 @@
 @import "./palette.css";
 @import "./pair.css";
 @import "./examples.css";
+@import "./color.css";
+@import "./specimens.css";
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -50,6 +52,7 @@ svg { flex-shrink: 0; }
 #lab-results { font-size: var(--vq-subhead); color: var(--vq-muted); font-variant-numeric: tabular-nums; }
 #lab-empty { display: grid; justify-items: center; padding: 70px 0; gap: 16px; }
 .lab-section { margin-top: 34px; }
+#lab-workbench[hidden] + #lab-results[hidden] + .lab-section { margin-top: 14px; }
 /* Visible sections keep their normal containing block for menus and fixed panels. */
 @media screen {
   .lab-section[data-distant]:not(:focus-within, :has(:target, dialog[open], [data-holding], :popover-open)) {
@@ -84,15 +87,15 @@ svg { flex-shrink: 0; }
   background: transparent;
 }
 /* Keep each card's offset parent stable as the section enters and leaves containment. */
-#lab-main { --columns: 3; --grid-gap: clamp(15px, 1.45vw, 24px); }
+#lab-main { --columns: 3; --grid-gap: clamp(12px, 1.25vw, 20px); }
 .lab-grid { position: relative; display: grid; grid-template-columns: repeat(var(--columns),minmax(0,1fr)); gap: var(--grid-gap); }
 .lab-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: clamp(168px, 12vw, 194px);
+  min-height: clamp(152px, 11vw, 180px);
   background: var(--lab-tile);
-  border-radius: 16px;
+  border-radius: 18px;
   corner-shape: superellipse(1.3);
   border: 1px solid transparent;
   --card-pad: clamp(15px, 1.5vw, 24px);
@@ -131,12 +134,39 @@ svg { flex-shrink: 0; }
 }
 .lab-stage > * { min-width: 0; }
 .lab-wide { grid-column: span 2; }
-@media (min-width: 1181px) and (max-width: 1689px) {
-  .lab-grid:has(> .lab-card:nth-child(8):last-child) > #C07:not([hidden]) { grid-column: span 2; }
-  #lab-results:not([hidden]) ~ .lab-section .lab-grid > #C07:not([hidden]) { grid-column: auto; }
+/* The workbench and gallery have the same usable width. Keep a minimum
+   of about 19rem per column, whether the side rail is open or closed. */
+.lab-section, #lab-example { container: gallery / inline-size; }
+:is(.lab-grid, #lab-example .lab-card) { --columns: 1; }
+/* The same card moves to the workbench. Declare the space a partial row
+   would gain from flex-grow here so the editor can reproduce it too. */
+.lab-card { --span: 1; }
+.lab-wide { --span: min(2, var(--columns)); }
+#C37 { --span: var(--columns); }
+@container gallery (38rem <= width < 60rem) {
+  :is(.lab-grid, #lab-example .lab-card) { --columns: 2; }
+  :is(#C23,#C30) { --span: 2; }
 }
-@media (min-width: 1690px) { #lab-main { --columns: 4; } }
-@media (max-width: 1180px) { #lab-main { --columns: 2; } }
+@container gallery (60rem <= width < 82rem) {
+  :is(.lab-grid, #lab-example .lab-card) { --columns: 3; }
+  :is(#C06,#C07,#C22,#C23) { --span: 1.5; }
+}
+@container gallery (min-width: 82rem) {
+  :is(.lab-grid, #lab-example .lab-card) { --columns: 4; }
+  /* Balance five overlays as 3 + 2, keeping the final trigger off a row of its own. */
+  :is(#C19,#C20,#C21,#C28,#C29,#C30) { --span: calc(4 / 3); }
+  :is(#C22,#C23,#C35,#C36,#C73,#C74) { --span: 2; }
+}
+#lab-main:not([data-examples]) .lab-grid {
+  --cell: calc((100% + var(--grid-gap)) / var(--columns));
+  display: flex;
+  flex-wrap: wrap;
+}
+.lab-grid > .lab-card {
+  flex: 1 0 calc(var(--span) * var(--cell) - var(--grid-gap) - .1px);
+}
+#lab-results:not([hidden]) ~ .lab-section .lab-card:not(.lab-wide) { max-width: 35rem; }
+#lab-results:not([hidden]) ~ .lab-section .lab-wide { max-width: 52rem; }
 @media (max-width: 900px) {
   html { --rail: min(86vw, 290px); --pad: 24px; }
   #lab-main { margin-inline-start: 0; }

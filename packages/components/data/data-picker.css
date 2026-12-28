@@ -10,9 +10,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 5px;
-  min-height: 32px;
+  min-height: 44px;
   padding-block: 4px;
-  padding-inline: 19px 10px;
+  padding-inline: 13px 10px;
   border-radius: var(--vq-field-radius);
   font: 500 var(--vq-body,.875rem)/var(--vq-tight,1.25) var(--vq-font,system-ui);
   text-align: start;
@@ -77,6 +77,7 @@
   letter-spacing: inherit;
 }
 .vq-choices > button { padding-inline-start: 30px; }
+.vq-choices > button:disabled { cursor: default; color: var(--vq-muted); background: none; }
 .vq-choices > [aria-checked=true]::before {
   content: '';
   position: absolute;

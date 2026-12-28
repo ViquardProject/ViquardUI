@@ -1,3 +1,5 @@
+import { afterFormReset } from './field-reset.js'
+
 /** Restore the original field on teardown. The browser owns its form value,
  * disabled state and reset. The custom trigger only renders that state. */
 export function bindValue(
@@ -15,7 +17,7 @@ export function bindValue(
   }
   for (const type of ['input', 'change', 'vq-sync']) field.addEventListener(type, display, { signal })
   field.addEventListener('focus', () => button.focus(), { signal })
-  field.form?.addEventListener('reset', () => queueMicrotask(display), { signal })
+  afterFormReset(field.form, signal, display)
   const observer = new MutationObserver(display)
   observer.observe(field, { subtree: true, childList: true, characterData: true,
     attributeFilter: ['disabled', 'selected', 'label', 'aria-label'] })

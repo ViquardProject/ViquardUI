@@ -39,7 +39,7 @@
   {"id":"C38","steps":[["fill",".vf-code input","38210"],["press",".vf-code input","5"],["press",".vf-code input","Backspace"]]},
   {"id":"C39","steps":[["fill",".vf-tag-editor input","草稿"],["press",".vf-tag-editor input","Enter"],["click","[data-remove-tag='0']"]]},
   {"id":"C40","steps":[["click",".vf-stars [data-vf-at='0']"],["click",".vf-stars [data-vf-at='4']"]]},
-  {"id":"C41","steps":[["click",".vf-pigments [data-vf-at='0']"],["click",".vf-pigments [data-vf-at='5']"]]},
+  {"id":"C41","steps":[["click",".vf-pigments [data-vf-at='0']"],["click",".vf-pigments [data-vf-at='5']"],["click",".vf-mix button"],["drag",".vq-color-plane",74,-22],["press","[data-channel=h]","ArrowUp"],["click","[data-original]"],["click","[data-accept]"]]},
   {"id":"C42","steps":[["press",".vf-drum:first-of-type","PageDown"],["press",".vf-drum:first-of-type","PageUp"]]},
   {"id":"C43","steps":[["click","[data-vf-at='4']"],["click","[data-clear-filters]"]]},
   {"id":"C44","steps":[["fill","input[type=number]","12.5"],["press",".vf-unit .vq-select","ArrowDown"],["click","[role=menu] [data-value='1']"],["click",".vf-unit .vq-select"],["click","[role=menu] [data-value='2']"]]},
@@ -70,5 +70,7 @@
   {"id":"C69","steps":[["click","[data-cmd=play]"],["click","[data-cmd=extend]"],["click","[data-cmd=play]"]]},
   {"id":"C70","steps":[["click","[data-cmd=copy]"]]},
   {"id":"C71","steps":[["drag",".vc-compare input",95,0],["press",".vc-compare input","Home"]]},
-  {"id":"C72","steps":[["click","[data-cmd=advance]"],["click","[data-cmd=advance]"],["click","[data-cmd=end]"]]}
+  {"id":"C72","steps":[["click","[data-cmd=advance]"],["click","[data-cmd=advance]"],["click","[data-cmd=end]"]]},
+  {"id":"C73","steps":[["click",".lab-contrast-pair > button"],["click",".lab-contrast-result button"]]},
+  {"id":"C74","steps":[["click","[data-weekdays]:nth-child(2)"],["click","label:nth-child(1)"]]}
 ]

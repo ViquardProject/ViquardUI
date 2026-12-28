@@ -11,10 +11,10 @@ const y=(r:DOMRect)=>r.y+r.height/2
 // Rows have a stable application key. A tag may contain arbitrary user
 // input so a disappearing tag leaves only its contour, never a text clone.
 function positions(host:HTMLElement,moving:Map<string,HTMLElement>) {
-  const items=host.querySelectorAll<HTMLElement>('[data-vf-at],[data-remove-tag],.vf-tag-editor,[data-vq-field=tags] > output')
+  const items=host.querySelectorAll<HTMLElement>('[data-vf-at],.vf-tag,.vf-tag-editor,[data-vq-field=tags] > output')
   const bounds=new Map<Element,DOMRect>()
   return Array.from(items,node=>{
-    const key=node.dataset.vfAt ?? (node.hasAttribute('data-remove-tag')?'tag:'+node.querySelector('span')!.textContent:
+    const key=node.dataset.vfAt ?? (node.matches('.vf-tag')?'tag:'+node.querySelector('span')!.textContent:
       node.matches('output')?'summary':'editor')
     const list=node.closest('.vf-list')
     const live=moving.get(key)??node

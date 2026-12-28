@@ -1,0 +1,62 @@
+.vq-week { display: grid; gap: 10px; width: min(100%, 22rem); }
+.vq-week [role=group] { display: flex; justify-content: space-between; align-items: center; }
+.vq-week label {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  position: relative;
+  cursor: pointer;
+}
+.vq-week input { position: absolute; margin: 0; inset: 0; width: 100%; height: 100%; cursor: inherit; opacity: 0; }
+.vq-week label span {
+  display: grid;
+  place-items: center;
+  inline-size: min(calc(100% - 3px), 2.5rem);
+  aspect-ratio: 1;
+  font-size: var(--vq-body);
+  background: var(--vq-surface);
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.vq-week :checked + span { background: var(--vq-accent); color: var(--vq-on-accent); font-weight: 650; }
+.vq-week :focus-visible + span { outline: 2px solid var(--vq-accent); outline-offset: 1px; }
+.vq-week label:has(:disabled) { opacity: .5; cursor: default; }
+.vq-week [data-weekdays] {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--vq-muted);
+  font-size: var(--vq-subhead);
+}
+.vq-week [data-weekdays][aria-pressed=true] { color: var(--vq-accent); background: var(--vq-wash); }
+@media (pointer:coarse) { .vq-week [data-weekdays] { min-height: 44px; } }
+@media (hover:hover) {
+  .vq-week input:enabled:hover + span, .vq-week [data-weekdays]:hover { box-shadow: inset 0 0 0 1px var(--vq-accent); }
+}
+@media (forced-colors: active) {
+  .vq-week :checked + span, .vq-week [data-weekdays][aria-pressed=true] { outline: 2px solid Highlight; }
+  .vq-week input:focus-visible + span { outline: 3px dashed CanvasText; }
+}
+
+/* With large text, keep each day circular and the order readable across two rows. */
+.vq-week { container: weekdays / inline-size; }
+.vq-week label span { line-height: 1; }
+@container weekdays (max-width: 12rem) {
+  .vq-week > .vq-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 4px;
+  }
+  .vq-week [data-weekdays] { min-height: 1.75rem; overflow-wrap: anywhere; }
+  .vq-week [data-weekdays]:first-child { grid-column: 1 / -1; }
+  .vq-week [role=group] + [role=group] {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+  .vq-week label { flex: 0 0 25%; }
+  .vq-week label span { inline-size: min(calc(100% - 4px), 1.875rem); }
+}

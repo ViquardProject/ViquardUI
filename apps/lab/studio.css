@@ -4,13 +4,13 @@
 @import "./studio-variants.css";
 
 :root {
-  --lab-tile: #efeff2;
-  --lab-item-title: .9375rem;
+  --lab-tile: #f0f1f4;
+  --lab-item-title: var(--vq-title);
   --lab-translation: .78125rem;
   --vq-interface: .84375rem;
   --lab-nav-size: var(--vq-interface);
 }
-:root[data-theme=dark] { --lab-tile: #29292b; }
+:root[data-theme=dark] { --lab-tile: #27282c; }
 :root[data-theme=dark] .lab-card { --vq-soft: #3b3b3e; }
 #lab-sidebar .lab-library { margin-top: 24px; }
 #lab-sidebar .lab-label { font-weight: 600; margin-bottom: 6px; }
