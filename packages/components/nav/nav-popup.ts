@@ -59,19 +59,6 @@ function hidePanel(panel: HTMLElement) {
   panel.inert = false
 }
 
-// A hint starts directly over its trigger. During the opening morph a
-// pointer-up must still reach the button that received the pointer-down.
-function enterHint(panel: HTMLElement, animate: typeof travel, signal: AbortSignal) {
-  const pointer = panel.style.pointerEvents
-  const restore = () => {
-    signal.removeEventListener('abort', restore)
-    panel.style.pointerEvents = pointer
-  }
-  panel.style.pointerEvents = 'none'
-  signal.addEventListener('abort', restore, { once: true })
-  animate(panel, 'hint', true, restore)
-}
-
 export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
   const hint = panel.getAttribute('role') === 'tooltip'
@@ -107,8 +94,7 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     panel.inert = false
     if (!hint) trigger.setAttribute('aria-expanded', 'true')
     place()
-    if (animate && hint) enterHint(panel, animate, scope.signal)
-    else animate?.(panel, 'panel', true)
+    if (animate) animate(panel, hint ? 'hint' : 'panel', true)
     document.addEventListener('pointerdown', event => { if (!contains(event)) close() }, options)
     document.addEventListener('focusin', event => {
       if (event.target instanceof Element && event.target.contains(panel)) return
@@ -156,7 +142,21 @@ export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortS
 }
 
 export function tooltip(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): void {
-  const layer = anchor(trigger, panel, signal, undefined, callout(trigger))
+  // The hint starts over its trigger. Let pointer-up reach the button
+  // during that flight, then restore hover even if the motion reverses.
+  const animate = callout(trigger)
+  let pointer = panel.style.pointerEvents
+  const restore = () => { panel.style.pointerEvents = pointer }
+  const layer = anchor(trigger, panel, signal, undefined, (el, kind, opening, done) => {
+    if (!opening) {
+      restore()
+      return animate(el, kind, false, done)
+    }
+    pointer = panel.style.pointerEvents
+    panel.style.pointerEvents = 'none'
+    animate(el, kind, true, restore)
+  })
+  signal.addEventListener('abort', restore, { once: true })
   let timer = 0
   let hovered = false
   const cancel = () => window.clearTimeout(timer)
