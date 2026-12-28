@@ -12,7 +12,8 @@ function metrics(bar) {
     const middle = el => rect(el).top + rect(el).height / 2
     const selected = node.querySelector('a[aria-current]')
     const item = selected.querySelector('[data-vq-sample]')
-    const face = node.querySelector('.vq-nav-face .vq-nav-print').children[Number(node.style.getPropertyValue('--vq-index'))]
+    const index = Number(node.style.getPropertyValue('--vq-index'))
+    const face = node.querySelector('.vq-nav-face .vq-nav-print').children[index]
     const glass = node.querySelector('.vq-nav-glass')
     const icon = item.querySelector('svg')
     const copy = face.querySelector('svg')
@@ -24,16 +25,22 @@ function metrics(bar) {
       iconY: middle(icon) - middle(selected),
       font: getComputedStyle(item).fontSize,
       copyFont: getComputedStyle(face).fontSize,
-      drift: Math.max(Math.abs(center(icon) - center(selected)), Math.abs(center(copy) - center(icon)),
-        Math.abs(center(glass) - center(selected)), Math.abs(middle(copy) - middle(icon))),
+      index, direction: getComputedStyle(node).direction,
+      drift: {
+        iconX: center(icon) - center(selected),
+        copyX: center(copy) - center(icon),
+        glassX: center(glass) - center(selected),
+        copyY: middle(copy) - middle(icon),
+      },
     }
   })
 }
 
 async function checkGeometry(bar, width) {
-  const { drift, ...shape } = await metrics(bar)
-  const measured = JSON.stringify({ expectedWidth:width, drift, ...shape })
-  assert(drift < .2, 'The icon, projection and glass must share one centre ' + measured)
+  const { index, direction, drift, ...shape } = await metrics(bar)
+  const measured = JSON.stringify({ expectedWidth:width, index, direction, drift, ...shape })
+  assert(Object.values(drift).every(delta => Math.abs(delta) < .2),
+    'The icon, projection and glass must share one centre ' + measured)
   assert(Math.abs(shape.width - width) < .1, 'The editor must preserve the dock width ' + measured)
   assert(Math.abs(shape.pitch - (width - 20) / 4) < .1, 'The dock must have four equal slots ' + measured)
   assert.deepEqual(shape, { height:62, width:shape.width, pitch:shape.pitch, slotHeight:54, iconY:-7,
@@ -54,6 +61,29 @@ async function checkLift(page, bar) {
   }
 }
 
+async function checkTabs(page, field) {
+  await page.locator('.lab-directory [href="#C09"]').evaluate(link => link.click())
+  const source = JSON.parse(await field.inputValue())
+  const tabs = page.locator('#C09 [role=tablist]')
+  for (const index of [0,1,2]) {
+    await field.fill(JSON.stringify({ ...source, index }))
+    for (const dir of ['ltr','rtl']) {
+      const offsets = await tabs.evaluate((node, { dir, index }) => {
+        node.dir = dir
+        const center = el => {
+          const rect = el.getBoundingClientRect()
+          return rect.left + rect.width / 2
+        }
+        const target = center(node.querySelector('[aria-selected=true]'))
+        const glass = node.querySelector('.vq-nav-glass')
+        const copy = glass.querySelector('.vq-nav-face .vq-nav-print').children[index]
+        return [center(glass) - target, center(copy) - target]
+      }, { dir, index })
+      assert(offsets.every(x => Math.abs(x) < .2), 'Tabs lost alignment ' + JSON.stringify({ index, dir, offsets }))
+    }
+  }
+}
+
 export async function check(page) {
   const bar = page.locator(dock)
   const width = (await bar.boundingBox()).width
@@ -64,7 +94,7 @@ export async function check(page) {
   await atOrigin(page, '#C10')
   const field = page.locator('#lab-code')
   const source = JSON.parse(await field.inputValue())
-  for (const width of [402,390,320]) {
+  for (const width of [402,390,393,321,320]) {
     await page.setViewportSize({width,height:844})
     for (const index of [0,1,2,3]) {
       await field.fill(JSON.stringify({...source,index,items:['旅行相册','喜欢','个人中心','发现']}))
@@ -91,4 +121,5 @@ export async function check(page) {
   await bar.locator('a:visible').click()
   await page.locator(dock+':not([data-compact])').waitFor()
   assert.equal(await list.evaluate(el => el.scrollTop),135)
+  await checkTabs(page, field)
 }

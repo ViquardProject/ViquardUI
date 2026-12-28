@@ -39,7 +39,7 @@
 .vq-nav-rail[role="tablist"]::before {
   background: var(--vq-tab-paper);
   box-shadow: none;
-  transform: translateX(calc(100% * var(--vq-unit))) scaleX(var(--vq-tab-width));
+  transform: translateX(calc(var(--vq-pitch) * var(--vq-unit))) scaleX(var(--vq-tab-width));
 }
 [role="tablist"][data-vq-liquid] [role=tab][aria-selected] { font-weight: 400; }
 .vq-nav-rail[role="tablist"] .vq-nav-glass { font-weight: var(--vq-semibold); color: var(--vq-ink); }
@@ -47,7 +47,7 @@
 [role="tablist"] .vq-nav-glass::before,
 [role="tablist"] .vq-nav-glass::after {
   clip-path: none;
-  overflow: hidden;
+  overflow: clip;
   border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx), var(--sy));
 }
