@@ -48,7 +48,7 @@
 [data-folded] .vc-work nav.vq-crystal {width:56px}
 .vc-work nav svg {flex-shrink:0}
 .vc-work nav span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-[data-folded] .vc-work nav span {opacity:0;translate:-6px 0}
+[data-folded] .vc-work nav span {opacity:0}
 .vc-work section{flex:1;min-width:0;padding-inline:5px}
 .vc-work section strong{font-size:1.15rem}
 .vc-work p{margin-top:8px;font-size:var(--vq-subhead)}
@@ -155,7 +155,7 @@
   .vq-collection button {transition:scale var(--vc-press,0s),opacity var(--vc-press,0s)}
   .vq-collection button:not(:disabled,[data-item]):active {scale:var(--vc-down,1)}
   .vc-work nav.vq-crystal {transition:width var(--vc-turn,0s)}
-  .vc-work nav span {transition:opacity var(--vc-press,0s),translate var(--vc-switch,0s)}
+  .vc-work nav span {transition:opacity var(--vc-press,0s)}
   .vc-steps i {transition:scale var(--vc-switch,0s),background-color var(--vc-switch,0s)}
   .vc-directory button {transition:background-color var(--vc-switch,0s)}
   .vc-guide {transition:translate var(--vc-turn,0s)}
@@ -165,7 +165,7 @@
     .vc-directory details {interpolate-size:allow-keywords}
     .vc-directory details::details-content {
       block-size:0;overflow:clip;
-      transition:block-size var(--vc-switch,0s),content-visibility var(--vc-switch,0s) allow-discrete;
+      transition:block-size var(--vq-disclosure-motion),content-visibility var(--vq-disclosure-motion) allow-discrete;
     }
     .vc-directory details[open]::details-content {block-size:auto}
     /* A search already positions individual rows. Don't also move their

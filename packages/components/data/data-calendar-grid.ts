@@ -1,6 +1,6 @@
 import { word } from '../shared/copy.js'
 import { listen } from './data-events.js'
-import { cellClip, monthMotion, trackCalendar } from './data-calendar-motion.js'
+import { monthMotion, trackCalendar } from './data-calendar-motion.js'
 
 /** 只对年月日做历法运算。datetime-local 的时分从不进入时区转换。 */
 function dayOf(year: number, month: number, day: number): Date {
@@ -208,16 +208,15 @@ export class CalendarGrid {
   private turn(amount: number) {
     this.move(shift(this.cursor, amount * (this.months ? 12 : 1)), false)
   }
-  private toggle(source = this.active) {
-    const clip = cellClip(this.grid, source)
+  private toggle() {
     this.months = !this.months
     this.render()
-    this.animate(0, clip)
+    this.animate(0)
   }
   private pick(key: string) {
     if (this.months) {
       this.cursor = this.limit(shift(this.cursor, Number(key.slice(5, 7)) - Number(this.cursor.slice(5, 7))))
-      this.toggle(this.cells.find(cell => cell.dataset.date === key))
+      this.toggle()
       this.active?.focus({ preventScroll: true })
     } else {
       this.selected = this.cursor = this.limit(key)

@@ -226,4 +226,19 @@ export async function check(page) {
   assert(flow.focus&&flow.add>=0&&flow.remove>=0,JSON.stringify(flow))
   await page.waitForFunction(()=>!document.querySelector('.vf-lens,.vf-cursor,.vf-flight,#C26 dialog[open]'))
   await selectedHover(page)
+  for (const selector of ['#vq-region-trigger','#C44 .vq-select']) {
+    const kept = await page.locator(selector).evaluate(button => {
+      button.scrollIntoView({block:'center',behavior:'instant'})
+      const menu = document.getElementById(button.getAttribute('aria-controls'))
+      button.click()
+      const row = menu.querySelector('[aria-checked=true]')
+      menu.getAnimations().forEach(a => a.finish())
+      button.click()
+      button.click()
+      const stable = row === document.activeElement && row === menu.querySelector('[aria-checked=true]')
+      button.click()
+      return stable
+    })
+    assert(kept, selector + ' replaced the focused row while reversing')
+  }
 }

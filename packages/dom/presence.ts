@@ -106,7 +106,7 @@ export function dismissModal(panel: HTMLDialogElement, result = '') {
   if (!panel.open || panel.hasAttribute('data-leaving')) return
   panel.setAttribute('data-leaving', '')
   const type = panel.hasAttribute('data-compact') ? 'sheet' :
-    panel.classList.contains('vq-nav-confirm') ? 'alert' : 'panel'
+    panel.matches('.vq-nav-confirm,[data-vq-alert]') ? 'alert' : 'panel'
   travel(panel, type, false, () => {
     if (panel.open) panel.close(result)
     panel.removeAttribute('data-leaving')

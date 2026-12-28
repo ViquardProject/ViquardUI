@@ -160,7 +160,7 @@ async function travel(page,card) {
         effect.pause()
         effect.currentTime = time + effect.effect.getTiming().delay
       }
-      return [previous.getBoundingClientRect().left, index.getBoundingClientRect().left]
+      return [previous.getBoundingClientRect().left, index.getBoundingClientRect().left, +getComputedStyle(index).opacity]
     }
     const samples = [at(63), at(113)]
     for (const effect of motion) effect.finish()
@@ -168,7 +168,8 @@ async function travel(page,card) {
     return samples
   })
   console.log('C13 travel',points)
-  for (const [i, [front, list]] of points.entries()) {
+  for (const [i, [front, list, opacity]] of points.entries()) {
+    assert.equal(opacity,1,'Reversing into a fully opaque drawer should not flash the list')
     assert(Math.abs(front - [221, 317][i]) <= 12, 'The detail edge should track the recorded travel')
     assert(Math.abs(list + (402 - front) * .3) < 2, 'The category list should move with the outgoing detail')
   }

@@ -38,13 +38,19 @@ export function select(items:HTMLElement[], index:number, signal:AbortSignal) {
   if(!next)return true
   next.setAttribute('aria-pressed','true')
   const marker=next.querySelector('.vc-selection')!
+  // Each folder clips its own rows. A travelling marker crossing that
+  // boundary would disappear, then sweep over the next folder's heading.
+  if(before&&before.closest('details')!==next.closest('details')) {
+    play(marker,signal,[{opacity:0},{opacity:1}],150,'cubic-bezier(.23,.62,.28,1)')
+    return true
+  }
   if(!from?.width||!from.height){reveal(marker,signal,0,2);return true}
   const to=marker.getBoundingClientRect()
   if(!to.width||!to.height)return true
   const x=from.left-to.left,y=from.top-to.top
   const length=Math.hypot(x,y),lateral=Math.abs(x)>Math.abs(y)
   const pose=(u:number,extension=0)=>{
-    const gain=Math.min(.23,length/610)*extension
+    const gain=Math.min(.065,length/1400)*extension
     const w=1+(from.width/to.width-1)*(1-u),h=1+(from.height/to.height-1)*(1-u)
     const sx=w+(lateral?gain:-gain*.34),sy=h+(lateral?-gain*.34:gain)
     const tx=x*(1-u)+(w-sx)*to.width*.5,ty=y*(1-u)+(h-sy)*to.height*.5

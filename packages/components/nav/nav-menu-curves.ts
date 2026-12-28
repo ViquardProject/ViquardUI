@@ -60,12 +60,15 @@ function entry(start: Box, end: Box, contract: boolean, panel:HTMLElement): Keyf
     )
   } else {
     frames[0]!.easing = 'cubic-bezier(.18,.7,.36,1)'
-    frames.push({ transform: 'scale(1.018, 1.015)', offset: .68, easing: seatCurve })
+    // A drill-down or reversal continues the visible shell. Only a fresh
+    // presentation needs a crest, especially when both levels are as wide.
     if(previous) {
       const { x, y, opacity }=previous
       Object.assign(frames[0]!,{opacity,borderRadius:`${x*end.width/start.width}px / ${y*end.height/start.height}px`})
-      Object.assign(frames[1]!,{opacity:1,borderRadius:'34px'})
+      frames.push({ transform:'none',opacity:1,borderRadius:getComputedStyle(panel).borderTopLeftRadius })
+      return frames
     }
+    if (panel.dataset.flow === 'open') frames.push({ transform: 'scale(1.018, 1.015)', offset: .68, easing: seatCurve })
   }
   frames.push({ transform: 'none' })
   return frames

@@ -185,6 +185,26 @@ async function split(page) {
   await stage.locator('[data-fold][aria-haspopup=dialog]').waitFor()
   await toggle.click()
   await stage.locator('dialog[open][data-vq-pane] [aria-current]').waitFor()
+  const handoff = await toggle.evaluate(button => {
+    const dialog = button.closest('.vq-fold').querySelector('dialog')
+    const read = () => [dialog.getBoundingClientRect().x, Number(getComputedStyle(dialog).opacity)]
+    dialog.getAnimations().forEach(a => a.finish())
+    dialog.dispatchEvent(new Event('cancel', { cancelable:true }))
+    const exit = dialog.getAnimations().find(a => a.effect.target === dialog)
+    if (exit) {
+      exit.pause()
+      exit.currentTime = exit.effect.getTiming().duration * .4
+    }
+    const before = read()
+    button.click()
+    return { before, after:read(), active:dialog.contains(document.activeElement),
+      animated:document.documentElement.dataset.tier !== 'L0' && document.documentElement.dataset.motion !== 'reduce' }
+  })
+  assert(handoff.active)
+  if (handoff.animated) {
+    assert(handoff.before[1] > 0 && handoff.before[1] < 1)
+    assert(Math.abs(handoff.before[0] - handoff.after[0]) < 1 && Math.abs(handoff.before[1] - handoff.after[1]) < .02)
+  }
   await page.keyboard.press('Escape')
   await stage.locator('dialog').waitFor({state:'hidden'})
   await stage.locator('[data-fold]:focus').waitFor()

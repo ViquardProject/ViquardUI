@@ -6,6 +6,7 @@ import type { Recipe } from './recipe.js'
 import { controls } from './recipes-controls.js'
 import { navigation } from './recipes-navigation.js'
 import { data } from './recipes-data.js'
+import { reservePreview } from './preview-size.js'
 import { refreshPaper, selectPaper } from './preview-paper.js'
 import { artwork } from './studio-parts.js'
 import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
@@ -249,11 +250,13 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     frame.append(stage, get('stage-tools'))
     const source = edit(id)
     const resume = gallery.get(id)!.enter(source ? apply(id, source) : undefined)
+    const releaseSpace = reservePreview(id, stage, frame)
     heading.hidden = false
     get('title').textContent = card.querySelector('h3')!.firstChild!.textContent!.trim()
     scroll.restore(card)
     refreshPaper(bench)
     putBack = () => {
+      releaseSpace?.()
       scroll.save(card)
       bench.append(intro, get('stage-tools'))
       frame.replaceWith(stage)

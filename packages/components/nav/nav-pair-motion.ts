@@ -53,16 +53,17 @@ function mobileFrames(source: Box, button: Box, dest: Box, radius: number, enter
     { ...round(.149,'cubic-bezier(.32,.03,.52,.8)'), opacity:1 },
     pose(halfway,dest,Math.min(halfway.width,halfway.height)*.44,.32,'cubic-bezier(.15,.53,.32,1)'),
     pose(mix(bead,dest,1.013),dest,radius + 9,.585,ease),
-    pose(mix(bead,dest,.998),dest,radius,.84,ease), full(1),
+    full(1),
   ]
 }
 
-function inkFrames(entering: boolean, rich: boolean): Keyframe[] {
-  const soft = rich ? 'blur(3px)' : 'none'
-  const clear = { opacity: 1, filter: 'none', transform:'none' }
-  const hidden = { opacity:0, filter:soft, transform:'scale(1.21,1.16)' }
+// The menu already follows the glass transform. A second zoom on the
+// command list makes the labels slide across their rows as the lip settles.
+function inkFrames(entering: boolean): Keyframe[] {
+  const clear = { opacity: 1 }
+  const hidden = { opacity: 0 }
   return entering ? [hidden, { ...hidden,offset:.165 },
-    { opacity: .48, filter:soft, transform:'scale(1.142,1.09)',offset:.30,easing:ease },
+    { opacity: .48,offset:.30,easing:ease },
     { ...clear,offset:.6 }, clear] :
     [clear, { ...clear,offset:.14 }, { ...hidden,offset:.57 }, hidden]
 }
@@ -90,9 +91,8 @@ function transfers(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement, 
   const dest = measure(panel)
   if (!dest.width || !dest.height || !source.width || !source.height) return []
   const radius = parseFloat(getComputedStyle(panel).borderTopLeftRadius)
-  const rich = document.documentElement.dataset.tier === 'L2' && panel.hasAttribute('data-frost')
   const outline = panel.animate(mobileFrames(source,button,dest,radius,enter,up),timing)
-  const ink = menu.animate(inkFrames(enter,rich),timing)
+  const ink = menu.animate(inkFrames(enter),timing)
   // Bring back the original glyphs while the last trace of the droplet
   // is still visible. Only lend the ellipsis when the buttons are apart.
   const sourceNodes = pair.hasAttribute('data-split') ? pair.querySelectorAll('[data-union-end]') : [pair]

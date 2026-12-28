@@ -6,22 +6,11 @@ import { intent } from '../../core/adjust.js'
 import { listen } from './data-events.js'
 export { watchMotion, calendarMotion }
 
-// Anchor the year/month switch to the focused day or tapped month.
-// Fractions remain valid when four taller rows replace the month grid.
-export function cellClip(grid: HTMLElement, button?: HTMLElement) {
-  if (!button || !calendarMotion()) return
-  const r = grid.getBoundingClientRect(), cell = button.getBoundingClientRect()
-  if (!cell.width || !r.width || !r.height) return
-  const insets = [(cell.top - r.top) / r.height, (r.right - cell.right) / r.width,
-    (r.bottom - cell.bottom) / r.height, (cell.left - r.left) / r.width]
-  return 'inset(' + insets.map(n => 100 * Math.max(0, n) + '%').join(' ') + ' round 14px)'
-}
-
 export function monthMotion(grid: HTMLElement, signal: AbortSignal) {
   let active: Animation | undefined
   const stop = () => active?.cancel()
   signal.addEventListener('abort', stop, { once: true })
-  return (direction: number, origin?: string) => {
+  return (direction: number) => {
     if(swapping.has(grid))return
     sweeps.get(grid)?.clear()
     // Reused grid slots are different dates. Resolve their new styles
@@ -31,14 +20,15 @@ export function monthMotion(grid: HTMLElement, signal: AbortSignal) {
     grid.removeAttribute('data-turn')
     const previous = active && active.playState !== 'finished' && active.playState !== 'idle'
     const style = getComputedStyle(grid)
-    const full = 'inset(0% 0% 0% 0% round 0px)'
-    const first = previous ? { opacity: Number(style.opacity), transform: style.transform, clipPath: style.clipPath } :
-      { opacity: direction ? .52 : .34, transform: 'translateX(' + direction * 18 + '%)', clipPath: origin ?? full }
+    // Keep all cells and the keyboard focus ring visible. Only an actual
+    // swipe carries a full week across the grid.
+    const first = previous ? { opacity: Number(style.opacity), transform: style.transform } :
+      { opacity: .72, transform: direction ? 'translateX(' + direction * 10 + 'px)' : 'translateY(4px)' }
     stop()
     if (!calendarMotion() || !grid.animate || signal.aborted) return
-    active = grid.animate([first,
-      { opacity: 1, transform: 'none', clipPath: full },
-    ], { duration: msFor.month + (direction ? 0 : 57), easing: direction ? 'cubic-bezier(.18,.77,.25,1)' : revealCurve })
+    active = grid.animate([first, { opacity: 1, transform: 'none' }], {
+      duration: direction ? msFor.month : msFor.enter, easing: direction ? 'cubic-bezier(.18,.77,.25,1)' : revealCurve,
+    })
     active.id = direction ? 'vq-month' : 'vq-period'
     watchMotion(active)
   }

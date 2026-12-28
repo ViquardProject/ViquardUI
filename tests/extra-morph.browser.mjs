@@ -103,9 +103,14 @@ async function fan(page) {
       run.currentTime=run.effect.getTiming().duration*.32
     }
     const before=boxes()
+    const opacity=choices.map(button=>Number(getComputedStyle(button).opacity))
+    // At peak travel the icon keeps its final dimensions. Reversing the
+    // fan must sample both its position and its partially visible face.
+    const stretch=before.map(b=>Math.max(Math.abs(b.width-pivot.width),Math.abs(b.height-pivot.height)))
     trigger.click()
     const reverse=boxes().map((a,i)=>Math.max(...['x','y','width','height'].map(k=>Math.abs(a[k]-before[i][k]))))
-    return [...start,...reverse]
+    const fade=choices.map((button,i)=>100*Math.abs(Number(getComputedStyle(button).opacity)-opacity[i]))
+    return [...start,...stretch,...reverse,...fade]
   })
   assert(gaps.length&&gaps.every(d=>d<1.5),'C57 fan origin and reversal gaps '+gaps)
   await root.locator('[data-quick]').waitFor({state:'hidden'})

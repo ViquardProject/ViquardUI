@@ -92,13 +92,15 @@ function tour(el:HTMLElement,signal:AbortSignal) {
   },{signal})
   show(-1)
 }
-// Follow only an opening folder inside the scroll port. A tall folder keeps
-// its summary at the top, and filtering still owns its own row positions.
+// Scroll only far enough to expose the first available file. Let the user
+// decide when to scroll through the rest of a long folder.
 function revealFolder(directory:HTMLElement,folder:HTMLDetailsElement,signal:AbortSignal) {
-  function fit() {
+  const first=folder.querySelector('button:not([hidden])')
+  if(!first)return
+  const fit=()=> {
     if(signal.aborted||!folder.open||directory.hasAttribute('data-filter'))return
     const view=directory.getBoundingClientRect(), row=folder.getBoundingClientRect()
-    const overflow=Math.min(row.top-view.top,row.bottom-view.bottom)
+    const overflow=Math.min(row.top-view.top,row.bottom-view.bottom,first.getBoundingClientRect().bottom-view.bottom)
     if(overflow>.5)directory.scrollTop+=overflow
   }
   fit()

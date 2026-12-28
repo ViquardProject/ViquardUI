@@ -16,7 +16,7 @@
 .vq-sf summary::-webkit-details-marker { display: none; }
 .vq-sf summary > span { flex: 1; }
 .vq-sf summary svg:first-child, .vq-sf[data-vq-surface=notifications] .vq-sf-bar svg { color: var(--vq-accent); }
-.vq-sf details[open] summary { font-weight: 600; }
+.vq-sf details summary { font-weight: 550; }
 .vq-sf details[open] summary svg:last-child { rotate: 180deg; }
 .vq-sf[data-vq-surface=accordion] > [data-glass=panel] { padding-block: 7px; }
 .vq-sf[data-vq-surface=notifications] > [data-glass=panel] { padding: 9px 14px 7px; }

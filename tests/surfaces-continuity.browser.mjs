@@ -177,7 +177,10 @@ async function inlineGlass(page) {
       const [first,second]=document.querySelectorAll('#C'+id+' .lab-stage details')
       first.open=true
       first.getAnimations({subtree:true}).forEach(a=>a.finish())
-      return lit(first)&&!lit(second)
+      // The outer shell retains its refracting rim. No second moving
+      // highlight may cross the newly revealed label.
+      return lit(first)&&!lit(second)&&getComputedStyle(first,'::before').backgroundImage==='none'&&
+        getComputedStyle(first,'::after').display==='none'
     })
     const wizard=document.querySelector('#C55 section:not([hidden])')
     const seated=wizard.querySelector('[aria-pressed=true] i')

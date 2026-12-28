@@ -62,6 +62,12 @@ async function words(page) {
     const box=host.getBoundingClientRect(), item=folder.querySelector('button').getBoundingClientRect()
     return folder.open&&item.height>0&&item.top>=box.top-1&&item.bottom<=box.bottom+1
   })
+  const excess=await tree.locator('.vc-directory').evaluate(async host=>{
+    await Promise.allSettled(host.getAnimations({subtree:true}).map(a=>a.finished))
+    const first=host.querySelector('details:last-child button')
+    return Math.min(host.scrollTop,host.getBoundingClientRect().bottom-first.getBoundingClientRect().bottom)
+  })
+  assert(excess<1.5,'C65 should stop scrolling once the first file is visible')
   const composer=root(page,66),input=composer.locator('input')
   const lines=composer.locator('[role=log] p'), initial=await lines.count()
   await input.fill('<em>候选</em>')
