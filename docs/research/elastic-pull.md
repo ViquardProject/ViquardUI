@@ -1,6 +1,6 @@
 # 玻璃拉拽和回弹
 
-[筛选标签](../../index.html?theme=dark#C02) · [顶栏图标](../../index.html?theme=dark#C11) · [试拉大镜片](../../index.html?theme=dark&specimen=pull) · [按钮](../../index.html?theme=dark#C01) · [工具条](../../index.html?theme=dark#C12) · [菜单](../../index.html?theme=dark#C19) · [对话工具](../../index.html?theme=dark#C37)
+[文档](../README.md) · [筛选标签](../../index.html?theme=dark#C02) · [顶栏图标](../../index.html?theme=dark#C11) · [试拉大镜片](../../index.html?theme=dark&specimen=pull) · [按钮](../../index.html?theme=dark#C01) · [工具条](../../index.html?theme=dark#C12) · [菜单](../../index.html?theme=dark#C19) · [对话工具](../../index.html?theme=dark#C37)
 
 试着慢慢往左拉，停住一秒再松手。第二次快速向右拉，在玻璃回到原位之前按住它。观察亮斑、轮廓、中心和背景水纹各自的运动。轻点和键盘操作保留原来的含义。
 
@@ -11,7 +11,7 @@
 | [Apple 分享键，03:51](https://developer.apple.com/videos/play/wwdc2025/219/?time=231) | 手指先向左再向右拉。指尖离开原来的圆，玻璃仍然受力。按一帧的轮廓估读，原直径约 125，左拉时宽约 154、高约 138，中心偏移约 26。 | 圆钮抬升后沿受力方向伸长，图标跟随中心。接触离开按钮的原始边界后继续追踪。 |
 | [Apple 菜单，03:56](https://developer.apple.com/videos/play/wwdc2025/219/?time=236) | 上下左右拉动时四个选项与外缘一起偏移，手指附近变亮。 | 整个菜单偏移，拉动不执行命令。短菜单四向响应，长菜单给纵向滚动留出空间。手机城市列表保留面板手势。 |
 | [Apple 横向工具条，04:02](https://developer.apple.com/videos/play/wwdc2025/219/?time=242) | 右拉时近端走得更远。原约 261 × 73，按住约 285 × 78，拉偏约 296 × 74。图标组仍然整齐。 | 同一块工具条共同移动，宽高比越大，放大和斜切越弱。 |
-| [Apple 活动中的 Tide Guide，45:58](https://developer.apple.com/videos/play/meet-with-apple/208/?time=2758) | 在播放键的局部画面中，图标中心下移约 22，回程向上越过原位约 4，再收稳。 | 按住时保留方向性伸缩。松手后同时还原位移和轮廓，允许小幅反冲。 |
+| [播放按钮，45:58](https://developer.apple.com/videos/play/meet-with-apple/208/?time=2758) | 在播放键的局部画面中，图标中心下移约 22，回程向上越过原位约 4，再收稳。 | 按住时保留方向性伸缩。松手后同时还原位移和轮廓，允许小幅反冲。 |
 | [UIKit 滑块，18:07](https://developer.apple.com/videos/play/wwdc2025/284/?time=1087) | 拨片抬起，移动中改变形状，松开后降回轨道。 | 双端滑块、分段、标签页和底栏在端点允许少量视觉越界，业务值始终合法。 |
 | [Apple 玻璃融合，04:49](https://developer.apple.com/videos/play/wwdc2025/219/?time=289) | 两端之间的细颈收窄，断开，圆端恢复。 | 这段处理仅用于 C37 的[手动分合演示](liquid-drag.md)。默认分开的工具和标签在靠近时保留自己的边缘。 |
 

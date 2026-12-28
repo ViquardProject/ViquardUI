@@ -21,7 +21,7 @@ export function loadPlan() {
   }
   visit('docs')
   visit('spec')
-  for (const dir of ['packages', 'apps', 'tests', 'tools']) visit(dir)
+  for (const dir of ['packages', 'apps', 'tests', 'tools', 'assets']) visit(dir)
   for (const file of ['index.html', 'package.json', 'pnpm-lock.yaml', 'viquard.config.json', 'LICENSE']) {
     files.set(file, readFileSync(join(root, file), 'utf8'))
   }
@@ -37,7 +37,11 @@ const examples = {
 }
 const integrations = new Set(['C01', 'C15', 'C19', 'C25', 'C27', 'C30'])
 
-function checkMarkdown(path, body, files, projects) {
+const project = 'https://github.com/ViquardProject/ViquardUI'
+const handbook = 'docs/README.md'
+
+function checkMarkdown(path, body, files, version) {
+  const links = new Set()
   let width = 0
   let fence = false
   for (const [index, line] of body.split('\n').entries()) {
@@ -53,9 +57,12 @@ function checkMarkdown(path, body, files, projects) {
     for (const [, target] of line.matchAll(/\]\(([^)]+)\)/g)) {
       if (target.startsWith('https://')) {
         const url = new URL(target)
-        if (url.hostname === 'github.com' && url.pathname.includes('/blob/')) {
-          assert.match(url.pathname, /\/blob\/[a-f0-9]{40}\//, target)
-          projects.add(url.pathname.split('/blob/')[0])
+        if (url.hostname === 'github.com') {
+          assert(target === project || target.startsWith(project + '/'), path + ' external repository ' + target)
+          if (url.pathname.includes('/releases/download/')) {
+            assert(target.startsWith(project + '/releases/download/v' + version + '/'), 'release asset ' + target)
+          }
+          if (url.pathname.includes('/blob/')) assert.match(url.pathname, /\/blob\/[a-f0-9]{40}\//, target)
         }
         continue
       }
@@ -63,6 +70,7 @@ function checkMarkdown(path, body, files, projects) {
       const [file, query] = route.split('?')
       const key = file ? posix.join(posix.dirname(path), file) : path
       assert(files.has(key), path + ' missing ' + target)
+      links.add(key)
       if (query) {
         assert.equal(key, 'index.html', path + ' query ' + query)
         for (const [name, value] of new URLSearchParams(query)) {
@@ -80,6 +88,7 @@ function checkMarkdown(path, body, files, projects) {
     }
   }
   assert(!fence, path + ' unclosed fence')
+  return links
 }
 
 // An en dash between two identifiers means an inclusive ordered range.
@@ -196,18 +205,25 @@ function checkBudgets(b, body) {
 }
 
 export function checkPlan(files) {
-  const projects = new Set()
+  const { version } = JSON.parse(files.get('package.json'))
+  const readme = files.get('README.md')
+  const release = '[v' + version + '](' + project + '/releases/tag/v' + version + ')'
+  assert(readme.split('\n')[0].includes(release), 'README release version')
+  assert.match(readme, /!\[[^\]]+\]\(docs\/images\/[^)]+\)/, 'README screenshot')
+  const pages = new Map()
   const ids = new Set()
-  let chapters = 0
   for (const [path, body] of files) {
     if (!path.endsWith('.md')) continue
-    if (path !== 'README.md') assert(files.get('README.md').includes('(' + path + ')'), path)
-    checkMarkdown(path, body, files, projects)
+    pages.set(path, checkMarkdown(path, body, files, version))
     for (const [, id] of body.matchAll(/^\| ([CMSV]\d\d|D\d) /gm)) {
       assert(!ids.has(id), 'duplicate ' + id)
       ids.add(id)
     }
-    chapters++
+  }
+  assert(pages.get('README.md').has(handbook), 'README handbook link')
+  for (const path of pages.keys()) {
+    if (path === 'README.md' || path === handbook) continue
+    assert(pages.get(handbook).has(path), 'unlisted page ' + path)
   }
   const { work, owners } = checkWork(files.get('docs/delivery.md'), ids)
   checkCoverage(files, owners)
@@ -217,8 +233,7 @@ export function checkPlan(files) {
     totals[kind] = [...ids].filter(id => id.startsWith(kind)).length
     assert.equal(totals[kind], count, kind)
   }
-  assert.equal(projects.size, 23)
-  return { scope: 'planning_only', chapters, projects: projects.size, work, ...totals }
+  return { scope: 'planning_only', version, chapters: pages.size, work, ...totals }
 }
 
 if (import.meta.main) console.log(checkPlan(loadPlan()))

@@ -96,8 +96,6 @@ const refs=[
  ['HIG 滑块','https://developer.apple.com/design/human-interface-guidelines/sliders'],
  ['HIG 分段选择','https://developer.apple.com/design/human-interface-guidelines/segmented-controls'],
  ['自定义玻璃','https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views'],
- ['底栏录屏','https://github.com/gunumdogdu/cupertino_native_better/issues/9'],
- ['菜单录屏','https://github.com/software-mansion/react-native-screens/issues/3862']
 ]
 const html=`<!doctype html><html lang="zh-CN" data-tier="L2" data-theme="light" data-motion="full"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">

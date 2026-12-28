@@ -40,7 +40,7 @@ function tree({ files, folders }: Project) {
       ${tool('hideTree','收起导航器','x','data-mobile')}
     </div>
     <div class="pjt-tree-body">
-      <strong>${glyph('code',18)}ViquardKit</strong>${foldersHTML}
+      <strong>${glyph('code',18)}主题示例</strong>${foldersHTML}
       <p id="pjt-none" hidden>没有匹配的文件</p>
     </div>
     <div class="pjt-filter vq-search-field">${glyph('magnifying-glass',16)}
@@ -60,7 +60,7 @@ function tabs({ files }: Project) {
 
 function jump({ files }: Project) {
   return `<nav class="pjt-jump" data-vq-shell aria-label="跳转栏">
-    ${tool('showTree','在导航器中显示','code','aria-controls="pjt-tree"','<span>ViquardKit</span>')}${glyph('caret-right',12)}
+    ${tool('showTree','在导航器中显示','code','aria-controls="pjt-tree"','<span>主题示例</span>')}${glyph('caret-right',12)}
     <button class="pjt-directory vq-action" type="button" ${disclosure('pjt-path')}></button>
     ${commands('pjt-path','切换项目文件',files.map(({file},i) => row(String(i),file,'file-code',i === 3 ? 'data-section' : '')).join(''))}
     ${glyph('caret-right',12)}

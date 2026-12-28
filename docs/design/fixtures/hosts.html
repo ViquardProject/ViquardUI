@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action 'none'; base-uri 'none'">
-<title>宿主交互提案 · Viquard UI</title>
+<title>组合交互示例 · Viquard UI</title>
 <style>
 :root{--ink:#1e2430;--dim:#586373;--blue:#075fc6;--line:#dfe4ed;--bg:#f3f5fa;--paper:#fff;--faint:#edf3fc;--danger:#ad2631;color:var(--ink);background:var(--bg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;scroll-padding:22px}
 *{box-sizing:border-box}
@@ -132,11 +132,11 @@ dialog{padding:16px}
 <body>
 <header>
   <div class="mark"><svg aria-hidden="true" width="30" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="10" fill="currentColor"/><path d="m7 9 8 15L25 8" stroke="white" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Viquard UI <span class="pill">S10 设计提案</span></div>
-  <nav class="mode" aria-label="切换宿主示例"><a href="#pay">工资表单</a><a href="#course">课程答题</a><a href="#command">编辑器命令</a></nav>
+  <nav class="mode" aria-label="切换交互示例"><a href="#pay">工资表单</a><a href="#course">课程答题</a><a href="#command">编辑器命令</a></nav>
 </header>
 <main>
 <section id="pay">
-  <div class="intro"><p class="eyebrow">01　ViquardSystem</p><h1>工资表单</h1><p class="note">定位错误，修正后重试。离开表单时保留本页草稿。</p></div>
+  <div class="intro"><p class="eyebrow">01　校验与重试</p><h1>工资表单</h1><p class="note">定位错误，修正后重试。离开表单时保留本页草稿。</p></div>
   <div class="deck">
     <div class="paper">
       <div id="payList" hidden><h2>工资调整记录</h2><button id="listEntry">六月工资调整　›　继续填写</button></div>
@@ -166,7 +166,7 @@ dialog{padding:16px}
   </div>
 </section>
 <section id="course" hidden>
-  <div class="intro"><p class="eyebrow">02　Learn</p><h1>课程答题</h1><p class="note">写作时保留原生输入和光标。题号与答题条分开布局。</p></div>
+  <div class="intro"><p class="eyebrow">02　草稿与光标</p><h1>课程答题</h1><p class="note">写作时保留原生输入和光标。题号与答题条分开布局。</p></div>
   <div class="deck">
     <div class="paper" id="coursePaper">
       <div class="line"><strong id="questionNum"></strong><button id="lang" lang="en">English</button></div>
@@ -186,7 +186,7 @@ dialog{padding:16px}
   </div>
 </section>
 <section id="command" hidden>
-  <div class="intro"><p class="eyebrow">03　AsterEditorNew</p><h1>编辑器命令面板</h1><p class="note">查找命令并交给模拟编辑器。授权撤销后，旧操作失效。</p></div>
+  <div class="intro"><p class="eyebrow">03　命令与授权</p><h1>编辑器命令面板</h1><p class="note">查找命令并交给模拟编辑器。授权撤销后，旧操作失效。</p></div>
   <div class="deck">
     <div class="paper">
       <div class="line"><strong>画布预览</strong><button id="open" class="primary" aria-haspopup="dialog" aria-controls="palette">搜索命令</button></div>
@@ -201,7 +201,7 @@ dialog{padding:16px}
   </div>
 </section>
 </main>
-<footer>本地交互提案，用合成内容演示 S10 的三种宿主场景。所有数据只留在当前页面，刷新后清空。未接入真实业务、编辑器或设备测试，不能作为交付验收凭证。</footer>
+<footer>S10 本地示例只使用模拟数据，刷新后清空。</footer>
 <dialog id="palette" aria-labelledby="palTitle">
   <div class="line"><h2 id="palTitle">搜索命令</h2><button id="close">关闭</button></div>
   <input id="query" aria-label="输入命令名称" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="true" aria-controls="results" placeholder="按命令名称过滤">

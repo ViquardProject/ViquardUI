@@ -6,6 +6,17 @@ const paint = page => page.evaluate(() => new Promise(resolve => requestAnimatio
 const offset = panel => panel.evaluate(el => parseFloat(el.style.translate) || 0)
 const rest = panel => panel.evaluate(el => !el.style.translate && !el.style.scale)
 
+function sampleReturn(panel) {
+  return panel.evaluate(async el => {
+    const frames = []
+    for (let n = 0; n < 160 && el.style.translate; n++) {
+      frames.push(parseFloat(el.style.translate))
+      await new Promise(requestAnimationFrame)
+    }
+    return frames
+  })
+}
+
 async function contact(page, row, advance = paint) {
   const box = await row.boundingBox()
   const x = box.x + box.width/2, y = box.y + box.height/2
@@ -35,14 +46,7 @@ async function main(page) {
   assert(await menu.evaluate(el => getComputedStyle(el).backgroundImage.includes('radial-gradient')))
   await page.mouse.up()
   // Sample the visible spring. It must pass home, settle and stop.
-  const samples = await menu.evaluate(async el => {
-    const frames = []
-    for (let n = 0; n < 160 && el.style.translate; n++) {
-      frames.push(parseFloat(el.style.translate))
-      await new Promise(requestAnimationFrame)
-    }
-    return frames
-  })
+  const samples = await sampleReturn(menu)
   assert(samples.some(x => x < -1), JSON.stringify(samples))
   assert(await rest(menu))
   assert.equal(await menu.evaluate(el => el.style.getPropertyValue('--vq-graze')),'')
@@ -54,6 +58,11 @@ async function main(page) {
   await page.mouse.up()
   assert(await menu.isVisible())
   assert.equal(await star.innerText(),'标星')
+  // Returning to the origin with velocity still starts a spring. Measure
+  // the child in isolation here. cascade() covers overlapping springs.
+  await sampleReturn(menu)
+  assert(await rest(menu))
+  assert.deepEqual(await menu.boundingBox(),box)
   const branch = menu.locator('[data-branch=move]:visible')
   await branch.click()
   await selectTier(page,'L1','submenu pull')

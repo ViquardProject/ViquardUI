@@ -1,10 +1,8 @@
 # 从动作到渲染路径
 
-[总览](../../README.md) · [其余开源项目](web-implementations.md) · [组件验收](../design/components.md)
+[文档](../README.md) · [组件验收](../design/components.md) · [光路实验](liquid-glass.md) · [静态滤镜对照](fixtures/offset.html)
 
 [iOS 27.3 对照](../design/ios27.md)记录当前实现。本文的 iOS 26 观测保留原始版本和测量语境。
-
-研究日为 2026-12-20。分开记录官方演示、公开网站操作、固定提交读码和本地像素测试。前三种不能说明 ViquardUI 达到某一帧率。本文不复制第三方代码，链接指向阅读时的实现。项目名和“支持所有浏览器”等宣传语都不能代替运行条件。
 
 ## 折射出现的时机
 
@@ -87,7 +85,7 @@
 <a id="tab-motion"></a>
 ### 标签移动时如何保持字形和位置连续
 
-这次修订对照了 WWDC 讲稿、HIG 静态示例与上文记录的原生动作。Apple 官网在验证环境内无法直连，讲稿和指南通过公开存档 `guitaripod/wwdc-sessions@2d42d92` 与 `ApexMene/apple-hig@ac9dcc2` 查阅。下表给出原始出处，便于复核。本次没有重新录制 UIKit。
+下面列出原生控件的公开设计依据。视觉测量使用历史录屏，未重新采集 UIKit 样本。
 
 | 公开资料 | 对网页实现的影响 |
 | --- | --- |
@@ -98,7 +96,7 @@
 
 #### 原生录屏与网页模型的对齐
 
-逐帧检查了公开问题中的 [iOS 27 模拟器三项底栏](https://github.com/software-mansion/react-native-screens/issues/4702) 和 [iOS 26 两项底栏](https://github.com/callstack/react-native-bottom-tabs/issues/430)。这些素材由第三方录制。三项底栏按视频画面时间戳取帧，以 4.108333 s 的最后静帧为起点。中心从约 345 px 移至 603 px，槽距约 258 px。沿水平中线估计选区外缘，排除阴影。静止时的宽高约为 282 × 162 px。下表按槽距归一化位置和宽度，按静止高度归一化高度。每格为原生 / 网页，网页列用 [step](../../packages/core/nav-motion.ts) 在相邻时刻之间推进，未计整体栏体外扩。
+历史样本包含 iOS 27 模拟器三项底栏和 iOS 26 两项底栏。三项底栏按视频画面时间戳取帧，以 4.108333 s 的最后静帧为起点。中心从约 345 px 移至 603 px，槽距约 258 px。沿水平中线估计选区外缘，排除阴影。静止时的宽高约为 282 × 162 px。下表按槽距归一化位置和宽度，按静止高度归一化高度。每格为原生 / 网页，网页列用 [step](../../packages/core/nav-motion.ts) 在相邻时刻之间推进，未计整体栏体外扩。
 
 | 视频时间 | 经过 | 位置 | 宽度 | 高度 |
 | --- | ---: | ---: | ---: | ---: |
@@ -108,7 +106,7 @@
 
 一格切换先增宽，接近落点才达到最大高度。三项样本中，取每格蓝通道比红通道高 65 以上的像素数，超过最显著一格的 5% 视为着色。六次相邻切换中，新旧图标同时局部着色持续约 58–112 ms。两项录屏在 2.25–2.28 s 也能看到两边同时着色。因而让一枚移动的镜片决定着色范围。不同项的图标宽度和实心变体会改变这个时间窗口。
 
-[跨三格的原生画面](https://github.com/expo/expo/issues/42364)在 11.22–11.78 s 可见较高较窄的轮廓。该样本存在标签布局问题，只用于辨认形态。[分段控件演示](https://raw.githubusercontent.com/berkaycatak/adaptive_platform_ui/2a562302ce9557cb7a2207c7052c006f8cfd4243/img/segmented_control.gif)使用 [UISegmentedControl](https://raw.githubusercontent.com/berkaycatak/adaptive_platform_ui/2a562302ce9557cb7a2207c7052c006f8cfd4243/ios/adaptive_platform_ui/Sources/adaptive_platform_ui/iOS26SegmentedControlView.swift)。约 0.93 s 左弧扫过 One 的末笔，1.00 s 中央 Two 已清晰，1.53 s 两侧同时弯折。GIF 约 15 Hz，不能据此确定弹簧参数。公开录屏没有同步的手指事件，不能用来估算触摸延迟或快速反向的原生速度。
+跨三格的原生画面在 11.22–11.78 s 可见较高较窄的轮廓。该样本存在标签布局问题，只用于辨认形态。分段控件演示使用 UISegmentedControl。约 0.93 s 左弧扫过 One 的末笔，1.00 s 中央 Two 已清晰，1.53 s 两侧同时弯折。GIF 约 15 Hz，不能据此确定弹簧参数。公开录屏没有同步的手指事件，不能用来估算触摸延迟或快速反向的原生速度。
 
 **位置与提交。** [手势](../../packages/components/nav/nav-gesture.ts)按未变形的按钮宽度换算坐标。连续改目标保留速度，抓住在途镜片时按上次绘制的实际位置接管，包括端点回弹和栏体外扩。偏心抓取在移动一格内逐渐释放偏移。拖动途中只预览，松手按实际落点提交一次。取消、失焦和禁用恢复已提交项。C09 的方向键移动焦点，Enter 和空格确认。C10 在按下时允许预览，切换路由仍等到激活。内容在原位淡入，反向时取消旧动画。重新抓取时保留上一帧的抬升、伸缩及其变化速度。边缘拉力已经改变轮廓、中心还没越界时，剩余形变转入形状弹簧。松手以制动前的速度和剩余距离共同决定收缩幅度，避免快速跨格临近落点时突然再次变宽。
 
@@ -146,7 +144,7 @@ WebKitGTK 属于 Linux 上的 WebKit 移植版。Safari 仍需在 Apple 平台�
 1. 用 C03、C04、C08 分别重放静置、按住、拖动、停住、松开、短点按与取消。不以速度阈值打开透镜。快速切换的选区越过文字时，指针可能已经抬起。值和焦点不等待动画完成。
 2. 固定字形与背景，单看镜片两侧的笔画位置和色差，比较居中、越过端帽、离开后的字形。验证见 `tests/adjust.browser.mjs` 和 `tests/timing.browser.mjs`。
 3. 导航选区中心的文字保持正向，边缘变化只在选区抬起时跟随文字移动。`tests/nav.browser.mjs` 在选区跨过两个标签时单独隐藏边缘层并比较像素，同时检查不存在倒影层。[光学像素测试](../../tests/nav-optics.mjs)另外保留高光，分别归零位移、关闭滤镜和隐藏镜内字稿，验证两端有笔画移入和移出、中心笔画保持清晰，取消后恢复原图。
-4. 从“显示设置”单独打开“文字折射测试”。更改标题与卡片标题，用 `tests/lettering.browser.mjs` 对比中心和边缘像素。只有该测试额外演示按压时的局部压缩倒像。
+4. 从「显示设置」打开「文字折射测试」，修改标题与卡片文案，用[字形回归](../../tests/lettering.browser.mjs)核对中心、边缘和收回后的像素。
 
 ## 观察一段动作时记录什么
 
@@ -161,42 +159,18 @@ WebKitGTK 属于 Linux 上的 WebKit 移植版。Safari 仍需在 Apple 平台�
 
 前四行依据官方视频抽帧和讲解，后两行依据官方讲稿和文档。这里没有 Apple 的着色器、阻尼系数或制造参数。后续各章给出的是本项目可测的起点。
 
-## Glisse 的交互和实现分开检查
+## 取样与失效检查
 
-2026-12-20，在桌面内置浏览器操作显示 1.0.2 的公开文档。操作依据为控件截图与可访问树。部署版本与 Git 提交未做相等性验证。
-
-1. [Slider](https://glisse.kelvinzhang.ca/docs/components/slider) 在 Ventura 背景下，Volume 从 40 拖到 83，左箭头到 82。松手后滑块回到实心，焦点可继续操作。只检查动作端点，没有测按住中间帧的采样精度。
-2. [Segmented Control](https://glisse.kelvinzhang.ca/docs/components/segmented-control) 从 Week 拖至 Month 后，Month 选中，焦点仍在 Week。按左箭头选中 Day。再从 Day 拖至 Month，稳定后 Month 仍选中，Day 保留焦点圈，按右箭头到了 Week。这是本次环境中的可复现观察，不推断所有系统都这样。
-3. 因此在单选式分段上验收“先拖再按键”。焦点若仍属于这组，释放并接受新值时将键盘起点和可聚焦项移到新值上。重新聚焦不得滚动页面。用户已移出则不得抢回。手动激活式标签页另有规则。
-
-对照 [0kzh/glisse @ 91ea5e937](https://github.com/0kzh/glisse/tree/91ea5e93786588b57c952ba28add1a4192caecc0)，[MIT](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/LICENSE#L1-L21)。
-
-| 检查点 | 源码事实 | 取舍 |
+| 场景 | 操作 | 记录与判定 |
 | --- | --- | --- |
-| 键盘与指针 | [释放时触发目标 click](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/segments.tsx#L283-L307)，[方向键从事件目标算索引并聚焦](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/segments.tsx#L332-L345) | 该差异能解释上述观察，因果仍须在同构建验证。以一次语义提交更新焦点和选中，动画只消费结果 |
-| 把手 | [轨道和填充作为层](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/slider.tsx#L57-L69)，[抬升与取消](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/slider.tsx#L167-L204)，[副本预热](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/slider.tsx#L71-L121) | 取局部几何和按压力。低端冷启不为每个实例安排多帧预演 |
-| 采样 | [解析圆角层和色散分支](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/optics.ts#L111-L162) 接受至多四层，色差小走单次，另一分支混合七个位置。[共享舞台裁剪后复制至局部画布](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/optics.ts#L804-L858) | 窄边最多三位置，低成本档零通道分离。裁剪不消除复制和纹理上传，资源账本都要算 |
-| 背景 | [在祖先内找有标记背景](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts#L618-L628)，[跟随滤镜](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts#L744-L766)，[预估展开范围并限制面积](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts#L848-L898)，[浏览器判断](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts#L455-L460) | 采用显式背景和展开上界。不按 UA 开滤镜，不在每帧搜索父树 |
-| DOM 回放 | [递归收集样式和逐块测量](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/drawn.ts#L625-L664) 做了每场景每帧去重 | 复杂正文中仍依赖块数。拒绝通用 DOM 摹绘，宿主只提供批准的局部材质源 |
-| 时钟 | [解析运动与停止条件](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/spring.ts#L35-L79)，[活跃镜片集合驱动下一帧](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/optics.ts#L497-L522) | 弹簧停止与绘制停止分别查。不能据此断言其所有静止场景都持续画 |
+| 真实位移 | 用黑白窄线、彩条和蓝色轨道，分别移动背景、移动镜片、反向拖动 | 比较镜外参考位置、镜内边缘位移、中心读数和 RGB 边缘差。只变模糊或固定彩边不算折射 |
+| 动态内容 | 拖动中换标签、放大字号、切换语言或更新媒体帧 | 比对装饰层与语义层位置、背景帧序号和过期帧数，确认不会出现双重点击区或重复读屏 |
+| 超额与抢占 | 先注册离屏面板，再同时显示 5、9、17 个镜片，操作最后一项 | 对照期望折射数、实际追随数和每次降档原因，检查活动项与键盘焦点有无消失 |
+| 融合与中断 | 按钮靠近、融合、分离，菜单展开至中途反向关闭，滚动并移除源按钮 | 检查连接处高光、形变速度、目标落点、可点击状态、焦点与关闭后残影 |
+| 成本隔离 | 源静止只移镜片，镜片静止只改源，二者全静止，最后隐藏页面并卸载 | 分别计数 RAF、几何读取、位移图生成、字节上传、绘制与待释放纹理。空闲时检查独立轮询 |
+| 弱机与故障 | 禁用加速、无 SVG 背景位移、Worker 不可用、恢复上下文、切换减少动态效果 | 记录输入到首个正确画面的延迟、长帧、连续漏帧、内存峰值以及恢复时的材质跳变。保留真实输入与可读前景 |
 
-## 两种 HTML-in-Canvas 实验
-
-### [JohnDeved/hic-liquid-glass @ 50e5a66a4](https://github.com/JohnDeved/hic-liquid-glass/tree/50e5a66a495e1c014d497e935d0d1be7f1b69be8)
-
-[包声明 MIT](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/package.json#L1-L10)。检查的是 WebGL 分支。[选择器默认是另一条 refractive 路径](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/components/GlassBackend.tsx#L4-L19)，不能把下面的费用归给两个分支。
-
-- [组件创建上下文](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/components/DisplacementGlass.tsx#L55-L73)。[捕获与绘制分队列](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/components/DisplacementGlass.tsx#L159-L229)，捕获时短暂隐藏主体以排除自身，观察 stage 的变化，最多一个在途任务。捕获失败又置脏，持续失败需有重试上限。我们要求来源图根本不包含镜片，过期结果不提交。
-- [边缘高度、法线和折射](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/shaders/glass.frag#L124-L165) 有独立边缘衰减。[模糊和色散采样](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/shaders/glass.frag#L175-L213) 把色散还接到模糊半径上。半径 12 的最重分支有 25 × 25 个位置，每处源码写了 4 个取样表达式，绿色和透明度坐标相同。此为源码上界，编译器、分支与缓存影响实耗。我们的颜色分离与雾化分开，拖动中禁用这样的二维卷积。
-- [拖动阈值和捕获](https://github.com/JohnDeved/hic-liquid-glass/blob/50e5a66a495e1c014d497e935d0d1be7f1b69be8/src/hooks/useSlider.ts#L57-L66) 可借鉴。阈值外还要区分主轴与页面原生滚动。
-
-### [jeantimex/glass-effect-webgpu @ b237df16b](https://github.com/jeantimex/glass-effect-webgpu/tree/b237df16b1dba5392a6ec1df9f58e99c91be46d5)
-
-- [渲染后无条件申请下一帧](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/src/glass/render-loop.ts#L27-L43)，[速度、阴影、高光、拉伸弹簧联动](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/src/glass/render-loop.ts#L45-L96)。适合研究材质耦合。产品中应只在物理状态或来源变化时唤醒。
-- [探测、layoutsubtree 和复制方法](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/src/webgpu/html-in-canvas.ts#L17-L58) 允许仅有 2D 方法时判定总能力，复制函数另要求 GPU 方法。[模板路径和静态截图分流](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/src/webgpu/renderer.ts#L179-L207)，[渲染时更新背景并使模糊金字塔失效](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/src/webgpu/renderer.ts#L887-L912)。需分别验证具体上下文的复制路径与动态图像成本。
-- [包声明 ISC](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/package.json#L11-L16)，[说明写 MIT](https://github.com/jeantimex/glass-effect-webgpu/blob/b237df16b1dba5392a6ec1df9f58e99c91be46d5/README.md#L123-L125)。不选为依赖，不移植实现。引入前另行澄清授权。
-
-[Chrome 的稳定接口说明](https://developer.chrome.com/blog/html-in-canvas)描述的是明确加入画布的可绘制子树。试验期项目的属性和方法不可直接当作当前兼容合同。即便有此能力，任意宿主 DOM、第三方 iframe、编辑器正文仍不属于默认可采样源。
+记录可见组件数、预期折射数、实际跟随数和每项回退原因。降档后保留原分母，另行记录输入延迟和画面质量。
 
 ## 为什么不能只查 CSS.supports
 

@@ -1,6 +1,6 @@
 # 液态玻璃与动画文件索引
 
-[独立接入和实现范围](../implementation.md) · [72 组组件规范](components.md)
+[文档](../README.md) · [安装与调用](../usage.md) · [实现范围](../implementation.md) · [72 组组件规范](components.md)
 
 每行给出优先阅读的文件，点击名称可跳转。组件列默认位于 packages/components，示例列位于 apps/lab。独立宿主与画廊共用光学绑定。
 
@@ -15,9 +15,9 @@
 
 | 要查的内容 | 文件 |
 | --- | --- |
-| 材质、色散、光照和层次 | [materials.md](../design/materials.md) · [platform-type.md](../design/platform-type.md) · [ios27.md](../design/ios27.md) |
-| 手势、速度、反向、转场 | [motion.md](../design/motion.md) · [transitions.md](../design/transitions.md) · [selection-motion.md](../design/selection-motion.md) · [field-motion.md](../design/field-motion.md) |
-| 控件分镜与导航 | [components.md](../design/components.md) · [menus.md](../design/menus.md) · [gallery-navigation.md](../design/gallery-navigation.md) |
+| 材质、色散、光照和层次 | [materials.md](materials.md) · [platform-type.md](platform-type.md) · [ios27.md](ios27.md) |
+| 手势、速度、反向、转场 | [motion.md](motion.md) · [transitions.md](transitions.md) · [selection-motion.md](selection-motion.md) · [field-motion.md](field-motion.md) |
+| 控件分镜与导航 | [components.md](components.md) · [menus.md](menus.md) · [navigation.md](../gallery/navigation.md) |
 | 架构目标、资源和档位 | [architecture.md](../engineering/architecture.md) · [performance.md](../engineering/performance.md) · [budgets.json](../../spec/budgets.json) · [quality.ts](../../packages/core/quality.ts) |
 | 主题、公共动效与弹簧 | [theme.css](../../packages/tokens/theme.css) · [index.ts](../../packages/tokens/index.ts) · [adjust-motion.ts](../../packages/core/adjust-motion.ts) · [adjust.ts](../../packages/core/adjust.ts) · [nav.ts](../../packages/core/nav.ts) · [data.ts](../../packages/core/data.ts) |
 | 基础外观、按压与高光 | [basic.css](../../packages/components/basic.css) · [basic.ts](../../packages/components/basic.ts) · [typography.css](../../packages/components/basic/typography.css) · [controls.css](../../packages/components/nav/controls.css) · [nav-variants.css](../../packages/components/nav/nav-variants.css) |
@@ -112,10 +112,10 @@
 | 设计 | 入口与复用 | 验证 |
 | --- | --- | --- |
 | [颜色与色样](compositions.md#color) | [controls.ts](../../packages/components/nav/controls.ts) · [controls.css](../../packages/components/nav/controls.css) · [field-control.ts](../../packages/components/shared/field-control.ts) · [field-value.ts](../../packages/components/shared/field-value.ts) · [palette.ts](../../apps/lab/palette.ts) | [复用与表单](../../tests/studio-reuse.browser.mjs) |
-| [音乐资料库](studio-music.md) | [场景](../../apps/lab/studio-music.ts) · [播放控制](../../apps/lab/studio-music-controls.ts) · [本地时钟](../../apps/lab/studio-audio.ts) | [音乐](../../tests/studio-music.browser.mjs) |
-| [文稿编辑](studio-document.md) | [文稿](../../apps/lab/studio-document.ts) · [检查器](../../apps/lab/studio-doc-panel.ts) · [模板](../../apps/lab/studio-doc-templates.ts) | [文稿](../../tests/studio-document.browser.mjs) |
-| [项目导航](studio-project.md) | [项目](../../apps/lab/studio-project.ts) · [编辑器](../../apps/lab/studio-proj-editor.ts) · [标签状态](../../apps/lab/studio-proj-model.ts) | [项目](../../tests/studio-project.browser.mjs) |
-| [尺寸与样式](studio-variants.md) | [控件](../../apps/lab/studio-var-view.ts) · [场景工具](../../apps/lab/studio-parts.ts) | [尺寸](../../tests/studio-variants.browser.mjs) · [玻璃](../../tests/studio-var-glass.browser.mjs) |
+| [音乐资料库](../gallery/music.md) | [场景](../../apps/lab/studio-music.ts) · [播放控制](../../apps/lab/studio-music-controls.ts) · [本地时钟](../../apps/lab/studio-audio.ts) | [音乐](../../tests/studio-music.browser.mjs) |
+| [文稿编辑](../gallery/document.md) | [文稿](../../apps/lab/studio-document.ts) · [检查器](../../apps/lab/studio-doc-panel.ts) · [模板](../../apps/lab/studio-doc-templates.ts) | [文稿](../../tests/studio-document.browser.mjs) |
+| [项目导航](../gallery/project.md) | [项目](../../apps/lab/studio-project.ts) · [编辑器](../../apps/lab/studio-proj-editor.ts) · [标签状态](../../apps/lab/studio-proj-model.ts) | [项目](../../tests/studio-project.browser.mjs) |
+| [尺寸与样式](../gallery/variants.md) | [控件](../../apps/lab/studio-var-view.ts) · [场景工具](../../apps/lab/studio-parts.ts) | [尺寸](../../tests/studio-variants.browser.mjs) · [玻璃](../../tests/studio-var-glass.browser.mjs) |
 
 ## 验证入口
 

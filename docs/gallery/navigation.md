@@ -1,10 +1,8 @@
 # 画廊导航与工具栏
 
-## 设计依据
+[文档](../README.md)
 
-Apple 在 [WWDC26 平台综述 23:25](https://developer.apple.com/videos/play/wwdc2026/102/?time=1405) 展示了延伸到 Mac 和 iPad 窗口边缘的侧栏、带应用强调色的图标和统一的工具栏滚动边缘。[UIKit 团队答复](https://developer.apple.com/forums/thread/832725) 说明相邻内容需避开侧栏所占的安全区域。[WWDC26 UIKit 9:18](https://developer.apple.com/videos/play/wwdc2026/278/?time=558) 介绍了 iPhone 上按可用空间决定侧栏是否出现的机制。网页通过容器空间和视口断点近似这一行为，断点及动效参数由本项目选定。
-
-画廊参照 [侧边栏指南](https://developer.apple.com/design/human-interface-guidelines/sidebars) 安排顶级分类，参照 [搜索框指南](https://developer.apple.com/design/human-interface-guidelines/search-fields) 根据底部内容与搜索优先级选择入口。
+在[组件画廊](../../index.html?theme=dark#C13)按 `/` 搜索。用侧栏中分类旁的箭头展开目录，再选择组件。按 Esc 收起目录或关闭移动端抽屉。
 
 ## 布局与层级
 
