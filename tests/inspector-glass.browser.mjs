@@ -47,6 +47,81 @@ async function grab(page,control,dx) {
   return sample
 }
 
+// Read the backing at the raised knob, before the shader adds the rail,
+// fill and highlights. WebGL uploads the first scanline at texture y=0.
+function backing(thumb) {
+  const gl=thumb.querySelector('canvas').getContext('webgl2')
+  const program=gl.getParameter(gl.CURRENT_PROGRAM)
+  const uniform=name=>gl.getUniform(program,gl.getUniformLocation(program,name))
+  const [u,v,du,dv]=uniform('paperRegion')
+  if(!(du>0 && dv>0))throw Error('Missing slider backing')
+  const box=thumb.getBoundingClientRect()
+  const axis=thumb.closest('.vq-adjust-axis').getBoundingClientRect()
+  const x=Math.floor((u+(box.left+box.width/2-axis.left)*du)*320)
+  const y=Math.floor(v*160)
+  const unit=gl.getParameter(gl.ACTIVE_TEXTURE)
+  const previous=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+  const frame=gl.createFramebuffer()
+  try {
+    gl.activeTexture(gl.TEXTURE0+uniform('paperImage'))
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,frame)
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0)
+    const pixel=new Uint8Array(4)
+    gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    if(pixel[3]!==255)throw Error('Expected an opaque registered plane')
+    return Array.from(pixel.subarray(0,3))
+  } finally {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,previous)
+    gl.deleteFramebuffer(frame)
+    gl.activeTexture(unit)
+  }
+}
+
+const distance=(a,b)=>Math.max(...a.map((c,i)=>Math.abs(c-b[i])))
+
+async function previewSlider(page,id) {
+  await page.locator('#lab-sidebar .lab-directory a[href="#'+id+'"]').evaluate(el=>el.click())
+  const stage=page.locator('#lab-example #'+id+' .lab-stage')
+  const thumb=stage.locator('.vq-adjust-thumb').first()
+  const value=stage.locator('input[type=range]').first()
+  const initial=await value.inputValue()
+  const paper=name=>page.locator('#lab-backgrounds [data-paper='+name+']').evaluate(el=>el.click())
+  const sample=async()=>{
+    await page.clock.runFor(64)
+    return thumb.evaluate(backing)
+  }
+  await paper('soft')
+  await page.clock.runFor(160)
+  const [x,y]=await center(thumb)
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  try {
+    await page.clock.runFor(240)
+    await page.mouse.move(x+(id==='C04'?-48:48),y)
+    const normal=await sample()
+    assert.notEqual(await value.inputValue(),initial)
+    const sheet=await stage.evaluate(el=>{
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.fillStyle=getComputedStyle(el,'::before').backgroundColor
+      ctx.fillRect(0,0,1,1)
+      el.style.setProperty('--sheet','transparent')
+      return Array.from(ctx.getImageData(0,0,1,1).data)
+    })
+    const clear=await sample()
+    const expected=clear.map((c,i)=>c+(sheet[i]-c)*sheet[3]/255)
+    assert(distance(normal,expected)<18,id+' panel '+normal+', expected '+expected+' over '+clear)
+    await paper('plain')
+    const plain=await sample()
+    assert(distance(plain,clear)>20,id+' held slider must follow the new background')
+    await stage.evaluate(el=>el.style.setProperty('--sheet','#253449'))
+    assert(distance(await sample(),[37,52,73])<5,id+' opaque panel must block the wallpaper')
+  } finally {
+    await page.mouse.up()
+    await stage.evaluate(el=>el.style.removeProperty('--sheet'))
+  }
+  await page.clock.runFor(1050)
+}
+
 export async function check(page) {
   const time=Date.now()
   await page.clock.install({time:new Date(time)})
@@ -85,4 +160,8 @@ export async function check(page) {
   assert.equal(await card.locator('input[type=range]').first().inputValue(),String(radius.entry))
   assert.equal(await root.getAttribute('data-tier'),'L2')
   await page.keyboard.press('Escape')
+  await card.locator('dialog').evaluate(el=>el.getAnimations().forEach(a=>a.finish()))
+  await page.clock.runFor(300)
+  await card.locator('dialog').waitFor({state:'hidden'})
+  for(const id of ['C04','C05'])await previewSlider(page,id)
 }

@@ -1,5 +1,5 @@
 import type { Backing } from '../../packages/dom/optics.js'
-import { previewPaper } from './preview-paper.js'
+import { previewSurface } from './preview-surface.js'
 import { backdrop } from './scenery-swatch.js'
 
 // A new registration marks a new revision, even when paintScene reused its
@@ -9,6 +9,8 @@ const registered = new WeakMap<HTMLElement, Plane>()
 export function registerPlane(el: HTMLElement, source?: HTMLCanvasElement) {
   if (source) registered.set(el,{source})
   else registered.delete(el)
+  // Do not bubble into the panel repaint listener on the gallery.
+  if (el.querySelector('.vq-adjust-thumb > canvas')) el.dispatchEvent(new Event('vq-paper-ready'))
 }
 
 // Plain surfaces still have a real pigment. Resolve only the opaque
@@ -39,8 +41,9 @@ function planeFor(thumb: HTMLElement) {
     if (plane) return {plane,el,source:plane.source,panel:true}
     // Never reach through a panel to the unrelated demo that launched it.
     if (el.matches('dialog,[data-vq-pane],[popover]')) return
-    if (el.matches('.lab-viewport')) {
-      const source = previewPaper(el)?.canvas ?? swatch(el)
+    // The expanded player's own opaque backing masks the scrolling list.
+    if (el.matches('.vq-playing,.lab-viewport')) {
+      const source = el.matches('.vq-playing') ? swatch(el) : previewSurface(el,()=>swatch(el))
       return source ? {plane:source,el,source,panel:true} : undefined
     }
     if (el.matches('.lab-card,.var-settings,.var-example,.pjt-sample')) {

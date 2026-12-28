@@ -26,10 +26,17 @@ function rgb(value: number[]) {
 // the same frame through a palette change without a polling loop.
 function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal, backing?: Backing) {
   let dirty = true, valid = false
-  const observer = new MutationObserver(() => { dirty = true; invalidate() })
+  let owner: HTMLElement | undefined
+  const refresh = () => { dirty = true; invalidate() }
+  const observer = new MutationObserver(refresh)
+  // Panel repaints and decoded photos may arrive under a stationary thumb.
+  if (backing) document.addEventListener('vq-paper-ready', event => {
+    if (owner && event.target instanceof Element && event.target.contains(owner)) refresh()
+  },{signal,capture:true})
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
   return {
     bind(thumb?: HTMLElement) {
+      owner = thumb
       dirty = true
       observer.disconnect()
       for (let node = thumb?.closest('[data-adjust]'); node; node = node.parentElement) {
