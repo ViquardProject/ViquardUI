@@ -18,11 +18,13 @@ export function recoil(x: number, v: number, target: number, dtMs: number) {
 }
 
 export type Skin = { x: number, y: number, xx: number, xy: number, yy: number }
+const resting: Skin = { x: 0, y: 0, xx: 1, xy: 0, yy: 1 }
 
 // Filter actual, resisted travel. The pointer-up sample can duplicate the
 // last move after a pause. Let its velocity decay without polling the hold.
 export function momentum(last: number, from?: Skin, cap = 164) {
-  let x = from?.x ?? 0, y = from?.y ?? 0, vx = 0, vy = 0
+  let { x, y } = from || resting
+  let vx = 0, vy = 0
   function track(next: Skin, now: number) {
     if (next.x === x && next.y === y) return
     const dt = Math.max(1,now-last)
@@ -47,7 +49,8 @@ export function grip(w: number, h: number, primary: boolean, origin?: Skin) {
   const compact = Math.min(1, h/w)
   const rise = primary ? .15 : .046 + .136*compact
   const reachX = Math.min(.34*w, .69*h, 32), reachY = Math.min(.35*h, 18)
-  const x = origin?.x ?? 0, y = origin?.y ?? 0
+  const base = origin || resting
+  const { x, y } = base
   const ox = x/reachX, oy = y/reachY
   const room = 1 - ox*ox - oy*oy
   return (dx: number, dy: number, lift: number): Skin => {
@@ -69,8 +72,8 @@ export function grip(w: number, h: number, primary: boolean, origin?: Skin) {
     const scale = 1 + rise*lift
     const mix = origin ? Math.min(1, Math.hypot(dx,dy)/18) : 1
     const lerp = (from: number, to: number) => from + (to-from)*mix
-    return {x:x + ax*gain, y:y + ay*gain, xx:lerp(origin?.xx ?? 1,scale*stretch.xx),
-      xy:lerp(origin?.xy ?? 0,scale*stretch.xy*compact), yy:lerp(origin?.yy ?? 1,scale*stretch.yy)}
+    return {x:x + ax*gain, y:y + ay*gain, xx:lerp(base.xx,scale*stretch.xx),
+      xy:lerp(base.xy,scale*stretch.xy*compact), yy:lerp(base.yy,scale*stretch.yy)}
   }
 }
 

@@ -111,8 +111,11 @@ function appearance(signal: AbortSignal, apply: () => void, design:Design) {
     if (applied && !changes.length) return
     for (const [name,value] of changes) root.dataset[name] = value
     get('theme').setAttribute('aria-pressed', String(dark))
+    // Palette observers already repaint the active glass. Switching only
+    // the theme shouldn't reselect the tier or reset its pressure policy.
+    const select = !applied || changes.some(([name]) => name !== 'theme')
     applied = true
-    apply()
+    if (select) apply()
   }
   function refresh() {
     for (const name of names) {
@@ -235,7 +238,7 @@ export function preferences(signal: AbortSignal, lens: (on: boolean, failure: ()
     const { motion, solid, contrast } = root.dataset
     const assist = motion === 'reduce' || solid === 'true' || contrast === 'true'
     const active = assist ? 'L0' : tier
-    root.dataset.tier = active
+    if (root.dataset.tier !== active) root.dataset.tier = active
     describe(active)
     buttons.forEach(el => el.setAttribute('aria-pressed', String(el.dataset.grade === active)))
     move(Number(active[1]))

@@ -41,9 +41,11 @@ async function prepare(page,id) {
 
 async function release(page,thumb) {
   await page.mouse.up()
+  const draws=await thumb.evaluate(el=>el.draws)
   await page.clock.runFor(760)
   assert.equal(await thumb.locator('canvas').count(),0)
   assert.equal(await thumb.evaluate(e=>e.style.getPropertyValue('--vq-lens-glow')),'0')
+  return draws
 }
 
 async function segments(page){
@@ -51,6 +53,19 @@ async function segments(page){
   const group=page.locator('#C08 .vq-adjust-segments')
   const selected=group.locator('input:checked')
   const w=(await group.locator('label').first().boundingBox()).width
+  const theme=()=>page.locator('#lab-theme').evaluate(el=>el.click())
+  const ink=()=>group.evaluate(el=>{
+    const canvas=el.querySelector('canvas.vq-adjust-glyphs')
+    if(!canvas)return
+    const {width,height}=canvas
+    const {data}=canvas.getContext('2d').getImageData(0,0,width,height)
+    for(let i=3;i<data.length;i+=4)if(data[i]>160)return data[i-3]
+  })
+  const before=await ink()
+  await theme()
+  assert(Math.abs(await ink()-before)>128,'A held lens must immediately show the new theme’s ink')
+  assert.equal(await thumb.locator('canvas').count(),1)
+  await thumb.evaluate(el=>{el.draws=0})
   const pixels=()=>group.evaluate(el=>{
     const canvas=el.querySelector('canvas.vq-adjust-glyphs')
     const {width,height}=canvas
@@ -62,7 +77,7 @@ async function segments(page){
   const base=await pixels()
   let min=base,last=37
   for(const pos of [.16,.29,.39,.49,.60,.69,.76,.84,1,1.31,1.7,1.37,1.01,.58,.13,-.26,.1,.6,.82]){
-    const sample=await step(x+pos*w)
+    const sample=await step(Math.round(x+pos*w))
     assert(Math.abs(sample.err)<1.4,'Lost contact on reversal '+JSON.stringify(sample))
     assert(Math.abs(last-sample.ray)<30,'Discontinuous glint on reversal')
     last=sample.ray
@@ -71,8 +86,16 @@ async function segments(page){
   }
   assert(min/base>.67,'A label disappeared at the rim')
   assert.equal(await selected.inputValue(),'周')
-  await release(page,thumb)
+  const target=group.locator('label').nth(2)
+  await target.locator('input').evaluate(el=>{
+    el.addEventListener('change',event=>event.stopPropagation(),{once:true})
+  })
+  assert.equal(await release(page,thumb),1,'Repeated lens projection at the last sampled point')
+  await theme()
   assert.equal(await selected.inputValue(),'月')
+  const slot=await target.boundingBox(),slide=await group.locator('.vq-adjust-slide').boundingBox()
+  assert(Math.abs(slot.x-slide.x)<1 && Math.abs(slot.width-slide.width)<1,
+    'Stopped change propagation must leave the glass aligned with the selected radio')
   assert.equal(await group.locator('canvas').count(),0)
   console.log('C08 lowest integrated glyph alpha',min/base)
 }

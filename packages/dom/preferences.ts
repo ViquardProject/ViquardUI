@@ -10,13 +10,13 @@ function queries() {
   }
 }
 let system: ReturnType<typeof queries> | undefined
-export const preferences = () => system ??= queries()
+export const preferences = () => system ||= queries()
 
 // Reading a live MediaQueryList during style recalculation may consume
 // its pending change. Keep the event sources separate from synchronous reads.
 let events: ReturnType<typeof queries> | undefined
 export function watchSystem(listener: () => void, signal?: AbortSignal) {
-  const channels = Object.values(events ??= queries())
+  const channels = Object.values(events ||= queries())
   for (const query of channels) query.addEventListener('change',listener,signal ? {signal} : undefined)
   return () => {
     for (const query of channels) query.removeEventListener('change',listener)
@@ -98,7 +98,7 @@ export function systemAppearance(signal: AbortSignal, theme?: string | null) {
 export function interruption(settle: () => void, allowed = motionAllowed) {
   let stop: (() => void) | undefined
   return {
-    start() { stop ??= watchPreferences(() => { if (!allowed()) settle() }) },
-    disconnect() { stop?.(); stop = undefined }
+    start() { stop ||= watchPreferences(() => { if (!allowed()) settle() }) },
+    disconnect() { if (stop) stop(); stop = undefined }
   }
 }

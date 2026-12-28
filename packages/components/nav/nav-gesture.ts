@@ -1,7 +1,7 @@
 import { intent } from '../../core/adjust.js'
 export interface Lens {
   readonly commit: (slot: number) => void
-  readonly press: (slot: number, owner: HTMLElement, event: PointerEvent, pitch: number) => number
+  readonly press: (slot: number, point: number, event: PointerEvent, pitch: number, left: number) => number
   readonly track: (slot: number, width: number, beyond: number) => void
   readonly release: (tap?: boolean) => void
 }
@@ -33,7 +33,7 @@ function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: Pointe
   if (!width) return
   const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
   const point = slot + (event.clientX - left - width / 2) / pitch
-  const start = lens.press(slot, owner, event, pitch)
+  const start = lens.press(slot, point, event, pitch, left)
   return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start,
     offset: event.pointerType==='touch' && start!==slot ? 0 : point - start, owner, moved: false }
 }
@@ -54,7 +54,9 @@ function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => vo
   const { owner, id } = input
   const lost = (e: PointerEvent) => { if (id === e.pointerId) cancel() }
   window.addEventListener('pointercancel', lost, options)
-  owner.addEventListener('lostpointercapture', lost, options)
+  // A nested label can lose implicit touch capture to its own button.
+  // That event bubbles through the new owner while the drag continues.
+  owner.addEventListener('lostpointercapture', e => { if (e.target === owner) lost(e) }, options)
   owner.addEventListener('blur', () => { if (input.moved) cancel() }, options)
   for (const event of ['blur','resize','pagehide']) window.addEventListener(event,cancel,options)
   document.addEventListener('visibilitychange', cancel, options)

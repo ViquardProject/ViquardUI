@@ -1,5 +1,31 @@
 import assert from 'node:assert/strict'
 
+// Reflow only the control, with the pointer motionless. A stale extent can
+// leave the refracted rail at its old size even though the canvas follows CSS.
+async function heldReflow(thumb) {
+  const result = await thumb.evaluate(async el => {
+    const path = el.closest('.vq-adjust-path')
+    const gl = el.querySelector('canvas').getContext('webgl2')
+    const extent = gl.getUniformLocation(gl.getParameter(gl.CURRENT_PROGRAM),'extent')
+    function span() {
+      const [left,right] = gl.getUniform(gl.getParameter(gl.CURRENT_PROGRAM),extent)
+      return { rail:path.getBoundingClientRect().width, optical:right-left }
+    }
+    const before = span()
+    const old = path.style.right
+    await new Promise(resolve => {
+      const observer = new ResizeObserver(() => { observer.disconnect(); resolve() })
+      observer.observe(path)
+      path.style.right = parseFloat(getComputedStyle(path).right) + 28 + 'px'
+    })
+    const after = span()
+    path.style.right = old
+    return { width:before.rail-after.rail, refracted:before.optical-after.optical }
+  })
+  assert(result.width > 20)
+  assert(Math.abs(result.width-result.refracted) < .1, 'stationary L2 lens must follow its resized path')
+}
+
 // Long gaps between successive reported pointer positions. Only the
 // scheduler's clock is controlled. The input, monitor and lens are real.
 async function pressure(page,hold,light=false) {
@@ -53,6 +79,7 @@ async function pressure(page,hold,light=false) {
       return gl && [gl.drawingBufferWidth,gl.drawingBufferHeight]
     })
     assert.deepEqual(next,original,'The next grab must not inherit a smaller backing')
+    await heldReflow(thumb)
     await page.mouse.up()
     await page.clock.runFor(920)
     assert.equal(await thumb.locator('canvas').count(),0)

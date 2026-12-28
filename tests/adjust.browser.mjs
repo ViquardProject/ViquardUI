@@ -202,6 +202,14 @@ async function segments(page) {
   await page.locator('[data-grade=L1]').evaluate(button => button.click());
   await slots.nth(1).locator('input').focus();
   await page.mouse.move(x, y);
+  // The slot's implicit touch capture can transfer to the whole rail.
+  // Losing it on the child must not cancel a live parent gesture.
+  await slots.nth(1).evaluate(slot => {
+    const rail = slot.closest('[data-adjust]');
+    rail.addEventListener('pointerdown', ({ pointerId }) => {
+      slot.dispatchEvent(new PointerEvent('lostpointercapture',{ bubbles:true, pointerId }));
+    }, { once:true });
+  });
   await page.mouse.down();
   await page.waitForFunction(() => Number(document.querySelector('#C08 .vq-adjust-thumb')
     .style.getPropertyValue('--vq-lens-glow')) > 0.99);

@@ -31,21 +31,31 @@ export function onReset(input: HTMLInputElement, signal: AbortSignal, cancel: ()
 }
 
 // 仅拖动期间绑定环境事件。输入所属的指针不随装饰层位置、材质或档位变化。
-function watch(host: HTMLElement, session: Session, cancel: () => void, invalidate: () => void) {
+function watch(host: HTMLElement, input: HTMLInputElement, id: number, update: (event: PointerEvent) => void,
+  cancel: () => void, invalidate: () => void) {
   const scope = new AbortController(), { signal } = scope;
+  const options = { signal };
   const observer = new MutationObserver(() => {
-    if (!session.input.isConnected || session.input.matches(':disabled')) cancel();
+    if (!input.isConnected || input.matches(':disabled')) cancel();
   });
   observer.observe(host, { subtree: true, attributeFilter: ['disabled'], childList: true });
-  window.addEventListener('blur', cancel, {signal});
-  window.addEventListener('pagehide', cancel, {signal});
-  window.addEventListener('resize', invalidate, {signal});
+  // A touch target below the rail can lose its implicit capture to us.
+  const lost = (event: PointerEvent) => {
+    if (event.pointerId === id && (event.target === host || event.type === 'pointercancel')) cancel();
+  };
+  host.addEventListener('pointermove', update, options);
+  host.addEventListener('pointerup', update, options);
+  host.addEventListener('pointercancel', lost, options);
+  host.addEventListener('lostpointercapture', lost, options);
+  window.addEventListener('blur', cancel, options);
+  window.addEventListener('pagehide', cancel, options);
+  window.addEventListener('resize', invalidate, options);
   window.addEventListener('scroll', invalidate, {capture:true,signal});
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancel() }, {signal});
   document.addEventListener('keydown', event => {
     if (/^(Escape|Tab|Arrow.*| |Home|End|PageUp|PageDown)$/.test(event.key)) cancel();
   }, {capture:true,signal});
-  host.addEventListener('focusout', cancel, {signal});
+  host.addEventListener('focusout', cancel, options);
   return () => {
     observer.disconnect();
     scope.abort();
@@ -54,27 +64,26 @@ function watch(host: HTMLElement, session: Session, cancel: () => void, invalida
 
 function gesture(host: HTMLElement, start: PointerEvent, session: Session, release: () => void) {
   host.dataset.holding = 'true';
-  let frame = 0;
-  let ended = false;
-  let dragging = false;
-  let previous = start.clientX;
-  let invalidated = false;
-  let pending: PointerEvent | undefined;
+  const { pointerId, clientX, clientY, pointerType } = start;
+  let frame = 0, previous = clientX;
+  let ended = false, dragging = false, invalidated = false;
+  let pending: number | undefined;
 
   function paint() {
     frame = 0;
     if (!host.isConnected || session.input.matches(':disabled')) return finish('cancel');
     if (invalidated) session.rebase(previous);
     invalidated = false;
-    if (!pending || !dragging) return;
-    previous = pending.clientX;
+    if (pending === undefined || !dragging) return;
+    previous = pending;
     pending = undefined;
     // WebKit pointer timestamps may have a different epoch from rAF. Use
     // the local monotonic clock for both input samples and speed decay.
     session.move(previous, performance.now());
   }
 
-  const cleanup = watch(host, session, () => finish('cancel'), () => {
+  const cancel = () => finish('cancel');
+  const cleanup = watch(host, session.input, pointerId, update, cancel, () => {
     invalidated = true;
     if (!frame) frame = requestFrame(paint);
   });
@@ -86,21 +95,21 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     cleanup();
     release();
     cancelFrame(frame);
-    if (host.hasPointerCapture(start.pointerId)) host.releasePointerCapture(start.pointerId);
+    if (host.hasPointerCapture(pointerId)) host.releasePointerCapture(pointerId);
     session.finish(action);
   }
 
   function update(event: PointerEvent) {
-    if (event.pointerId !== start.pointerId) return;
-    const decision = dragging ? 'drag' : intent(
-      event.clientX - start.clientX, event.clientY - start.clientY, start.pointerType === 'touch',
-    );
+    if (event.pointerId !== pointerId) return;
+    const decision = dragging ? 'drag' : intent(event.clientX - clientX, event.clientY - clientY, pointerType === 'touch');
     if (decision === 'cancel' || !host.isConnected || session.input.matches(':disabled')) return finish('cancel');
     dragging = decision === 'drag';
-    pending = event;
+    pending = event.clientX;
     if (event.type === 'pointerup') {
       cancelFrame(frame);
-      paint();
+      // A delivered move already sampled this point. Keep pending moves,
+      // rebases and releases arriving at a different coordinate.
+      if (frame || event.clientX !== previous) paint();
       finish(dragging ? 'drag' : 'tap');
     } else if (dragging && !frame) {
       // A live sample owns this frame. Its draw also advances the lift
@@ -110,7 +119,7 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     }
   }
 
-  return { id: start.pointerId, update, cancel: () => finish('cancel') };
+  return cancel;
 }
 
 function trackFocus(host: HTMLElement, signal: AbortSignal) {
@@ -139,6 +148,8 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
     // match :focus-visible. Hand the ring back on the first keyboard event.
     host.dataset.pointing = 'true';
     focus(session.input);
+    // A synchronous focus listener can unmount the binding.
+    if (signal.aborted) return;
     try {
       host.setPointerCapture(event.pointerId);
     } catch {
@@ -156,14 +167,8 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
       suppress = false;
     }
   }
-  const update = (event: PointerEvent) => active && active.update(event);
-  const lost = (event: PointerEvent) => { if (active && event.pointerId === active.id) active.cancel(); };
-  const cancel = () => { if (active) active.cancel(); };
+  const cancel = () => { if (active) active(); };
   host.addEventListener('pointerdown', down, { signal });
-  host.addEventListener('pointermove', update, { signal });
-  host.addEventListener('pointerup', update, { signal });
-  host.addEventListener('pointercancel', lost, { signal });
-  host.addEventListener('lostpointercapture', lost, { signal });
   owner.addEventListener('pointerdown', reset, { capture: true, signal });
   owner.addEventListener('click', click, { capture: true, signal });
   signal.addEventListener('abort', cancel, { once: true });
