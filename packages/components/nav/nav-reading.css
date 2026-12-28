@@ -46,6 +46,13 @@
 }
 .vq-nav-route article a svg { transform: scaleX(var(--vq-sign)); }
 .vq-nav-route nav { grid-area: 2/1; height: 100%; padding: 0; border-block-start: .5px solid var(--vq-divider); }
+/* The article overlays this fixed grid cell. Keep the inert scrollport
+   mounted behind it so a pop cannot race native scroll restoration
+   after display:none destroys the list's scroll frame. */
+.vq-nav-route > nav.vq-nav-scroll[hidden][inert] {
+  display: block !important;
+  visibility: hidden;
+}
 .vq-nav-route nav a {
   min-height: max(52px,3em);
   border-radius: 0;

@@ -11,19 +11,37 @@ async function heldReflow(thumb) {
       const [left,right] = gl.getUniform(gl.getParameter(gl.CURRENT_PROGRAM),extent)
       return { rail:path.getBoundingClientRect().width, optical:right-left }
     }
+    // A Promise continuation can run inside ResizeObserver delivery in WebKit.
+    // Cross a task boundary before reading or restoring the same path. The
+    // test clock is paused, so use a message instead of a timer or rAF.
+    function resize(right) {
+      return new Promise(resolve => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => {
+          port1.close()
+          port2.close()
+          resolve(span())
+        }
+        const observer = new ResizeObserver(() => {
+          observer.disconnect()
+          port2.postMessage(null)
+        })
+        observer.observe(path)
+        path.style.right = right
+      })
+    }
     const before = span()
     const old = path.style.right
-    await new Promise(resolve => {
-      const observer = new ResizeObserver(() => { observer.disconnect(); resolve() })
-      observer.observe(path)
-      path.style.right = parseFloat(getComputedStyle(path).right) + 28 + 'px'
-    })
-    const after = span()
-    path.style.right = old
-    return { width:before.rail-after.rail, refracted:before.optical-after.optical }
+    const after = await resize(parseFloat(getComputedStyle(path).right) + 28 + 'px')
+    const restored = await resize(old)
+    return { before, after, restored }
   })
-  assert(result.width > 20)
-  assert(Math.abs(result.width-result.refracted) < .1, 'stationary L2 lens must follow its resized path')
+  const { before, after, restored } = result
+  const width = before.rail-after.rail
+  assert(width > 20)
+  assert(Math.abs(width-(before.optical-after.optical)) < .1, 'stationary L2 lens must follow its resized path')
+  assert(Math.abs(restored.rail-before.rail) < .1 && Math.abs(restored.optical-before.optical) < .1,
+    'stationary L2 lens must follow its restored path')
 }
 
 // Long gaps between successive reported pointer positions. Only the
