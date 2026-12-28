@@ -138,6 +138,14 @@ export function dial(root:HTMLElement,signal:AbortSignal) {
   const buttons=[...group.querySelectorAll('button')]
   const expanded=fan(group,trigger,buttons,signal)
   const open=()=>trigger.getAttribute('aria-expanded')==='true'
+  // Keep focus inside the dial as a pointer moves between its controls.
+  // In WebKit the default mouse action can focus an outer container,
+  // closing the group on focusout before the choice receives its click.
+  for(const button of [trigger,...buttons]) button.addEventListener('mousedown',e=>{
+    if(e.button!==0)return
+    e.preventDefault()
+    button.focus({preventScroll:true})
+  },{signal})
   trigger.addEventListener('click',e=>{
     expanded(!open())
     if(!e.detail&&open()) buttons[0]?.focus()

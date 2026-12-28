@@ -83,7 +83,13 @@ async function music(page) {
   await rail.click()
   assert(Math.abs(Number(await seek.inputValue()) - 24) < .8)
   const thumb = pane.locator('.song-seek .vq-adjust-thumb')
+  // Input commits immediately, but a seek can still be crossing the
+  // previous keyboard transition. Measure the new grip after it lands.
+  await rail.evaluate(el => Promise.allSettled(el.getAnimations({subtree:true}).map(a => a.finished)))
+  const path = await rail.locator('.vq-adjust-path').boundingBox()
   const box = await thumb.boundingBox()
+  const target = path.x + path.width * Number(await seek.inputValue()) / 48
+  assert(Math.abs(box.x + box.width/2 - target) < 1, 'The seek thumb must land on the committed value')
   await page.mouse.move(box.x + box.width/2,box.y + box.height/2)
   await page.mouse.down()
   await page.mouse.move(box.x + 40,box.y + box.height/2)

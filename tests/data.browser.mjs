@@ -69,8 +69,14 @@ async function tasks(page) {
   const status = page.locator('#C29 [role=status]')
   await page.locator('#C29 .vq-data .vq-btn').click()
   assert.match(await status.textContent(), /已移至/)
-  await page.locator('#C29 .vq-data-action').click()
+  // The notice expands around its centre while the button independently
+  // compensates for that scale. Let both finish before aiming the pointer.
+  const notice = page.locator('#C29 .vq-notice')
+  await notice.evaluate(el => Promise.allSettled(el.getAnimations({subtree:true}).map(a => a.finished)))
+  const undo = notice.locator('.vq-data-action')
+  await undo.click()
   assert.match(await status.textContent(), /已还原/)
+  assert(await undo.isHidden())
 
   const retry = page.locator('#C30 .vq-btn')
   await retry.click()

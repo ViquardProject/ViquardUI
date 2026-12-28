@@ -1,7 +1,7 @@
 import { drag, type Lens } from './nav-gesture.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
-import { step, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
+import { presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
 import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
 import { labelProjection } from './nav-dock.js'
@@ -110,7 +110,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
   let pitch = 1, last = 0, frame = 0, pinned = false
   let painted = lensPose(state,edge,pitch,0)
   function advance(now: number) {
-    const again = step(state, Math.max(0, now - last))
+    const again = presentStep(state, Math.max(0, now - last))
     last = Math.max(last, now)
     return again
   }

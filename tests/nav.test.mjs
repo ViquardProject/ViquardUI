@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ScrollDensity, expandSheet } from '../dist/packages/core/nav.js'
 import { navIconMarkup } from '../dist/packages/components/nav.js'
-import { step, lensPose, catchPose, releaseSpeed } from '../dist/packages/core/nav-motion.js'
+import { step, presentStep, lensPose, catchPose, releaseSpeed } from '../dist/packages/core/nav-motion.js'
 import { edgePull } from '../dist/packages/core/elastic.js'
 import { tab, dock } from '../dist/packages/tokens/geometry.js'
 import { stripInk, observeRows } from '../dist/packages/components/nav/nav-rows.js'
@@ -357,4 +357,20 @@ test('retaining only visible row reflections follows both the list and its movin
   notify([leave(list)])
   assert.deepEqual(changes,['move','measure','release'], 'Changes to the rows must still invalidate an expansion')
   controller.abort()
+})
+
+
+test('sparse tab presentation retains expansion, turning point and final alignment', () => {
+  for(const first of [8,36,65,103,170,250]) {
+    const state={...journey(tab,1),lastSlot:2}
+    let width=0, peak=0
+    for(const dt of [first,126,98,72,100,120,140,112,102,102,114]) {
+      if(!presentStep(state,dt)) break
+      peak=Math.max(peak,state.x)
+      width=Math.max(width,(tab.width+tab.growth*state.lift+tab.stretch*state.stretch)/tab.width)
+    }
+    assert(width>1.1 && peak>1.01 && peak<1.04)
+    assert.deepEqual([state.x,state.lift,state.stretch],[1,0,0])
+  }
+  assert.equal(presentStep(journey(tab,1),1000),false)
 })

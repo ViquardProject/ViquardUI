@@ -125,3 +125,14 @@ export function step(state: State, dt: number): boolean {
   state.v = state.rise = state.stretch = state.rate = 0
   return false
 }
+
+// A cold compositor can miss the entire expansion of a short tab tap.
+// Preserve its first visible turn on sparse frames. Dragging, the dock and
+// time spent in a suspended page always use the actual elapsed interval.
+export function presentStep(state: State, dt: number) {
+  const tap = !state.dock && !state.down && !state.dragWidth
+  const travelling = Math.abs(state.goal - state.x) > .01 || Math.abs(state.v) > .45
+  // The first tab overshoot peaks at 233 ms. Sample at least four times
+  // along that path, then let the tail settle in real time.
+  return step(state, tap && travelling && dt < 480 ? Math.min(dt, 58) : dt)
+}

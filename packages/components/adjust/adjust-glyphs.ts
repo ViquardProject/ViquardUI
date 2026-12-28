@@ -65,9 +65,9 @@ function stamp({ context, src, target, density, color }: Sheet, shape: LensShape
   const rx = Math.min(half, (height / 2 - 6 * density) * shape.stretch);
   const ry = rx * shape.height / shape.stretch;
   const paper = src[color]! < 128 ? 235 : 52;
-  // The three ink samples share one displacement field. Keep their
-  // spacing stable throughout a crossing, even on a late frame.
-  const disperse = .39 * density * strength;
+  // The rim peaks at u = (8/9 - .36) / .64. Limit the red and blue
+  // samples to .22 CSS px either side of the original stroke.
+  const disperse = .26 * density * strength;
   data.set(src);
   function sample(x: number, y: number) {
     if (x < .5 || x >= width - .5 || y < .5 || y >= height - .5) return 0;

@@ -37,7 +37,7 @@ async function navigationSpring(page) {
   })
   const { tap, interrupted, back } = trace
   assert(tap.every(p => p.index === 1) && interrupted.every(p => p.index === 2) && back.every(p => p.index === 0))
-  assert(tap.some(p => p.x > 1.01) && tap.some(p => p.width > 1.1), '选区应先伸展再越过吸附点')
+  assert(tap.some(p => p.x > 1.01) && tap.some(p => p.width > 1.1), '选区应先伸展再越过吸附点 ' + JSON.stringify(tap))
   assert.deepEqual(tap.at(-1), { x: 1, width: 1, stretch: 0, lift: 0, index: 1 })
   assert.equal(back[0].x, interrupted.at(-1).x, '反向瞬间不应跳到前一个目标')
   assert.equal(back[0].stretch, interrupted.at(-1).stretch)

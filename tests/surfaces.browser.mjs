@@ -71,6 +71,7 @@ async function inline(page) {
 
   const slides = card(page, 56)
   await slides.locator('[data-ahead]').click()
+  assert(await slides.locator('[data-ahead]:focus').isVisible())
   assert.match(await slides.locator('output span:visible').innerText(), /晴湾/)
   await page.keyboard.press('ArrowRight')
   assert.match(await slides.locator('output span:visible').innerText(), /晚霞/)
@@ -79,6 +80,7 @@ async function inline(page) {
   await dial.locator('[data-trigger]').click()
   const choice = dial.locator('[data-quick] button').first()
   await choice.click()
+  assert(await choice.evaluate(button=>button===document.activeElement))
   assert.equal(await choice.getAttribute('aria-pressed'), 'true')
   await page.keyboard.press('Escape')
   assert(await dial.locator('[data-trigger][aria-expanded=false]:focus').isVisible())

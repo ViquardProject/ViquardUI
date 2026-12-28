@@ -96,12 +96,31 @@ async function pages(page) {
   assert.match(page.url(),/#C33-notes-26$/)
   await stage.locator('[data-offline]').check()
   await jump(28)
+  // Inspect the pending request in the same task as the real pointer click.
+  // On a busy runner a round trip can outlast the full 270 ms response.
+  const pending = await stage.evaluateHandle(root => {
+    let sample
+    root.querySelector('[data-retry]').addEventListener('click', () => {
+      const other = root.querySelector('[data-offline]')
+      other.focus()
+      sample = {
+        moved:document.activeElement === other,
+        busy:root.querySelector('[data-results]').getAttribute('aria-busy'),
+        page:root.querySelector('[aria-current=page]').textContent,
+        url:location.href,
+      }
+    }, {once:true})
+    return () => sample
+  })
   await stage.locator('[data-retry]').click()
   // Moving focus while the retry loads must not replace the original
   // jump field in the previous entry's history.
-  await stage.locator('[data-offline]').focus()
-  assert.equal(await current.textContent(),'26')
-  assert.match(page.url(),/#C33-notes-26$/)
+  const sample = await pending.evaluate(read => read())
+  await pending.dispose()
+  assert(sample.moved)
+  assert.equal(sample.busy,'true')
+  assert.equal(sample.page,'26')
+  assert.match(sample.url,/#C33-notes-26$/)
   await stage.locator('[data-page="28"][aria-current]').waitFor({state:'attached'})
   await page.evaluate(()=>history.back())
   await stage.locator('[data-page="26"][aria-current]').waitFor({state:'attached'})

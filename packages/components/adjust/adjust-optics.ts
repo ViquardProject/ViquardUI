@@ -52,9 +52,10 @@ function prepare(map: ReturnType<typeof field>) {
       const cross = nx * ny;
       const incidence = -.85 * ny + .42 * nx - 3.5 * Math.max(nx, 0) * Math.max(-ny, 0);
       const bounce = -Math.abs(ny) + .36 * nx + 2.8 * Math.min(0, cross) * Math.sign(nx);
-      // Sample the same directional light at three different depths.
+      // Keep the outgoing band distinct after the small projection is
+      // filtered into the scaled cap. The centre of the rail is unchanged.
       for (let channel = -1; channel <= 1; channel++) {
-        const d = depth - (channel === 0 ? .09 : channel * .119) * incidence;
+        const d = depth - (channel === 0 ? .09 : channel * .14) * incidence;
         const edge = ramp(1 - (d - .24) / .95);
         const secondary = .15 * ramp(1 - Math.abs(depth - 1.21 + channel * .34 * bounce) / 1.08);
         table[k++] = illumination * .99 * edge + secondary;

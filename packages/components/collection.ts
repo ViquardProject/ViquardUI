@@ -58,7 +58,6 @@ function tour(el:HTMLElement,signal:AbortSignal) {
     step=i===list.length?-1:i
     const visible=step>=0
     const source=list[step] ?? next
-    if(visible)origin.focus({preventScroll:true})
     if(visible&&previous<0){
       anchorMorph(panel,origin)
       panel.hidden=false
@@ -78,6 +77,9 @@ function tour(el:HTMLElement,signal:AbortSignal) {
       if(previous>=0)travel(panel,'panel',false,close)
     } else if(previous<0)travel(panel,'panel',true)
     else if(previous!==step)unfold(note,source,signal)
+    // Take the marker's interrupted pose before focus can flush layout.
+    // Pointer activation in WebKit still needs focus for Escape.
+    if(visible)origin.focus({preventScroll:true})
     if(i>=0&&previous!==step)change(el,i===list.length?'done':String(i))
   }
   navigate(list,signal)

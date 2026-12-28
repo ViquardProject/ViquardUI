@@ -56,3 +56,12 @@
   transform: scaleX(-1);
   --vq-cap-ray: calc(100% - var(--vq-lens-ray,37%));
 }
+/* The projected switch already contains a spectral highlight. Keep a
+   lighter contact glint over it so the outer reflection remains visible. */
+.vq-adjust-switch .vq-adjust-thumb:has(canvas)::after {
+  opacity: calc(.4 * var(--vq-lens-glow,0));
+}
+[data-tier=L2] .vq-adjust-switch :is(.vq-adjust-axis,.vq-adjust-slide:has(canvas),.vq-adjust-thumb:has(canvas)) {
+  isolation: isolate;
+  will-change: transform;
+}

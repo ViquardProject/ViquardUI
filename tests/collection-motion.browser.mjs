@@ -11,14 +11,24 @@ async function selection(page,id) {
     const items=el.querySelectorAll('[data-item]')
     const pos=i=>items[i].querySelector('.vc-selection').getBoundingClientRect()
     items[2].click()
+    // The whole tour guide also rises 50px when it opens. Hold that
+    // independent motion so its compositor travel cannot count as a
+    // marker jump between the two viewport measurements.
+    const guide=el.querySelector('.vc-guide')?.getAnimations().find(a=>a.transitionProperty==='translate')
+    if(guide){
+      guide.pause()
+      guide.currentTime=guide.effect.getTiming().duration*.3
+      await guide.ready
+    }
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     const from=pos(2)
     items[1].click()
     const to=pos(1)
+    guide?.play()
     return el.querySelector('.vc-selection').animate&&el.getAnimations({subtree:true}).length
       ?Math.hypot(from.left-to.left,from.top-to.top):0
   })
-  assert(gap<2,'Rapidly retargeted marker must start from its displayed position in C'+id)
+  assert(gap<2,'Rapidly retargeted marker must start from its displayed position in C'+id+' (gap '+gap+'px)')
   const item=group.locator('[data-item="1"]')
   await item.press(id===62?'ArrowDown':'ArrowRight')
   assert.equal(await group.locator('[aria-pressed=true]').getAttribute('data-item'),'2')

@@ -125,12 +125,15 @@ export function carousel(root:HTMLElement,signal:AbortSignal) {
     return
   }
   const release=drag(slides,signal,track,dir)
-  function step(by:number) {
+  function step(by:number,button?:HTMLButtonElement) {
+    // WebKit can leave focus outside the carousel after a pointer click.
+    // Keep subsequent arrow keys on the control that advanced the slide.
+    button?.focus({preventScroll:true})
     release()
     track.move(track.target()+by,dir())
   }
-  listen(root,'[data-back]',signal,()=>step(-1))
-  listen(root,'[data-ahead]',signal,()=>step(1))
+  listen(root,'[data-back]',signal,button=>step(-1,button))
+  listen(root,'[data-ahead]',signal,button=>step(1,button))
   root.addEventListener('keydown',e=>{
     if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey) return
     const index=track.wrap(track.target())
