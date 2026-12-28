@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { atOrigin, liftedInk } from './nav-lens.mjs'
 import { selectTier } from './motion-setup.mjs'
 
 const dock = '#C10 .vq-nav-dock'
@@ -31,32 +32,22 @@ function metrics(bar) {
 
 async function checkGeometry(bar, width) {
   const { drift, ...shape } = await metrics(bar)
-  assert(drift < .2, 'The selected icon, projection and glass moved apart by ' + drift + 'px')
-  assert(Math.abs(shape.width - width) < .1, 'The editor must preserve the dock width')
-  assert(Math.abs(shape.pitch - (width - 20) / 4) < .1, 'The dock must have four equal slots')
+  const measured = JSON.stringify({ expectedWidth:width, drift, ...shape })
+  assert(drift < .2, 'The icon, projection and glass must share one centre ' + measured)
+  assert(Math.abs(shape.width - width) < .1, 'The editor must preserve the dock width ' + measured)
+  assert(Math.abs(shape.pitch - (width - 20) / 4) < .1, 'The dock must have four equal slots ' + measured)
   assert.deepEqual(shape, { height:62, width:shape.width, pitch:shape.pitch, slotHeight:54, iconY:-7,
     font:'10px', copyFont:'10px' })
 }
 
 async function checkLift(page, bar) {
   const item = bar.locator('a[aria-current]')
+  const { x, y, width, height } = await item.boundingBox()
+  const clip = { x:x+width/2-18, y:y+height/2-25, width:36, height:50 }
   await item.hover()
   await page.mouse.down()
   try {
-    await page.waitForFunction(selector => {
-      const style = document.querySelector(selector).style
-      return style.getPropertyValue('--vq-lifted') === '1' && style.getPropertyValue('--vq-stretch') === '0'
-    }, dock)
-    const sample = item.locator('[data-vq-sample]')
-    const glass = bar.locator('.vq-nav-glass')
-    const { x, y, width, height } = await glass.boundingBox()
-    const clip = { x:x+width/2-18, y:y+height/2-25, width:36, height:50 }
-    // The dark outline must be fully hidden under the magnified blue artwork.
-    const lifted = await page.screenshot({ clip })
-    await sample.evaluate(node => { node.style.visibility = 'hidden' })
-    const isolated = await page.screenshot({ clip })
-    await sample.evaluate(node => node.style.removeProperty('visibility'))
-    assert(lifted.equals(isolated), 'The source glyph shows through the lifted icon')
+    await liftedInk(page, '#C10', item.locator('[data-vq-sample]'), bar.locator('.vq-nav-glass'), clip)
   } finally {
     await page.keyboard.press('Escape')
     await page.mouse.up()
@@ -70,6 +61,7 @@ export async function check(page) {
   await selectTier(page,'L1','Tab Bar preview')
   await checkGeometry(bar,width)
   await checkLift(page, bar)
+  await atOrigin(page, '#C10')
   const field = page.locator('#lab-code')
   const source = JSON.parse(await field.inputValue())
   for (const width of [402,390,320]) {
@@ -94,6 +86,7 @@ export async function check(page) {
   await page.locator('#lab-sidebar [data-group="-1"]').click()
   await page.locator('#C10 .lab-source').click()
   assert.equal(await list.evaluate(el => el.scrollTop),135)
+  await bar.evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)))
   assert.equal((await bar.boundingBox()).width,48)
   await bar.locator('a:visible').click()
   await page.locator(dock+':not([data-compact])').waitFor()
