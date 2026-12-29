@@ -1,5 +1,6 @@
 import { flipGroup } from '../../dom/morph.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { seatCurve } from '../../tokens/timing.js'
 import { orderedLocalTimes } from '../../core/data.js'
 import { afterFormReset } from '../shared/field-reset.js'
@@ -11,7 +12,7 @@ import { bindLocalEditor, localValue, withinBounds } from './data-local.js'
 export function bindAutoSize(field: HTMLTextAreaElement, signal: AbortSignal) {
   if (CSS.supports('field-sizing', 'content') && getComputedStyle(field).getPropertyValue('field-sizing') === 'content') return
   const original = field.style.height
-  let width = 0
+  let width = 0, frame = 0
   function fit() {
     if (signal.aborted || !field.clientWidth) return
     width = field.clientWidth
@@ -23,13 +24,20 @@ export function bindAutoSize(field: HTMLTextAreaElement, signal: AbortSignal) {
   }
   listen(signal, field, 'input', fit)
   afterFormReset(field.form, signal, fit)
+  // Measuring and writing the observed box in the same delivery can
+  // trigger a ResizeObserver loop when the column count changes.
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-    if (width !== field.clientWidth) fit()
+    if (frame || !field.clientWidth || width === field.clientWidth) return
+    frame = requestFrame(() => {
+      frame = 0
+      if (width !== field.clientWidth) fit()
+    })
   })
   size?.observe(field)
   const style = new MutationObserver(fit)
   style.observe(field, { attributeFilter: ['class', 'rows'] })
   signal.addEventListener('abort', () => {
+    cancelFrame(frame)
     size?.disconnect()
     style.disconnect()
     field.style.height = original

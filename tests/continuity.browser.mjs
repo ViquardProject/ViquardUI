@@ -39,10 +39,15 @@ async function editor(page) {
     const open = el.querySelector('[aria-controls]')
     const other = el.cloneNode(true)
     el.after(other)
-    // The second editor halves the available width. Let textarea autosizing
-    // and layout finish before comparing the two faces of the same toolbar.
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
+    // The second editor halves the available width. Wait for resize delivery,
+    // the scheduled textarea fit, then the layout that includes that fit.
+    await new Promise(resolve => {
+      const changed = new ResizeObserver(() => {
+        changed.disconnect()
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      })
+      changed.observe(el)
+    })
     const height = el.offsetHeight
     bar.id = 'editor-2-format'
     open.setAttribute('aria-controls', bar.id)
@@ -50,10 +55,14 @@ async function editor(page) {
     const sample = {height, next:el.offsetHeight, area:getComputedStyle(open).gridArea,
       expanded:open.getAttribute('aria-expanded'), focused:document.activeElement===el.querySelector('textarea'),
       other: other.querySelector('[role=toolbar]').offsetHeight }
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    sample.settled = el.offsetHeight
     other.remove()
     return sample
   })
   assert.equal(result.height, result.next, 'editor height depends on ID')
+  assert.equal(result.height, result.settled, 'editor height changed after focus')
   assert.equal(result.expanded, 'false')
   assert(result.focused)
   assert.notEqual(result.area,'auto')
