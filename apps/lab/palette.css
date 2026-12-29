@@ -45,7 +45,7 @@
   #lab-color::before { display: none; }
 }
 .lab-section[data-set="0"] > .lab-grid { grid-column: 1 / -1; margin-top: 10px; }
-@media (max-width: 440px) {
+@media (max-width: 25.5rem) {
   .lab-section[data-set="0"] { grid-template-columns: minmax(0,1fr); }
   .lab-section[data-set="0"] > .lab-palette { justify-content: start; margin-top: 4px; }
 }

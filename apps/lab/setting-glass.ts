@@ -1,6 +1,6 @@
 import { bounds, clearProjection, expose, moving as flightState, paneRadius, projecting, type Layer } from './surfaces-projection.js'
 import { registerPlane } from './planes.js'
-import { projection, type Shape } from './setting-rim.js'
+import { exposePaper, panelInk, projection, type Shape } from './setting-rim.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
@@ -36,8 +36,9 @@ function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: numb
   if (low.canvas.width !== w) low.canvas.width = w
   if (low.canvas.height !== h) low.canvas.height = h
   low.drawImage(source,0,0,w,h)
-  while (w > (area.w + 32)/spread && h > 1) {
-    const x = Math.ceil(w/2), y = Math.ceil(h/2)
+  const width = Math.ceil((area.w + 32)/spread), height = Math.ceil((area.h + 32)/spread)
+  while (w > width && h > height) {
+    const x = Math.max(width,Math.ceil(w/2)), y = Math.max(height,Math.ceil(h/2))
     low.drawImage(low.canvas,0,0,w,h,0,0,x,y)
     w = x
     h = y
@@ -45,7 +46,20 @@ function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: numb
   return { canvas:low.canvas,w,h }
 }
 
-function optics(layer: Layer, menu = false, movingPane = false) {
+function transmit(dst:Brush, scene:{canvas:HTMLCanvasElement,w:number,h:number}, area:Rect, shapes:Shape[], alpha:number) {
+  for (const shape of shapes) {
+    dst.save()
+    box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
+    dst.clip()
+    dst.globalAlpha = alpha
+    // Keep the flat centre registered to the original crop. Even a slight
+    // scale here causes a second edge when the pane crosses a thin line.
+    dst.drawImage(scene.canvas,0,0,scene.w,scene.h,-16,-16,area.w+32,area.h+32)
+    dst.restore()
+  }
+}
+
+function optics(layer: Layer, menu = false, movingPane = false, panel?:HTMLElement) {
   const dst = brush(), source = brush(true), low = brush()
   if (!dst || !source || !low) return
   const canvas = dst.canvas
@@ -59,7 +73,7 @@ function optics(layer: Layer, menu = false, movingPane = false) {
     const fine = root.dataset.tier === 'L2', dark = root.dataset.theme === 'dark'
     const budget = previewPixels.projection[fine ? 'L2' : 'L1']
     const cap = layer === 'pane' ? budget.pane / panes : budget[layer]
-    const scale = Math.min(1, Math.sqrt(cap / ((area.w + 32) * (area.h + 32))))
+    const scale = Math.min(fine && layer === 'pane' ? Math.min(2,devicePixelRatio) : 1, Math.sqrt(cap / ((area.w + 32) * (area.h + 32))))
     size(dst,area.w,area.h,scale)
     size(source,area.w,area.h,scale,16)
     if (dirty || !viewport || area.x - 16 < viewport.x || area.y - 16 < viewport.y ||
@@ -71,26 +85,34 @@ function optics(layer: Layer, menu = false, movingPane = false) {
       cards = new WeakMap()
       rows = measure(viewport,cards)
     }
-    zoomable = paintScene(source,rows,area,dark,layer === 'pane')
-    const soft = wash && diffuse(low,source.canvas,area,menu ? 5 : 9)
+    const face = dst
+    const {canvas} = source
     dst.clearRect(0,0,area.w,area.h)
     const density = tint()
-    for (const shape of shapes) {
-      if (soft) {
-        dst.save()
-        box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
-        dst.clip()
-        const tintLoss = Math.max(0,density-.5)
-        const transmission = dark ? .30 - .21 * density : .34 - .23 * density
-        dst.globalAlpha = layer === 'pane' ? 1-tintLoss : Math.min(.74,transmission * wash)
-        const lens = Math.min(.035,4/Math.max(shape.w,shape.h))
-        const x = shape.x + shape.w/2 + 16, y = shape.y + shape.h/2 + 16
-        dst.drawImage(soft.canvas,0,0,soft.w,soft.h,-16-lens*x,-16-lens*y,(area.w + 32)*(1+lens),(area.h + 32)*(1+lens))
-        dst.restore()
-      }
+    const alpha = 1 - Math.max(0,density-.5)
+    let ink: 'black' | 'white' | undefined
+    zoomable = paintScene(source,rows,area,dark,layer === 'pane' || layer === 'setting' ? () => {
+      const scene = diffuse(low,canvas,area,8+16*density)
+      const image = low.getImageData(0,0,scene.w,scene.h)
+      ink = panelInk(image,panel?.dataset.glassInk,area)
+      exposePaper(image,ink)
+      low.putImageData(image,0,0)
+      transmit(face,scene,area,shapes,1)
+    } : undefined)
+    const reading = layer === 'pane' || ink
+    if (wash && !ink) {
+      // When only public text is available, separate the two reading
+      // planes. The sharp source still supplies every edge ray.
+      const scene = diffuse(low,canvas,area,menu ? 10 : 14)
+      const transmission = dark ? .30 - .21 * density : .34 - .23 * density
+      transmit(dst,scene,area,shapes,reading ? alpha : Math.min(.74,transmission*wash))
     }
-    const strength = layer === 'pane' ? .9 : wash ? .65 * Math.sqrt(wash) : .75
-    rim(area,shapes,Math.min(1,strength * (1-.58*density)),shift,fine,dark)
+    const strength = reading ? 1 : wash ? .73 * Math.sqrt(wash) : .88
+    rim(area,shapes,Math.min(1,strength * (1-.38*density)),shift,fine,dark)
+    if (panel && panel.dataset.glassInk !== ink) {
+      if (ink) panel.dataset.glassInk = ink
+      else delete panel.dataset.glassInk
+    }
   }
   return { canvas,draw,card:(node:Element)=>cards.get(node),hasCover:() => zoomable }
 }
@@ -112,6 +134,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     cancelFrame(frame)
     frame = 0
     registerPlane(panel)
+    delete panel.dataset.glassInk
     surface?.canvas.remove()
     surface = area = undefined
     if (pane) { clearProjection(panel); key = '' }
@@ -130,7 +153,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     const scroll = moving || flight, stale = dirty
     moving = dirty = false
     if (pane && !changed && key === state) return
-    surface ??= optics(layer,menu,project)
+    surface ??= optics(layer,menu,project,panel)
     if (!surface) return
     const { canvas,draw } = surface
     key = state

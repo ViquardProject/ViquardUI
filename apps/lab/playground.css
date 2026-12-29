@@ -1,13 +1,12 @@
+@import "./preview-ink.css";
 #lab-workbench {
-  --soft: radial-gradient(ellipse 85% 110% at 95% 120%, #fda2ab 0%, transparent 75%),
-    radial-gradient(ellipse 70% 90% at 20% 20%, #b9eafe 5%, transparent 90%), linear-gradient(155deg,#9c80fc,#f6c4d5);
   --plain: var(--gallery-soft);
   --paper: var(--plain);
-  padding: clamp(26px, 3.6vh, 46px) 0 24px;
+  padding: clamp(14px, 2vh, 24px) 0 24px;
 }
 #lab-workbench[data-paper=lake] { --paper: var(--lake); }
 #lab-workbench[data-paper=coast] { --paper: var(--coast); }
-#lab-workbench[data-paper=soft] { --paper: var(--soft); }
+#lab-workbench[data-paper=soft] { --paper: var(--lab-paper,var(--plain)); }
 #lab-workbench[data-paper=plain] .lab-viewport { --vq-control-art: none; }
 #lab-example .lab-card {
   background: transparent;
@@ -20,13 +19,13 @@
 #lab-example .lab-card:focus-visible:not(:target) h3 { text-decoration: underline; text-underline-offset: 5px; }
 #lab-example .lab-heading { padding: 0; gap: 10px; }
 #lab-example h3[id^=title-] {
-  font-size: clamp(2rem, 2.7vw, 2.625rem);
+  font-size: clamp(1.5rem, 1.9vw, 1.875rem);
   font-weight: 700;
   letter-spacing: -.035em;
   gap: 6px 16px;
 }
 #lab-example h3[id^=title-] span {
-  font-size: 1.5rem;
+  font-size: 1.125rem;
   color: var(--gallery-dim);
   font-weight: 450;
   letter-spacing: -.025em;
@@ -34,17 +33,20 @@
 #lab-example .lab-source { display: none; }
 #lab-example .lab-card-actions { gap: 8px; }
 #lab-example .lab-card-actions button {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   opacity: 1;
   color: var(--vq-ink);
   border: 1px solid var(--gallery-rule);
 }
-#lab-example .lab-card-actions svg { width: 20px; height: 20px; }
+#lab-example .lab-card-actions svg { width: 18px; height: 18px; }
+@media (max-width:900px), (any-pointer:coarse) {
+  #lab-example .lab-card-actions button { min-width: 44px; min-height: 44px; }
+}
 #lab-intro {
   color: var(--gallery-dim);
-  font-size: 1.0625rem;
-  margin: 10px 0 24px;
+  font-size: .9375rem;
+  margin: 6px 0 16px;
   line-height: 1.65;
   text-wrap: pretty;
 }
@@ -108,102 +110,19 @@
   display: block;
   margin: 0 auto 1px;
 }
-/* On a photograph or gradient, blur only the individual controls.
-   Ink follows the public background. Popovers keep their theme colours. */
-:root:is([data-tier=L1], [data-tier=L2]):not([data-solid=true], [data-contrast=true], [data-motion=reduce]) #lab-example {
-  .lab-viewport .vq-collection > [data-glass=panel]:only-child:not([data-vq-shine=bevel]),
-  .lab-viewport .vq-sf > [data-glass=panel]:not(dialog, [data-vq-shine=bevel]),
-  .lab-viewport .lab-stage > .vq-vf.vq-crystal:not([data-vq-shine=bevel]),
-  .lab-viewport :is(.vq-nav-route, .vq-data-list, .vq-order, .vq-data-scroll),
-  .lab-viewport .vq-nav-work > .vq-field:not([data-vq-shine=bevel]),
-  .lab-viewport .lab-stage > .vq-step:not([data-vq-shine=bevel], [data-vq-flex])::before,
-  .lab-viewport .lab-stage > :is(.vq-row, .vq-stack, .vq-nav) > :is(.vq-chip, .vq-btn):not(.vq-primary, [data-vq-shine=bevel], [data-vq-flex], [data-vq-optic])::before {
-    -webkit-backdrop-filter: blur(var(--vq-diffusion));
-    backdrop-filter: blur(var(--vq-diffusion));
-  }
-  .lab-viewport {
-    --vq-diffusion: calc(.25px + 2px * var(--vq-glass-tint,.5));
-    --theme-ink: var(--vq-ink);
-    --theme-muted: var(--vq-muted);
-    --paper-ink: #101116;
-  }
-  .lab-viewport[data-ink=white] {
-    --paper-ink: white;
-    .vq-nav-dock {
-      --vq-dock-ink: #87d7ff;
-    }
-  }
-  .lab-viewport[data-ink] .lab-stage {
-    --vq-ink: var(--paper-ink);
-    --vq-muted: #1d2129;
-    --vq-wash: color-mix(in srgb,var(--vq-accent) 20%,transparent);
-    --vq-tint: var(--vq-wash);
-    --edge: #fffb;
-    color: var(--vq-ink);
-    text-shadow: 0 1px 2px var(--edge), 0 0 5px var(--edge);
-  }
-  .lab-viewport[data-ink=white] .lab-stage {
-    --vq-muted: #f4f6ff;
-    --edge: #071426e0;
-  }
-  .lab-viewport[data-ink] {
-    .vq-vf {
-      --vf-fill: transparent;
-    }
-    .vq-adjust-segments {
-      --vq-adjust-select: transparent;
-      text-shadow: none;
-    }
-    .vq-adjust-segments .vq-adjust-thumb {
-      box-shadow: var(--vq-rim-shadow), 0 1px 4px #0003;
-    }
-    .vq-table tbody th {
-      color: var(--theme-ink);
-      text-shadow: none;
-    }
-    .vq-field:focus {
-      color: var(--theme-ink);
-      text-shadow: none;
-      background-color: var(--vq-surface);
-    }
-    .vq-nav-dock,
-    [data-vq-pane]:is([style*=--vq-environment], :has(> [data-pane-glass])) {
-      --vq-ink: var(--paper-ink);
-      --vq-muted: var(--paper-ink);
-      color: var(--paper-ink);
-      text-shadow: 0 1px 2px var(--edge), 0 0 4px var(--edge);
-    }
-    :is(.vq-sf-postcard, .vq-float, dialog, [data-vq-pane], .vq-primary, [data-glass=accent], .vq-adjust-slot, .vq-playing, .vq-table thead, .vq-nav-table thead, .vq-union) {
-      --vq-ink: var(--theme-ink);
-      --vq-muted: var(--theme-muted);
-      text-shadow: none;
-    }
-    :is(.vq-btn:not(.vq-primary), .vq-field, .vq-toolgroup, .vq-toolgroup button, .vq-adjust-number input, .vq-step input, .vq-nav-list .vq-btn, .vq-data output, .vf-total button, .vq-checks label, .vq-sf > [data-report]) {
-      text-shadow: 0 1px 2px var(--edge), 0 0 5px var(--edge);
-    }
-    :is(.vq-checks label:has(input:checked), .vq-chip button[aria-pressed=true], .vq-data output, .vq-nav-list .vq-btn[aria-pressed=true], .vf-total button, .vq-sf button[data-read], .vq-adjust-number, .vq-sf > [data-report]) {
-      color: var(--vq-ink);
-    }
-    :is(.vq-toolgroup, .vq-adjust-header, .vq-nav-icon, .vq-step, .vf-stars) svg {
-      filter: drop-shadow(0 1px 1px var(--edge));
-    }
-  }
-}
-/* Leave the buttons on the photo, but back the result text with the
-   theme's reading surface. Plain backgrounds need no extra layer. */
-#lab-workbench:not([data-paper=plain]) :is(.lab-buttons,.lab-filter) output {
-  color: var(--theme-ink,var(--vq-ink));
-  text-shadow: none;
-  background: var(--vq-panel);
+/* Results belong to the foreground. Keep the gap between controls clear. */
+#lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] :is(.lab-buttons,.lab-filter) output {
+  color: var(--vq-ink);
+  text-shadow: 0 .6px 1px var(--edge),0 0 1.3px var(--edge);
+  background: transparent;
   padding: 4px 10px;
-  border-radius: 8px;
 }
 /* Opaque fields use the theme foreground, even when the photo needs white ink. */
-#lab-example .lab-viewport[data-ink] {
-  .vq-week label span, .lab-contrast .vq-color, .vq-color-channels label { text-shadow: none; }
-  .vq-week :not(:checked) + span, .lab-contrast .vq-color { color: var(--theme-ink,var(--vq-ink)); }
+#lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
+  .vq-week :checked + span, .vq-color-channels label { text-shadow: none; }
+  .vq-week :disabled:not(:checked) + span { color: var(--theme-ink,var(--vq-ink)); }
   .vq-color-channels label input { color: var(--theme-ink,var(--vq-ink)); }
-  .lab-contrast .vq-color > span > span, .vq-color-channels label { color: var(--theme-muted,var(--vq-muted)); }
+  .vq-color-channels label { color: var(--theme-muted,var(--vq-muted)); }
 }
 #lab-example #C06 .lab-stage::before { max-width: 22rem; margin-inline: auto; }
 #lab-example #C37 .lab-stage::before { inset-inline: -10px; max-width: 1180px; margin-inline: auto; }
@@ -216,12 +135,21 @@
   inset-inline-end: 16px;
   border: 1px solid #ffffff59;
   border-radius: 32px;
-  background: #17253942;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: #172539bd;
   color: white;
   box-shadow: 0 3px 12px #10122716;
 }
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  .lab-viewport[data-ink] :is(#lab-zoom,#lab-backgrounds) {
+  color:var(--paper-ink);
+  background:var(--vq-ray-image,none) center / 100% 100% border-box,
+    color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
+  border-color:transparent;
+  box-shadow:var(--vq-rim-shadow),0 0 0 .6px #08112636,0 3px 12px #10122724;
+}
+.lab-viewport[data-ink] #lab-zoom svg { filter:drop-shadow(0 .8px 1px #ffffffa6); }
+.lab-viewport[data-ink=white] #lab-zoom svg { filter:drop-shadow(0 .8px 1px #071022ba); }
+.lab-viewport[data-ink] #lab-zoom:hover { box-shadow:var(--vq-rim-shadow),0 0 0 1px currentColor; }
 #lab-zoom { top: 16px; display: grid; place-items: center; width: 40px; height: 40px; }
 #lab-workbench[data-paper=plain] :is(#lab-zoom,#lab-backgrounds), #lab-zoom:hover { background: #1b273b80; }
 #lab-zoom[aria-expanded=false] svg:last-child, #lab-zoom[aria-expanded=true] svg:first-child { display: none; }
@@ -237,7 +165,7 @@
 #lab-backgrounds button::after { content: ''; position: absolute; inset: -6px; }
 #lab-backgrounds button[data-paper=lake] { --swatch: var(--lake); }
 #lab-backgrounds button[data-paper=coast] { --swatch: var(--coast); }
-#lab-backgrounds button[data-paper=soft] { --swatch: var(--soft); }
+#lab-backgrounds button[data-paper=soft] { --swatch: var(--lake); }
 #lab-backgrounds button[data-paper=plain] { --swatch: var(--plain); }
 #lab-backgrounds button[aria-checked=true] { outline: 2px solid white; outline-offset: 2px; }
 #lab-backgrounds button:focus-visible { box-shadow: 0 0 0 5px var(--gallery-blue); }
@@ -273,11 +201,10 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   #lab-workbench #lab-tips { row-gap: 14px; }
 }
 @media (max-width:650px) {
-  #lab-workbench { padding: 16px 0; }
-  #lab-example h3[id^=title-] { font-size: 1.75rem; gap: 4px 10px; }
+  #lab-workbench { padding: 10px 0; }
+  #lab-example h3[id^=title-] { font-size: 1.375rem; gap: 4px 10px; }
   #lab-example h3[id^=title-] span { font-size: 1.1875rem; }
   #lab-example .lab-card-actions { gap: 4px; }
-  #lab-example .lab-card-actions button { width: 42px; }
   #lab-intro { margin: 6px 0 16px; font-size: 1rem; }
   .lab-viewport { padding: 68px 0 74px; min-height: 265px; border-radius: 18px; }
   #lab-workbench[data-zoom] .lab-viewport { --inset: 12px; }
@@ -299,11 +226,11 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   --vq-key: .88;
   background-color: transparent;
 }
-#lab-main .vq-sf [data-vq-lens]:not([data-glass=accent], [aria-pressed=true]) {
+#lab-main .vq-sf [data-vq-lens]:not([data-glass=accent]) {
   color: #101116;
   text-shadow: 0 1px 2px #fff9;
 }
-#lab-main .vq-sf [data-vq-lens=white]:not([data-glass=accent], [aria-pressed=true]) {
+#lab-main .vq-sf [data-vq-lens=white]:not([data-glass=accent]) {
   color: #fff;
   text-shadow: 0 1px 3px #000b;
 }
@@ -316,9 +243,12 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
   box-shadow:
     inset 0 1px 1px #fffc,
     inset 0 -1px 2px #e2f3ff96,
-    inset 0 -4px 6px #0e163133;
+    inset 0 -4px 6px #0e163133,
+    inset 0 0 0 var(--quick-ring,0px) currentColor;
 }
-#lab-main .vq-sf [data-vq-lens]:is([data-glass=accent], [aria-pressed=true])::before {
+#lab-main .vq-sf [data-quick] [data-vq-lens]::before { transition: box-shadow var(--sf-morph,0s); }
+#lab-main .vq-sf [data-quick] [aria-pressed=true] { --quick-ring: 1.5px; }
+#lab-main .vq-sf [data-vq-lens][data-glass=accent]::before {
   background-color: var(--vq-accent);
   background-blend-mode: screen, soft-light;
 }

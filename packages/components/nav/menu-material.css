@@ -25,7 +25,7 @@
      (the projection) separately from the stationary coat and text. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     :is(.vq-nav-menu,.vq-union-menu,.vq-choices,.vq-nav-sheet[data-fine]) {
-    --vq-graze: linear-gradient(160deg,#ffffff60,transparent 11%,transparent 89%,#ffffff33);
+    --vq-graze: linear-gradient(160deg,#ffffff42,transparent 6%,transparent 94%,#ffffff22);
     --vq-rim-shadow: inset .5px 1px .8px var(--vq-sky), inset -.5px -.8px .8px var(--vq-return),
       inset 0 -3px 5px #18335f0e;
     --vq-pane-alpha: calc(.955 + .045 * var(--vq-glass-tint,.5));
@@ -38,7 +38,7 @@
     --vq-pane-depth: #0007;
     --vq-sky: #ffffff60;
     --vq-return: #ffffff35;
-    --vq-graze: linear-gradient(160deg,#ffffff1f,transparent 11%,transparent 89%,#ffffff0d);
+    --vq-graze: linear-gradient(160deg,#ffffff1f,transparent 6%,transparent 94%,#ffffff0d);
   }
   /* Side columns cast the long part of their shadow away from the parent. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
@@ -94,7 +94,6 @@
     background-position-x: calc(18px - clamp(40px,var(--vq-tip-x),var(--vq-tip-width) - 40px));
   }
   .vq-callout[data-vq-pane][data-side=above]::after {
-    transform: scaleY(-1);
     background-position-y: bottom;
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])

@@ -201,7 +201,8 @@ async function glass(page) {
       assert.equal(clear.color, tinted.color)
       assert.equal(clear.blur, 'none')
     } else {
-      assert.notEqual(clear.color, tinted.color)
+      // Density changes diffusion on live glass, without a colour wash.
+      assert.notDeepEqual(clear, tinted)
       if (await page.evaluate(() => CSS.supports('backdrop-filter', 'blur(1px)') ||
         CSS.supports('-webkit-backdrop-filter', 'blur(1px)'))) assert.match(clear.blur, /blur/)
     }

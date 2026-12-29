@@ -43,14 +43,14 @@ async function ready(page,theme) {
 }
 
 // 用画布读取浏览器实际合成的底色，兼容 rgb、color(srgb …) 等不同的序列化结果。
-// 默认强度只保留透射图像和轮廓。超过一半后才逐渐加深底色。
+// 有实景背景时强度只调节扩散，不应向透射图像添加底色。
 async function controlTint(page) {
   const samples = await page.evaluate(()=>{
     const root=document.documentElement, key='--vq-glass-tint'
     const previous=root.style.getPropertyValue(key)
     const faces=[
       ['#C01 .vq-btn:not(.vq-primary)','::before'],['#C09 [role=tablist] .vq-nav-glass','::before'],
-      ['#C10 .vq-nav-dock'],['#C13 [data-dock]'],['#C38 .vq-crystal'],['#C62 .vq-crystal']
+      ['#C01 .vq-primary','::before'],['#C01 output'],['#C10 .vq-nav-dock'],['#C13 [data-dock]'],['#C38 .vq-crystal'],['#C62 .vq-crystal']
     ]
     const paint=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
     paint.canvas.width=paint.canvas.height=1
@@ -60,9 +60,10 @@ async function controlTint(page) {
         root.style.setProperty(key,String(tint))
         return faces.map(([selector,pseudo])=>{
           paint.fillStyle='#000'
-          paint.fillStyle=getComputedStyle(document.querySelector(selector),pseudo).backgroundColor
+          const style=getComputedStyle(document.querySelector(selector),pseudo)
+          paint.fillStyle=style.backgroundColor
           paint.fillRect(0,0,1,1)
-          return {theme:root.dataset.theme,tint,selector,alpha:paint.getImageData(0,0,1,1).data[3]}
+          return {theme:root.dataset.theme,tint,selector,filter:style.backdropFilter,alpha:paint.getImageData(0,0,1,1).data[3]}
         })
       })
     } finally {
@@ -71,9 +72,10 @@ async function controlTint(page) {
     }
   })
   for(const {theme,tint,selector,alpha} of samples) {
-    const expected=255*Math.max(0,tint-.5)
-    assert(Math.abs(alpha-expected)<=.5,`${theme} · ${selector} 强度 ${tint} 时底色透明通道应为 ${expected}，实际为 ${alpha}`)
+    assert.equal(alpha,0,`${theme} · ${selector} 强度 ${tint} 时底色透明通道应为 0，实际为 ${alpha}`)
   }
+  const blur=samples.filter(s=>s.selector===control).map(s=>Number(s.filter.match(/blur\(([.\d]+)px\)/)?.[1] ?? 0))
+  assert(blur[0]===0 && blur.slice(1).every((b,i)=>b>blur[i]),'Glass diffusion must increase with strength: '+blur)
 }
 
 export async function check(page) {

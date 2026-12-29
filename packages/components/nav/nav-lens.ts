@@ -1,7 +1,7 @@
 import { drag, type Lens } from './nav-gesture.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
-import { presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
+import { position, presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
 import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
 import { labelProjection } from './nav-dock.js'
@@ -78,9 +78,9 @@ function passing({ x, lift, stretch }: Pose, state: State, point: number, wide:b
 
 // A captured fingertip owns the centre. Keep the spring behind it for
 // strain and lighting, and hand off from the visible pose on release.
-function heldPosition(state:State, lift:number, wide:boolean) {
+function heldPosition(state:State, lift:number, wide:boolean, point:number) {
   const spread=state.dock ? (wide ? dock : compactDock).spread*lift : 0
-  return (state.goal + spread*state.lastSlot/2)/(1+spread)
+  return (point + spread*state.lastSlot/2)/(1+spread)
 }
 
 function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
@@ -94,7 +94,7 @@ function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
     const direction = bar.matches(':is(:dir(rtl))') ? -1 : 1
     const angle = direction * (.19 * (x / Math.max(1,state.lastSlot) - .5) + .25 * Math.tanh(state.v * .51))
     gleam += (angle - gleam) * (again ? 1 - Math.exp(-elapsed / 39) : 1)
-    project?.(lift)
+    project?.({lift,stretch,offset:direction*(x-state.lastSlot/2),gleam})
     if (again === undefined) return
     bar.style.setProperty('--vq-gleam-pos',((.5 + gleam) * 100).toFixed(2) + '%')
     bar.style.setProperty('--vq-gleam-shift',(gleam*1.8).toFixed(3)+'px')
@@ -104,11 +104,28 @@ function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
   }
 }
 
+function settle(state:State) {
+  state.x = state.destination = state.goal
+  state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
+}
+
+// Fingers stay in viewport coordinates. A mouse or pen catches the
+// aligned artwork as the rail spreads, retaining the original grab.
+type Grip = false | 'finger' | 'rail'
+
+// Only constrain the displayed position after horizontal intent is
+// established. The spring keeps driving shape, glints and release speed.
+function gripMode(bar:HTMLElement, caught:boolean): Grip {
+  return caught ? 'finger' : bar.hasAttribute('data-vq-track') && 'rail'
+}
+
 /** 位置单位为等宽槽位，独立于字号和方向。CSS 负责转为真实位置。 */
 function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
   const paint=projector(bar,state,signal)
   const wide=()=>!!bar.closest('[data-vq-navigation=wide]'), edge=edgePull()
-  let pitch = 1, last = 0, frame = 0, pinned = false
+  let pitch = 1, last = 0, frame = 0
+  let pinned: Grip = false
+  const anchor = (lift:number, point=state.goal) => pinned==='finger' ? heldPosition(state,lift,wide(),point) : point
   let painted = lensPose(state,edge,pitch,0)
   function advance(now: number) {
     const again = presentStep(state, Math.max(0, now - last))
@@ -119,7 +136,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     frame = 0
     const again = advance(now)
     painted = lensPose(state,edge,pitch,now)
-    if (pinned) painted.x += heldPosition(state,painted.lift,wide()) - state.x
+    if (pinned) painted.x = anchor(painted.lift, state.goal + (painted.x - position(state)))
     paint(now,painted,again)
     if (again || edge.busy()) frame = requestFrame(draw)
     else bar.removeAttribute('data-vq-moving')
@@ -130,14 +147,13 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     bar.removeAttribute('data-vq-moving')
     pinned = state.down = false
     frame = 0
-    state.x = state.destination = state.goal
-    state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
+    settle(state)
     painted = lensPose(state,edge,pitch,0)
     paint(0,painted)
     for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch', '--vq-gleam-pos','--vq-gleam-shift']) bar.style.removeProperty(key)
   }
   signal.addEventListener('abort', stop, { once: true })
-  function run(active: boolean, goal: number, down = false, width = 0, beyond?: number, pin = false) {
+  function run(active: boolean, goal: number, down = false, width = 0, beyond?: number, pin:Grip = false) {
     if (!active || signal.aborted || document.hidden) {
       state.goal = goal
       return stop()
@@ -151,8 +167,8 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
       bar.style.setProperty('--vq-position', String(painted.x))
       frame = requestFrame(draw)
     }
-    if (pin && !pinned) { state.x = goal; state.v = 0; edge.tick(now,true) }
-    if (pinned && !pin) state.x = heldPosition(state,Math.max(0,Math.min(1,state.lift)),wide())
+    if (pin==='finger' && !pinned) { state.x = goal; state.v = 0; edge.hold(beyond ?? 0,Math.min(16,width*.2)) }
+    if (pinned && !pin) state.x = anchor(Math.max(0,Math.min(1,state.lift)))
     pinned = pin
     if (state.dragWidth && !width) releaseSpeed(state, goal)
     if (width) pitch = width
@@ -161,17 +177,16 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     state.dragWidth = width
     state.down = down
   }
-  const hit = (point: number) => passing(painted,state,point,wide())
-  const hold = () => catchPose(state, painted, edge, pitch)
-  return {run,hit,hold}
+  return {run,hit:(point:number)=>passing(painted,state,point,wide()),hold:()=>catchPose(state,painted,edge,pitch)}
 }
 
 function catchLens(bar:HTMLElement, left:number, event:PointerEvent, pitch:number) {
-  const rect=bar.querySelector('.vq-nav-glass')?.getBoundingClientRect()
+  const rect=bar.querySelector('.vq-nav-face')?.getBoundingClientRect()
   if (!rect?.width || event.clientX<rect.left || event.clientX>rect.right) return undefined
   // Keep a centred grab exactly on its detent. Subtracting two rounded
   // slot coordinates here can change whether the touch offset is kept.
-  return (rect.x + rect.width/2 - left - Math.abs(pitch)/2)/pitch
+  const offset = rect.x + rect.width/2 - left - Math.abs(pitch)/2
+  return Math.abs(offset) < .01 ? 0 : offset/pitch
 }
 
 function monitor(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal, refresh:()=>void, sample:()=>void) {
@@ -220,7 +235,7 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
   const move = (goal: number, down = false, width = 0, beyond?: number) => {
     if (pending) { cancelFrame(pending); pending = 0 }
     tracking = width > 0 ? goal : undefined
-    run(active, goal, down, width, beyond, down && caught)
+    run(active, goal, down, width, beyond, down && gripMode(bar, caught))
     if (!down || (!active && width > 0)) bar.style.setProperty('--vq-index', String(goal))
   }
   return {
@@ -236,7 +251,8 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
       const delta=active && event.pointerType==='touch' ? catchLens(bar,left,event,pitch) : undefined
       caught=delta!==undefined
       if (delta!==undefined) {
-        move(slot+delta,true,Math.abs(pitch),0)
+        const home = Math.max(0,Math.min(lastSlot,slot+delta))
+        move(home,true,Math.abs(pitch),(slot+delta-home)*Math.abs(pitch))
         return slot+delta
       }
       const x = active ? hit(point) : undefined

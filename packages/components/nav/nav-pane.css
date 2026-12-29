@@ -13,21 +13,28 @@
   transform-origin: var(--vq-pivot) -14px;
 }
 .vq-callout[data-side=above] { transform-origin: var(--vq-pivot) calc(100% + 14px); }
-.vq-callout::after {
+.vq-callout::after, .vq-float.vq-callout > div::before {
   content: '';
   position: absolute;
-  top: -14px;
+  top: var(--vq-tip-offset,-14px);
   left: calc(var(--vq-pivot) - 18px);
   height: 16px;
   width: 36px;
   pointer-events: none;
-  background: inherit;
   clip-path: polygon(0 100%,50% 0,100% 100%);
   clip-path: path('M 0 16 C 10 16 13 1 18 1 C 23 1 26 16 36 16 Z');
 }
-.vq-callout[data-side=above]::after { top: auto; bottom: -14px; transform: rotate(180deg); }
-@media (pointer:coarse) {
-  .vq-nav .vq-glass-source[data-vq-open]:not(.vq-menu-source) { color: var(--vq-muted); }
+.vq-callout::after { background: inherit; }
+/* The panel's ::before is reserved for live diffusion. Carry its contour
+   around the pointer with the same path behind the projected tip. */
+.vq-float.vq-callout > div::before {
+  --vq-tip-offset: -15px;
+  background: color-mix(in srgb,currentColor 30%,transparent);
+}
+.vq-callout[data-side=above]::after, .vq-float.vq-callout[data-side=above] > div::before {
+  top: auto;
+  bottom: var(--vq-tip-offset,-14px);
+  transform: scaleY(-1);
 }
 .vq-nav .vq-nav-menu[data-stack] button[data-back] { padding-inline: 21px; }
 .vq-nav-menu[data-stack] :is(button,.vq-fade-row)[data-location]:not([data-no-icon]) {
@@ -42,13 +49,6 @@
   animation: vq-stack-out .26s linear both;
 }
 @keyframes vq-stack-out { 0%,65% { opacity: 1; } to { opacity: 0; } }
-/* Keep the hit target fixed while the anchor label regains contrast after the popover. */
-@media (pointer:coarse) and (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
-    .vq-glass-source .vq-popover-label { color: var(--vq-ink); transition: opacity .32s cubic-bezier(.264,0,.337,1); }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-contrast=true],[data-solid=true])
-    .vq-glass-source[data-vq-open] .vq-popover-label { opacity: .53; transition-duration: .14s; }
-}
 .vq-float.vq-callout {
   width: max(214px,13.38rem);
   padding: 0;
@@ -64,11 +64,12 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.vq-float.vq-callout strong { font-weight: 400; }
+.vq-float.vq-callout strong { font-weight: var(--vq-semibold); }
 .vq-float.vq-callout p { margin: 0 0 6px; }
 .vq-float.vq-callout .vq-btn {
   min-width: 74px;
   min-height: 44px;
+  margin-inline: 2%;
   padding: 0 10px;
   background: none;
   box-shadow: none;
@@ -101,7 +102,6 @@
     border-radius: 13px;
     min-height: 27px;
     min-width: 42%;
-    margin-inline: 2%;
     font-weight: 500;
   }
   .vq-float[role=tooltip] { font-size: var(--vq-subhead); border-radius: var(--vq-menu-radius); }

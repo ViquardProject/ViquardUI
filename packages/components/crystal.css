@@ -5,9 +5,9 @@
   --vq-ray-x: 22%;
   --vq-ray-y: 14%;
   --vq-spark: none;
-  --vq-key: .82;
-  --vq-haze: 1px;
-  --vq-bloom: .3;
+  --vq-key: .55;
+  --vq-haze: var(--vq-diffusion,0px);
+  --vq-bloom: .2;
   --vq-body-tint: var(--vq-control-mix,0%);
   --vq-film-color: var(--vq-surface);
   --vq-depth-shadow: 0 2px 6px -3px #192e5122,0 7px 14px -8px #172f592e;
@@ -23,12 +23,11 @@
 :where(.vq-crystal[data-glass=panel]) {
   --vq-body-tint: var(--vq-control-mix,0%);
   --vq-depth-shadow: 0 11px 22px -14px #2035573b,0 1px 4px #1f324014;
-  --vq-haze: 7px;
   border-radius:var(--vq-panel-radius,22px);
 }
 :where(.vq-crystal[data-glass=track]) {
   --vq-film-color: var(--vq-ink);
-  --vq-body-tint: calc(5% + 6% * var(--vq-glass-tint,.5));
+  --vq-body-tint: var(--vq-control-mix,0%);
   --vq-bloom: .12;
   --vq-key: .45;
   --vq-depth-shadow: inset 0 1px 4px #1c344619;
@@ -68,7 +67,7 @@
       radial-gradient(ellipse 60% 3px at var(--vq-ray-x) 0%,rgb(255 255 255 / var(--vq-bloom)),transparent),
       radial-gradient(ellipse 45% 3px at calc(100% - var(--vq-ray-x)) 100%,rgb(218 236 255 / var(--vq-bloom)),transparent);
     background-size:100% 100%;
-    box-shadow:inset 0 0 0 .6px #27355328,inset 0 -2px 4px #1333620a;
+    box-shadow:inset 0 0 0 .55px #15234230,inset 0 -1.9px 2px #1034650e;
   }
   :where(:root:not([data-contrast=true],[data-solid=true],[data-tier=L0])) .vq-crystal::after {
     padding:1.05px;
@@ -79,8 +78,8 @@
     opacity:var(--vq-key);
   }
   :root:not([data-tier=L0],[data-solid=true],[data-contrast=true]) .vq-crystal:is(dialog,[popover],[data-vq-shine=bevel]):not([data-vq-pane]) {
-    -webkit-backdrop-filter:saturate(1.25) blur(var(--vq-haze));
-    backdrop-filter:var(--vq-active-map,) saturate(1.25) blur(var(--vq-haze));
+    -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-haze));
+    backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-haze));
   }
   .vq-crystal[data-vq-shine]::before {
     background-image:var(--vq-spark,none),var(--vq-ray-image,none);

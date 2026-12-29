@@ -3,12 +3,12 @@
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .vq-glass-host {
     --vq-coat-vitreous: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
-    --vq-coat-window: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
     --vq-coat-seam: color-mix(in srgb,var(--vq-ink) 10%,transparent);
-    --vq-coat-key: #ffffffab;
-    --vq-coat-refill: #ffffff57;
+    --vq-coat-key: #ffffff8d;
+    --vq-coat-refill: #ffffff42;
     --vq-coat-weight: #19233c28;
-    --vq-coat-gradient: linear-gradient(180deg,#ffffff35,transparent 4px,transparent calc(100% - 4px),#768da41e);
+    --vq-coat-gradient: radial-gradient(ellipse 45% 2.4px at 25% 0%,#ffffffe0,transparent),
+      radial-gradient(ellipse 41% 2.4px at 76% 100%,#effaff80,transparent);
     --vq-coat-inlay: inset .5px 1px .7px var(--vq-coat-key),inset -.5px -.8px .7px var(--vq-coat-refill),
       inset 0 -2.5px 4px #17182208,0 0 0 .55px var(--vq-coat-seam),0 4px 11px -5px var(--vq-coat-weight);
   }
@@ -20,259 +20,308 @@
     --vq-coat-weight: #0007;
   }
 
-  /* The coloured lens keeps the accent dominant even at the returned edge. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-checks input.vq-choice:is(:checked,:indeterminate):not(:disabled) {
-    --vq-coat-dye: color-mix(in srgb,var(--vq-accent) 77%,transparent);
-    background-image: var(--vq-spark,none),var(--vq-dye-sheen,linear-gradient(160deg,#ffffff29,transparent 48%,#0000000d)),
-      linear-gradient(var(--vq-coat-dye),var(--vq-coat-dye)),var(--vq-ray-image,none);
-    background-size: 100% 100%;
-    background-origin: border-box;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-checks input.vq-choice:not(:checked,:indeterminate,:disabled) {
-    background-image: var(--vq-coat-gradient),var(--vq-ray-image,none);
-    background-size: 100% 100%;
-    background-color: var(--vq-coat-window);
-  }
-
-  /* A single leading pane. The file title on the trailing side has no
-     plate of its own. Preserve the fold transition and its clipping path. */
-  @media (min-width:701px) {
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split {
-      background-color: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
-      border-color: var(--vq-coat-seam);
-      box-shadow: inset 0 1px 1px var(--vq-coat-refill);
-    }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] {
-      background-color: var(--vq-coat-vitreous);
-      border-radius: inherit;
-      border-inline-end-color: transparent;
-      background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host {
+    /* The coloured lens keeps the accent dominant even at the returned edge. */
+    .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
+    .vq-checks input.vq-choice:is(:checked,:indeterminate):not(:disabled) {
+      --vq-coat-dye: color-mix(in srgb,var(--vq-accent) 77%,transparent);
+      background-image: var(--vq-spark,none),var(--vq-dye-sheen,linear-gradient(160deg,#ffffff29,transparent 48%,#0000000d)),
+        linear-gradient(var(--vq-coat-dye),var(--vq-coat-dye)),var(--vq-ray-image,none);
       background-size: 100% 100%;
       background-origin: border-box;
-      box-shadow: var(--vq-coat-inlay),calc(5px * var(--vq-sign)) 0 16px -9px var(--vq-coat-weight);
     }
-  }
-  /* Transfer the selected plate to the travelling marker. Keep its moving
-     highlight until the marker hands the plate back to the destination. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav :is(button[aria-current]:not([data-vq-flex],[data-vq-mark]),.vq-nav-mark) {
-    color: var(--vq-ink);
-    background-color: color-mix(in srgb,var(--vq-accent) 12%,var(--vq-coat-vitreous));
-    border-radius: 14px;
-    box-shadow: var(--vq-coat-inlay);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex],[data-vq-mark]) {
-    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split [data-dock] nav button:not([aria-current]):is(:hover,:focus-visible,:active) {
-    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
-    border-radius: 14px;
-  }
-  @media (max-width:700px) {
-    /* The native dialog still blocks the gallery. The local wash behind
-       its list is opaque even when the gallery uses a transparent theme. */
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-index] {
-      background-image: linear-gradient(150deg,var(--vq-folder-page),var(--vq-coat-vitreous) 60%,var(--vq-folder-page)),
-        var(--vq-control-art,none);
-      background-size: cover;
-    }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav {
+    .vq-checks input.vq-choice:not(:checked,:indeterminate,:disabled) {
+      background-image: var(--vq-coat-gradient),var(--vq-ray-image,none);
+      background-size: 100% 100%;
       background-color: var(--vq-coat-vitreous);
-      background-image: var(--vq-coat-gradient);
-      border-radius: 20px;
-      padding: 6px;
-      border-color: transparent;
+    }
+
+    /* A single leading pane. The file title on the trailing side has no
+       plate of its own. Preserve the fold transition and its clipping path. */
+    @media (min-width:701px) {
+      .vq-nav-split {
+        background-color: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
+        border-color: var(--vq-coat-seam);
+        box-shadow: inset 0 1px 1px var(--vq-coat-refill);
+      }
+      .vq-nav-split [data-dock] {
+        -webkit-backdrop-filter: blur(calc(15px * var(--vq-glass-tint,.5)));
+        backdrop-filter: blur(calc(15px * var(--vq-glass-tint,.5)));
+        background-color: var(--vq-coat-vitreous);
+        border-radius: inherit;
+        border-inline-end-color: transparent;
+        background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+        background-size: 100% 100%;
+        background-origin: border-box;
+        box-shadow: var(--vq-coat-inlay),calc(5px * var(--vq-sign)) 0 16px -9px var(--vq-coat-weight);
+      }
+    }
+    /* Transfer the selected plate to the travelling marker. Keep its moving
+       highlight until the marker hands the plate back to the destination. */
+    .vq-nav-split [data-dock] nav :is(button[aria-current]:not([data-vq-flex],[data-vq-mark]),.vq-nav-mark) {
+      color: var(--vq-ink);
+      background-color: color-mix(in srgb,var(--vq-accent) 12%,var(--vq-coat-vitreous));
+      border-radius: 14px;
       box-shadow: var(--vq-coat-inlay);
     }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav button {
-      padding-inline: 12px;
-      border-bottom-color: var(--vq-coat-seam);
-    }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav button:last-child { border-bottom-color: transparent; }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav [aria-current] {
-      font-weight: var(--vq-semibold);
-      isolation: isolate;
-    }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav [aria-current]:not([data-vq-flex])::before {
-      content: "";
-      position: absolute;
-      pointer-events: none;
-      inset: 3px 0;
-      z-index: -1;
-      border-radius: 12px;
-      box-shadow: var(--vq-coat-inlay);
-      background-color: color-mix(in srgb,var(--vq-accent) 12%,transparent);
+    .vq-nav-split [data-dock] nav button[aria-current]:not([data-vq-flex],[data-vq-mark]) {
       background-image: var(--vq-spark,none),var(--vq-coat-gradient);
     }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side nav svg { display: block; color: var(--vq-accent); }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-safe],
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-file button[aria-controls=vq-sidebar]:not(:active) {
+    .vq-nav-split [data-dock] nav button:not([aria-current]):is(:hover,:focus-visible,:active) {
+      background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+      border-radius: 14px;
+    }
+    @media (max-width:700px) {
+      /* The native dialog still blocks the gallery. The local wash behind
+         its list is opaque even when the gallery uses a transparent theme. */
+      .vq-nav-side [data-index] {
+        background-image: linear-gradient(150deg,var(--vq-folder-page),var(--vq-coat-vitreous) 60%,var(--vq-folder-page)),
+          var(--vq-control-art,none);
+        background-size: cover;
+      }
+      .vq-nav-side nav {
+        background-color: var(--vq-coat-vitreous);
+        background-image: var(--vq-coat-gradient);
+        border-radius: 20px;
+        padding: 6px;
+        border-color: transparent;
+        box-shadow: var(--vq-coat-inlay);
+      }
+      .vq-nav-side nav button {
+        padding-inline: 12px;
+        border-bottom-color: var(--vq-coat-seam);
+      }
+      .vq-nav-side nav button:last-child { border-bottom-color: transparent; }
+      .vq-nav-side nav [aria-current] {
+        font-weight: var(--vq-semibold);
+        isolation: isolate;
+      }
+      .vq-nav-side nav [aria-current]:not([data-vq-flex])::before {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        inset: 3px 0;
+        z-index: -1;
+        border-radius: 12px;
+        box-shadow: var(--vq-coat-inlay);
+        background-color: color-mix(in srgb,var(--vq-accent) 12%,transparent);
+        background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+      }
+      .vq-nav-side nav svg { display: block; color: var(--vq-accent); }
+      .vq-nav-side [data-safe],
+      .vq-nav-file button[aria-controls=vq-sidebar] {
+        background-color: var(--vq-coat-vitreous);
+        background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
+        background-size: 100% 100%;
+        background-origin: border-box;
+        box-shadow: var(--vq-coat-inlay);
+      }
+      .vq-nav-side [data-safe] { padding-inline: 18px; }
+    }
+
+    /* Single continuous backing for each route or list.
+       Rays are painted in the scrolling frame's coordinates, never per row. */
+    .vq-nav-route {
+      background: transparent;
+      box-shadow: none;
+    }
+    .vq-nav-route::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .vq-nav-route::before,
+    :is(.vq-nav-table,.vq-data-list,.vq-order,.vq-data-scroll):not([hidden]) {
       background-color: var(--vq-coat-vitreous);
       background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
       background-size: 100% 100%;
       background-origin: border-box;
       box-shadow: var(--vq-coat-inlay);
     }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-side [data-safe] { padding-inline: 18px; }
-  }
-
-  /* Single continuous backing for each route or list.
-     Rays are painted in the scrolling frame's coordinates, never per row. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-nav-route,.vq-nav-table,.vq-data-list,.vq-order,.vq-data-scroll):not([hidden]) {
-    background-color: var(--vq-coat-window);
-    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
-    background-size: 100% 100%;
-    background-origin: border-box;
-    box-shadow: var(--vq-coat-inlay);
-  }
-  /* The directory shares one outer surface. Keep the tick and indentation
-     visible without raising a separate card for each open folder. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-folders .vq-nav-list:not([hidden]) {
-    position: relative;
-    background: transparent;
-    box-shadow: none;
-    border-radius: 0;
-  }
-  .vq-glass-host .vq-nav-folders .vq-nav-list[style*="--vq-ray-image"]::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: var(--vq-ray-image,none) center / 100% 100%;
-    opacity: .08;
-  }
-  .vq-glass-host .vq-nav-folders [data-vq-elastic=row] {
-    --vq-contact-face: var(--vq-press-fill);
-    --vq-glass-shadow: none;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table thead th button[data-vq-lit] {
-    background-image: var(--vq-spark,none);
-  }
-  /* The media player also has a live reflection strip above the scrolling
-     playlist. Leave its opaque text mask and active scrubber intact. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-audio .vq-nav-player .vq-playing {
-    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
-    background-size: 100% 100%;
-    background-origin: border-box;
-    box-shadow: var(--vq-coat-inlay);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route .vq-nav-scroll:not([hidden]) {
-    background-color: transparent;
-    box-shadow: none;
-    --vq-ray-image: none;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route article {
-    background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
-    background-size: 100% 100%;
-    background-color: color-mix(in srgb,var(--vq-surface) 94%,transparent);
-    transition: background-color var(--vq-fade,100ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
-  }
-  /* Increase transmission once the list underneath has finished receding. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-route nav[hidden][inert] + article {
-    background-color: var(--vq-coat-vitreous);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn {
-    color: color-mix(in srgb,var(--vq-ink) 80%,transparent);
-    background: transparent;
-    box-shadow: none;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav > .vq-btn::before,
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-search.vq-nav form > div {
-    background-color: var(--vq-coat-vitreous);
-    box-shadow: var(--vq-coat-inlay);
-  }
-
-  /* No distortion in the text/caret plane or focus and validation outlines.
-     The narrow date presentation replaces the input with a compact caption. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-field:not(:disabled,[aria-invalid=true],[aria-disabled=true],[data-vq-flex],:focus) {
-    background-color: var(--vq-coat-vitreous);
-    box-shadow: var(--vq-coat-inlay);
-    border-color: transparent;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-field:focus:not([aria-invalid=true]) {
-    background-color: color-mix(in srgb,var(--vq-surface) 80%,transparent);
-    background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
-    background-size: 100% 100%;
-    background-origin: border-box;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-local-time .vq-field { --vq-ray-image: inherit; }
-  @container (width < 14.5em) {
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus):has(+ span:not(:empty)) {
-      opacity: 0;
+    /* The directory shares one outer surface. Keep the tick and indentation
+       visible without raising a separate card for each open folder. */
+    .vq-nav-folders .vq-nav-list:not([hidden]) {
+      position: relative;
+      background: transparent;
+      box-shadow: none;
+      border-radius: 0;
     }
-    :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus) + span:not(:empty) {
-      background-color: var(--vq-coat-vitreous);
-      background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
+    .vq-nav-folders .vq-nav-list[style*="--vq-ray-image"]::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--vq-ray-image,none) center / 100% 100%;
+      opacity: .08;
+    }
+    .vq-nav-folders [data-vq-elastic=row] {
+      --vq-contact-face: var(--vq-press-fill);
+      --vq-glass-shadow: none;
+    }
+    .vq-table thead th button[data-vq-lit] {
+      background-image: var(--vq-spark,none);
+    }
+    /* The media player also has a live reflection strip above the scrolling
+       playlist. Leave its opaque text mask and active scrubber intact. */
+    .vq-nav-audio .vq-nav-player .vq-playing {
+      background-image: var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-coat-gradient);
       background-size: 100% 100%;
+      background-origin: border-box;
+      box-shadow: var(--vq-coat-inlay);
+    }
+    .vq-nav-search.vq-nav > .vq-btn {
+      color: color-mix(in srgb,var(--vq-ink) 80%,transparent);
+      background: transparent;
+      box-shadow: none;
+    }
+    .vq-nav-search.vq-nav > .vq-btn::before,
+    .vq-nav-search.vq-nav form > div {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: var(--vq-coat-inlay);
+    }
+
+    /* No distortion in the text/caret plane or focus and validation outlines.
+       The narrow date presentation replaces the input with a compact caption. */
+    .vq-data .vq-field:not(:disabled,[aria-invalid=true],[aria-disabled=true],[data-vq-flex]) {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: var(--vq-coat-inlay);
+      border-color: transparent;
+    }
+    .vq-data .vq-local-time .vq-field { --vq-ray-image: inherit; }
+    @container (width < 14.5em) {
+      .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus):has(+ span:not(:empty)) {
+        opacity: 0;
+      }
+      .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus) + span:not(:empty) {
+        background-color: var(--vq-coat-vitreous);
+        background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
+        background-size: 100% 100%;
+      }
+    }
+    .vq-data .vq-drop:not([data-over]) {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: var(--vq-coat-inlay);
+    }
+    .vq-data .vq-notice {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: var(--vq-coat-inlay),0 9px 20px -10px var(--vq-coat-weight);
+    }
+    .vq-data .vq-format::before { background-color: var(--vq-coat-vitreous); }
+    .vq-data .vq-format .vq-data-icon[aria-pressed=true]::before {
+      box-shadow: var(--vq-coat-inlay);
+      background-color: color-mix(in srgb,var(--vq-accent) 16%,var(--vq-coat-vitreous));
+    }
+
+    /* Progress remains a solid readout in a recessed, transparent rail. */
+    .vq-data-meter .vq-meter-track {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: inset 0 1px 1px var(--vq-coat-weight),0 1px .6px var(--vq-coat-key);
+    }
+    .vq-data-meter .vq-meter-track i {
+      background-image: linear-gradient(#ffffff3d,transparent 52%,#00000012);
+    }
+    .vq-data-meter .vq-data-strip {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: var(--vq-coat-inlay);
+      border-radius: 10px;
+    }
+    .vq-data-meter .vq-data-strip i {
+      background-color: var(--vq-coat-vitreous);
+      box-shadow: inset 0 1px 1px var(--vq-coat-seam),inset 0 -1px 1px var(--vq-coat-refill);
+    }
+    .vq-data-meter .vq-data-strip i[data-ready] {
+      background-color: color-mix(in srgb,var(--vq-accent) 22%,var(--vq-coat-vitreous));
+    }
+
+    /* Only sticky cells need a second diffusion pass, to suppress
+       passing text. Keep the ordinary solid fallback on older engines. */
+    .vq-table-frame:not([hidden]) {
+      border-radius: var(--vq-menu-radius);
+      background-color: transparent;
+      box-shadow: none;
+    }
+    .vq-table-frame .vq-data-scroll { border-color: transparent; }
+    .vq-table tbody td { background-color: transparent; }
+    @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+      /* One sampling region avoids seams at the column boundaries. */
+      .vq-nav-table thead:not(:has([data-vq-pin])) {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        -webkit-backdrop-filter: blur(7px);
+        backdrop-filter: blur(7px);
+      }
+      .vq-nav-table th:not([data-vq-pin]) { background: transparent; color: var(--vq-ink); }
+      .vq-table th:not([data-vq-pin]) {
+        color: var(--vq-ink);
+        background: transparent;
+        -webkit-backdrop-filter: blur(10px) saturate(1.1);
+        backdrop-filter: blur(10px) saturate(1.1);
+      }
+    }
+    /* The wall and the registered rim have different origins. */
+    :is(.vq-nav-table,.vq-data-scroll)[style*="--vq-port-size"] table :is(thead,tbody) th[data-vq-pin] {
+      --vq-ink: #101116;
+      --vq-muted: #272335;
+      --vq-pin-shadow: #ffffffe0;
+      --vq-accent: #003579;
+      &[data-vq-pin=white] {
+        --vq-ink: #fff;
+        --vq-muted: #f4f6ff;
+        --vq-pin-shadow: #071426eb;
+        --vq-accent: #9be5ff;
+      }
+      color: var(--vq-ink);
+      text-shadow: 0 .55px 1px var(--vq-pin-shadow),0 0 .6px var(--vq-pin-shadow);
+      background: var(--vq-ray-image),var(--vq-control-art);
+      background-origin: border-box;
+      background-size: var(--vq-port-size),var(--vq-paper-size);
+      background-position: var(--vq-cell-port),var(--vq-cell-paper);
+      background-repeat: no-repeat;
+      box-shadow: inset 0 1px .7px var(--vq-coat-refill),inset 0 -1px .7px #0714263a;
+      /* Diffuse the aligned crop under the ink, even on engines
+         that cannot filter moving text inside another backdrop. */
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        -webkit-backdrop-filter: blur(7px);
+        backdrop-filter: blur(7px);
+      }
+      & button { text-shadow: inherit; }
+      & [aria-orientation=vertical]::after { box-shadow: 0 0 2px var(--vq-pin-shadow); }
+    }
+    .vq-data .vq-order li:is([data-dragging],[data-placing=front])::before {
+      background-image: var(--vq-spark,none),var(--vq-coat-gradient);
+      box-shadow: var(--vq-coat-inlay),0 9px 19px -6px var(--vq-coat-weight);
+    }
+    .vq-data-choices .vq-list-marker {
+      background-color: color-mix(in srgb,var(--vq-accent) 26%,var(--vq-coat-vitreous));
+      box-shadow: var(--vq-coat-inlay);
     }
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-drop:not([data-over]) {
-    background-color: var(--vq-coat-vitreous);
-    box-shadow: var(--vq-coat-inlay);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-notice {
-    background-color: var(--vq-coat-vitreous);
-    box-shadow: var(--vq-coat-inlay),0 9px 20px -10px var(--vq-coat-weight);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-format::before { background-color: var(--vq-coat-vitreous); }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-format .vq-data-icon[aria-pressed=true]::before {
-    box-shadow: var(--vq-coat-inlay);
-    background-color: color-mix(in srgb,var(--vq-accent) 16%,var(--vq-coat-window));
-  }
+}
 
-  /* Progress remains a solid readout in a recessed, transparent rail. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-meter-track {
-    background-color: var(--vq-coat-window);
-    box-shadow: inset 0 1px 1px var(--vq-coat-weight),0 1px .6px var(--vq-coat-key);
+/* Preserve the committed colour of the switch and slider tracks. A
+   clear thumb contributes a rim, without an additional neutral film. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host {
+  .vq-adjust-thumb, .vq-adjust-range .vq-adjust-bend { background-color:transparent; }
+  .vq-adjust-segments {
+    --vq-adjust-track:color-mix(in srgb,var(--vq-surface) var(--vq-control-mix,0%),transparent);
+    --vq-adjust-select:var(--vq-adjust-track);
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-meter-track i {
-    background-image: linear-gradient(#ffffff3d,transparent 52%,#00000012);
+  .vq-adjust-segments::before {
+    background-image: var(--vq-ray-image,none);
+    background-size:100% 100%;
+    box-shadow: inset 0 .8px .8px #fffa, inset 0 -.6px 1px #fff5, 0 0 0 .55px #17254035;
   }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip {
-    background-color: var(--vq-coat-window);
-    box-shadow: var(--vq-coat-inlay);
-    border-radius: 10px;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip i {
-    background-color: var(--vq-coat-window);
-    box-shadow: inset 0 1px 1px var(--vq-coat-seam),inset 0 -1px 1px var(--vq-coat-refill);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-meter .vq-data-strip i[data-ready] {
-    background-color: color-mix(in srgb,var(--vq-accent) 22%,var(--vq-coat-window));
-  }
-
-  /* First column and sticky headers retain enough density to mask
-     passing rows. Keep sort arrows, resizing grips and reflection layer. */
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table-frame:not([hidden]) {
-    border-radius: var(--vq-menu-radius);
-    background-color: transparent;
-    box-shadow: none;
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table-frame .vq-data-scroll { border-color: transparent; }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table tbody td { background-color: transparent; }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-table tbody th {
-    background-image: var(--vq-coat-gradient);
-    background-color: color-mix(in srgb,var(--vq-surface) 90%,transparent);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-table,.vq-nav-table) thead th {
-    color: var(--vq-ink);
-    background-color: color-mix(in srgb,var(--vq-surface) 91%,transparent);
-    box-shadow: inset 0 1px 1px var(--vq-coat-refill);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host :is(.vq-table,.vq-nav-table) thead[data-vq-shine] th:not(:hover) {
-    background-image: var(--vq-coat-gradient);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-order li[data-vq-shine]:not([data-dragging],[data-placing])::before {
-    opacity: .62;
-    background-color: var(--vq-coat-vitreous);
-    box-shadow: var(--vq-coat-inlay);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data .vq-order li:is([data-dragging],[data-placing=front])::before {
-    background-image: var(--vq-spark,none),var(--vq-coat-gradient);
-    box-shadow: var(--vq-coat-inlay),0 9px 19px -6px var(--vq-coat-weight);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-data-choices .vq-list-marker {
-    background-color: color-mix(in srgb,var(--vq-accent) 26%,var(--vq-coat-vitreous));
-    box-shadow: var(--vq-coat-inlay);
+  .vq-adjust-segments .vq-adjust-thumb {
+    background: transparent;
+    box-shadow: inset 0 0 0 .7px #fff8, 0 1px 4px #12254240;
   }
 }

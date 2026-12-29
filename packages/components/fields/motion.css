@@ -182,8 +182,14 @@
   white-space:nowrap;
   border-radius:10px;
   pointer-events:none;
-  background:color-mix(in srgb,var(--vq-surface) 86%,transparent);
+  background:var(--vf-fill);
   box-shadow:var(--vf-edge),var(--vf-depth);
+}
+/* Keep the row's material in flight. Diffuse the labels it passes over. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  .vq-vf[data-vq-field=transfer] .vf-flight {
+  -webkit-backdrop-filter:blur(5px);
+  backdrop-filter:blur(5px);
 }
 .vq-vf .vf-retire {
   background:color-mix(in srgb,var(--vq-accent) 22%,var(--vf-fill));

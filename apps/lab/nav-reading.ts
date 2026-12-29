@@ -268,6 +268,7 @@ const detail: Demo = {
   mount(root, signal) {
     const list = part(root, 'nav')
     const article = part(root, 'article')
+    const body = part(article, 'p')
     const heading = part(root, 'h4')
     const links = list.querySelectorAll('a')
     const title = heading.textContent
@@ -282,8 +283,9 @@ const detail: Demo = {
         index = Number(key)
         transfer(focus ? links[index]?.querySelector('span') : null, true, () => {
           heading.textContent = part(links[index]!, 'span').textContent
-          part(article, 'p').textContent = links[index]!.dataset.detail ?? entry.detail
+          body.textContent = links[index]!.dataset.detail ?? entry.detail
           swap(true, focus)
+          body.scrollTop = 0
         })
         if (focus) heading.focus({ preventScroll: true })
       } else {

@@ -60,7 +60,7 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   float haze = .029*fill + .17*(1.-focus);
   vec3 base = substrate(q - vec2(offset,0.));
   vec3 ink = rail*(.992-haze) + base*haze;
-  float shade = .036 + (1.-smoothstep(0.,11.,depth))*max(0.,-n.y)*.12;
+  float shade = (1.-smoothstep(0.,9.,depth))*(.036 + max(0.,-n.y)*.12);
   vec3 rgb = mix(base*(1.-shade*focus),ink,through);
   float facing = n.x*light - n.y*(.86 - .2*contact.y);
   float glint = edge * smoothstep(-.34,.66,facing) * focus;
@@ -69,6 +69,12 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   float onRail = (1.-smoothstep(19.,27.,abs(outside.x))) * (1.-smoothstep(11.,15.,abs(outside.y)));
   vec3 spec = smoothstep(vec3(0.),vec3(1.08),1.34-depth+vec3(-1.,0.,1.)*(.32*n.x-.26*n.y))*glint;
   vec3 reflected = surface.r > .5 ? mix(surface*.024,rail*.68,fill) : mix(vec3(.255),rail*.88,fill);
+  // The outer shoulder of a switch also sees the registered artwork.
+  // Keep the state-bearing rail opaque where it covers that artwork.
+  if (paperRegion.z > 0.) {
+    vec2 outward = p + n*(5.+6.*edge);
+    reflected = mix(reflected,substrate(outward),.74*edge);
+  }
   float ambient = surface.r > .5 ? 0. : .353*(1.-fill);
   vec3 c = mix(rgb,mix(reflected,ink,onRail),spec);
   return c + (1.-c)*back*mix(.26,.69,daylight) + (ink+ambient-c)*edge*edge*.24*focus;
@@ -193,8 +199,15 @@ vec3 underSelector(vec2 q) {
   vec3 paper = substrate(q);
   float radius = 2.+.5*size.y/strain.z;
   float x = clamp(q.x,extent.x+radius,extent.y-radius);
-  float cover = 1.-smoothstep(radius-.6,radius+.6,length(q-vec2(x,0.)));
-  return mix(paper,neutral,cover*(neutral.r < .3 ? .71 : .11));
+  float depth = radius - length(q-vec2(x,0.));
+  // A control over registered art returns just the rim of its trough.
+  // Keep the flat centre and outer scene at exactly their own exposure.
+  if (paperRegion.z > 0.) {
+    float rim = 1.-smoothstep(.12,1.24,abs(depth-.6));
+    float dark = 1.-smoothstep(.0,1.25,abs(depth-1.74));
+    return mix(paper*(1.-.11*dark),vec3(1.),(.16+.18*daylight)*rim);
+  }
+  return mix(paper,neutral,.11*smoothstep(-.6,.6,depth));
 }
 
 vec3 selectorGlass(vec2 p, vec2 n, float d, float r) {
@@ -205,7 +218,10 @@ vec3 selectorGlass(vec2 p, vec2 n, float d, float r) {
   vec2 t = trace(N,h,1./1.49);
   // A shallow crown in the middle. Do not shift the registered label plane.
   vec2 q = p*(1.-.032*control.y) + t;
-  vec3 pass = underSelector(q);
+  float delta = .009 * control.y;
+  vec2 red = trace(N,h,1./(1.49-delta));
+  vec2 blue = trace(N,h,1./(1.49+delta));
+  vec3 pass = vec3(underSelector(q+red-t).r,underSelector(q).g,underSelector(q+blue-t).b);
   vec3 R = reflect(incident,N);
   vec2 hit = p + R.xy * h/max(.29,-R.z);
   float f = fresnel(N.z)*smoothstep(.28,.72,-R.z);
@@ -267,7 +283,9 @@ void main() {
   float side = normal.x*normal.x;
   t.y *= mix(1.,ax * (1.59/1.54),.92*side);
   vec2 center = uv + t/size;
-  vec2 spread = .044*t/size;
+  // Bound the wavelength separation to a fraction of a CSS pixel even
+  // when the thumb stretches on a fast reversal.
+  vec2 spread = t*min(.025,.28/max(.001,length(t)))/size;
   vec3 through = vec3(sampleSource(center-spread).r, sampleSource(center).g, sampleSource(center+spread).b);
   // Integrate the footprint of the steepest rays over the backing rail.
   vec2 footprint = vec2(0.,1.2*u*u*side) / size;

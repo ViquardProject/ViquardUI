@@ -270,7 +270,12 @@ export function stackMotion(list: HTMLElement, detail: HTMLElement, signal: Abor
     if (distance < .005) return settle()
     const timing = { duration: msFor.base + msFor.distance * distance, easing: 'cubic-bezier(.2,.94,.32,1)', fill: 'both' as const }
     const front = (v: number) => ({ transform: offset(100 - 100 * v) })
-    const back = (v: number) => ({ transform: offset(-30 * v), opacity: 1 - .33 * v })
+    // The pages share one stationary material. Clip the outgoing ink
+    // exactly at the leading edge of the incoming page, also on reversal.
+    const back = (v: number) => ({
+      transform: offset(-30 * v), opacity: 1 - .33 * v,
+      clipPath: sign > 0 ? `inset(0 ${70 * v}% 0 0)` : `inset(0 0 0 ${70 * v}%)`
+    })
     const push = detail.animate([front(initial), front(Number(next))], timing)
     active = [push, list.animate([back(initial), back(Number(next))], timing)]
     push.onfinish = settle

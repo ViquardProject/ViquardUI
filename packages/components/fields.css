@@ -29,6 +29,9 @@
   --vf-edge: inset 0 .7px .7px #ffffff50,inset 0 -.75px 1px #ffffff20,
     inset 0 0 0 .4px #ffffff25;
 }
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-vf {
+  --vf-fill: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix,0%),transparent);
+}
 .vq-vf :where(button,select,input) {
   font: inherit;
   color: inherit;

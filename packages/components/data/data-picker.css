@@ -25,7 +25,7 @@
   color: var(--vq-ink);
 }
 .vq-choice-host svg { stroke-width: 3; }
-.vq-choice-host button[aria-expanded=true] { background: var(--vq-soft); }
+.vq-choice-host button[aria-expanded=true] i { color: var(--vq-accent); }
 .vq-choices {
   --vq-card: #f7f7f9;
   --vq-choice-key: #ffffffbf;

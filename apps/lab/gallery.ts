@@ -20,8 +20,7 @@ export const groups = [
 
 function printFor(id:string) {
   const key = Number(id.slice(1))
-  // Keep the same artwork for reproducing the original drag captures.
-  if ([4,5,8].includes(key)) return 0
+  if ([4,5,8].includes(key)) return key===4 ? 4 : 0
   return [1,2,3,1,2,4,0,4,3,2,1,3,4,2,3,4,1][(key-1)%17]
 }
 
@@ -107,7 +106,7 @@ function header() {
       <label>降低透明度<input class="vq-choice" type="checkbox" id="lab-solid"></label>
       <label>增强对比度<input class="vq-choice" type="checkbox" id="lab-contrast"></label>
       <label data-vq-tip="保留当前档位与光学细节，关闭后允许按负载降档">保持玻璃档位<input class="vq-choice" type="checkbox" id="lab-hold-optics" checked></label>
-      <label>彩色衬底<input class="vq-choice" type="checkbox" id="lab-scenery" aria-controls="lab-main"></label>
+      <label>实景背景<input class="vq-choice" type="checkbox" id="lab-scenery" aria-controls="lab-main"></label>
       <label>文字折射测试<input class="vq-choice" type="checkbox" id="lab-specimen" aria-controls="lab-hero"></label>
       </div><div class="lab-setting-links"><button class="vq-action" type="button" id="lab-system">跟随系统</button>
         <button class="vq-action" type="button" id="lab-export">导出配置</button>
@@ -146,8 +145,8 @@ function hero() {
   </section>`
 }
 
-function card(demo: Demo) {
-  return `<article id="${demo.id}" data-print="${printFor(demo.id)}" data-vq-component="${demo.id}" tabindex="-1" aria-labelledby="title-${demo.id}" class="lab-card vq-glass-host${demo.wide ? ' lab-wide' : ''}">
+function card(demo: Demo, index:number) {
+  return `<article id="${demo.id}" data-print="${printFor(demo.id)}" data-crop="${index%3}" data-vq-component="${demo.id}" tabindex="-1" aria-labelledby="title-${demo.id}" class="lab-card vq-glass-host${demo.wide ? ' lab-wide' : ''}">
     <div class="lab-heading">
       <h3 id="title-${demo.id}">${demo.title} <span hidden lang="en">${demo.name}</span></h3>
       <div class="lab-card-actions">
@@ -168,7 +167,7 @@ export function gallery(demos: Demo[]) {
   if (lookup.size !== ids.length || ids.some(id => !lookup.has(id)) || new Set(ids).size !== demos.length) throw new Error('Incomplete component index')
   const body = groups.map((g, index) => `<section class="lab-section" data-set="${index}">
     <h2>${g.title}<small>${g.ids.length}</small></h2>${index ? '' : palette('lab-color')}
-    <div class="lab-grid">${g.ids.map(id => card(lookup.get(id)!)).join('')}</div>
+    <div class="lab-grid">${g.ids.map((id,i) => card(lookup.get(id)!,i)).join('')}</div>
   </section>`)
   return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至组件</a>
     ${sidebar(lookup)}<main id="lab-main">

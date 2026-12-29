@@ -17,8 +17,10 @@ async function palette(page) {
 
 async function tint(page) {
   const materials = () => page.evaluate(() =>
-    ['.lab-side-panel', '.lab-display', '#C13 [data-dock]'].map(selector =>
-      getComputedStyle(document.querySelector(selector)).backgroundColor))
+    ['.lab-side-panel', '.lab-display', '#C13 [data-dock]'].map(selector => {
+      const css = getComputedStyle(document.querySelector(selector))
+      return [css.backgroundColor,css.backdropFilter,css.boxShadow].join(' ')
+    }))
   await page.locator('#lab-options').click()
   const control = page.locator('#lab-tint')
   await control.press('Home')

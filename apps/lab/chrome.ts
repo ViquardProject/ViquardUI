@@ -1,42 +1,17 @@
 import { facet } from '../../packages/components/basic.js'
 import { cancelFrame,requestFrame } from '../../packages/dom/scheduler.js'
+import { backdrop } from './scenery-swatch.js'
 
-function daylight(p:CanvasRenderingContext2D) {
-  p.fillStyle='#fafafb'
-  p.fillRect(0,0,256,768)
-  function pool(x:number,y:number,r:number,ink:string) {
-    const g=p.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,ink)
-    g.addColorStop(1,ink+'00')
-    p.fillStyle=g
-    p.fillRect(0,0,256,768)
-  }
-  pool(30,148,310,'#acd7ff')
-  pool(84,369,289,'#b3abff')
-  pool(42,660,251,'#85d9fd')
-  pool(90,550,150,'#ffd4e3')
-  p.fillStyle='#ffffff7d'
-  p.beginPath()
-  p.moveTo(-15,481)
-  p.bezierCurveTo(42,490,249,332,248,203)
-  p.bezierCurveTo(272,366,152,551,-15,605)
-  p.fill()
-}
-
-function sky(dark:boolean) {
+function sky() {
+  const source=backdrop(4)
+  if(!source)return
   const surface=document.createElement('canvas')
   surface.width=256
   surface.height=768
   const p=surface.getContext('2d')
-  if (!p) return
-  if (dark) {
-    const tint=p.createLinearGradient(0,0,0,768)
-    tint.addColorStop(0,'#232936')
-    tint.addColorStop(.56,'#292a36')
-    tint.addColorStop(1,'#212631')
-    p.fillStyle=tint
-    p.fillRect(0,0,256,768)
-  } else daylight(p)
+  if(!p)return
+  const w=source.height/3
+  p.drawImage(source,(source.width-w)/2,0,w,source.height,0,0,256,768)
   const fade=p.createLinearGradient(209,0,256,0)
   fade.addColorStop(0,'white')
   fade.addColorStop(1,'transparent')
@@ -50,6 +25,7 @@ function sky(dark:boolean) {
 // inset. The static backing means only a resize or a theme change needs work.
 function edges(side:HTMLElement,panel:HTMLElement,pixels:Uint8ClampedArray) {
   const w=panel.clientWidth,h=panel.clientHeight
+  const radius=parseFloat(getComputedStyle(panel).borderTopLeftRadius)
   const s=Math.min(1.25,Math.sqrt(190000/(w*h)))
   const layer=document.createElement('canvas')
   layer.width=Math.ceil(w*s)
@@ -65,8 +41,8 @@ function edges(side:HTMLElement,panel:HTMLElement,pixels:Uint8ClampedArray) {
     const y=(j+.5)*h/layer.height
     for (let i=0;i<layer.width;i++) {
       const x=(i+.5)*w/layer.width
-      if (x>14 && x<w-14 && y>26 && y<h-26) { i=Math.floor((w-14)*layer.width/w); continue }
-      const ray=facet(w,h,26,x,y)
+      if (x>14 && x<w-14 && y>radius && y<h-radius) { i=Math.floor((w-14)*layer.width/w); continue }
+      const ray=facet(w,h,radius,x,y)
       if (!ray) continue
       const {nx,ny,bend,outside,mask,reflection}=ray
       const a=sample(x-nx*bend,y-ny*bend)
@@ -98,7 +74,7 @@ export function chrome(signal:AbortSignal) {
       shine=0
       panel.style.removeProperty('--shore')
     }
-    const source=active && sky(dark)
+    const source=active && sky()
     root.toggleAttribute('data-shell-art',!!source)
     if (!source) {
       side.style.removeProperty('--rail-art')

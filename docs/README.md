@@ -20,7 +20,7 @@
 | 手势 | [拖动与接管](design/live-material.md) · [桌面反向操作](design/desktop-continuity.md) · [连续输入](design/gesture-pressure.md) |
 | 控件 | [菜单](design/menus.md) · [输入与反馈](design/field-motion.md) · [选区与浮层收回](design/selection-motion.md) |
 | 外观 | [材质与取样](design/materials.md) · [各组件的玻璃效果](design/glass-coverage.md) · [排版与轮廓](design/platform-type.md) · [移动端与桌面差异](design/ios27.md) |
-| 实验 | [镜片光路](research/liquid-glass.md) · [拖动回弹](research/elastic-pull.md) · [轮廓融合](research/liquid-drag.md) · [曲线拟合](research/glass-curves.md) · [逐帧与像素对照](research/interaction-evidence.md) |
+| 实验 | [镜片光路](research/liquid-glass.md) · [玻璃与文字对比度](research/glass-contrast.md) · [拖动回弹](research/elastic-pull.md) · [轮廓融合](research/liquid-drag.md) · [曲线拟合](research/glass-curves.md) · [逐帧与像素对照](research/interaction-evidence.md) |
 
 ## 开发与验证
 

@@ -19,9 +19,10 @@
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid {
     --vq-return-ink: #ffffff87;
-    --vq-illumination: linear-gradient(180deg,#ffffff20,transparent 3px,transparent calc(100% - 3px),#536a8212);
-    --vq-lip: inset .4px .95px .65px #fffffff0,inset -.3px -.85px .65px #ffffff96,
-      inset 0 -2px 3px #34547c0d,0 0 0 .5px #12325619,0 4px 10px -4px #21345730;
+    --vq-illumination: radial-gradient(ellipse 53% 2.5px at 18% 0%,#ffffff8f,transparent),
+      radial-gradient(ellipse 46% 2.4px at 85% 100%,#e3f4ff77,transparent);
+    --vq-lip: inset 0 0 0 1px #ffffff47,inset .4px 1px .7px #ffffffa6,
+      inset -.5px -1px 1px #18284729,0 0 0 .6px #1026423b,0 4px 10px -4px #21345746;
   }
   :root[data-theme=dark]:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid {
     --vq-key: transparent;
@@ -33,29 +34,43 @@
   }
   :root[data-theme=dark] .vq-liquid:not([hidden]) {
     --vq-return-ink:#ffffff39;
-    --vq-lip: inset .4px .95px .65px #ffffff60,inset -.3px -.85px .65px #ffffff33,
+    --vq-lip: inset 0 0 0 1px #ffffff36,inset .4px .95px .65px #ffffff75,inset -.3px -.85px .65px #ffffff33,
       inset 0 -2px 3px #07132a39,0 0 0 .5px #0004,0 5px 12px -5px #02081e66;
   }
-  .vq-liquid :where(.vq-btn,.vq-chip,.vq-step,.vq-glass-source,.vq-toolgroup,.vq-field,.vq-nav-rail,.vq-format,.vq-pages,
-    .vq-drop,.vq-notice,.vq-checks label,.vq-select,.vq-calendar-open,.vq-split>div,.vq-color,.vq-meter-track,
+  .vq-liquid :where(.vq-btn,.vq-chip,.vq-step,.vq-glass-source,.vq-toolgroup,.vq-tools>button,.vq-field,.vq-nav-rail,.vq-format,.vq-pages,
+    .vq-drop,.vq-notice,.vq-checks label,.vq-search-field,.vq-select,.vq-calendar-open,.vq-split>div,.vq-color,.vq-meter-track,
     .vq-nav-search form>div,.vq-action,.vq-order li,.vq-data-list label,[data-vq-pane]) {
     --vq-ray-image:none;
     --vq-spark:none;
   }
   :where(:root:not([data-theme=dark])) .vq-liquid [data-vq-shine] {
-    --vq-spark: radial-gradient(ellipse 41px 3px at var(--vq-ray-x) .8px, rgb(255 255 255 / var(--vq-spec-strength)), transparent),
-      radial-gradient(ellipse 34px 3px at calc(100% - var(--vq-ray-x)) 100%, rgb(222 238 255 / calc(var(--vq-spec-strength)*.76)),transparent);
+    --vq-spark: radial-gradient(ellipse 42px 2.65px at var(--vq-ray-x) .8px, rgb(255 255 255 / var(--vq-spec-strength)), transparent),
+      radial-gradient(ellipse 36px 2.3px at calc(100% - var(--vq-ray-x)) 100%, rgb(222 238 255 / calc(var(--vq-spec-strength)*.76)),transparent),
+      radial-gradient(ellipse 2.7px 28px at 0 var(--vq-ray-y),rgb(241 250 255 / calc(var(--vq-spec-strength)*.6)),transparent),
+      radial-gradient(ellipse 2.7px 28px at 100% calc(100% - var(--vq-ray-y)),rgb(247 254 255 / calc(var(--vq-spec-strength)*.48)),transparent);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-btn,.vq-chip,.vq-step,.vq-format,.vq-split>div):not(.vq-nav-list *,[data-vq-open],[aria-disabled=true],:disabled)::before,
+    :is(.vq-btn,.vq-chip,.vq-step,.vq-format,.vq-split>div):not(.vq-nav-list *,[aria-disabled=true],:disabled)::before,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-calendar-open,.vq-pages,.vq-drop,.vq-notice,.vq-toolgroup,.vq-select,.vq-nav-search form>div,.vq-field,.vq-local-time,
-        .vq-nav-rail:not(.vq-nav-dock,[role=tablist]),.vq-nav-split [data-dock]):not(.vq-field:focus,.vq-field[aria-invalid=true],[aria-disabled=true],:disabled,[data-style=plain],[data-style=inset]) {
+    :is(.vq-calendar-open,.vq-pages:not(.vq-page-control),.vq-drop,.vq-notice,.vq-toolgroup,.vq-tools:not([data-style=plain],[data-style=inset])>button,.vq-select,.vq-search-field,.vq-color,.vq-nav-search form>div,.vq-field,.vq-local-time,
+        .vq-nav-rail:not(.vq-nav-dock,[role=tablist]),.vq-nav-split [data-dock]):not([aria-disabled=true],:disabled,[data-style=plain],[data-style=inset]) {
     background-image:var(--vq-spark,none),var(--vq-ray-image,none),var(--vq-illumination);
     background-size:100% 100%;
     background-origin:border-box;
     box-shadow:var(--vq-lip);
   }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
+    :is(.vq-search-field,.vq-select,.vq-color):not([data-vq-lit],:focus-visible)::after {
+    background-image:none;
+    box-shadow:none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
+    .vq-pages.vq-page-control {
+    box-shadow:none;
+    background:none;
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
+    .vq-pages.vq-page-control::before,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
     .vq-nav-rail[role=tablist]::after {
     background-image:var(--vq-spark,none),var(--vq-ray-image,none);
@@ -79,33 +94,33 @@
     box-shadow:inset 0 .7px .8px #ffffff6b,inset 0 -.7px .7px #ffffff25,0 2px 5px #071c4016;
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-field:not(:focus,[aria-invalid=true]),.vq-notice,.vq-drop:not([data-over]),.vq-pages,.vq-calendar-open) {
+    :is(.vq-field,.vq-notice,.vq-drop:not([data-over]),.vq-pages:not(.vq-page-control),.vq-calendar-open) {
     background-color:color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
   }
-  .vq-liquid :is(.vq-checks label,.vq-data-list label,.vq-order li)[data-vq-shine]::before,
+  .vq-liquid :is(.vq-checks label,.vq-data-list label)[data-vq-shine]::before,
   .vq-liquid :is(.vq-action,.vq-meter-track,.vq-nav-list li,.vq-nav-scroll,.vq-playing,.vq-data-action)[data-vq-shine] {
     background-image:var(--vq-spark,none),var(--vq-ray-image,none);
     background-size:100% 100%;
   }
   :where(:root:not([data-theme=dark])) .vq-liquid :is(.vq-pages,.vq-format,.vq-data-icon,.vq-nav-search form,.vq-checks label,.vq-field,
     .vq-drop,.vq-select,.vq-toolgroup,.vq-calendar-open,.vq-action,.vq-local-time,[data-vq-pane])[data-vq-shine] {
-    --vq-graze:var(--vq-spark,none),linear-gradient(157deg,#ffffff1f,transparent 23%,transparent 73%,#ffffff0c);
+    --vq-graze:var(--vq-spark,none),var(--vq-illumination,none);
   }
   .vq-liquid [data-vq-pane][data-vq-shine]:not([data-grab],[data-landing],[data-full],[data-flow]) {
     background-image:var(--vq-spark),var(--vq-environment,none),var(--vq-coat,none);
     background-size:100% 100%;
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-btn,.vq-chip,.vq-step,.vq-checks label,.vq-data-list label,.vq-order li,.vq-split>div,.vq-format)[data-vq-shine=bevel]::before,
+    :is(.vq-btn,.vq-chip,.vq-step,.vq-checks label,.vq-data-list label,.vq-split>div,.vq-format)[data-vq-shine=bevel]::before,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-toolgroup,.vq-action,.vq-select,.vq-field,.vq-pages,.vq-calendar-open,.vq-drop,.vq-notice,.vq-local-time)[data-vq-shine=bevel] {
-    backdrop-filter:var(--vq-active-map,) saturate(1.16) blur(.75px);
+    :is(.vq-toolgroup,.vq-action,.vq-select,.vq-search-field,.vq-color,.vq-field,.vq-pages:not(.vq-page-control),.vq-calendar-open,.vq-drop,.vq-notice,.vq-local-time)[data-vq-shine=bevel] {
+    backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
   }
   /* Readable table, list and tree content uses a single travelling highlight. */
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
     :is(.vq-table,.vq-nav-table) thead[data-vq-shine] th { background-image:var(--vq-spark); }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
-    :is(.vq-nav-list,.vq-data-list,.vq-order,.vq-nav-route .vq-nav-scroll,.vq-table-frame):not([hidden]) {
+    :is(.vq-nav-list,.vq-data-list,.vq-order,.vq-table-frame):not([hidden]) {
     border-radius:var(--vq-field-radius);
     box-shadow:var(--vq-lip);
     background-color:var(--vq-fill);

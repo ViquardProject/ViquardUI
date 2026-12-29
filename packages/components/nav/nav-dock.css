@@ -33,22 +33,9 @@
   color: #f2f2f4;
   box-shadow: inset .5px .5px .6px #ffffff10, 0 6px 23px #0003;
 }
-[data-theme="dark"] .vq-nav-dock[data-vq-liquid]::after {
-  background: rgb(37 37 39 / var(--vq-lifted));
-}
 .vq-nav-dock .vq-nav-glass { color: var(--vq-dock-ink); }
 [data-theme="dark"] .vq-nav-dock .vq-nav-glass::after {
   box-shadow: inset .72px .42px .45px #deffff80, inset -.4px -.68px .45px #fff7, 0 5px 14px #0001;
-}
-.vq-nav-dock[data-vq-liquid]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-  background: inherit;
-  transform: scale(calc(1 + var(--spread)));
 }
 .vq-nav-dock::before, .vq-nav-dock[data-vq-liquid] > .vq-nav-glass {
   inset-block: 3px;
@@ -128,17 +115,38 @@
   transform: scaleX(calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / (1 + var(--spread))));
 }
 
+/* The substrate passes below the selected ink. Its central pixels have
+   zero alpha. Directional light is confined to the curved shoulder. */
+.vq-nav-rail[data-vq-liquid] .vq-nav-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
+  transform: scale(var(--sx),var(--sy));
+  opacity: var(--vq-lifted);
+  backdrop-filter: var(--vq-active-map,none);
+}
 .vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
   --hot: var(--vq-gleam-pos,50%);
-  background-image:
-    radial-gradient(ellipse 23% 2.6px at var(--hot) calc(100% - 1.86px),#ffffffe3,transparent),
-    radial-gradient(ellipse 20% 2.45px at calc(100% - var(--hot)) 1.6px,#ffffffbb,transparent),
-    radial-gradient(ellipse 13% 40% at var(--hot) 104%,#ffffff42,transparent);
+  --key: #ffffffc2;
+  --return: #ffffff85;
+  background:
+    radial-gradient(ellipse 24% 1.8px at var(--hot) calc(100% - .75px),var(--return),transparent),
+    radial-gradient(ellipse 19% 1.9px at calc(100% - var(--hot)) .88px,var(--key),transparent),
+    radial-gradient(ellipse 19% 10% at var(--hot) 100%,#ffffff24,transparent);
+  box-shadow: inset 0 0 0 .55px #18213540, inset 0 -1px 1.4px #ffffff54,
+    inset 0 2px 2px #09162810, 0 3px 8px -2px #07192942;
 }
-/* At night the edge catches room tone only. Preserve the moving
-   contour and refraction without a white spot crossing the capsule. */
 [data-theme=dark] .vq-nav-rail[data-vq-liquid] > .vq-nav-glass::after {
-  background-image: none;
-  box-shadow: inset var(--vq-gleam-shift,0px) .69px .8px #d4e4ff40,
-    inset 0 -.7px .8px #ffffff30, 0 5px 13px #0002;
+  --key: #e1f1ff68;
+  --return: #dceeff48;
+  box-shadow: inset var(--vq-gleam-shift,0px) .6px .8px #d4e4ff35,
+    inset 0 -.7px .8px #ffffff24, 0 5px 13px #0003;
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host
+  .vq-nav-edge.vq-nav .vq-nav-dock {
+  background-image: var(--vq-spark,none), var(--vq-ray-image,none);
+  background-size: 100% 100%;
+  background-origin: border-box;
 }

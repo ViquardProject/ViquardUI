@@ -20,7 +20,10 @@ export function menuFrames(touch) {
     const css = getComputedStyle(live)
     const { x, y, width, height } = live.getBoundingClientRect()
     const label = owner.querySelector(closing ? '.vq-menu-ink' : 'button:not([hidden])')
-    return { box: [x, y, width, height], opacity: +css.opacity, tint: css.backgroundColor,
+    // CSS keeps the RGB of a transparent fill, while animated colors
+    // round-trip through premultiplied alpha and can lose those channels.
+    const tint = /^rgba\(\d+, \d+, \d+, 0\)$/.test(css.backgroundColor) ? 'transparent' : css.backgroundColor
+    return { box: [x, y, width, height], opacity: +css.opacity, tint,
       ink: +getComputedStyle(label).opacity, size: css.backgroundSize, sampler: css.backdropFilter,
       rim: css.boxShadow }
   }

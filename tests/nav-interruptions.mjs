@@ -93,6 +93,61 @@ async function reverse(page, { rail, items, read, move, last }) {
   assert.deepEqual(await read(), { active: 1, x: 1, tracking: false })
 }
 
+// The visible lens follows the delivered input. Its separate strain
+// spring must still have energy at the instant the pointer stops.
+async function directDrag(page, { rail, read, move }) {
+  await move(0)
+  await page.mouse.down()
+  await page.clock.runFor(450)
+  for (const target of [.12,.25,.5,.68,.33]) {
+    await move(target)
+    await page.clock.runFor(16)
+    const { active, x } = await read()
+    assert.equal(active,0)
+    assert(Math.abs(x-target)<.016, 'pointer moved to '+target+' while the lens was at '+x)
+  }
+  const pose = () => rail.evaluate(el => ['lifted','stretch'].map(k=>Number(el.style.getPropertyValue('--vq-'+k))))
+  assert(Math.abs((await pose())[1])>.005)
+  await page.clock.runFor(600)
+  assert.deepEqual(await pose(),[1,0])
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.runFor(700)
+  assert.deepEqual(await read(),{ active:0,x:0,tracking:false })
+}
+
+// Some touch screens deliver a down/up pair before a coalesced move.
+// A horizontal flick gets a single native activation in the final slot.
+async function quickSwipe(page, { items, read }) {
+  const { clicked, ring } = await items.first().evaluate(button => {
+    const rail = button.parentElement, clicks = []
+    // The gallery can focus its card when opening a link. A subsequent
+    // swipe mustn't copy that keyboard ring onto the new selection.
+    let supportsRing = false
+    rail.closest('.lab-card').focus({ preventScroll:true, get focusVisible() { supportsRing = true; return true } })
+    const record = e => clicks.push(e.target === button.nextElementSibling)
+    rail.addEventListener('click',record)
+    const {left, width, top, height} = button.getBoundingClientRect()
+    const next = button.nextElementSibling.getBoundingClientRect()
+    const send = (type, dx, dy) => button.dispatchEvent(new PointerEvent(type, {
+      pointerId: 84, pointerType: 'touch', isPrimary: true, bubbles: true,
+      clientX: left + width / 2 + dx, clientY: top + height / 2 + dy
+    }))
+    send('pointerdown',0,0)
+    send('pointerup',next.left-left,2*width)
+    send('pointerdown',0,0)
+    send('pointerup',next.left-left,0)
+    rail.removeEventListener('click',record)
+    return { clicked:clicks, ring:supportsRing && button.nextElementSibling.matches(':focus-visible') }
+  })
+  assert.deepEqual(clicked,[true])
+  assert.equal(ring,false,'touch release inherited the old focus ring')
+  await page.clock.runFor(700)
+  assert.deepEqual(await read(), {active:1,x:1,tracking:false})
+  await items.first().evaluate(el=>el.click())
+  await page.clock.runFor(700)
+}
+
 async function catchEdge(page, { items, read, move }) {
   await items.first().evaluate(el => el.click())
   await page.clock.runFor(700)
@@ -159,6 +214,8 @@ export async function interruptedTrips(page) {
   for (const id of ['C09', 'C10']) {
     const row = await track(page, id)
     await captureTransfer(page, row)
+    await directDrag(page, row)
+    await quickSwipe(page, row)
     await burst(page, row)
     await reverse(page, row)
     await catchEdge(page, row)

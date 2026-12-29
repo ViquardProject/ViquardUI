@@ -39,7 +39,7 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-liquid .vq-chip:not([hidden]) button { touch-action: pan-y pinch-zoom; }
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid .vq-chip[data-vq-local][data-vq-flex]::before {
-    -webkit-backdrop-filter: saturate(1.34) blur(1.9px);
-    backdrop-filter: saturate(1.34) blur(1.9px) var(--vq-bend,var(--vq-icon-bend,));
+    -webkit-backdrop-filter: saturate(1.04) blur(var(--vq-diffusion,0px));
+    backdrop-filter: saturate(1.04) blur(var(--vq-diffusion,0px)) var(--vq-bend,var(--vq-icon-bend,));
   }
 }

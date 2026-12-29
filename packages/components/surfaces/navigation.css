@@ -83,6 +83,7 @@
   --vq-body-tint: calc(79% + 16% * var(--vq-glass-tint,.5));
   color: var(--vq-on-accent);
 }
+.vq-sf[data-vq-surface=dial] [data-quick] svg { transition: fill var(--sf-morph,0s); fill: transparent; }
 .vq-sf[data-vq-surface=dial] [data-quick] [aria-pressed=true] svg { fill: currentColor; }
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard output.vq-crystal {
   position: absolute;
@@ -130,15 +131,15 @@
   background: var(--sf-tint);
   --vq-depth-shadow: 0 2px 7px -3px #203f7c35;
 }
-/* The floating shell diffuses the scene. The smaller lens is above the
-   ink and transmits it sharply, even between two adjacent buttons. */
+/* Keep the toolbar centre clear so a moving lens receives the original
+   contrast of both the cover and the ink. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
     .vq-sf[data-vq-surface=dock] [role=toolbar][data-vq-optical] {
-    --vq-haze: 3.5px;
-    --vq-body-tint: calc(24% + 33% * var(--vq-glass-tint,.5));
-    -webkit-backdrop-filter: saturate(1.22) blur(var(--vq-haze));
-    backdrop-filter: var(--vq-active-map,) saturate(1.22) blur(var(--vq-haze));
+    --vq-haze: var(--vq-diffusion,0px);
+    --vq-body-tint: var(--vq-control-mix);
+    -webkit-backdrop-filter: saturate(1.04) blur(var(--vq-haze));
+    backdrop-filter: var(--vq-active-map,) saturate(1.04) blur(var(--vq-haze));
   }
   .vq-sf[data-vq-surface=dock] [data-vq-optical] button svg {
     color: color-mix(in srgb,var(--vq-accent) calc(100% * var(--vq-coverage)),var(--vq-ink));
@@ -153,8 +154,8 @@
     --vq-depth-shadow: 0 2px 7px -2px #203f7c36, inset 0 -.9px 1.4px #31507f47,
       inset 0 1px 1px #ffffffad;
     background: color-mix(in srgb,var(--vq-accent) 7%,transparent);
-    -webkit-backdrop-filter: saturate(1.23);
-    backdrop-filter: var(--vq-active-map,) saturate(1.23);
+    -webkit-backdrop-filter: saturate(1.05);
+    backdrop-filter: var(--vq-active-map,) saturate(1.05);
   }
   .vq-sf[data-vq-surface=dock] [data-vq-optical][data-tracking] [data-cursor] {
     --vq-depth-shadow: 0 5px 10px -3px #1c355b4a, inset 0 -1.2px 2.2px #2e55884f,
@@ -213,3 +214,16 @@
   --vq-depth-shadow:0 2px 6px var(--vq-depth);
 }
 .vq-sf .vq-sf-results { overflow:clip; overflow-clip-margin:4px; }
+
+/* A picture is already the only layer behind these controls. Keep the
+   original hue and add contrast around the actual glyphs. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-sf .vq-sf-postcard .vq-crystal:not([data-glass=accent]) {
+  --vq-film-color: var(--vq-surface);
+  --vq-body-tint: var(--vq-control-mix);
+  --vq-haze: var(--vq-diffusion,0px);
+  color: var(--vq-ink);
+  text-shadow: 0 .55px 1px var(--vq-surface),0 0 .6px var(--vq-surface);
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-sf[data-vq-surface=dial] .vq-sf-postcard output { text-shadow: 0 .55px 1px #081426,0 0 .6px #081426; }

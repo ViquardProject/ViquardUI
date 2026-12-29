@@ -71,8 +71,8 @@
 .vq-sf .lab-dock-coast [data-pages] {
   width: 100%;
   padding: 14px 17px 42px;
-  background: linear-gradient(#072535a8, #07253585 calc(100% - 42px), transparent);
-  color: white;
+  color: #000;
+  text-shadow: 0 .6px 1px #fffb, 0 0 1px #fffb;
   text-align: start;
 }
 .lab-dock-coast [data-pages] span {
@@ -84,8 +84,14 @@
 .vq-sf .lab-dock-coast [data-pages] strong { margin: 0; font-size: var(--vq-title); }
 .vq-sf .lab-dock-coast [data-pages] small { color: inherit; font-size: inherit; }
 .vq-sf .lab-dock-coast [role=toolbar] { flex: none; max-width: calc(100% - 16px); }
+/* The bar sits over the same pale sand in both themes. */
+.lab-dock-coast [role=toolbar][data-vq-optical] button {
+  --vq-ink: #101722;
+  --vq-accent: #00489f;
+}
 :root:is([data-contrast=true],[data-solid=true]) .lab-dock-coast [data-pages] {
   background: var(--vq-surface);
   color: var(--vq-ink);
+  text-shadow: none;
   padding-block: 12px;
 }

@@ -90,6 +90,32 @@ async function tallPreview(page) {
   assert.equal(await page.locator('#lab-zoom').getAttribute('aria-expanded'),'false')
 }
 
+// Measure the controls themselves. Scaling the entire stage changes the
+// visible hit boxes and leaves the projected lens at its old coordinates.
+async function density(page,width) {
+  const sizes=await page.evaluate(()=>{
+    const el=s=>document.querySelector(s)
+    const h=s=>el(s).getBoundingClientRect().height
+    return {
+      desktop:matchMedia('(pointer:fine) and (not (any-pointer:coarse))').matches,
+      rail:el('#lab-sidebar').getBoundingClientRect().width,
+      nav:h('#lab-sidebar .lab-directory a'),toolbar:h('.lab-toolbar'),
+      action:h('#C01 .vq-primary'),heart:h('#C01 .vq-nav-icon'),
+      overflow:document.documentElement.scrollWidth>innerWidth
+    }
+  })
+  const detail=width+'px '+JSON.stringify(sizes)
+  assert(!sizes.overflow,detail)
+  if(width<=650){
+    assert(sizes.nav>=44 && sizes.action>=44 && sizes.heart>=44,detail)
+    assert(sizes.rail<width*.85 && sizes.rail<=268,detail)
+  }else if(sizes.desktop && width>=901){
+    assert(sizes.rail<=Math.max(192,width*.16) && sizes.rail>=180,detail)
+    assert(sizes.nav>=28 && sizes.nav<=33 && sizes.toolbar<=64,detail)
+    assert(sizes.action>=32 && sizes.action<=36 && sizes.action===sizes.heart,detail)
+  }
+}
+
 export async function check(page) {
   // Each viewport opens the entire directory. Use a fresh history per size:
   // WebKit limits a single tab to 100 pushState calls in ten seconds.
@@ -103,6 +129,7 @@ export async function check(page) {
       await tab.goto(page.url())
       await tab.waitForSelector('html[data-ready=true]')
       assert.equal(await tab.locator('.lab-card:visible').count(),74)
+      await density(tab,width)
       await compare(tab,width)
       assert.deepEqual(errors,[])
     } finally {

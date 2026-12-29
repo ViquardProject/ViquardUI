@@ -50,8 +50,8 @@
       linear-gradient(145deg,#ffffff1c,transparent 27%,transparent 77%,#ffffff0b),
       rgb(var(--vq-icon-rgb) / var(--vq-control-mix));
     box-shadow: var(--vq-rim-shadow),0 0 0 .6px var(--vq-icon-edge),0 3px 9px -3px var(--vq-shade);
-    -webkit-backdrop-filter: blur(1px) saturate(1.22);
-    backdrop-filter: blur(1px) saturate(1.22) var(--vq-icon-bend,);
+    -webkit-backdrop-filter: blur(var(--vq-diffusion,0px)) saturate(1.02);
+    backdrop-filter: blur(var(--vq-diffusion,0px)) saturate(1.02) var(--vq-icon-bend,);
   }
 }
 /* A scrolling list already projects the refracted edge behind each glyph. */

@@ -43,8 +43,8 @@
     :is([data-vq-elastic],[data-vq-flex=group].vq-toolgroup,.vq-format)[data-vq-local],
   :root:is([data-tier=L1],[data-tier=L2]) .vq-liquid
     :is(.vq-btn:not(.vq-nav-icon,[data-vq-elastic]),.vq-step)[data-vq-local]::before {
-    -webkit-backdrop-filter: saturate(1.35) blur(1.5px);
-    backdrop-filter: saturate(1.35) blur(1.5px) var(--vq-bend,);
+    -webkit-backdrop-filter: saturate(1.04) blur(var(--vq-diffusion,0px));
+    backdrop-filter: saturate(1.04) blur(var(--vq-diffusion,0px)) var(--vq-bend,);
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-liquid :is([data-vq-elastic],.vq-choices,.vq-callout,.vq-btn:not(.vq-nav-list *,[disabled])) {

@@ -1,3 +1,4 @@
+import { requestFrame } from '../../packages/dom/scheduler.js'
 import { restingRadius } from '../../packages/dom/morph.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 
@@ -36,20 +37,29 @@ export function clearProjection(panel: HTMLElement) {
 // Moving panes use the live canvas. Return the PNG publisher only when
 // scrolling needs a delayed hand-off. Lists keep their option children intact.
 export function expose(panel: HTMLElement, canvas: HTMLCanvasElement, pane: boolean, scroll: boolean, flight: boolean, width: number) {
+  const list = pane && panel.matches('.vq-choices,[role=listbox],ul,ol')
   function settle() {
     if (!enabled() || !panel.isConnected) return
     // Align the tip with the same crop once motion settles.
     if (panel.matches('.vq-callout')) panel.style.setProperty('--vq-tip-width',width+'px')
-    panel.style.setProperty('--vq-environment','url("' + canvas.toDataURL() + '")')
-    canvas.remove()
+    const image = new Image()
+    image.src = canvas.toDataURL()
+    const texture = 'url("' + image.src + '")'
+    panel.style.setProperty('--vq-environment',texture)
+    if (!canvas.isConnected) return
+    // WebKit can expose the page for a frame while the new CSS image
+    // decodes. Retain the live drawing until its exact replacement paints.
+    image.decode().then(() => requestFrame(() => {
+      if (panel.style.getPropertyValue('--vq-environment') === texture) canvas.remove()
+    }), () => { /* A failed decode leaves the live surface intact. */ })
   }
-  if (pane && scroll && panel.matches('.vq-choices,[role=listbox],ul,ol')) return settle
-  if (pane && !scroll) return settle()
+  if (list) return scroll ? settle : settle()
   if (!canvas.isConnected) {
     panel.prepend(canvas)
   }
   if (pane) {
     canvas.style.transform = panel.scrollTop ? 'translateY(' + panel.scrollTop + 'px)' : ''
+    if (!scroll) return settle()
     panel.style.removeProperty('--vq-environment')
     if (!flight) return settle
   }

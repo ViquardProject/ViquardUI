@@ -4,7 +4,7 @@ import { ScrollDensity, expandSheet } from '../dist/packages/core/nav.js'
 import { navIconMarkup } from '../dist/packages/components/nav.js'
 import { step, presentStep, lensPose, catchPose, releaseSpeed } from '../dist/packages/core/nav-motion.js'
 import { edgePull } from '../dist/packages/core/elastic.js'
-import { tab, dock } from '../dist/packages/tokens/geometry.js'
+import { tab, dock, compactDock } from '../dist/packages/tokens/geometry.js'
 import { stripInk, observeRows } from '../dist/packages/components/nav/nav-rows.js'
 import { localPixels } from '../dist/packages/tokens/budget.js'
 
@@ -139,16 +139,18 @@ test('navigation follows a moving pointer and a missed frame preserves the lift 
 test('an adjacent dock tap opens sideways before it gains height, unlike a fast sweep', () => {
   const tap = journey(dock, 1), sweep = journey(dock, 3)
   let last = 0
-  const width = s => dock.width + dock.growth * s.lift + dock.stretch * s.stretch
-  const height = s => 1 + dock.rise * s.lift - dock.squeeze * s.stretch
   for (const [time, x, w, h] of [[83,128,356,176], [132,204,378,176], [215,252,360,188]]) {
     step(tap, time - last)
     step(sweep, time - last)
     last = time
     assert(Math.abs(tap.x - x / 258) < .04)
-    assert(Math.abs(width(tap) - w / 258) < .08)
-    assert(Math.abs(height(tap) - h / 162) < .055)
-    assert(width(sweep) < width(tap) && height(sweep) > height(tap))
+    for (const model of [dock, compactDock]) {
+      const width = s => model.width + model.growth * s.lift + model.stretch * s.stretch
+      const height = s => 1 + model.rise * s.lift - model.squeeze * s.stretch
+      assert(Math.abs(width(tap) - w / 258) < .08)
+      assert(Math.abs(height(tap) - h / 162) < .055)
+      assert(width(sweep) < width(tap) && height(sweep) > height(tap))
+    }
   }
 })
 

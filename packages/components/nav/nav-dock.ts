@@ -1,3 +1,4 @@
+import { fitsLensField, sceneLens, type LensFrame } from './nav-scene.js'
 import { glassAllowed } from '../../dom/preferences.js'
 import { limitDetail } from '../../dom/pressure.js'
 
@@ -132,7 +133,7 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean, 
   // Don't read back or serialize the SVG attribute on that plateau.
   let strength = 0
   const scale = (lift: number) => {
-    const next = Math.min(1,1.45 * lift)
+    const next = lift*(2-lift)
     if (strength === next) return
     strength = next
     warp.setAttribute('scale',String((tab ? 5.5 : 10.5) * strength))
@@ -152,7 +153,7 @@ function contour(width: number, height: number, tab: boolean) {
   if (!ctx?.roundRect) return
   ctx.scale(canvas.width / width, canvas.height / height)
   const light = ctx.createLinearGradient(0,0,width,height)
-  for (const [stop, color] of [[0,'#fff5'],[.28,'#ffce9436'],[.53,'#fff4'],[.73,'#82cbff38'],[1,'#fff5']] as const) {
+  for (const [stop, color] of [[0,'#ffffff5c'],[.29,'#ffffff24'],[.48,'#ffffff0e'],[.71,'#ffffff20'],[1,'#ffffff53']] as const) {
     light.addColorStop(stop,color)
   }
   ctx.strokeStyle = light
@@ -169,58 +170,76 @@ function folded(bar: HTMLElement) {
   return bar.matches('[data-compact],[data-collapsed],.vq-nav-player[data-seeking] .vq-track-tabs') && glassAllowed()
 }
 
-export function labelProjection(bar: HTMLElement, signal: AbortSignal) {
+function layers(bar:HTMLElement) {
   const shell = bar.querySelector<HTMLElement>('.vq-nav-glass')
   const rim = shell?.querySelector<HTMLElement>('.vq-nav-rim')
   const face = shell?.querySelector<HTMLElement>('.vq-nav-face')
   if (!shell || !rim || !face || !bar.matches('.vq-nav-dock, [role=tablist]')) return
+  return {shell,rim,face}
+}
+
+// The ornament and label displacement are optional. A WebKit canvas
+// without roundRect or SVG filters can still trace the scene underneath.
+function decoration(shell:HTMLElement, {width,height}:DOMRectReadOnly, tab:boolean, saved?:Texture) {
+  if (!fitsLensField(width,height)) return {}
+  let canvas: HTMLCanvasElement | undefined
+  try { canvas = contour(width,height,tab) } catch { canvas = undefined }
+  try { return {canvas,map:field(shell,width,height,tab,saved)} }
+  catch { return {canvas,map:undefined} }
+}
+
+export function labelProjection(bar:HTMLElement,signal:AbortSignal) {
+  const nodes=layers(bar)
+  if(!nodes)return
+  const {shell,rim,face}=nodes
   const tab = bar.getAttribute('role') === 'tablist'
-  let map: ReturnType<typeof field>, canvas: HTMLCanvasElement | undefined
-  let compact: Texture | undefined
-  let depth = 0
+  let map: ReturnType<typeof field>, canvas: HTMLCanvasElement | undefined, compact: Texture | undefined
+  let scene: ReturnType<typeof sceneLens>, pose:LensFrame|undefined
+  let bounds: DOMRectReadOnly | undefined
   function hide() {
-    face!.style.removeProperty('filter')
-    shell!.removeAttribute('data-prism')
+    face.style.removeProperty('filter')
+    shell.removeAttribute('data-prism')
     canvas?.remove()
-    depth = 0
+    scene?.close()
+    scene = pose = undefined
   }
   function clear() {
     hide()
     map?.svg.remove()
     map = compact = undefined
     if (canvas) canvas.width = canvas.height = 0
-    canvas = undefined
+    canvas = bounds = undefined
   }
-  function resize({width,height}: DOMRectReadOnly) {
-    const active = depth
+  function resize(rect: DOMRectReadOnly) {
+    const active = pose
     const saved = map?.texture ?? compact
     clear()
-    if (!width && saved && folded(bar)) compact = saved
-    if (width < 42 || width > 165 || height < 24 || height > 64 || !bar.hasAttribute('data-vq-liquid')) return
-    try {
-      canvas = contour(width,height,tab)
-      map = field(shell!,width,height,tab,saved)
-    } catch { return clear() }
+    if (!rect.width && saved && folded(bar)) compact = saved
+    if (!rect.width || !rect.height || !bar.hasAttribute('data-vq-liquid')) return
+    bounds = rect
+    ;({canvas,map} = decoration(shell,rect,tab,saved))
     if (active) render(active)
   }
-  function render(lift: number) {
-    if (lift < .008) {
-      if (depth) hide()
-      // A policy change while folded produces no resize notification.
+  function render(frame:LensFrame) {
+    if (frame.lift < .008) {
+      if (pose) hide()
       if (compact && !glassAllowed()) compact = undefined
       return
     }
-    depth = lift
-    if (!canvas) return
-    if (!canvas.parentNode) {
-      rim!.append(canvas)
-      shell!.dataset.prism = ''
+    pose = frame
+    if (!bounds) return
+    if (!shell.hasAttribute('data-prism')) {
+      if (!glassAllowed()) return
+      scene=sceneLens(bar,shell,tab,bounds.width,bounds.height)
+      if (canvas) rim.append(canvas)
+      shell.dataset.prism = ''
       if (map) {
         map.detail(!limitDetail())
-        face!.style.filter = map.url
+        face.style.filter = map.url
       }
     }
-    map?.scale(lift)
+    scene?.draw(frame)
+    map?.scale(frame.lift)
   }
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => resize(entries[0]!.contentRect))
   size?.observe(shell)

@@ -96,3 +96,25 @@
 }
 .lab-subfolder > svg:last-child { margin-inline-start: auto; transform: scaleX(var(--vq-sign)); }
 @media (pointer: coarse) { .lab-find .vq-action { min-height: 44px; } }
+
+/* Both the directory and editor keep the original, unscaled stage.
+   Size the actual controls so pointer coordinates match the glass plane. */
+@media (min-width:901px) and (pointer:fine) and (not (any-pointer:coarse)) {
+  .lab-stage .vq-actions { column-gap: 16px; }
+  .lab-stage .vq-actions .vq-btn { min-height: 34px; min-width: 34px; padding-inline: 14px; }
+  .lab-stage .vq-actions .vq-nav-icon.vq-btn[aria-pressed] {
+    min-width: 34px; min-height: 34px; width: 34px; height: 34px; padding: 0;
+  }
+  .lab-stage .vq-actions .vq-btn svg { width: 17px; height: 17px; }
+  .lab-stage .vq-step button { width: 37px; height: 32px; }
+  .lab-stage .vq-chip button { min-height: 32px; }
+  .lab-stage .vq-adjust-stack { gap: 4px; }
+  .lab-stage .vq-adjust-axis { min-height: 36px; }
+  .lab-stage .vq-adjust { font-size: var(--vq-body); }
+  .lab-stage .vq-stack:not(.vq-checks) { row-gap: 8px; }
+  .lab-stage .vq-tools:not([data-size]), #music-tools .vq-tools:not([data-size]) {
+    --tool-h: 32px; --tool-pad: 2px; --tool-icon: 17px;
+  }
+  .lab-stage .vq-nav-work > .vq-field, .lab-stage > input.vq-field { padding-block: 6px; }
+  .lab-stage .vq-sf[data-vq-surface=notifications] details summary { min-height: 36px; }
+}

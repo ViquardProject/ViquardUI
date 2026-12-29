@@ -8,7 +8,6 @@
   --lab-item-title: var(--vq-title);
   --lab-translation: .78125rem;
   --vq-interface: .84375rem;
-  --lab-nav-size: var(--vq-interface);
 }
 :root[data-theme=dark] { --lab-tile: #27282c; }
 :root[data-theme=dark] .lab-card { --vq-soft: #3b3b3e; }
@@ -83,19 +82,12 @@
   .lab-toolbar .lab-search input { font-size: var(--vq-interface); }
   .lab-toolbar .lab-search kbd { font-size: .75rem; padding: 0 6px; }
   .lab-toolbar .lab-display { padding-inline: 2px; }
-  #lab-tiers button { min-height: 29px; }
-  #lab-tiers, #lab-tiers button { border-radius: 9px; }
-  #lab-tiers::before, #lab-tiers .vq-nav-glass { border-radius: 7px; }
-  #lab-sidebar .lab-directory a { min-height: 30px; border-radius: 7px; }
-  #lab-sidebar .lab-nav svg { width: 18px; height: 18px; }
-  #lab-sidebar .lab-quality { padding-bottom: 14px; }
 }
 @media (hover:hover) and (pointer:fine) {
   .lab-card .lab-reset { opacity: 0; transition: opacity var(--lab-tap,0s); }
   .lab-card:is(:hover,:focus-within) .lab-reset { opacity: .9; }
 }
 @media (max-width:900px) {
-  :root { --lab-nav-size: 1rem; }
   #lab-main:is([data-scene=document],[data-scene=project]) { --lab-toolbar-height: 64px; }
   #lab-main:is([data-scene=document],[data-scene=project]) .lab-toolbar { padding-inline: 10px; }
   #lab-main[data-scene] .lab-toolbar { gap: 8px; }

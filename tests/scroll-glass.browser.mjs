@@ -124,10 +124,10 @@ async function drawer(page) {
     const r = await glass.evaluate(el => {
       const box = el.getBoundingClientRect()
       const port = el.parentElement.getBoundingClientRect()
-      return { x:box.left-port.left,y:box.top-port.top,width:box.width,height:box.height,
+      return { x:box.left-port.left,y:box.top-port.top,width:box.width,height:box.height,portWidth:port.width,
         area:el.width*el.height,hidden:el.ariaHidden,events:getComputedStyle(el).pointerEvents }
     })
-    assert(Math.abs(r.x) <= 1 && Math.abs(r.y) <= 1 && r.width > 260 && r.height >= 359,JSON.stringify(r))
+    assert(Math.abs(r.x) <= 1 && Math.abs(r.y) <= 1 && Math.abs(r.width-r.portWidth) <= 1 && r.height >= 359,JSON.stringify(r))
     assert(r.area <= 44000 && r.hidden === 'true' && r.events === 'none')
   }
   await verify()

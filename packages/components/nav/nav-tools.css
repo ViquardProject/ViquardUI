@@ -50,8 +50,8 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-tools[data-live]:not([data-style=plain],[data-style=inset]) > .vq-toolgroup {
     background-color: color-mix(in srgb,var(--tool-tint) var(--vq-control-mix),transparent);
-    -webkit-backdrop-filter: blur(var(--vq-diffusion,1.25px));
-    backdrop-filter: blur(var(--vq-diffusion,1.25px)) var(--tools-bend,);
+    -webkit-backdrop-filter: blur(var(--vq-diffusion,0px));
+    backdrop-filter: blur(var(--vq-diffusion,0px)) var(--tools-bend,);
   }
   :root[data-tier=L2] .vq-tools { --tools-bend: var(--vq-bend,); }
 }

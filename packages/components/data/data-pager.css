@@ -62,7 +62,7 @@
   pointer-events: none;
   border-radius: 100px;
   background: var(--vq-soft);
-  background: rgb(var(--vq-dot-base) / calc(.15 + .3 * var(--vq-glass-tint, .5)));
+  background: rgb(var(--vq-dot-base) / var(--vq-control-mix,30%));
 }
 .vq-pages.vq-page-control a.vq-page-dot {
   width: var(--vq-dot-pitch);
@@ -113,7 +113,7 @@
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-liquid .vq-page-control:not([data-panning]) .vq-page-mark::before {
     inset: 8px -5px;
-    background: var(--vq-graze, none), rgb(var(--vq-dot-base) / .1);
+    background: var(--vq-graze, none), rgb(var(--vq-dot-base) / var(--vq-control-mix,10%));
     box-shadow: var(--vq-sheen, var(--vq-glass-shadow));
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])

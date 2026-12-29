@@ -1,5 +1,5 @@
-import { bevel } from '../shared/bevel.js'
 import { sampleGlass, transferTables } from '../../core/optics.js'
+import { bevel, rimLight } from '../shared/bevel.js'
 
 // A curved shoulder refracts the scene across the whole face. Keep the
 // geometry separate from the pixels so a swipe only changes the sampled art.
@@ -10,8 +10,7 @@ interface Lens {
   buffer:ImageData
   rays:Float32Array
 }
-// Transmission (xy), lamp, coverage, reflection (xy, weight), split (xy).
-const stride=9
+const stride = 9
 const lenses=new WeakMap<HTMLElement,Lens>()
 export function releaseLens(node:HTMLElement) {
   lenses.delete(node)
@@ -31,15 +30,16 @@ function path(w:number,h:number,r:number,x:number,y:number,table:Float32Array,i:
   const band=Math.min(25,Math.min(h,w)*.48)
   const t=Math.min(1,Math.max(0,d/band))
   const ray=bevel(t)
+  // The near and far samples follow separate paths. Folding the
+  // transmission outwards at the lip makes the slide seam jump twice.
   const bend=band*1.87*ray.inward
   const split=Math.min(.22,band*1.87*ray.split)
-  const outside=Math.min(15,d+ray.outward*band*(.83-.36*ray.z))
+  const outside=Math.min(21,d+ray.returning*band)
   // A small magnification in the flat area joins the curved shoulders
   // continuously, including where the normal changes at the optical axis.
   table[i]=x-u*Math.min(.18,19/w)-nx*bend
   table[i+1]=y-v*Math.min(.18,19/h)-ny*bend*(1-.74*t*t)
-  table[i+2]=Math.max(0,1-Math.abs(d-1.1)*.49)*
-    (.1+.61*Math.max(0,-nx*.54-ny*.84)**4+.38*Math.max(0,nx*.67+ny*.74)**5)
+  table[i+2]=rimLight(nx,ny,d,x/w,false)
   table[i+3]=Math.min(1,d+.5)
   table[i+4]=x+nx*outside
   table[i+5]=y+ny*outside
@@ -74,27 +74,28 @@ export function pictureLens(node:HTMLElement,box:DOMRect,radius:number,art:DOMRe
   if(!lens)return
   const {context,canvas,buffer,rays}=lens
   const sx=src.width/art.width,sy=src.height/art.height,ox=box.x-art.x,oy=box.y-art.y
-  const out=buffer.data,tables=transferTables()
+  const out=buffer.data, lut=transferTables()
   for(let i=0,j=0;i<out.length;i+=4,j+=stride) {
     if(!rays[j+3])continue
     const rx=ox+rays[j+4]!,ry=oy+rays[j+5]!
-    const reflection=rays[j+6]!*Math.max(0,Math.min(1,rx,ry,art.width-rx,art.height-ry))
-    sampleGlass(src,tables,out,i,(ox+rays[j]!)*sx-.5,(oy+rays[j+1]!)*sy-.5,
-      fine?rays[j+7]!*sx:0,fine?rays[j+8]!*sy:0,
-      rx*sx-.5,ry*sy-.5,reflection,rays[j+2]!*(dark ? .24 : 1))
+    const f=rays[j+6]!*Math.max(0,Math.min(1,rx,ry,art.width-rx,art.height-ry))
+    sampleGlass(src,lut,out,i,(ox+rays[j]!)*sx-.5,(oy+rays[j+1]!)*sy-.5,
+      fine ? rays[j+7]!*sx : 0,fine ? rays[j+8]!*sy : 0,
+      rx*sx-.5,ry*sy-.5,f,rays[j+2]!*(dark ? .24 : 1))
     out[i+3]=255*rays[j+3]!
   }
-  // Base the label colour on the reading area. Separate switching levels
-  // avoid flashing when a swipe moves mid-grey artwork behind the lens.
-  let sum=0,count=0
-  for(let y=Math.floor(canvas.height*.3);y<canvas.height*.7;y+=3)
-    for(let x=Math.floor(canvas.width*.1);x<canvas.width*.9;x+=3) {
-      const i=(y*canvas.width+x)*4
-      sum+=.213*out[i]!+.715*out[i+1]!+.072*out[i+2]!
+  // Estimate the light under the label from the rendered pixels. A
+  // dead band keeps the foreground stable as slide seams move across it.
+  let total=0, count=0
+  for (let y=Math.floor(canvas.height*.3);y<canvas.height*.7;y+=3) {
+    for (let x=Math.floor(canvas.width*.1);x<canvas.width*.9;x+=3) {
+      const k=(y*canvas.width+x)*4
+      total+=.213*out[k]!+.715*out[k+1]!+.072*out[k+2]!
       count++
     }
-  const threshold=node.dataset.vqLens==='white'?140:118
-  const ink=sum<count*threshold?'white':'black'
+  }
+  const threshold=node.dataset.vqLens==='white' ? 140 : 118
+  const ink=total<count*threshold ? 'white' : 'black'
   if(node.dataset.vqLens!==ink)node.dataset.vqLens=ink
   context.putImageData(buffer,0,0)
   return 'url("'+canvas.toDataURL()+'")'

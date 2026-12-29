@@ -34,7 +34,7 @@
   position:absolute;inset:0;visibility:hidden;pointer-events:none;
   border-radius:inherit;transform-origin:0 0;
   --vq-film-color:var(--vq-rest);
-  --vq-body-tint:calc(42% + 30% * var(--vq-glass-tint,.5));
+  --vq-body-tint:var(--vq-control-mix,0%);
   --vq-depth-shadow:0 2px 6px var(--vq-depth);
 }
 .vq-collection [aria-pressed=true] .vc-selection {visibility:visible}
@@ -108,7 +108,7 @@
   background:conic-gradient(from 225deg,var(--vq-accent) 0 calc(var(--angle) + 135deg),var(--vq-contour) 0 270deg,transparent 0)
 }
 .vc-wheel>div.vq-crystal {display:grid;place-items:center;position:absolute;inset:6px;width:auto;border-radius:50%;
-  --vq-body-tint:51%;--vq-ray-x:30%}
+  --vq-body-tint:var(--vq-control-mix,0%);--vq-ray-x:30%}
 .vc-wheel i {position:absolute;inset:6px;transform:rotate(var(--angle));pointer-events:none}
 .vc-wheel i::after {content:"";width:4px;height:14px;background:var(--vq-accent);border-radius:3px;position:absolute;top:6px;left:calc(50% - 2px)}
 .vq-collection .vc-wheel output {position:relative;font-size:1.8rem;font-weight:600;letter-spacing:-.04em}
@@ -128,7 +128,7 @@
 .vc-plot svg {width:100%;height:100%;overflow:visible}
 .vc-plot i.vq-crystal {
   position:absolute;border-radius:50%;width:18px;height:18px;translate:-50% -50%;
-  display:grid;place-items:center;pointer-events:none;--vq-body-tint:calc(73% - 48% * var(--vc-lift,0));
+  display:grid;place-items:center;pointer-events:none;--vq-body-tint:var(--vq-control-mix,0%);
 }
 .vc-plot b {height:8px;width:8px;border-radius:50%;background:var(--vq-accent);scale:calc(1 - .32 * var(--vc-lift,0))}
 .vc-years {
@@ -159,9 +159,13 @@
 .vc-compare img+img {clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
 .vc-compare img+img[data-muted] {filter:grayscale(1)}
 .vc-compare span {
-  position:absolute;top:12px;left:12px;border-radius:15px;color:var(--vq-ink);
-  background:color-mix(in srgb,var(--vq-surface) 93%,transparent);font-size:.75rem;padding:4px 9px;
+  position:absolute;top:12px;left:12px;border-radius:15px;color:white;
+  text-shadow:0 1px 2px #041324,0 0 1px #041324;
+  font-size:.75rem;font-weight:600;padding:4px 9px;
   max-width:calc(50% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+:root:is([data-contrast=true],[data-solid=true]) .vc-compare span {
+  background:var(--vq-surface);color:var(--vq-ink);text-shadow:none
 }
 .vc-compare span+span {left:auto;right:12px}
 .vc-compare::after{content:"";position:absolute;inset:0 auto 0 var(--cut);width:2px;background:#fff9}
@@ -221,22 +225,21 @@
   .vq-collection .vc-meter i,.vc-wheel i::after {background:Highlight}
 }
 :root:not([data-tier=L0],[data-contrast=true],[data-solid=true]) .vc-compare i.vq-crystal {
-  --vq-body-tint:calc(62% - 26% * var(--vc-lift,0));
-  -webkit-backdrop-filter:saturate(1.4) blur(1.2px);
-  backdrop-filter:var(--vq-active-map,) saturate(1.4) blur(1.2px);
+  --vq-body-tint:var(--vq-control-mix,0%);
+  -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-diffusion,0px));
+  backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
 }
 .vq-collection .vq-crystal[data-lift] {
   --vc-lift:0;--vc-glint:-2.25rad;
   --vq-bloom:calc(.3 + .21 * var(--vc-lift));
   --vq-key:calc(.75 + .25 * var(--vc-lift));
-  -webkit-backdrop-filter:saturate(1.35) blur(.65px);
-  backdrop-filter:var(--vq-active-map,) saturate(1.35) blur(.65px);
+  -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-diffusion,0px));
+  backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
 }
 .vq-collection .vq-crystal[data-lift]::after {
   background-image:conic-gradient(from calc(var(--vc-glint) + 90deg),
     white,transparent 66deg,#fff1 112deg,#fff9 180deg,transparent 246deg,#fff2 300deg,white);
 }
-.vc-wheel .vq-crystal[data-lift] {--vq-body-tint:calc(51% - 15% * var(--vc-lift))}
 @media (pointer:coarse) {
   .vq-collection button,.vc-work nav button,.vc-directory details button,.vc-directory summary,.vc-search {min-height:44px}
   .vc-compose button,.vc-search button,.vc-guide-actions [data-cmd=previous] {min-width:44px}

@@ -72,6 +72,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     if (fragment) stage.replaceChildren(fragment)
     else if (!first || other) stage.innerHTML = next.html
     next.mount?.(stage, session.signal)
+    if (!first && reason !== 'edit') card.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))
     if (reason === 'manual') tabMotion(session.signal)(stage)
   }
   if (extra) {

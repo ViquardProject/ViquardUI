@@ -3,7 +3,7 @@ import { bevel } from './bevel.js'
 // and intensities only. No image of the page enters JS, even for a text field.
 // Rounded-rectangle signed distance in CSS pixels. Straight walls share
 // the same profile for every aspect ratio. The ends bend a shorter distance.
-export function facet(w: number,h: number,radius: number,x: number,y: number) {
+export function facet(w: number,h: number,radius: number,x: number,y: number,lift=1) {
   const r = Math.min(w/2,h/2,radius)
   const u = x-w/2, v = y-h/2
   const dx = Math.abs(u)-w/2+r, dy = Math.abs(v)-h/2+r
@@ -16,12 +16,15 @@ export function facet(w: number,h: number,radius: number,x: number,y: number) {
   const ny = Math.sign(v)*(len ? ay/len : Number(dx<dy))
   const t = Math.max(0,d/band)
   const ray = bevel(t)
-  const depth = band*(2.7-.79*nx*nx*(1-t))
-  const bend = depth*ray.inward
-  const split = Math.min(.22,depth*ray.split)
-  const outside = Math.min(15,d+ray.outward*band*(.83-.36*ray.z))
+  const rise = Math.max(0,Math.min(1,lift))
+  const height = band*(2.7-.79*nx*nx*(1-t))*(.57+.43*rise)
+  const bend = height*ray.inward
+  const split = Math.min(.22,height*ray.split)
+  // Intersect the returning ray with the backing plane. A finite angular
+  // footprint bounds grazing samples before the ray points away from it.
+  const outside = Math.min(18,d+ray.returning*band*(.7+.3*rise))
   const reflection = ray.weight*Math.min(1,Math.max(0,-ray.z*3))
-  return {nx,ny,bend,split,outside,reflection,mask:1-t*t*(3-2*t),d}
+  return {nx,ny,bend,split,outside,reflection,mask:1-t*t*t*(4-3*t),d}
 }
 
 function maps(width: number,height: number,radius: number,compact: boolean) {
@@ -53,6 +56,25 @@ function maps(width: number,height: number,radius: number,compact: boolean) {
   return [front,canvas.toDataURL()]
 }
 
+// Local SVG fallback for small unregistered controls. Derivative of the
+// projected Snell slope is close to 1.2% of the deflection at this index.
+// Keep alpha and the green channel on the reference path. Multiplying
+// the normal (not adding a constant offset) leaves the flat centre intact.
+function transmission(fine:boolean) {
+  const sample = (scale:number,key:string) =>
+    `<feDisplacementMap in="SourceGraphic" in2="normal" xChannelSelector="R" yChannelSelector="G" scale="${scale}" result="${key}"/>`
+  if(!fine)return sample(40,'through')
+  const pick=(input:string,row:number) => {
+    const values=[0,1,2,3].map(i=>i===row||i===3 ? '0 '.repeat(i)+'1'+' 0'.repeat(4-i) : '0 0 0 0 0')
+    return `<feColorMatrix in="${input}" type="matrix" values="${values.join(' ')}" result="ch${row}"/>`
+  }
+  return sample(39.52,'red')+sample(40,'green')+sample(40.48,'blue')+
+    pick('red',0)+pick('green',1)+pick('blue',2)+
+    `<feBlend in="ch0" in2="ch2" mode="screen" result="rb"/>
+     <feBlend in="rb" in2="ch1" mode="screen" result="rgb"/>
+     <feComposite in="rgb" in2="green" operator="in" result="through"/>`
+}
+
 const ns = 'http://www.w3.org/2000/svg'
 let sequence = 0
 export function backdropLens(node: HTMLElement,rect: DOMRect,profile?: 'dock') {
@@ -75,7 +97,7 @@ export function backdropLens(node: HTMLElement,rect: DOMRect,profile?: 'dock') {
   svg.innerHTML = `<defs><filter id="${key}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
     <feImage href="${pair[0]}" x="0" y="0" width="${w}" height="${h}" result="normal" preserveAspectRatio="none"/>
     <feImage href="${pair[1]}" x="0" y="0" width="${w}" height="${h}" result="return" preserveAspectRatio="none"/>
-    <feDisplacementMap in="SourceGraphic" in2="normal" xChannelSelector="R" yChannelSelector="G" scale="40" result="through"/>
+    ${transmission(!profile && document.documentElement.dataset.tier==='L2' && !node.style.getPropertyValue('--vq-ray-image'))}
     <feDisplacementMap in="SourceGraphic" in2="return" xChannelSelector="R" yChannelSelector="G" scale="40" result="echo"/>
     <feColorMatrix in="normal" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="factor"/>
     <feComposite in="echo" in2="factor" operator="in" result="light"/>

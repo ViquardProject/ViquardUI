@@ -16,7 +16,7 @@ details.vq-crystal[data-glass=row] {
   transition: opacity var(--sf-morph,var(--vc-switch,0s));
 }
 .vq-crystal[data-glass=row]::before {
-  background-color: color-mix(in srgb,var(--vq-rest) calc(20% + 28% * var(--vq-glass-tint,.5)),transparent);
+  background-color: color-mix(in srgb,var(--vq-rest) var(--vq-control-mix,0%),transparent);
   box-shadow: inset 0 1px 1px var(--vq-edge),inset 0 0 0 .5px var(--vq-contour),0 3px 7px -2px var(--vq-depth);
   opacity: var(--vq-row-opacity,1);
 }
@@ -35,7 +35,7 @@ details.vq-crystal[data-glass=row] {
 details.vq-crystal[data-glass=row]::before {
   transition: opacity var(--vq-disclosure-motion,0s);
   background-image: none;
-  background-color: color-mix(in srgb,var(--vq-rest) calc(9% + 14% * var(--vq-glass-tint,.5)),transparent);
+  background-color: transparent;
   box-shadow: inset 0 1px color-mix(in srgb,var(--vq-edge) 45%,transparent);
 }
 details.vq-crystal[data-glass=row]::after { display: none; }

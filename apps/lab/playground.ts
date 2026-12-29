@@ -93,7 +93,7 @@ function preview(signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
   const zoom = get('zoom')
   const buttons = get('backgrounds').querySelectorAll<HTMLElement>('button')
-  const chosen = new URLSearchParams(location.search).get('glass') === '1' ? 'soft' : 'lake'
+  const chosen = (get('scenery') as HTMLInputElement).checked ? 'soft' : 'plain'
   const paper = (name: string) => {
     selectPaper(bench,name)
     buttons.forEach(node => {
@@ -152,6 +152,11 @@ function editorTabs(signal: AbortSignal, select: (key:Tab) => boolean) {
   }, { signal })
 }
 
+function reportError(field: HTMLTextAreaElement, message: string) {
+  get('error').textContent = message
+  field.setAttribute('aria-invalid', String(!!message))
+}
+
 function editor(signal: AbortSignal, render: (id: string, json: string) => void) {
   const field = get('code') as HTMLTextAreaElement
   const highlight = codeView(field, get('lines'), get('highlight'), signal)
@@ -161,21 +166,20 @@ function editor(signal: AbortSignal, render: (id: string, json: string) => void)
   let active = ''
   let tab: Tab = 'json'
   let draft: Draft
-  const report = () => {
-    get('error').textContent = draft.errors[tab]
-    field.setAttribute('aria-invalid', String(!!draft.errors[tab]))
-  }
-  const edit = () => {
+  const edit = (restore = false) => {
     draft[tab] = field.value
     highlight()
     try {
       if (tab === 'json') { render(active, field.value); draft.valid = field.value }
-      else sheet.textContent = draft.style = scopedStyles(field.value)
+      else sheet.textContent = draft.style = restore ? '' : scopedStyles(field.value)
+      // The editor is outside the glass host. A same-size replacement or
+      // CSS edit need not produce a resize or a pointer event in the card.
+      refreshPaper(get('workbench'))
       draft.errors[tab] = ''
     } catch (error) {
       draft.errors[tab] = error instanceof Error ? error.message : '请检查输入'
     }
-    report()
+    reportError(field,draft.errors[tab])
   }
   const show = (key: Tab) => {
     tab = key
@@ -185,18 +189,17 @@ function editor(signal: AbortSignal, render: (id: string, json: string) => void)
     for (const name of ['json','css']) get(name).setAttribute('aria-pressed', String(tab === name))
     describe(recipes[active]!, tab, field)
     highlight()
-    report()
+    reportError(field,draft.errors[tab])
   }
   editorTabs(signal, key => {
     if (key === tab) return false
     show(key)
     return true
   })
-  field.addEventListener('input', edit, { signal })
+  field.addEventListener('input', () => edit(), { signal })
   get('restore').addEventListener('click', () => {
     field.value = initial(active)[tab]
-    edit()
-    if (tab === 'css') sheet.textContent = draft.style = ''
+    edit(true)
   }, { signal })
   clipboard(field, signal)
   return (id: string, reset = false) => {

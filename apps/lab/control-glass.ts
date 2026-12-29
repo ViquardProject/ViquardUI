@@ -1,7 +1,7 @@
 import { bindGlassBackdrop } from '../../packages/components/basic.js'
 import { approvedArt } from './surfaces-art.js'
-import { previewPaper } from './preview-paper.js'
-import { backdrop } from './scenery-swatch.js'
+import { backdropTone } from './backdrop-tone.js'
+import { controlPaper } from './preview-paper.js'
 
 type Plane={canvas:HTMLCanvasElement,bounds:DOMRect}
 type ImageCache=WeakMap<HTMLImageElement,{url:string,canvas:HTMLCanvasElement}>
@@ -80,13 +80,15 @@ function postcards() {
 }
 
 export function controlGlass(signal:AbortSignal) {
+  backdropTone(signal)
   document.addEventListener('load',e=>{
     if(e.target instanceof HTMLImageElement && e.target.closest('.vq-sf-postcard'))
       e.target.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))
   },{signal,capture:true})
   bindGlassBackdrop(document.body,signal,{
     viewport:host=>host.querySelector<HTMLElement>(':scope > .lab-viewport') ?? undefined,
-    background:host=>host.matches('.lab-viewport') ? previewPaper(host)?.canvas : backdrop(Number(host.dataset.print)||0),
+    background:controlPaper,
+    readable:host=>host.hasAttribute('data-ink'),
     hasLocal:host=>!!host.querySelector('.vq-sf-postcard'),
     local:postcards()
   })

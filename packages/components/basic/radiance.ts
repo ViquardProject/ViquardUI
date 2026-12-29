@@ -7,7 +7,7 @@ import { backdropLens } from './facet.js'
 // Select the outer material only once. Composite controls keep their original
 // semantics and caret, keyboard routing, pointer capture, stacking and geometry.
 const shellSelector = /* @__PURE__ */ [
-  '.vq-crystal,[data-vq-shell]',
+  '.vq-crystal,[data-vq-shell],[data-vq-rim]',
   '.vq-btn:not(.vq-nav-list *,.vq-union *)','.vq-chip','.vq-step','.vq-checks label',
   '.vq-field','.vq-color','.vq-select','.vq-search-field','.vq-nav-search form','.vq-toolgroup',
   '.vq-tools > button','.vq-nav-rail','.vq-nav-split [data-dock]','.vq-nav-list li',
@@ -66,7 +66,8 @@ function attach(el:HTMLElement,p:PointerEvent): Target | undefined {
   if (!rect.width || !rect.height) return
   const cost = (rect.width+20)*(rect.height+20)*devicePixelRatio**2
   // Menus, scrolling chrome and nav lenses have their own image source.
-  const mapped = cost <= localPixels.highlight && rect.width*rect.height <= 48000 &&
+  const mapped = !el.style.getPropertyValue('--vq-ray-image') &&
+    cost <= localPixels.highlight && rect.width*rect.height <= 48000 &&
     (p.buttons || !el.matches('.vq-chip')) &&
     !el.matches('[data-vq-pane],.vq-nav-rail,.vq-playing,thead,.vq-nav-scroll,.vq-calendar,.vq-choices')
   const release = mapped ? backdropLens(el,rect) : undefined

@@ -28,25 +28,22 @@
   background: #133b5d;
   margin-block-end: 12px;
 }
-.lab-pair-water, .lab-pair-head::before {
+.lab-pair-water {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border-radius: inherit;
   pointer-events: none;
-}
-.lab-pair-water { object-fit: cover; object-position: 50% 9%; z-index: -2; }
-.lab-pair-head::before {
-  content: '';
+  object-fit: cover;
+  object-position: 50% 9%;
   z-index: -1;
-  background: linear-gradient(0deg,#031627e6,transparent 62%),linear-gradient(130deg,#051e3977,transparent 55%);
 }
+.lab-pair-name, #lab-pull-hint { text-shadow: 0 1px 2px #041324, 0 0 1px #041324; }
 .lab-pair-name {
   position: absolute;
   inset-inline: 16px;
   bottom: 14px;
-  text-shadow: 0 1px 3px #08132070;
 }
 .lab-pair-name > * {
   display: block;
@@ -58,7 +55,6 @@
 .lab-pair-head [data-thread-subtitle] {
   font-size: var(--vq-caption);
   margin-top: 2px;
-  color: #ffffffe6;
 }
 #lab-pull-hint {
   margin-inline-end: auto;
@@ -68,7 +64,6 @@
   line-height: 1.4;
   max-width: calc(100% - 106px);
   margin-block-start: 9px;
-  text-shadow: 0 1px 4px #002544;
   text-wrap: balance;
 }
 .lab-pair-head .vq-union {
@@ -78,7 +73,7 @@
 .lab-pair-head .vq-union > button:focus-visible { outline-color: white; }
 :root:is([data-solid=true],[data-contrast=true]) .lab-pair-water { visibility: hidden; }
 @media (forced-colors:active) {
-  .lab-pair-water,.lab-pair-head::before { display: none; }
+  .lab-pair-water { display: none; }
 }
 .lab-pair .vq-union [aria-haspopup=menu] svg { stroke: currentColor; stroke-width: 8; }
 .lab-pair [data-thread-body] {

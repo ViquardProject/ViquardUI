@@ -1,6 +1,6 @@
 /* The gallery reserves one leading column. Only the narrow drawer overlays content. */
 html {
-  --lab-toolbar-height: 83px;
+  --lab-toolbar-height: 60px;
   --lab-float: var(--vq-surface);
   --lab-line: rgb(25 27 35 / .055);
   --lab-shadow: 0 1px 3px #25252f07, 0 5px 16px #25252f08;
@@ -228,7 +228,7 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
   .lab-disclose:hover { color: var(--vq-accent); }
 }
 @media (max-width: 900px) {
-  html { --lab-toolbar-height: 72px; }
+  html { --lab-toolbar-height: 64px; }
   .lab-icon.mobile { display: flex; }
   .lab-brand { padding: 14px 4px 17px 9px; }
   #lab-close { margin-inline-start: auto; }
@@ -272,7 +272,7 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
 }
 @media (max-width: 650px) {
   /* Leave room for wrapped category titles at larger text sizes. */
-  html { --lab-toolbar-height: 68px; --lab-wrapped-title: calc(2 * 1.1875rem * var(--vq-tight) + 20px); }
+  html { --lab-toolbar-height: 60px; --lab-wrapped-title: calc(2 * 1.1875rem * var(--vq-tight) + 20px); }
   #lab-main .lab-toolbar { gap: 9px; }
   .lab-toolbar h1 { font-size: 1.1875rem; }
   .lab-actions { gap: 7px; }

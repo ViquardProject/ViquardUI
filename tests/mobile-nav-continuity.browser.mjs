@@ -26,6 +26,14 @@ export async function check(page) {
       await send('Start', ...await point(node))
       await send('End')
     }
+    const move = async (x, y) => {
+      await send('Move', x, y)
+      for (let j = 0; j < 15 && Math.abs((await p.evaluate(() => window.touchX ?? 0)) - x) >= 1; j++) {
+        await p.clock.runFor(16)
+        await p.waitForTimeout(10)
+      }
+      await p.clock.runFor(32)
+    }
     const reveal = async node => {
       await node.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
       await p.clock.runFor(560)
@@ -45,18 +53,32 @@ export async function check(page) {
         assert.ok(Math.abs((await point(lens))[0] - x) < .6, id + ' glass slipped at hold frame ' + i)
       }
       for (const dx of [-18, -28, 18, 31]) {
-        await send('Move', x + dx, y)
-        for (let j = 0; j < 15 && Math.abs((await p.evaluate(() => window.touchX ?? 0)) - x - dx) >= 1; j++) {
-          await p.clock.runFor(16)
-          await p.waitForTimeout(10)
-        }
-        await p.clock.runFor(32)
+        await move(x + dx, y)
         const actual = (await point(lens))[0] - x
         assert.ok(Math.abs(actual - dx) < 1, id + ' expected ' + dx + ' got ' + actual)
       }
       await send('Cancel')
       await p.clock.runFor(900)
       assert.ok(Math.abs((await point(lens))[0] - (await point(destination))[0]) < 1, id + ' lost selection')
+      // Catch a returning lens outside the last detent. A second outward
+      // movement must start from the resisted position still on screen.
+      const [end, center] = await point(destination)
+      await send('Start', end, center)
+      await move(end + 42, center)
+      await p.clock.runFor(360)
+      await send('End')
+      await p.clock.runFor(32)
+      const [recoil] = await point(lens)
+      assert.ok(recoil > end + 4, id + ' missing endpoint travel')
+      await send('Start', recoil, center)
+      await p.clock.runFor(80)
+      assert.ok(Math.abs((await point(lens))[0] - recoil) < 1, id + ' failed to catch the edge')
+      await move(recoil + 14, center)
+      const [pulled] = await point(lens)
+      assert.ok(pulled > recoil && pulled < end + 20, id + ' reversed or escaped the rail')
+      await send('Cancel')
+      await p.clock.runFor(700)
+      assert.ok(Math.abs((await point(lens))[0] - end) < 1, id + ' retained edge strain')
     }
     const search = p.locator('#C15 [aria-controls=vq-searchbar]')
     await reveal(search)

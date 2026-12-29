@@ -127,6 +127,34 @@ function shareWork(status: HTMLElement, title: string) {
   link.focus()
 }
 
+function workActions(start: HTMLElement, end: HTMLElement, edit: boolean) {
+  start.innerHTML = edit ? '<span>取消</span>' : glyph('pencil-simple') + '<span>编辑</span>'
+  end.innerHTML = edit ? '<span>完成</span>' : glyph('dots-three')
+  start.setAttribute('aria-label', start.dataset.vqTip = edit ? '取消' : '编辑')
+  end.setAttribute('aria-label', end.dataset.vqTip = edit ? '完成' : '更多操作')
+  if (edit) {
+    end.removeAttribute('aria-haspopup')
+    end.removeAttribute('aria-controls')
+    end.removeAttribute('aria-expanded')
+  } else {
+    end.setAttribute('aria-haspopup', 'menu')
+    end.setAttribute('aria-controls', 'vq-edit')
+    end.setAttribute('aria-expanded', 'false')
+  }
+}
+
+function focusWork(field: HTMLInputElement, start: HTMLElement, edit: boolean) {
+  field.removeAttribute('aria-invalid')
+  if (edit) {
+    field.focus()
+    field.select()
+  } else {
+    field.setSelectionRange(0, 0)
+    field.scrollLeft = 0
+    start.focus({ preventScroll: true })
+  }
+}
+
 const toolbar: Demo = {
   id: 'C12', title: '工具栏', name: 'Toolbar',
   html: `<div class="vq-stack vq-nav vq-nav-work">
@@ -143,9 +171,9 @@ const toolbar: Demo = {
     const bar = part(root, '[role="toolbar"]')
     const field = part<HTMLInputElement>(root, 'input')
     const status = part(root, 'output')
-    const start = part(root, '[role="toolbar"] button')
-    const share = part(root, 'button:nth-child(2)')
-    const end = part(root, '[aria-haspopup]')
+    const start = part(bar, '[data-tool=edit]')
+    const share = part(bar, '[data-tool=share]')
+    const end = part(bar, '[data-tool=more]')
     const morph = layoutMotion(part(bar, '.vq-toolgroup'), signal)
     let title = field.value
     let starred = false
@@ -154,41 +182,37 @@ const toolbar: Demo = {
       field.readOnly = !edit
       field.value = title
       share.hidden = edit
-      start.innerHTML = edit ? '<span>取消</span>' : glyph('pencil-simple') + '<span>编辑</span>'
-      end.innerHTML = edit ? '<span>完成</span>' : glyph('dots-three')
-      start.setAttribute('aria-label', start.dataset.vqTip = edit ? '取消' : '编辑')
-      end.setAttribute('aria-label', end.dataset.vqTip = edit ? '完成' : '更多操作')
-      if (edit) {
-        end.removeAttribute('aria-haspopup')
-        end.removeAttribute('aria-controls')
-        end.removeAttribute('aria-expanded')
-        status.textContent = ''
-        field.select()
-      } else {
-        if (saved) status.textContent = '已保存'
-        end.setAttribute('aria-haspopup', 'menu')
-        end.setAttribute('aria-controls', 'vq-edit')
-        end.setAttribute('aria-expanded', 'false')
-        start.focus()
-      }
+      workActions(start, end, edit)
+      status.textContent = saved ? '已保存' : ''
+      focusWork(field, start, edit)
     })
     bindToolbar(bar, signal)
     start.addEventListener('click', () => change(field.readOnly), { signal })
     const save = () => {
-      title = field.value.trim() || title
+      if (!field.value.trim()) {
+        field.setAttribute('aria-invalid', 'true')
+        status.textContent = '请输入作品名称'
+        field.focus()
+        return
+      }
+      title = field.value.trim()
       change(false, true)
     }
+    field.addEventListener('input', () => {
+      if (field.hasAttribute('aria-invalid')) status.textContent = ''
+      field.removeAttribute('aria-invalid')
+    }, { signal })
     end.addEventListener('click', event => {
       if (!field.readOnly) { event.stopImmediatePropagation(); save() }
     }, { signal })
-    end.addEventListener('keydown', event => {
-      if (!field.readOnly && ['ArrowDown', 'ArrowUp'].includes(event.key)) event.stopImmediatePropagation()
-    }, { signal })
-    field.addEventListener('keydown', event => {
-      if (field.readOnly || event.isComposing) return
-      if (event.key === 'Enter') save()
+    root.addEventListener('keydown', event => {
+      if (field.readOnly || event.isComposing || event.keyCode === 229) return
       if (event.key === 'Escape') change(false)
-    }, { signal })
+      else if (event.target === field && event.key === 'Enter') save()
+      else if (event.target !== end || !['ArrowDown', 'ArrowUp'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }, { signal, capture: true })
     share.addEventListener('click', () => shareWork(status, title), { signal })
     menu(end, part(root, '[role="menu"]'), signal, key => {
       if (key === 'edit') return change(true)

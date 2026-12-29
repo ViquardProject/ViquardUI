@@ -31,6 +31,11 @@
   -webkit-tap-highlight-color: transparent;
   padding: 0;
 }
+/* Keep a held link under the finger instead of opening iOS link preview.
+   Vertical scrolling, zoom and ordinary links retain their native actions. */
+.vq-nav-rail[data-vq-liquid] {
+  -webkit-touch-callout: none;
+}
 .vq-nav-rail [data-vq-sample], .vq-nav-print > span {
   display: flex;
   width: 100%;

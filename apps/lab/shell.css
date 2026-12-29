@@ -17,8 +17,8 @@ html {
   --lab-side: #e6edf5;
   --lab-active: #10182812;
   --lab-outline: #e6e6eb;
-  --rail: clamp(208px, 17vw, 236px);
-  --pad: clamp(26px, 3vw, 50px);
+  --rail: clamp(190px, 15vw, 224px);
+  --pad: clamp(20px, 2.3vw, 42px);
   background: var(--lab-bg);
   font: 100%/var(--vq-leading) var(--vq-font);
   font-optical-sizing: auto;
@@ -173,16 +173,17 @@ svg { flex-shrink: 0; }
    Keep the same column span when opening it in the editor. */
 #lab-results:not([hidden]) ~ .lab-section .lab-grid > .lab-card { flex-grow: 0; }
 @media (max-width: 900px) {
-  html { --rail: min(86vw, 290px); --pad: 24px; }
+  html { --rail: min(82vw, 260px); --pad: 24px; }
   #lab-main { margin-inline-start: 0; }
 }
 @media (max-width: 650px) {
   html { --pad: 16px; }
   #lab-main { --columns: 1; }
   .lab-wide { grid-column: auto; }
-  .lab-card { --card-pad: 20px; padding: 13px var(--card-pad) 16px; min-height: 150px; }
-  .lab-section { margin-top: 24px; }
-  .lab-section > h2 { font-size: 1.1875rem; margin-bottom: 12px; }
+  .lab-card { --card-pad: 16px; padding: 6px var(--card-pad) 12px; min-height: 132px; }
+  .lab-section { margin-top: 20px; }
+  .lab-stage { padding-block: 7px 4px; }
+  .lab-section > h2 { font-size: 1.0625rem; margin-bottom: 10px; }
   .lab-stage input, .lab-stage textarea, .lab-stage select { font-size: 1rem; }
 }
 @media (max-width: 650px) {

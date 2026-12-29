@@ -27,6 +27,8 @@ async function sample(panel) {
     return {
       spread:Math.max(...channels.map(c => Math.max(...c)-Math.min(...c))),
       area:image.width*image.height,
+      ink:el.dataset.glassInk,
+      text:css.color,
       visible:css.backgroundImage.includes('data:image/png'),
       blur:css.backdropFilter || css.webkitBackdropFilter || 'none'
     }
@@ -65,18 +67,20 @@ async function panels(page) {
       return el && getComputedStyle(el).backgroundImage.includes('data:image/png')
     })
     const state = await sample(panel)
+    assert(['white','black'].includes(state.ink),id+' missing adaptive ink')
+    assert.equal(state.text,state.ink==='white' ? 'rgb(255, 255, 255)' : 'rgb(16, 17, 22)',id+' should select ink from the local paper')
     assert(state.visible && state.spread>5, id+' should carry the photograph '+JSON.stringify(state))
     assert(state.area<=16000,id+' exceeds the L1 projection budget')
     assert.equal(state.blur,'none',id+' exceeds the 3× full blur budget')
     if (id === 'C26') {
       await page.locator('#lab-solid').evaluate(el=>el.click())
-      await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass])'))
+      await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass],[data-glass-ink])'))
       await page.locator('#lab-solid').evaluate(el=>el.click())
       await page.waitForFunction(() => document.querySelector('#lab-example [style*="--vq-environment"]'))
     }
     await page.keyboard.press('Escape')
     await panel.waitFor({state:'hidden'})
-    await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass])'))
+    await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass],[data-glass-ink])'))
   }
 }
 
@@ -112,6 +116,8 @@ export async function check(page) {
     phone.on('pageerror',error => errors.push(error.message))
     await phone.goto(page.url().split('#')[0]+'#C19')
     await phone.waitForSelector('html[data-ready=true]')
+    assert.equal(await phone.locator('#lab-workbench').getAttribute('data-paper'),'plain')
+    await phone.locator(paper('lake')).evaluate(el=>el.click())
     await panels(phone)
     await background(phone)
     assert.deepEqual(errors,[])

@@ -118,7 +118,17 @@ async function previewSlider(page,id) {
     await paper('plain')
     const plain=await sample()
     assert.equal(await stage.evaluate(el=>el.closest('.lab-viewport').hasAttribute('data-ink')),false)
-    assert(distance(plain,clear)>20,id+' held slider must follow the new background')
+    // The matching gallery print can be almost as light as the plain
+    // surface. Check against the actual solid colour and a distinct photo.
+    const plainRGB=await stage.evaluate(el=>{
+      const css=getComputedStyle(el.closest('.lab-viewport'))
+      return css.backgroundColor.match(/\d+/g).slice(0,3).map(Number)
+    })
+    assert(distance(plain,plainRGB)<3,id+' held slider must match the plain backing')
+    await paper('coast')
+    await page.locator('#lab-example .lab-viewport[data-ink]').waitFor()
+    const coast=await sample()
+    assert(distance(coast,clear)>20 && distance(coast,plain)>20,id+' held slider must follow the new background')
     await stage.evaluate(el=>{ el.style.backgroundColor='#253449' })
     assert(distance(await sample(),[37,52,73])<5,id+' opaque panel must block the wallpaper')
   } finally {

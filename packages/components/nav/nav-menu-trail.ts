@@ -4,19 +4,29 @@ import { glassAllowed as motionAllowed } from '../../dom/preferences.js'
 // Optional material installs a reversible reveal for fine pointers.
 export const desktopMenu: {
   enter: (node: HTMLElement) => void
+  copySurface: (panel: HTMLElement, ghost: HTMLElement, fine: boolean) => void
   leave?: (node: HTMLElement, ghost: HTMLElement) => Animation
 } = {
+  copySurface(panel, ghost) {
+    if (ghost.dataset.depart !== 'touch') return
+    const face = panel.querySelector(':scope > .vq-menu-outline') || panel
+    ghost.style.backgroundColor = getComputedStyle(face).backgroundColor
+  },
   enter: node => watchMotion(node.animate([{ opacity: 0 }, { opacity: 1 }], motion.fade.ms))
+}
+
+function copyAttributes(source: Element, target: Element, keys: string[]) {
+  for (const key of keys) {
+    const value = source.getAttribute(key)
+    if (value !== null) target.setAttribute(key, value)
+  }
 }
 
 /** Copy only displayed command labels and local line icons. No live controls or IDs leave their host. */
 function label(button: HTMLElement) {
   const row = document.createElement('span')
   row.className = 'vq-fade-row'
-  for (const key of ['data-section', 'data-no-icon', 'data-location', 'data-danger']) {
-    const value = button.getAttribute(key)
-    if (value !== null) row.setAttribute(key, value)
-  }
+  copyAttributes(button, row, ['data-section', 'data-no-icon', 'data-location', 'data-danger'])
   if (button.hasAttribute('data-back')) row.setAttribute('data-return', '')
   if (button.hasAttribute('data-branch')) row.setAttribute('data-chevron','')
   if (button.matches(':disabled,[aria-disabled=true]')) row.setAttribute('aria-disabled','true')
@@ -28,29 +38,27 @@ function label(button: HTMLElement) {
       row.append(key)
     }
     if (!(part instanceof SVGSVGElement)) continue
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    for (const attr of ['width', 'height', 'viewBox', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) {
-      if (part.hasAttribute(attr)) svg.setAttribute(attr, part.getAttribute(attr)!)
-    }
+    const ns = part.namespaceURI
+    const svg = document.createElementNS(ns, 'svg') as SVGSVGElement
+    copyAttributes(part, svg, ['width', 'height', 'viewBox', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'])
     if (part.style.visibility === 'hidden' || button.matches('[data-location]:not([aria-current])')) svg.style.visibility = 'hidden'
+    row.append(svg)
     const symbol = part.querySelector('use')
     const href = symbol && symbol.getAttribute('href')
     if (href && /^#[a-z][a-z0-9-]*$/i.test(href) &&
       document.querySelector('symbol'+href)) {
-      const use = document.createElementNS(svg.namespaceURI,'use')
+      const use = document.createElementNS(ns,'use')
       use.setAttribute('href',href)
       svg.setAttribute('fill','currentColor')
       svg.append(use)
-      row.append(svg)
       continue
     }
     svg.setAttribute('stroke', 'currentColor')
     svg.setAttribute('fill', 'none')
-    const path = document.createElementNS(svg.namespaceURI, 'path')
+    const path = document.createElementNS(ns, 'path')
     const source = part.querySelector('path')
-    if (source) path.setAttribute('d',source.getAttribute('d') || '')
+    if (source) copyAttributes(source, path, ['d'])
     svg.append(path)
-    row.append(svg)
   }
   if (button.matches('[aria-expanded=true]')) row.setAttribute('data-parent', '')
   else if (button.matches(':focus-visible,[data-chosen],[data-hover] button:hover:not([data-passing])')) row.setAttribute('data-lit', '')
@@ -67,6 +75,12 @@ export function alignDestinations(rows: readonly HTMLElement[]) {
 
 export { motionAllowed }
 
+function layer(className: string) {
+  const node = document.createElement('div')
+  node.className = className
+  return node
+}
+
 /** Keep the visible rows of every ancestor on one inert layer. */
 export function parentPreview(panel: HTMLElement, history: readonly { previous: readonly HTMLElement[] }[]) {
   panel.querySelector(':scope > .vq-parent-preview')?.remove()
@@ -74,14 +88,12 @@ export function parentPreview(panel: HTMLElement, history: readonly { previous: 
     matchMedia('(pointer:coarse)').matches
   panel.toggleAttribute('data-stack', show)
   if (!show) return
-  const strip = document.createElement('div')
-  strip.className = 'vq-parent-preview'
+  const strip = layer('vq-parent-preview')
   strip.setAttribute('aria-hidden', 'true')
   strip.inert = true
   for (const point of history) {
     if (!point.previous.length) continue
-    const page = document.createElement('div')
-    page.className = 'vq-parent-page'
+    const page = layer('vq-parent-page')
     for (const item of point.previous) page.append(label(item))
     strip.append(page)
   }
@@ -89,8 +101,7 @@ export function parentPreview(panel: HTMLElement, history: readonly { previous: 
 }
 
 function copyInk(panel: HTMLElement, closing: boolean) {
-  const ink = document.createElement('div')
-  ink.className = 'vq-menu-ink'
+  const ink = layer('vq-menu-ink')
   const rows = panel.querySelectorAll<HTMLElement>(':scope > [role=menuitem]:not([hidden])')
   const top = panel.scrollTop
   const end = top + panel.clientHeight
@@ -121,24 +132,17 @@ export function menuTrail(signal: AbortSignal) {
     if (!motionAllowed(true) || !panel.animate || signal.aborted || panel.hidden) return
     if (!motionAllowed()) { frames = [{ opacity: 1 }, { opacity: 0 }]; ms = motion.fade.ms }
     const box = current || panel.getBoundingClientRect()
-    const ghost = document.createElement('div')
+    const ghost = layer('vq-nav-menu vq-menu-after' + (type === 'inline' ? '' : ' vq-menu-outline'))
     ghost.setAttribute('aria-hidden', 'true')
     ghost.inert = true
     ghost.dir = getComputedStyle(panel).direction
-    ghost.className = 'vq-nav-menu vq-menu-after' + (type === 'inline' ? '' : ' vq-menu-outline')
-    ghost.classList.toggle('vq-commands',panel.classList.contains('vq-commands'))
-    ghost.toggleAttribute('data-fine', panel.hasAttribute('data-fine'))
+    copyAttributes(panel, ghost, ['data-fine', 'data-vq-spread'])
+    ghost.classList.toggle('vq-commands', panel.classList.contains('vq-commands'))
     ghost.dataset.depart = type
-    if (panel.dataset.vqSpread) ghost.dataset.vqSpread = panel.dataset.vqSpread
     ghost.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`
-    for (const property of ['--vq-environment', '--vq-stack-height']) {
-      ghost.style.setProperty(property, panel.style.getPropertyValue(property))
-    }
-    // 色层固定在退场副本上。关键帧插值会在完全透明时丢掉深色菜单的 RGB。
-    if (type === 'touch') {
-      const live = panel.querySelector(':scope > .vq-menu-outline') ?? panel
-      ghost.style.backgroundColor = getComputedStyle(live).backgroundColor
-    }
+    ghost.style.setProperty('--vq-stack-height', panel.style.getPropertyValue('--vq-stack-height'))
+    const fine = type !== 'inline' && panel.hasAttribute('data-fine') && motionAllowed()
+    if (type !== 'inline') desktopMenu.copySurface(panel, ghost, fine)
     const ink = copyInk(panel, type === 'touch')
     ghost.toggleAttribute('data-stack', !!ink.querySelector('.vq-parent-preview'))
     ghost.append(ink)
@@ -146,7 +150,6 @@ export function menuTrail(signal: AbortSignal) {
     owner.append(ghost)
     ghosts.add(ghost)
     watcher.start()
-    const fine = type !== 'inline' && panel.hasAttribute('data-fine') && motionAllowed()
     const departure = fine && desktopMenu.leave && desktopMenu.leave(panel, ghost) || ghost.animate(frames, { duration: ms, fill: 'both' })
     if (type === 'touch') {
       const opacity = getComputedStyle(ink).opacity
