@@ -24,7 +24,9 @@ async function compare(page, width) {
       const id = a.hash.slice(1)
       const before = sizes.get(id)
       a.click()
-      const after = read(document.querySelector('#lab-example #' + id + ' .lab-stage'))
+      const stage = document.querySelector('#lab-example #' + id + ' .lab-stage')
+      if (!stage || location.hash !== a.hash) throw Error('Workbench did not open ' + id)
+      const after = read(stage)
       if (!before || !after || Math.abs(before - after) > 1) changed.push({id,before,after})
       if (id === 'C37' && after >= 900) {
         const pair = document.querySelector('#C37 .lab-pair')
@@ -89,8 +91,27 @@ async function tallPreview(page) {
 }
 
 export async function check(page) {
+  // Each viewport opens the entire directory. Use a fresh history per size:
+  // WebKit limits a single tab to 100 pushState calls in ten seconds.
+  for (const width of [390,1024,1360]) {
+    const tab = await page.context().newPage()
+    const errors = []
+    tab.on('pageerror', e => errors.push(e.message))
+    try {
+      await tab.setViewportSize({width,height:870})
+      await tab.emulateMedia({reducedMotion:'reduce'})
+      await tab.goto(page.url())
+      await tab.waitForSelector('html[data-ready=true]')
+      assert.equal(await tab.locator('.lab-card:visible').count(),74)
+      await compare(tab,width)
+      assert.deepEqual(errors,[])
+    } finally {
+      await tab.close()
+    }
+  }
+  await page.bringToFront()
   await page.emulateMedia({reducedMotion:'reduce'})
-  for (const width of [390,1024,1360,1690]) await compare(page,width)
+  await compare(page,1690)
   await expandedHints(page)
   await tallPreview(page)
 }

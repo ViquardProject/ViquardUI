@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 
 const handle=(page,id)=>page.locator('#C'+id+' [role=separator]')
 async function point(control) {
-  await control.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await control.evaluate(async el=>{
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    // Drain the focus scroll and its anchoring adjustment before pointerdown.
+    // The divider deliberately cancels a drag on a real viewport change.
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  })
   const b=await control.boundingBox()
   return {x:b.x+b.width/2,y:b.y+b.height/2}
 }
@@ -81,11 +87,15 @@ async function reduced(page) {
   try{
     await page.mouse.move(x,y)
     await page.mouse.down()
-    await page.mouse.move(x+16,y)
+    await page.mouse.move(x+16,y,{steps:3})
     await sample(page,34,16,x)
     await page.evaluate(()=>document.documentElement.setAttribute('data-motion','reduce'))
     await control.locator('.vq-divider-lens').waitFor({state:'detached'})
-    await page.mouse.move(x+34,y)
+    await page.mouse.move(x+34,y,{steps:3})
+    await page.waitForFunction(()=>{
+      const h=document.querySelector('#C34 .vq-divider')
+      return h.hasAttribute('data-dragging') && Math.abs(parseFloat(h.style.getPropertyValue('--vq-drag-offset'))-34)<1.1
+    })
     await page.mouse.up()
     assert(Number(await control.getAttribute('aria-valuenow'))>50)
     await control.press('Enter')

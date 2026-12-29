@@ -2,6 +2,7 @@ import { anchorMorph } from '../../dom/morph.js'
 import { followAnchor } from '../../dom/anchor.js'
 import { dismissModal, travel, stopSurface } from '../../dom/presence.js'
 import { bindMenu, type Anchor } from './nav-menu-directory.js'
+import { menuBounds } from './nav-menu-columns.js'
 import { menuFlex } from '../shared/panel-pull.js'
 import { menuMotion, type MenuPoint } from './nav-menu.js'
 
@@ -11,13 +12,9 @@ export { surface } from '../../dom/surface.js'
 /** Menus, popovers and the wide-screen picker all anchor to the visible viewport. */
 export function placement(trigger: HTMLElement, panel: HTMLElement, point?: MenuPoint): void {
   const box = trigger.getBoundingClientRect()
-  const viewport = window.visualViewport
-  const start = (viewport ? viewport.offsetLeft : 0) + 8
-  const end = start + (viewport ? viewport.width : innerWidth) - 16
-  const min = (viewport ? viewport.offsetTop : 0) + 8
-  const max = min + (viewport ? viewport.height : innerHeight) - 16
-  const source = trigger.classList.contains('vq-menu-source') && !panel.hasAttribute('data-fine')
+  const {left:start, right:end, top:min, bottom:max} = menuBounds()
   const desk = panel.hasAttribute('data-fine')
+  const source = !desk && trigger.classList.contains('vq-menu-source')
   const gap = panel.classList.contains('vq-callout') ? 14 : desk ? 4 : 8
   const lower = point ? point.y : source ? box.top : box.bottom + gap
   const upper = point ? point.y : source ? box.bottom : box.top - gap
@@ -33,8 +30,9 @@ export function placement(trigger: HTMLElement, panel: HTMLElement, point?: Menu
     panel.style.setProperty('--vq-stack-height', (cap ? cap.offsetHeight : 0) + 'px')
   }
   const above = lower + height > max && upper - min > max - lower
-  const x = point ? point.x - (getComputedStyle(panel).direction === 'rtl' ? width : 0)
-    : desk ? getComputedStyle(panel).direction === 'rtl' ? box.right - width : box.left
+  const rtl = (point || desk) && getComputedStyle(panel).direction === 'rtl'
+  const x = point ? point.x - (rtl ? width : 0)
+    : desk ? rtl ? box.right - width : box.left
       : box.left + (box.width - width) / 2
   const left = Math.max(start, Math.min(end - width, x))
   const top = Math.max(min, Math.min(max - height, above ? upper - height : lower))

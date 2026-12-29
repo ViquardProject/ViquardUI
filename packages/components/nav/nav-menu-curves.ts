@@ -12,7 +12,7 @@ export function prepareMenuCurves() {
   menuCurves.read = sample
 }
 
-const carried = new WeakMap<Box, { x:number, y:number, opacity:number, ink:string, backgroundColor:string }>()
+const carried = new WeakMap<Box, { x:number, y:number, opacity:number, ink:string }>()
 
 // A computed radius may be an interpolated CSS calc(% + px). Resolve
 // both axes against the live shell before it loses its transform.
@@ -29,7 +29,7 @@ function sample(node:HTMLElement) {
   }
   const ink=!node.hasAttribute('data-stack') && node.querySelector('.vq-menu-ink')
   carried.set(box,{x:radius(a,box.width,node.offsetWidth),y:radius(b,box.height,node.offsetHeight),
-    opacity:Number(css.opacity),ink:ink ? getComputedStyle(ink).opacity : '',backgroundColor:css.backgroundColor})
+    opacity:Number(css.opacity),ink:ink ? getComputedStyle(ink).opacity : ''})
   return box
 }
 
@@ -86,7 +86,7 @@ function exitFrames(start: Box, end: Box, compact: boolean): Keyframe[] {
   const previous=carried.get(start)
   const alpha=previous?.opacity ?? 1
   const borderRadius=previous ? `${previous.x}px / ${previous.y}px` : '34px'
-  const frames:Keyframe[] = [
+  return [
     { transform: 'none', opacity: alpha, borderRadius, easing: seatCurve },
     { transform: 'scale(.972)', opacity: alpha*.99, offset: .33, easing: 'cubic-bezier(.34,0,.73,.52)' },
     { transform: 'scale(.94)', opacity: alpha*.99, offset: .409, borderRadius, easing: 'cubic-bezier(.54,.01,.32,1)' },
@@ -95,6 +95,4 @@ function exitFrames(start: Box, end: Box, compact: boolean): Keyframe[] {
     { transform: pose(end, start), opacity: alpha*.21, offset: .844, easing: revealCurve },
     { transform: pose(end, start), opacity: 0, borderRadius:'50%' },
   ]
-  if(previous) for(const frame of frames) frame.backgroundColor=previous.backgroundColor
-  return frames
 }

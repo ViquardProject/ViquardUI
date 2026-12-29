@@ -134,6 +134,11 @@ export function menuTrail(signal: AbortSignal) {
     for (const property of ['--vq-environment', '--vq-stack-height']) {
       ghost.style.setProperty(property, panel.style.getPropertyValue(property))
     }
+    // 色层固定在退场副本上。关键帧插值会在完全透明时丢掉深色菜单的 RGB。
+    if (type === 'touch') {
+      const live = panel.querySelector(':scope > .vq-menu-outline') ?? panel
+      ghost.style.backgroundColor = getComputedStyle(live).backgroundColor
+    }
     const ink = copyInk(panel, type === 'touch')
     ghost.toggleAttribute('data-stack', !!ink.querySelector('.vq-parent-preview'))
     ghost.append(ink)

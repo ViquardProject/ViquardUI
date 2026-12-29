@@ -45,6 +45,9 @@ export function color(root:HTMLElement,signal:AbortSignal,initial:string,colors:
     if(!panel.hidden) return close()
     panel.hidden=false
     toggle.setAttribute('aria-expanded','true')
+    // WebKit can leave focus on the page after a button click. The spectrum
+    // keeps focus in place during a drag, so Escape needs a focused owner here.
+    toggle.focus({preventScroll:true})
     // Keep the bottom action reachable after opening from the middle of a short screen.
     const viewport=window.visualViewport
     const height=viewport?.height ?? innerHeight

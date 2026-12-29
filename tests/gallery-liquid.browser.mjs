@@ -41,7 +41,19 @@ async function panels(page) {
   ]) {
     await visit(page,id)
     const card = page.locator('#lab-example #'+id)
-    await card.locator('.lab-stage').locator(trigger).first().tap()
+    const button = card.locator('.lab-stage').locator(trigger).first()
+    // 切换详情时，按钮的位置可能已稳定，整张预览仍在淡入。等新图层完成合成再触摸。
+    const blocked = await button.evaluate(async el => {
+      const preview = el.closest('#lab-example')
+      await Promise.allSettled(preview.getAnimations().map(a => a.finished))
+      el.scrollIntoView({block:'center',behavior:'instant'})
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const {x,y,width,height} = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(x + width/2,y + height/2)
+      return el.contains(hit) ? '' : hit?.id || hit?.tagName || '视口外'
+    })
+    assert.equal(blocked,'',id+' 触摸区域被遮挡，命中 '+blocked)
+    await button.tap()
     const panel = card.locator('[data-vq-pane]:visible').first()
     await panel.waitFor()
     await page.waitForFunction(() => {

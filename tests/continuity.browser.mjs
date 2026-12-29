@@ -32,21 +32,30 @@ async function months(page) {
 }
 
 async function editor(page) {
-  const result = await page.locator('#C36 .vq-editor').evaluate(el => {
+  const result = await page.locator('#C36 .vq-editor').evaluate(async el => {
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    await document.fonts.ready
     const bar = el.querySelector('[role=toolbar]')
     const open = el.querySelector('[aria-controls]')
     const other = el.cloneNode(true)
     el.after(other)
+    // The second editor halves the available width. Let textarea autosizing
+    // and layout finish before comparing the two faces of the same toolbar.
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
     const height = el.offsetHeight
     bar.id = 'editor-2-format'
     open.setAttribute('aria-controls', bar.id)
     bar.querySelector('button:last-child').click()
     const sample = {height, next:el.offsetHeight, area:getComputedStyle(open).gridArea,
+      expanded:open.getAttribute('aria-expanded'), focused:document.activeElement===el.querySelector('textarea'),
       other: other.querySelector('[role=toolbar]').offsetHeight }
     other.remove()
     return sample
   })
   assert.equal(result.height, result.next, 'editor height depends on ID')
+  assert.equal(result.expanded, 'false')
+  assert(result.focused)
   assert.notEqual(result.area,'auto')
   assert(result.other > 0)
 }

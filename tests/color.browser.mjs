@@ -41,6 +41,7 @@ async function edit(page,trigger,picker,field) {
 
 async function drag(page,trigger,picker,field) {
   await trigger.click()
+  assert(await trigger.evaluate(el=>el === document.activeElement))
   const plane = picker.locator('.vq-color-plane')
   await plane.click({trial:true})
   const box = await plane.boundingBox()
@@ -55,6 +56,8 @@ async function drag(page,trigger,picker,field) {
   assert.equal(await field.inputValue(),before)
   await page.keyboard.press('Escape')
   await page.mouse.up()
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+  assert(await plane.isHidden())
   assert.equal(await field.inputValue(),before)
   assert.equal(await field.getAttribute('data-events'),'')
   await trigger.click()

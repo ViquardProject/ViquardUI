@@ -246,7 +246,17 @@ async function reverseNavigation(page) {
   })
   const near = (x, y) => assert(Math.abs(x - y) < 1, JSON.stringify(states))
   const { tab, positions, push, pop, before, after, cleaned } = states
-  assert.deepEqual(tab[0], tab[1])
+  // WebKit serializes the interpolated and re-applied inset with slightly
+  // different last decimal digits. Compare every edge in CSS pixels.
+  const edges = mask => {
+    assert.match(mask, /^inset\((?:[\d.]+px ?){1,4}\)$/)
+    const [top,right=top,bottom=top,left=right] = mask.match(/[\d.]+/g).map(Number)
+    return [top,right,bottom,left]
+  }
+  assert.deepEqual(tab[0].slice(0,2), tab[1].slice(0,2))
+  const initial = edges(tab[0][2]), resumed = edges(tab[1][2])
+  assert(initial.some(v=>v>0), JSON.stringify(tab))
+  initial.forEach((value,i)=>assert(Math.abs(value-resumed[i]) < .001, JSON.stringify(tab)))
   assert(positions[0][0] > positions[2][0] + 10)
   for (const [handle, edge] of positions) near(handle - edge, 5)
   for (const i of [0, 1]) {

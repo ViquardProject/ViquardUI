@@ -20,9 +20,13 @@ async function adaptiveBar(page) {
   await page.setViewportSize({ width: 402, height: 874 })
   await page.waitForSelector('#C10 nav[data-compact]')
   await waitMotion(rail)
+  // Gecko 换算视口坐标时可能带入小数误差。布局尺寸必须精确，投影误差小于一个布局单位。
+  assert.deepEqual(await rail.evaluate(el => {
+    const css = getComputedStyle(el)
+    return [css.width, css.height, el.offsetWidth, el.offsetHeight]
+  }), ['48px','48px',48,48])
   const box = await rail.boundingBox()
-  assert.equal(box.width,48)
-  assert.equal(box.height,48)
+  for (const side of [box.width,box.height]) assert(Math.abs(side - 48) < 1/1024, '紧凑导航尺寸 ' + side)
   assert.equal(await rail.locator('a:visible').count(),1)
   assert.equal(await rail.locator('a:visible').getAttribute('data-key'),'heart')
   const offset = await list.evaluate(el => el.scrollTop)

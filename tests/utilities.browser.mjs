@@ -40,8 +40,11 @@ async function contrast(page) {
   await page.keyboard.press('Escape')
   assert(await tip.isHidden())
   await exchange.focus()
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Shift+Tab')
+  // macOS WebKit skips buttons unless full keyboard navigation is requested.
+  const tab = process.platform === 'darwin' && page.context().browser().browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab'
+  await page.keyboard.press(tab)
+  await page.keyboard.press('Shift+'+tab)
+  assert(await exchange.evaluate(el => el === document.activeElement && el.matches(':focus-visible')))
   await tip.waitFor()
   assert.equal(await tip.innerText(),'交换颜色')
   await page.keyboard.press('Escape')

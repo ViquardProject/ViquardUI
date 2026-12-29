@@ -143,6 +143,12 @@ async function drag(page, source, dx, dy, cancel) {
 
 async function interruptReorder(page, grip) {
   const order = page.locator('#C35 .vq-order')
+  // Freeze the real click's transition in the same event dispatch. On a busy
+  // WebKit host the transition can finish before the next automation command.
+  await order.evaluate(list => list.addEventListener('click', () => {
+    for (const motion of list.getAnimations({subtree:true})) motion.pause()
+  }, {once:true}))
+  await order.locator('[data-down]').first().click()
   const crossing = await order.evaluate(list => {
     const items = [...list.querySelectorAll('[data-item]')]
     const animations = list.getAnimations({subtree:true})
@@ -192,7 +198,6 @@ async function arrange(page) {
   const grip = page.locator('#C35 [data-grip]').first()
   await page.locator('#C35').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   await page.locator('[data-grade=L1]').evaluate(n=>n.click())
-  await page.locator('#C35 [data-down]').first().click()
   await interruptReorder(page,grip)
   assert.deepEqual(await names.allTextContents(), ['调研', '前言', '方案'])
   await drag(page, grip, 0, 80, true)

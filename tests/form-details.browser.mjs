@@ -214,10 +214,13 @@ async function tags(page) {
     node.select()
     const clipboardData = new DataTransfer()
     clipboardData.setData('text/plain', text)
-    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable:true, bubbles:true }))
+    const event = new ClipboardEvent('paste', { clipboardData, cancelable:true, bubbles:true })
+    // Firefox may replace the supplied transfer on a synthetic paste.
+    if (!event.clipboardData?.getData('text/plain')) Object.defineProperty(event,'clipboardData',{value:clipboardData})
+    return !node.dispatchEvent(event)
   }, text)
   const label = '一二三四五六七八九十一二三四五六七八九十'
-  await paste('灵感\r\n灵感\n' + label + '，海岸、海岸\t选片;提案，待确认，待确认')
+  assert(await paste('灵感\r\n灵感\n' + label + '，海岸、海岸\t选片;提案，待确认，待确认'))
   const full = ['灵感','已归档',label,'海岸','选片','提案']
   assert.deepEqual(await names(), full)
   assert.equal(await input.inputValue(), '待确认')
@@ -352,7 +355,11 @@ async function punctuation(page) {
   assert(await root.locator('[data-cancel-tag]').isHidden())
   assert.deepEqual(JSON.parse(await value(root)), tags)
   await root.locator('[data-edit-tag="1"]').click()
-  await field.press('End')
+  // Rename selects the whole tag. Right collapses the selection at its end
+  // on macOS too, where End can scroll the page instead of moving the caret.
+  assert.equal(await field.inputValue(), tags[1])
+  await field.press('ArrowRight')
+  assert.deepEqual(await field.evaluate(el => [el.selectionStart, el.selectionEnd]), [tags[1].length, tags[1].length])
   await field.press(',')
   await field.press('d')
   await field.press('Enter')
