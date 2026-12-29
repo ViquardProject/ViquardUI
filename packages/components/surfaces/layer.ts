@@ -147,28 +147,28 @@ export function share(root:HTMLElement,modal:HTMLDialogElement,signal:AbortSigna
   const report=part(modal,'[data-result]')
   const update=caption(report,signal)
   let request=0
-  root.addEventListener('vq-surface-show',()=>{ request++; update('',input) },{signal})
-  listen(modal,'[data-copy]',signal,async button=>{
+  root.addEventListener('vq-surface-show',()=>{ request++; update('') },{signal})
+  listen(modal,'[data-copy]',signal,async ()=>{
     const task=++request
     try {
       await navigator.clipboard.writeText(input.value)
       if(signal.aborted||!modal.open||modal.hasAttribute('data-leaving')||task!==request) return
-      update(word(root,'copied'),button)
+      update(word(root,'copied'))
       emit(root,'copy',input.value)
     } catch {
       if(signal.aborted||!modal.open||modal.hasAttribute('data-leaving')||task!==request) return
       input.select()
-      update(word(root,'select'),button)
+      update(word(root,'select'))
     }
   })
-  listen(modal,'[data-download]',signal,button=>{
+  listen(modal,'[data-download]',signal,()=>{
     if(modal.hasAttribute('data-leaving'))return
     request++
     const link=document.createElement('a')
     link.download=(root.getAttribute('aria-label')||'')+'.txt'
     link.href='data:text/plain;charset=utf-8,'+encodeURIComponent(input.value)
     link.click()
-    update(word(root,'downloaded'),button)
+    update(word(root,'downloaded'))
     emit(root,'download',input.value)
   })
   modal.addEventListener('close',()=>{part(root,'[data-report]').textContent=report.textContent},{signal})

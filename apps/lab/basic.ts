@@ -1,6 +1,6 @@
 import { bindChecks, bindChips, bindStepper, bindToggle, stepperMarkup } from '../../packages/components/basic.js'
 import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
-import { contentMotion } from '../../packages/dom/transitions.js'
+import { tabMotion } from '../../packages/dom/transitions.js'
 import { contactCurve, seatCurve } from '../../packages/tokens/timing.js'
 import { motion } from '../../packages/tokens/index.js'
 import { navIconMarkup } from '../../packages/components/nav.js'
@@ -37,10 +37,11 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!
   const action = add.querySelector('span')!.textContent
   const status = root.querySelector('output')!
-  const arrival=contentMotion(signal)
-  function feedback(message:string,direction=1){
+  const arrival=tabMotion(signal)
+  function feedback(message:string){
+    if (status.textContent === message) return
     status.textContent=message
-    arrival(status,direction,6)
+    arrival(status)
   }
   let count = 0
   let timer = 0
@@ -57,7 +58,7 @@ function buttons(root: HTMLElement, signal: AbortSignal) {
     window.clearTimeout(timer)
     add.removeAttribute('aria-busy')
     count = 0
-    feedback('已' + clear.textContent, -1)
+    feedback('已' + clear.textContent)
   }, { signal })
   signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
 }

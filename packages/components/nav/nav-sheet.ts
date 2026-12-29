@@ -2,7 +2,7 @@ import { word } from '../shared/copy.js'
 import { dismissModal, travel } from '../../dom/presence.js'
 import { surface } from '../../dom/surface.js'
 import { control, decision, type ConfirmationOptions } from './nav-confirm.js'
-import { finishFlight, grabSheet, land, rest, sheetOffset } from './nav-detent.js'
+import { grabSheet, land, rest, sheetOffset } from './nav-detent.js'
 
 export interface EditSheetOptions extends Omit<ConfirmationOptions,'background'> {
   /** Compare the current draft with the last accepted value. */
@@ -59,6 +59,7 @@ function sheetGeometry(panel: HTMLDialogElement, signal: AbortSignal) {
     revealField(fields)
   }
   toggle.addEventListener('click',() => {
+    if (!panel.open || panel.hasAttribute('data-leaving')) return
     const start = sheetOffset(panel)
     cancel()
     panel.style.removeProperty('--vq-sheet-ease')
@@ -73,9 +74,8 @@ function sheetGeometry(panel: HTMLDialogElement, signal: AbortSignal) {
     original = innerHeight
     fit()
     if (!panel.hasAttribute('data-compact')) return travel(panel,'panel',true)
-    if (!panel.getAnimations) return
     panel.setAttribute('data-enter','')
-    finishFlight(panel,panel.getAnimations().find(a => 'animationName' in a && a.animationName === 'vq-sheet-in'))
+    travel(panel,'sheet',true,() => panel.removeAttribute('data-enter'))
   } }
 }
 

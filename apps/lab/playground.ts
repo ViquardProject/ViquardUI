@@ -1,3 +1,4 @@
+import { tabMotion } from '../../packages/dom/transitions.js'
 import { utilityRecipes } from './utilities.js'
 import type { mountGallery } from './examples.js'
 import { fields } from './recipes-fields.js'
@@ -88,7 +89,7 @@ function clipboard(field: HTMLTextAreaElement, signal: AbortSignal) {
   signal.addEventListener('abort', () => clearTimeout(timer), { once:true })
 }
 
-function preview(signal: AbortSignal) {
+function preview(signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
   const zoom = get('zoom')
   const buttons = get('backgrounds').querySelectorAll<HTMLElement>('button')
@@ -126,6 +127,7 @@ function preview(signal: AbortSignal) {
     get('skip').inert = state
     refreshPaper(bench)
     zoom.focus({ preventScroll: true })
+    reveal(get('example'))
   }
   const close = () => { if (bench.hasAttribute('data-zoom')) expand(false) }
   zoom.addEventListener('click', () => expand(!bench.hasAttribute('data-zoom')), { signal })
@@ -141,6 +143,13 @@ function preview(signal: AbortSignal) {
     if (location.hash && !/^#C\d{2}-/.test(location.hash)) close()
   }, { signal })
   return close
+}
+
+function editorTabs(signal: AbortSignal, select: (key:Tab) => boolean) {
+  const reveal = tabMotion(signal)
+  for (const key of ['json','css'] as const) get(key).addEventListener('click', () => {
+    if (select(key)) reveal(get('tips'))
+  }, { signal })
 }
 
 function editor(signal: AbortSignal, render: (id: string, json: string) => void) {
@@ -178,7 +187,11 @@ function editor(signal: AbortSignal, render: (id: string, json: string) => void)
     highlight()
     report()
   }
-  for (const key of ['json','css'] as const) get(key).addEventListener('click', () => show(key), { signal })
+  editorTabs(signal, key => {
+    if (key === tab) return false
+    show(key)
+    return true
+  })
   field.addEventListener('input', edit, { signal })
   get('restore').addEventListener('click', () => {
     field.value = initial(active)[tab]
@@ -217,7 +230,7 @@ function scrollMemory() {
   return { save, restore }
 }
 
-export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal) {
+export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
   const example = get('example')
   let close: (() => void) | undefined
@@ -229,7 +242,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     document.querySelector('#' + id + ' .lab-reset')!.addEventListener('click', () => edit(id, true), { signal })
   }
   return (id: string) => {
-    if (id) close ??= preview(signal)
+    if (id) close ??= preview(signal,reveal)
     close?.()
     putBack?.()
     putBack = undefined

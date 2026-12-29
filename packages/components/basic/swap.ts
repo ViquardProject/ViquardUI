@@ -1,3 +1,5 @@
+import { motionPlan } from '../../dom/transitions.js'
+import { afterReset } from './form-state.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { seatCurve, revealCurve } from '../../tokens/timing.js'
 
@@ -48,7 +50,8 @@ export function shrinkChip(chip:HTMLElement,signal:AbortSignal) {
 // keyboard hit targets in their final positions throughout the change.
 export function pickRadio(root:HTMLElement,signal:AbortSignal) {
   for (const group of root.querySelectorAll<HTMLElement>('[role=radiogroup]')) {
-    let selected=group.querySelector<HTMLInputElement>('input[type=radio]:checked')
+    const checked=()=>group.querySelector<HTMLInputElement>('input[type=radio]:checked')
+    let selected=checked()
     let bead:HTMLElement|undefined,flight:Animation|undefined
     function clear(){
       flight?.cancel()
@@ -56,18 +59,24 @@ export function pickRadio(root:HTMLElement,signal:AbortSignal) {
       bead=flight=undefined
     }
     signal.addEventListener('abort',clear,{once:true})
+    afterReset(Array.from(group.querySelectorAll<HTMLInputElement>('input[type=radio]')),signal,()=>{
+      clear()
+      selected=checked()
+    })
     group.addEventListener('change',event=>{
       const next=event.target
       if(!(next instanceof HTMLInputElement) || next.type!=='radio' || !next.checked) return
       const prior=selected
       selected=next
       if(!prior || prior===next || !motionAllowed() || !group.animate)return clear()
-      const from=(bead??prior).getBoundingClientRect()
+      const first=prior.getBoundingClientRect()
+      const from=bead?.getBoundingClientRect()??first
       const start=bead && getComputedStyle(bead)
       const scale=start?.scale??'1',opacity=start?.opacity??'1'
       const to=next.getBoundingClientRect()
       clear()
-      if(!from.width || !to.width)return
+      const plan=motionPlan('selection',first,to,group.getBoundingClientRect())
+      if(plan.mode!=='move')return
       const dot=document.createElement('span')
       dot.className='vq-transfer'
       dot.setAttribute('aria-hidden','true')
@@ -79,7 +88,7 @@ export function pickRadio(root:HTMLElement,signal:AbortSignal) {
       dot.style.left=to.x+to.width/2-parent.x-box.clientLeft+box.scrollLeft-5+'px'
       dot.style.top=to.y+to.height/2-parent.y-box.clientTop+box.scrollTop-5+'px'
       const dx=from.x+from.width/2-to.x-to.width/2,dy=from.y+from.height/2-to.y-to.height/2
-      const stretch=Math.min(.54,Math.hypot(dx,dy)/125)
+      const stretch=Math.min(.22,Math.hypot(dx,dy)/345)
       const middle=Math.abs(dx)>Math.abs(dy)?1+stretch+' .88':'.88 '+(1+stretch)
       // Bend below the intervening label. Reversing reuses the existing
       // height above the baseline rather than adding another full arc.
@@ -88,7 +97,7 @@ export function pickRadio(root:HTMLElement,signal:AbortSignal) {
       flight=play(dot,[{translate:dx+'px '+dy+'px',scale,opacity},
         {translate:mid,scale:middle,opacity:1,offset:.49},{scale:'.97',opacity:1,offset:.86},
         {translate:'0 0',scale:'1',opacity:1}],
-        Math.min(280,126+11*Math.sqrt(Math.hypot(dx,dy))),seatCurve,signal,()=>{
+        plan.duration,seatCurve,signal,()=>{
           if(dot===bead)clear()
         })
     },{signal})

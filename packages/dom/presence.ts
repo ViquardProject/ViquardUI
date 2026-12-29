@@ -1,5 +1,5 @@
-import { shapeFlight } from './morph.js'
-import { contactCurve, expandCurve, glideCurve, revealCurve, seatCurve, presence as msFor } from '../tokens/timing.js'
+import { shapeFlight, stopMorph } from './morph.js'
+import { adaptive, contactCurve, expandCurve, glideCurve, revealCurve, seatCurve, presence as msFor } from '../tokens/timing.js'
 import { motionAllowed, watchMotion } from './preferences.js'
 const running = new WeakMap<HTMLElement, Animation>()
 type View = 'panel' | 'alert' | 'sheet' | 'hint' | 'list'
@@ -7,8 +7,11 @@ type View = 'panel' | 'alert' | 'sheet' | 'hint' | 'list'
 export const noMotion = () => !motionAllowed()
 
 export function stopSurface(el: HTMLElement) {
-  running.get(el)?.cancel()
+  const animation = running.get(el)
+  if (!animation) return
   running.delete(el)
+  stopMorph(el)
+  animation.cancel()
 }
 
 type Pose = { transform: string, opacity: number }
@@ -18,7 +21,7 @@ function plan(el: HTMLElement, kind: View, incoming: boolean, fresh: boolean) {
   const edge = inspector && !matchMedia('(max-width:540px)').matches
   const sheet = kind === 'sheet' || inspector && !edge
   const alert = kind === 'alert'
-  const small = kind === 'hint' || kind === 'list'
+  const small = kind === 'list'
   const bubble = fresh && !incoming && kind === 'panel' && el.matches('.vq-float.vq-callout')
   const retreat = bubble && touch
   const pivot = bubble && !touch
@@ -29,7 +32,7 @@ function plan(el: HTMLElement, kind: View, incoming: boolean, fresh: boolean) {
   const closed = edge ? 'translateX(calc(' + sign*100 + '% + ' + sign*24 + 'px))' :
     sheet ? 'translateY(calc(100% + 18px))' : alert ? 'scale(.96)' :
     el.matches('[role=listbox]') ? 'scale(.968,.79)' : small ? 'translateY(-3px) scale(.958)' : touch ? 'scale(.30)' : 'scale(.90)'
-  return { touch, edge, sheet, small, pivot, retreat, closed, ms:duration*(small ? .81 : 1) }
+  return { touch, edge, sheet, alert, small, pivot, retreat, closed, ms:duration*(small ? .81 : 1) }
 }
 
 type Plan = ReturnType<typeof plan>
@@ -37,6 +40,7 @@ const rest = { transform:'none', opacity:1 }
 function frames(p: Plan, first: Pose, incoming: boolean, fresh: boolean): Keyframe[] {
   const { sheet,edge,small,pivot,retreat,closed,touch }=p
   if (incoming) {
+    if (p.alert) return [{ ...first, easing:revealCurve },rest]
     // Avoid any scale overshoot on text-heavy drawers. A short reversal
     // never replays the crest of the initial presentation.
     if (sheet || edge || small || !fresh) return [
@@ -69,6 +73,26 @@ function remaining(el: HTMLElement, p: Plan, first: Pose, incoming: boolean) {
   return Math.max(.26,Math.sqrt(Math.min(1,Math.max(incoming ? gap : 1-gap,Math.abs(Number(incoming)-first.opacity)))))
 }
 
+function animate(el: HTMLElement, kind: View, incoming: boolean, previous?: Animation) {
+  const desktopAlert=kind==='alert' && !matchMedia('(pointer: coarse)').matches
+  const morph=kind==='hint'?null:desktopAlert?undefined:shapeFlight(el,incoming,kind==='list',previous)
+  if(morph)return morph
+  const style=getComputedStyle(el)
+  const opacity=!previous && incoming?0:Number(style.opacity)
+  if(morph===null) {
+    const duration=(incoming?adaptive.fade:adaptive.exit)*Math.abs(Number(incoming)-opacity)
+    const fade=el.animate([{opacity},{opacity:Number(incoming)}],{duration,fill:'both'})
+    fade.id='vq-fade'
+    return fade
+  }
+  const p=plan(el,kind,incoming,!previous)
+  const first={transform:!previous && incoming?p.closed:style.transform,opacity}
+  const duration=p.ms*(previous?remaining(el,p,first,incoming):1)
+  return el.animate(frames(p,first,incoming,!previous), {
+    duration, easing:p.retreat ? 'cubic-bezier(.47,.01,.4,.99)' : 'linear', fill:'both'
+  })
+}
+
 /** Read the composed pose before cancelling. Reversals scale duration with
  * remaining distance, with no new delay, jump to zero or stale close event. */
 export function travel(el: HTMLElement, kind: View, incoming: boolean, end?: () => void) {
@@ -79,19 +103,9 @@ export function travel(el: HTMLElement, kind: View, incoming: boolean, end?: () 
     end?.()
     return
   }
-  const p=plan(el,kind,incoming,!previous)
-  const style = getComputedStyle(el)
-  const first = !previous && incoming ? { transform:p.closed,opacity:0 } :
-    { transform:style.transform,opacity:Number(style.opacity) }
-  const duration=p.ms*(previous ? remaining(el,p,first,incoming) : 1)
-  // Desktop confirmations introduce a decision, not a larger copy of the
-  // launcher. Keep the focus point still even when the action sits far away.
-  const morph=kind==='alert' && !p.touch ? undefined : shapeFlight(el,incoming,p.small,previous)
+  const animation=animate(el,kind,incoming,previous)
   previous?.cancel()
-  const animation = morph ?? el.animate(frames(p,first,incoming,!previous), {
-    duration, easing:p.retreat ? 'cubic-bezier(.47,.01,.4,.99)' : 'linear', fill:'both'
-  })
-  running.set(el, animation)
+  running.set(el,animation)
   watchMotion(animation)
   const finish = () => {
     if (running.get(el) !== animation) return

@@ -1,4 +1,5 @@
-import { glideCurve, seatCurve } from '../../tokens/timing.js'
+import { motionPlan, tabMotion } from '../../dom/transitions.js'
+import { glideCurve, revealCurve, seatCurve } from '../../tokens/timing.js'
 import { motionAllowed } from '../../dom/preferences.js'
 import { playback } from './motion.js'
 
@@ -7,32 +8,15 @@ type Box=Pick<DOMRect,'x'|'y'|'width'|'height'>
 const x=(r:Box)=>r.x+r.width/2
 const y=(r:Box)=>r.y+r.height/2
 
-// Change the live page synchronously. Match the visible text block by its
-// leading edge and height. An aperture moves with it without scaling text.
-export function exchange(signal:AbortSignal,fixed=false) {
-  const run=playback(signal)
-  return (before:HTMLElement,after:HTMLElement,direction:number)=>{
+// Keep the live page in place. A shared parent carries the fade during rapid changes.
+export function exchange(signal:AbortSignal) {
+  const change=tabMotion(signal)
+  return (before:HTMLElement,after:HTMLElement)=>{
     if(before===after)return
-    const a=before.getBoundingClientRect()
-    const style=getComputedStyle(before)
-    const mask=style.clipPath, alpha=style.opacity
-    const rtl=style.direction==='rtl'
-    run.stop()
     before.hidden=true
     after.hidden=false
-    if(!motionAllowed()||signal.aborted)return
-    const b=after.getBoundingClientRect()
-    if(!b.width||!b.height)return
-    const sign=Math.sign(direction)*(rtl?-1:1)
-    const dy=y(a)-y(b),dx=x(a)-x(b)
-    const u=Math.min(18,b.width*.14)
-    const inset=sign<0?'0% 0% 0% 34%':'0% 34% 0% 0%'
-    const from=mask==='none'?{
-      translate:px(dx+sign*u)+' '+px(dy),clipPath:'inset('+inset+' round 14px)',opacity:.16
-    }:{translate:px(dx)+' '+px(dy),clipPath:mask,opacity:alpha}
-    if(fixed)from.translate='0 0'
-    run.start(after,[from,{translate:'0 0',opacity:1,clipPath:'inset(-3% -3% -3% -3% round 0px)'}],
-      {duration:235+Math.min(65,Math.hypot(dx,dy)),easing:glideCurve})
+    const parent=after.parentElement
+    change(parent?.matches('output,[data-pages]')?parent:after)
   }
 }
 
@@ -58,14 +42,14 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
     change()
     if(!after||!start?.width||signal.aborted||!motionAllowed())return
     const end=after.getBoundingClientRect()
-    if(!end.width||!end.height)return
-    // Keep the plate outside each step's moving aperture. Only the words
-    // crossfade and the live buttons keep their settled hit rectangles.
     const box=wrap.getBoundingClientRect()
+    const plan=motionPlan('selection',start,end,box)
+    if(plan.mode==='still')return
     Object.assign(plate.style,{left:px(end.x-box.x),top:px(end.y-box.y),width:px(end.width),height:px(end.height)})
     selected=after
     after.setAttribute('data-in-flight','')
     wrap.append(plate)
+    if(plan.mode==='fade')return run.start(plate,[{opacity:.68},{opacity:1}],{duration:plan.duration,easing:revealCurve},clear)
     const dx=x(start)-x(end),dy=y(start)-y(end),d=Math.hypot(dx,dy)
     const sx=start.width/end.width,sy=start.height/end.height
     const long=Math.min(.065,d/1400)
@@ -78,7 +62,7 @@ export function choiceTravel(wrap:HTMLElement,signal:AbortSignal) {
         borderRadius:px(r/w)+' / '+px(r/h)}
     }
     run.start(plate,[frame(0),frame(.4,1),frame(.79,.48),frame(1)],
-      {duration:Math.min(348,177+10.7*Math.sqrt(d)),easing:seatCurve},clear)
+      {duration:plan.duration,easing:seatCurve},clear)
   }
   return {move,stop}
 }
@@ -102,26 +86,11 @@ export function branch(button:HTMLButtonElement,origin:DOMRect,hidden:boolean,on
   return {frames,closed:translate(dx,dy),timing:{duration,easing:on?glideCurve:seatCurve}}
 }
 
-// A short form of the page reveal for a changing count or action result.
-// Enter from the side of the activating control, without a second text node.
 export function caption(output:HTMLElement,signal:AbortSignal) {
-  const run=playback(signal)
-  return (value:string,anchor:HTMLElement)=>{
+  const change=tabMotion(signal)
+  return (value:string)=>{
     if(output.textContent===value)return
-    const style=getComputedStyle(output)
-    const active=run.active()
-    const previous={clipPath:style.clipPath,opacity:style.opacity,translate:style.translate}
-    run.stop()
     output.textContent=value
-    if(!value||signal.aborted||!motionAllowed())return
-    const box=output.getBoundingClientRect(),origin=anchor.getBoundingClientRect()
-    if(!box.width||!box.height)return
-    const dx=x(origin)-x(box),dy=y(origin)-y(box)
-    const step=(d:number)=>px(Math.max(-8,Math.min(8,d*.22)))
-    const edge=Math.abs(dx)>Math.abs(dy)?(dx<0?'0% 46% 0% 0%':'0% 0% 0% 46%'):
-      (dy<0?'0% 0% 46% 0%':'46% 0% 0% 0%')
-    const from=active?previous:{opacity:.28,translate:step(dx)+' '+step(dy),clipPath:'inset('+edge+' round 12px)'}
-    run.start(output,[from,{opacity:1,translate:'0 0',clipPath:'inset(-4% -4% -4% -4% round 0px)'}],
-      {duration:201,easing:glideCurve})
+    if(value)change(output)
   }
 }

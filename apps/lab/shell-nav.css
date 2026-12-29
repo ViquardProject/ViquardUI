@@ -19,7 +19,7 @@ html[data-contrast="true"] { --lab-line: var(--vq-ink); }
 @supports (background: color-mix(in srgb,white,black)) {
   html:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) {
     --lab-rail-tint: calc(8% + 35% * var(--vq-glass-tint,.5));
-    --lab-bar-tint: calc(54% + 40% * var(--vq-glass-tint,.5));
+    --lab-bar-tint: var(--vq-control-mix);
     --lab-toolbar-fill: color-mix(in srgb,var(--lab-float) var(--lab-bar-tint),transparent);
     --lab-toolbar-rim: color-mix(in srgb,var(--vq-ink) calc(22% - 12% * var(--vq-glass-tint,.5)),transparent);
     --lab-toolbar-shine: inset 0 1px 1px var(--vq-edge);

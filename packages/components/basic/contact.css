@@ -2,7 +2,7 @@
    the contact. The pressed icon inside a bar has no second rim at rest. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-liquid {
-    --vq-contact-wash: color-mix(in srgb,var(--vq-soft) calc(17% + 35% * var(--vq-glass-tint,.5)),transparent);
+    --vq-contact-wash: color-mix(in srgb,var(--vq-soft) var(--vq-control-mix),transparent);
     --vq-contact-face: var(--vq-graze,none),var(--vq-contact-wash);
   }
   .vq-liquid [data-vq-flex] { z-index: 5; }

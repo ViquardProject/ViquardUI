@@ -26,18 +26,6 @@
 .vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true])::before {
   background: var(--vq-graze),color-mix(in srgb,var(--vq-tint) 52%,transparent);
 }
-/* Some WebKit and Gecko compositors leave moving backdrops sharp.
-   Diffuse the central caption area, keeping colour visible at the lip. */
-@supports (-webkit-backdrop-filter: blur(1px)) or (-moz-appearance: none) {
-  .vq-liquid .vq-chip[data-vq-flex] { --vq-chip-face: var(--vq-soft); }
-  .vq-liquid .vq-chip[data-vq-flex]:has([aria-pressed=true]) { --vq-chip-face: var(--vq-tint); }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-liquid .vq-chip[data-vq-flex]::before {
-    background: var(--vq-graze),radial-gradient(ellipse 55% 60%,
-      color-mix(in srgb,var(--vq-chip-face) 88%,transparent) 50%,
-      color-mix(in srgb,var(--vq-chip-face) 80%,transparent) 78%,
-      color-mix(in srgb,var(--vq-chip-face) 56%,transparent));
-  }
-}
 .vq-liquid .vq-chip[data-vq-flex] > button { position: relative; }
 .vq-liquid .vq-chip[data-vq-flex] > button::after {
   content: '';

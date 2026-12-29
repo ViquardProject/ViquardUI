@@ -42,12 +42,47 @@ async function ready(page,theme) {
   },[theme,control],{timeout:10000})
 }
 
+// 用画布读取浏览器实际合成的底色，兼容 rgb、color(srgb …) 等不同的序列化结果。
+// 默认强度只保留透射图像和轮廓。超过一半后才逐渐加深底色。
+async function controlTint(page) {
+  const samples = await page.evaluate(()=>{
+    const root=document.documentElement, key='--vq-glass-tint'
+    const previous=root.style.getPropertyValue(key)
+    const faces=[
+      ['#C01 .vq-btn:not(.vq-primary)','::before'],['#C09 [role=tablist] .vq-nav-glass','::before'],
+      ['#C10 .vq-nav-dock'],['#C13 [data-dock]'],['#C38 .vq-crystal'],['#C62 .vq-crystal']
+    ]
+    const paint=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+    paint.canvas.width=paint.canvas.height=1
+    paint.globalCompositeOperation='copy'
+    try {
+      return [0,.5,.75,1].flatMap(tint=>{
+        root.style.setProperty(key,String(tint))
+        return faces.map(([selector,pseudo])=>{
+          paint.fillStyle='#000'
+          paint.fillStyle=getComputedStyle(document.querySelector(selector),pseudo).backgroundColor
+          paint.fillRect(0,0,1,1)
+          return {theme:root.dataset.theme,tint,selector,alpha:paint.getImageData(0,0,1,1).data[3]}
+        })
+      })
+    } finally {
+      if(previous)root.style.setProperty(key,previous)
+      else root.style.removeProperty(key)
+    }
+  })
+  for(const {theme,tint,selector,alpha} of samples) {
+    const expected=255*Math.max(0,tint-.5)
+    assert(Math.abs(alpha-expected)<=.5,`${theme} · ${selector} 强度 ${tint} 时底色透明通道应为 ${expected}，实际为 ${alpha}`)
+  }
+}
+
 export async function check(page) {
   await page.locator('#lab-scenery').evaluate(el=>{if (!el.checked) el.click()})
   await page.locator('[data-grade=L2]').evaluate(el=>el.click())
   const toggle=()=>page.locator('#lab-theme').evaluate(el=>el.click())
   if(await page.locator('html').getAttribute('data-theme')!=='light') await toggle()
   await ready(page,'light')
+  await controlTint(page)
   const light=await exposure(page)
   assert(light.every(({peak})=>peak>175),JSON.stringify(light))
   const button=page.locator(control).first()
@@ -56,6 +91,7 @@ export async function check(page) {
 
   await toggle()
   await ready(page,'dark')
+  await controlTint(page)
   const dark=await exposure(page)
   assert(dark.every(({low,peak})=>low>18 && peak<62 && peak>=low),JSON.stringify(dark))
   assert(dark.slice(0,6).every(({low,peak})=>peak-low>=2),JSON.stringify(dark))

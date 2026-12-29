@@ -98,26 +98,32 @@ async function previewSlider(page,id) {
   try {
     await page.clock.runFor(240)
     await page.mouse.move(x+(id==='C04'?-48:48),y)
-    const normal=await sample()
-    assert.notEqual(await value.inputValue(),initial)
-    const sheet=await stage.evaluate(el=>{
-      const ctx=document.createElement('canvas').getContext('2d')
-      ctx.fillStyle=getComputedStyle(el,'::before').backgroundColor
-      ctx.fillRect(0,0,1,1)
-      el.style.setProperty('--sheet','transparent')
-      return Array.from(ctx.getImageData(0,0,1,1).data)
-    })
     const clear=await sample()
-    const expected=clear.map((c,i)=>c+(sheet[i]-c)*sheet[3]/255)
+    assert.notEqual(await value.inputValue(),initial)
+    const background=await stage.evaluate(el=>({
+      overlay:getComputedStyle(el,'::before').content,
+      color:getComputedStyle(el).backgroundColor,
+      ink:el.closest('.lab-viewport').dataset.ink
+    }))
+    assert.equal(background.overlay,'none')
+    assert.equal(background.color,'rgba(0, 0, 0, 0)')
+    assert.equal(background.ink,'black','Light gradient needs dark labels')
+    // The default optical path sees the unfiltered image. A custom
+    // component background must still composite over the sampled pixels.
+    await stage.evaluate(el=>{ el.style.backgroundColor='rgb(37 52 73 / 50%)' })
+    const normal=await sample()
+    const expected=clear.map((c,i)=>(c+[37,52,73][i])/2)
     assert(distance(normal,expected)<18,id+' panel '+normal+', expected '+expected+' over '+clear)
+    await stage.evaluate(el=>el.style.removeProperty('background-color'))
     await paper('plain')
     const plain=await sample()
+    assert.equal(await stage.evaluate(el=>el.closest('.lab-viewport').hasAttribute('data-ink')),false)
     assert(distance(plain,clear)>20,id+' held slider must follow the new background')
-    await stage.evaluate(el=>el.style.setProperty('--sheet','#253449'))
+    await stage.evaluate(el=>{ el.style.backgroundColor='#253449' })
     assert(distance(await sample(),[37,52,73])<5,id+' opaque panel must block the wallpaper')
   } finally {
     await page.mouse.up()
-    await stage.evaluate(el=>el.style.removeProperty('--sheet'))
+    await stage.evaluate(el=>el.style.removeProperty('background-color'))
   }
   await page.clock.runFor(1050)
 }

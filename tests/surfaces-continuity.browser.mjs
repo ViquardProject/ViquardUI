@@ -167,7 +167,8 @@ async function transfers(page,id){
 // A registered outer panel alone does not prove the expanding row or
 // the travelling selection still paints its own independent face.
 async function inlineGlass(page) {
-  await selectTier(page,'L1','inline glass')
+  // Only visible choices travel. Bring the wizard into view before sampling its moving face.
+  await stage(page,55)
   const result=await page.evaluate(()=>{
     const lit=node=>{
       const face=getComputedStyle(node,'::before')

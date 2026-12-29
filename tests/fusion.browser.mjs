@@ -175,11 +175,32 @@ async function reverse(page) {
   near((await center(button))[0],split)
 }
 
+// 折射和反射已合成在画布内。合并、拉开和回弹时都只应看到这一份影像。
+async function transmission(page,count) {
+  const layers = await page.locator(pair+' .vq-union-film:visible').evaluateAll(films=>films.map(film=>{
+    const canvas = film.querySelector('canvas')
+    if (!canvas) return { image:'缺少折射画布' }
+    const css = getComputedStyle(film)
+    const sample = document.createElement('canvas').getContext('2d')
+    sample.canvas.width=sample.canvas.height=1
+    sample.fillStyle = css.backgroundColor
+    sample.fillRect(0,0,1,1)
+    return {
+      film:Number(css.opacity), image:Number(getComputedStyle(canvas).opacity),
+      center:canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data[3],
+      tint:sample.getImageData(0,0,1,1).data[3], coat:css.backgroundImage,
+      overlay:getComputedStyle(film,'::after').content, blur:css.backdropFilter || css.webkitBackdropFilter || 'none'
+    }
+  }))
+  assert.equal(layers.length,count,'合并时只有一块玻璃，拉开后两端各有独立画布')
+  for (const layer of layers) assert.deepEqual(layer,{
+    film:1,image:1,center:255,tint:0,coat:'none',overlay:'none',blur:'none'
+  },'原图应完整透过镜面，底色、叠层和额外模糊会改变折射结果')
+}
+
 async function optics(page) {
   await page.locator(handle+' canvas').waitFor()
-  const transmission = () => page.locator(handle+' canvas').evaluate(el=>Number(getComputedStyle(el).opacity))
-  const resting = await transmission()
-  assert(resting >= .88, 'The photograph must remain visible at rest')
+  await transmission(page,1)
   async function cover(ramp) {
     await page.locator('.lab-pair-water').evaluate(async (img,ramp) => {
       let url = document.getElementById('art-coast').textContent
@@ -231,7 +252,7 @@ async function optics(page) {
   await page.mouse.down()
   await page.mouse.move(x-116,y+47)
   await next(page)
-  assert(await transmission() > resting, 'Pulling the lens should reveal more of the picture')
+  await transmission(page,2)
   const heights = await page.locator(pair+' canvas').evaluateAll(nodes=>nodes.map(el=>{
     const [r,g] = el.getContext('2d').getImageData(el.width/2,el.height/2,1,1).data
     return r-g
@@ -243,6 +264,7 @@ async function optics(page) {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await settled(page)
+  await transmission(page,1)
   await cover(false)
 }
 

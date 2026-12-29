@@ -41,7 +41,7 @@ function reel(root:HTMLElement,slides:HTMLElement,signal:AbortSignal) {
     stop()
     target=next
     if(wrap(old)!==wrap(next)) {
-      change(titles[wrap(old)]!,titles[wrap(next)]!,next-old)
+      change(titles[wrap(old)]!,titles[wrap(next)]!)
       emit(root,'slide',String(wrap(next)))
     }
     if(signal.aborted||!motionAllowed()||Math.abs(distance)<.001) return finish()

@@ -1,5 +1,6 @@
 import { column, type Field } from '../../core/fusion.js'
 import { clamp } from '../../core/geometry.js'
+import { transferTables } from '../../core/optics.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { localPixels } from '../../tokens/budget.js'
@@ -69,8 +70,7 @@ function texture(pair: HTMLElement, image: HTMLImageElement) {
     if (!screen) return
     const focus = local ? crop(Math.max(0,group.left-box.left-d*(rtl ? .25 : .8)),Math.max(0,y-d*.77),
       Math.min(box.width,group.right-box.left+d*(rtl ? .8 : .25)),Math.min(box.height,y+d*.77),local) : undefined
-    tables ??= transferTables()
-    return { ...tables,screen,focus,x,y,density,fine }
+    return { ...transferTables(),screen,focus,x,y,density,fine }
   } catch {
     // A tainted or undecodable cover keeps the ordinary CSS material.
     return
@@ -78,22 +78,6 @@ function texture(pair: HTMLElement, image: HTMLImageElement) {
 }
 
 type Texture = NonNullable<ReturnType<typeof texture>>
-
-// One transfer table shared by all visible pairs. Keep the cover in sRGB
-// bytes and interpolate samples in linear light, including the reflection.
-function transferTables() {
-  const linear = new Float32Array(256), encoded = new Uint8ClampedArray(4097)
-  for (let i=0; i<linear.length; i++) {
-    const x = i / 255
-    linear[i] = x <= .04045 ? x / 12.92 : ((x+.055)/1.055)**2.4
-  }
-  for (let i=0; i<encoded.length; i++) {
-    const x = i / 4096
-    encoded[i] = 255 * (x <= .0031308 ? x*12.92 : 1.055*x**(1/2.4)-.055)
-  }
-  return {linear,encoded}
-}
-let tables: ReturnType<typeof transferTables> | undefined
 
 type Plane = Texture['screen']
 

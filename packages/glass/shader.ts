@@ -111,9 +111,8 @@ vec3 transmission(vec2 green, vec2 red, vec2 blue, float rho, float lift) {
   vec2 a = vec2(.51,.21)*t, b = vec2(-.21,.51)*t;
   vec3 fog = .25*(textureLod(source,mid+a,level).rgb + textureLod(source,mid-a,level).rgb +
                   textureLod(source,mid+b,level).rgb + textureLod(source,mid-b,level).rgb);
-  float luminance = dot(fog,vec3(.213,.715,.072));
-  vec3 tint = mix(vec3(.042,.046,.059),vec3(.87,.9,.95),smoothstep(.04,.52,luminance));
-  return mix(clear,mix(fog,tint,.35),diffusion);
+  // A uniform source must keep its colour at every diffusion level.
+  return mix(clear,fog,diffusion);
 }
 
 const vec3 incident = vec3(0.,0.,-1.);
@@ -167,7 +166,10 @@ vec3 lens(vec2 local, vec2 axis, float rho, float radius) {
   vec3 R = reflect(incident,N);
   vec3 reflectance = environment(p,R,h,key);
   float facing = dot(normalize(g+vec2(.00001)),key);
-  float f = fresnel(N.z);
+  // The simulated sky belongs to the curved shoulder. A flat face has
+  // no registered environment above it, so preserve the transmitted light.
+  float shoulder = smoothstep(0.,.18,u);
+  float f = fresnel(N.z)*shoulder;
   float depth = max(0.,(1.-rho)*radius);
   float shade = .19*smoothstep(.04,.65,u)*(.44+.56*max(0.,-axis.y));
   vec3 c = mix(through*(1.-shade),reflectance,f);
@@ -181,7 +183,7 @@ vec3 lens(vec2 local, vec2 axis, float rho, float radius) {
   // Night keeps only the subpixel lip. The letter plane and the exterior
   // reflection in reflectance have already been sampled at full exposure.
   glint = mix(.18*stripe*lip,glint,daylight);
-  c += (.91+.09*lift)*glint*(1.-c)*smoothstep(.0,.18,u);
+  c += (.91+.09*lift)*glint*(1.-c)*shoulder;
   return encode(c);
 }
 

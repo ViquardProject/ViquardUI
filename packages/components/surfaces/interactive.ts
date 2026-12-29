@@ -7,15 +7,15 @@ export function disclosures(root:HTMLElement,signal:AbortSignal) {
   const rows=[...root.querySelectorAll('details')]
   const notices=root.dataset.vqSurface==='notifications'
   const count=notices ? caption(part(root,'output'),signal) : undefined
-  function report(origin:HTMLElement) {
+  function report() {
     const left=rows.filter(row=>!row.hasAttribute('data-read')).length
-    count?.(String(left),origin)
+    count?.(String(left))
     part<HTMLButtonElement>(root,'button[data-read]').disabled=!left
   }
-  if(notices) listen(root,'button[data-read]',signal,b=>{
+  if(notices) listen(root,'button[data-read]',signal,()=>{
     const unread=rows.filter(row=>!row.hasAttribute('data-read'))
     unread.forEach(row=>row.setAttribute('data-read',''))
-    report(b)
+    report()
     emit(root,'read-all',String(unread.length))
   })
   root.addEventListener('transitionend',e=>{
@@ -35,7 +35,7 @@ export function disclosures(root:HTMLElement,signal:AbortSignal) {
       if(notices) {
         if(row.hasAttribute('data-read'))return
         row.setAttribute('data-read','')
-        report(summary)
+        report()
       }
       else {
         if(active===row) return
@@ -85,7 +85,7 @@ export function wizard(root:HTMLElement,signal:AbortSignal) {
   const back=part<HTMLButtonElement>(root,'[data-prev]')
   const next=part<HTMLButtonElement>(root,'[data-next]')
   const output=part(root,'output')
-  const swap=exchange(signal,true),size=playback(signal),cursor=choiceTravel(wrap,signal)
+  const swap=exchange(signal),size=playback(signal),cursor=choiceTravel(wrap,signal)
   let index=steps.findIndex(step=>!step.hidden)
   function show(i:number) {
     const n=steps.length-1, done=i===n,delta=i-index
@@ -105,7 +105,7 @@ export function wizard(root:HTMLElement,signal:AbortSignal) {
     }
     const selected=(el:HTMLElement)=>el.querySelector<HTMLElement>('[data-choice][aria-pressed=true]')??undefined
     cursor.move(selected(old),selected(steps[i]!),()=>{
-      swap(old,steps[i]!,delta)
+      swap(old,steps[i]!)
       const to=wrap.offsetHeight
       if(from!==to) size.start(wrap,[{height:from+'px'},{height:to+'px'}],undefined,()=>settled(root,signal))
     })
@@ -183,7 +183,7 @@ export function dial(root:HTMLElement,signal:AbortSignal) {
     const on=button.getAttribute('aria-pressed')!=='true'
     button.setAttribute('aria-pressed',String(on))
     const labels=buttons.filter(b=>b.matches('[aria-pressed=true]')).map(b=>b.getAttribute('aria-label'))
-    announce(labels.join(word(root,'separator',{},' '))||empty,button)
+    announce(labels.join(word(root,'separator',{},' '))||empty)
     emit(root,on?'enable':'disable',button.dataset.value ?? '')
   })
   root.addEventListener('keydown',e=>{

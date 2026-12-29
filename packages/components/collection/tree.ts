@@ -79,10 +79,10 @@ export function tree(el:HTMLElement,signal:AbortSignal,change:(value:string)=>vo
   const visible=()=>all(directory,'details:not([hidden]) > summary,details[open]:not([hidden]) > button:not([hidden])')
   const arrange=stackRows(directory,visible,signal)
   for(const b of buttons)b.addEventListener('click',()=>{
-    select(buttons,buttons.indexOf(b),signal)
+    const changed=select(buttons,buttons.indexOf(b),signal)
     const parent=b.closest('details')!.querySelector('summary')!.textContent!, item=b.textContent!
     output.textContent=selection=word(el,'path',{parent,item},item)
-    unfold(output,b,signal)
+    if(changed)unfold(output,b,signal)
     change(selection)
   },{signal})
   function filter(){

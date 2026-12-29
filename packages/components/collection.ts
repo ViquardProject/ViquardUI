@@ -1,3 +1,4 @@
+import { adaptive, revealCurve } from '../tokens/timing.js'
 import { instrument, type CollectionBinding } from './collection/instruments.js'
 import { select, navigate, play, stop } from './collection/motion.js'
 import { word } from './shared/copy.js'
@@ -115,14 +116,12 @@ function badge(el:HTMLElement,signal:AbortSignal) {
     out.hidden=!count
     one(el,'[role=status]').textContent=count?word(el,'count',{count},out.textContent):word(el,'cleared')
     state()
-    const start=getComputedStyle(icon).transform
     stop(out)
-    if(count){
-      play(icon,signal,[{transform:start},{transform:'rotate(-13deg)'},{transform:'rotate(7deg)'},
-        {transform:'rotate(-3deg)'},{transform:'none'}],354,'cubic-bezier(.3,.11,.34,1)')
-      play(out,signal,[resumeCount(out,box,opacity),{transform:'scale(1.11)',opacity:1},{transform:'none',opacity:1}],
-        265,'cubic-bezier(.25,.67,.32,1)')
-    }else play(icon,signal,[{transform:start},{transform:'scale(.9)'},{transform:'none'}],215,'cubic-bezier(.28,.16,.34,1)')
+    if(count) {
+      const start=resumeCount(out,box,opacity)
+      if(from===out&&box.width&&opacity==='1')start.opacity=.78
+      play(out,signal,[start,{transform:'none',opacity:1}],adaptive.change,revealCurve)
+    }
     change(el,out.textContent)
   }
   cmd(el,'read',signal,()=>update(0))

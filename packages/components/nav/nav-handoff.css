@@ -252,16 +252,7 @@
 @media (max-width: 23rem) {
   .vq-edit-sheet[data-compact] [data-caption] { padding-inline-start: 0; }
 }
-/* The question and its controls arrive together. Reversing the panel
-   during entry must not leave a delayed text animation running inside it. */
-@keyframes vq-decision-in {
-  from { transform: scale(.96); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-confirm.vq-decision[open] {
-    animation: vq-decision-in var(--vq-present,220ms) cubic-bezier(.22,.64,.32,1);
-  }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-tree [aria-expanded] > span::before,
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-edit-sheet [data-expand] svg {
     transition: transform var(--vq-select,160ms) cubic-bezier(.2,.83,.28,1);

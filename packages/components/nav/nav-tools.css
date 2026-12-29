@@ -27,7 +27,7 @@
 }
 :root[data-theme=dark] .vq-tools {
   --tool-selected: #ffffff19;
-  --tool-tint: #414244;
+  --tool-tint: #23252a;
   --tool-shadow: inset 0 1px 1px #ffffff3b, inset 0 -.6px .5px #ffffff26, 0 0 0 .6px #0005, 0 2px 5px #0001;
 }
 .vq-tools[data-size=small] { --tool-h: 28px; --tool-pad: 2px; --tool-icon: 16px; --tool-size: .78125rem; gap: 7px; }
@@ -49,9 +49,9 @@
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     .vq-tools[data-live]:not([data-style=plain],[data-style=inset]) > .vq-toolgroup {
-    background-color: color-mix(in srgb,var(--tool-tint) calc(19% + 54% * var(--vq-glass-tint,.5)),transparent);
-    -webkit-backdrop-filter: saturate(1.3) blur(3px);
-    backdrop-filter: saturate(1.3) blur(3px) var(--tools-bend,);
+    background-color: color-mix(in srgb,var(--tool-tint) var(--vq-control-mix),transparent);
+    -webkit-backdrop-filter: blur(var(--vq-diffusion,1.25px));
+    backdrop-filter: blur(var(--vq-diffusion,1.25px)) var(--tools-bend,);
   }
   :root[data-tier=L2] .vq-tools { --tools-bend: var(--vq-bend,); }
 }

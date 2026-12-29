@@ -1,3 +1,5 @@
+import { motionPlan, visibleBox } from '../../dom/transitions.js'
+import { revealCurve } from '../../tokens/timing.js'
 import { clamp } from '../../core/geometry.js'
 import { rubber } from '../../core/elastic.js'
 import { motionAllowed } from '../../dom/preferences.js'
@@ -9,7 +11,7 @@ import { playback, trajectory, velocity } from './motion.js'
 
 function center(node:HTMLElement) {
   const r=node.getBoundingClientRect()
-  return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height}
+  return {x:r.x+r.width/2,y:r.y+r.height/2,width:r.width,height:r.height,left:r.left,top:r.top}
 }
 
 function selection(root:HTMLElement,toolbar:HTMLElement,buttons:HTMLButtonElement[],signal:AbortSignal) {
@@ -22,7 +24,7 @@ function selection(root:HTMLElement,toolbar:HTMLElement,buttons:HTMLButtonElemen
   function show(i:number,rate=0) {
     const delta=i-index, button=buttons[i]!
     if(!delta && slide.active()) return
-    const from=center(lens)
+    const from=center(lens), tracking=toolbar.hasAttribute('data-tracking')
     slide.stop()
     lens.style.removeProperty('transform')
     toolbar.removeAttribute('data-tracking')
@@ -35,12 +37,16 @@ function selection(root:HTMLElement,toolbar:HTMLElement,buttons:HTMLButtonElemen
       button.tabIndex=0
       button.prepend(lens)
       const page=pages.children[i] as HTMLElement
-      content(previous,page,delta)
+      content(previous,page)
       index=i
     }
     const to=center(lens), dx=from.x-to.x,dy=from.y-to.y
     const distance=Math.hypot(dx,dy)
-    if(to.width&&to.height&&(distance>.5||Math.abs(from.width-to.width)>.5)) {
+    const plan=motionPlan('selection',from,to,tracking?undefined:toolbar.getBoundingClientRect())
+    const follow=tracking && plan.mode==='fade' && visibleBox(from)
+    if(plan.mode==='fade' && !follow) {
+      slide.start(lens,[{opacity:.68},{opacity:1}],{duration:plan.duration,easing:revealCurve},sample)
+    } else if(plan.mode==='move'||follow) {
       const gain=Math.min(.25,distance/430)
       const frame=(u:number,lift=0)=>{
         const h=lift*gain

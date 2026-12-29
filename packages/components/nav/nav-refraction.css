@@ -19,14 +19,14 @@
    below that mask and keep the reflected strip as the sole copy of the text. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-nav .vq-nav-rail[role=tablist][data-vq-liquid]::after {
-  background-color: color-mix(in srgb,var(--vq-tab-rail) calc(44% + 44% * var(--density)),transparent);
+  background-color: color-mix(in srgb,var(--vq-tab-rail) var(--vq-control-mix),transparent);
 }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-nav .vq-nav-rail[role=tablist][data-vq-liquid]::after,
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-nav-edge .vq-nav-dock[data-vq-liquid]:not([data-compact]) {
-  -webkit-backdrop-filter: saturate(1.22) blur(4px);
-  backdrop-filter: saturate(1.22) blur(4px);
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
 }
 .vq-nav-reflection {
   display: none;

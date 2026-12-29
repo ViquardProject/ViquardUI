@@ -1,7 +1,8 @@
 import { galleryViewport } from './viewport.js'
 import { galleryDesign } from './design.js'
 import { galleryMotion, edgeMotion, searchMotion } from './reflow.js'
-import { seatCurve } from '../../packages/tokens/timing.js'
+import { motionPlan } from '../../packages/dom/transitions.js'
+import { seatCurve, revealCurve } from '../../packages/tokens/timing.js'
 import { chrome } from './chrome.js'
 import { glassAllowed, motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
 import { backdropLens, bindSpecular, bindRadiance } from '../../packages/components/basic.js'
@@ -124,23 +125,32 @@ function selection() {
   }
   signal.addEventListener('abort',stop,{once:true})
   const side = get('sidebar')
+  const list = side.querySelector('nav')!
+  window.addEventListener('resize',stop,{signal})
   return (button: HTMLElement, update: () => void) => {
     const old = side.querySelector<HTMLElement>('.lab-nav[aria-pressed=true]')
-    if (old === button || !old || !button.animate || !motionAllowed()) return update()
+    if (old === button) return update()
+    if (!old || !button.animate || side.inert || !document.documentElement.dataset.ready || !motionAllowed()) {
+      stop()
+      return update()
+    }
     const plate = button.querySelector('i')!
-    const from=old.querySelector('i')!.getBoundingClientRect()
+    const from = old.querySelector('i')!.getBoundingClientRect()
+    const scroll = list.scrollTop
     stop()
     update()
-    const to=plate.getBoundingClientRect()
+    const to = plate.getBoundingClientRect()
+    const {mode,duration} = motionPlan('selection',from,to,list.getBoundingClientRect(),scroll !== list.scrollTop)
+    if (side.inert || mode === 'still') return
     const delta=from.y-to.y+(from.height-to.height)/2
-    if (side.inert || !from.width || !to.width || !to.height) return
     const x=from.x-to.x+(from.width-to.width)/2
-    if (glassAllowed() && document.documentElement.dataset.tier==='L2') release=backdropLens(plate,to)
-    const current=animation=plate.animate([
+    if (mode==='move' && glassAllowed() && document.documentElement.dataset.tier==='L2') release=backdropLens(plate,to)
+    const frames=mode==='fade' ? [{opacity:.72},{opacity:1}] : [
       { transform:'translate('+x+'px,'+delta+'px)',scale:from.width/to.width+' '+from.height/to.height },
-      { scale:'0.995 ' + (1+Math.min(.093,Math.abs(delta)/1600)), offset:.47 },
       { transform:'none',scale:'1 1' },
-    ], { duration: Math.min(312,155+9*Math.sqrt(Math.abs(delta))), easing: seatCurve })
+    ]
+    const current=animation=plate.animate(frames, {duration,easing:mode==='move' ? seatCurve : revealCurve})
+    current.id='vq-sidebar'
     const finish=()=>{if (animation===current) stop()}
     void current.finished.then(finish,finish)
     watchMotion(current)

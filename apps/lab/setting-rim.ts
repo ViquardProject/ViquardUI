@@ -1,4 +1,5 @@
 import type { Rect } from './scenery.js'
+import { dispersion, sampleGlass, transferTables } from '../../packages/core/optics.js'
 
 type Brush = CanvasRenderingContext2D
 export interface Shape extends Rect { radius: number }
@@ -12,7 +13,7 @@ interface Grid {
   sy: number
 }
 
-const stride = 8
+const stride = 10
 const eta = 1 / 1.47
 
 // A shallow cap meeting a flat reading surface. The optical distance is
@@ -28,7 +29,9 @@ function ray(table: Float32Array, i: number, grid: Grid, x: number, y: number,
   const cos = 1/Math.sqrt(1 + m*m), sin = m*cos
   const through = Math.sqrt(1 - eta*eta*sin*sin)
   const slope = sin*(through - eta*cos)/(cos*through + eta*sin*sin)
-  const bend = depth * (2.35 + .3*(Math.acos(u) + u*q)) * slope
+  const height = depth * (2.35 + .3*(Math.acos(u) + u*q))
+  const bend = height * slope
+  const split = Math.min(.22,height*dispersion(sin,cos,through/eta))
   const radial = 2*sin*cos, z = 2*cos*cos - 1
   const bounce = inset + radial*(9 - 4*z)
   const key = Math.max(0,radial*(-.51*nx - .82*ny) + .25*z)
@@ -39,9 +42,12 @@ function ray(table: Float32Array, i: number, grid: Grid, x: number, y: number,
   table[i+2] = (y+16 - ny*bend)*grid.sy - .5
   table[i+3] = (x+16 + nx*bounce)*grid.sx - .5
   table[i+4] = (y+16 + ny*bounce)*grid.sy - .5
-  table[i+5] = .036 + .964*(1 - cos)**5
+  const a = (eta*cos-through)/(eta*cos+through), b = (cos-eta*through)/(cos+eta*through)
+  table[i+5] = .5*(a*a+b*b)*Math.min(1,Math.max(0,-3*z))
   table[i+6] = .54*key**12 + .21*fill**14 - .043*(1-ny)*Math.sin(t*Math.PI)
   table[i+7] = 255 * cover * mask
+  table[i+8] = nx * split * grid.sx
+  table[i+9] = ny * split * grid.sy
 }
 
 // Distances are in CSS pixels, even if the capped X and Y resolutions
@@ -75,6 +81,7 @@ function trace(grid: Grid, shape: Shape, depth: number, table: Float32Array, i: 
             table[i+5] = table[first+5]!
             table[i+6] = table[first+6]!
             table[i+7] = table[first+7]!
+            table[i+9] = table[first+9]!
           }
         }
         col = midRight-1
@@ -113,31 +120,14 @@ function prepare(grid: Grid, shapes: Shape[], depth: number) {
   return table.subarray(0,used)
 }
 
-function bilinear(data: Uint8ClampedArray, pitch: number, i: number, u: number, v: number) {
-  const a = data[i]! + u*(data[i+4]! - data[i]!)
-  const b = data[i+pitch]! + u*(data[i+pitch+4]! - data[i+pitch]!)
-  return a + v*(b-a)
-}
-
-function paint(table: Float32Array, image: ImageData, out: Uint8ClampedArray, strength: number, shift: number, dark: boolean) {
-  const { width,height,data } = image
-  const pitch = 4*width
+function paint(table: Float32Array, image: ImageData, out: Uint8ClampedArray,
+  strength: number, shift: number, dark: boolean, fine: boolean) {
+  const tables = transferTables()
   for (let i=0; i<table.length; i+=stride) {
     const index = table[i]!
-    const x = Math.max(0,Math.min(width-1.001,table[i+1]!))
-    const y = Math.max(0,Math.min(height-1.001,table[i+2]!))
-    const rx = Math.max(0,Math.min(width-1.001,table[i+3]!))
-    const ry = Math.max(0,Math.min(height-1.001,table[i+4]! + shift))
-    const left = Math.floor(x), top = Math.floor(y), side = Math.floor(rx), row = Math.floor(ry)
-    const a = left*4 + top*pitch, b = side*4 + row*pitch
-    const u = x-left, v = y-top, ru = rx-side, rv = ry-row
-    const f = table[i+5]!, light = dark ? Math.min(0,table[i+6]!) : table[i+6]!
-    for (let c=0; c<3; c++) {
-      const through = bilinear(data,pitch,a+c,u,v)
-      const bounce = bilinear(data,pitch,b+c,ru,rv)
-      const value = through + f*(bounce-through)
-      out[index+c] = value + light*(light > 0 ? 255-value : value)
-    }
+    const light = dark ? Math.min(0,table[i+6]!) : table[i+6]!
+    sampleGlass(image,tables,out,index,table[i+1]!,table[i+2]!,fine?table[i+8]!:0,fine?table[i+9]!:0,
+      table[i+3]!,table[i+4]!+shift,table[i+5]!,light)
     out[index+3] = table[i+7]! * strength
   }
 }
@@ -160,7 +150,7 @@ export function projection(dst: Brush, source: Brush) {
     let image: ImageData
     try { image = source.getImageData(0,0,w,h) }
     catch { return } // Keep the diffuse layer if the browser declines local reads.
-    paint(cache.table,image,cache.output.data,strength,shift*sy,dark)
+    paint(cache.table,image,cache.output.data,strength,shift*sy,dark,fine)
     source.putImageData(cache.output,0,0)
     dst.drawImage(source.canvas,0,0,width,height,0,0,area.w,area.h)
   }

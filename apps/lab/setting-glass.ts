@@ -54,7 +54,7 @@ function optics(layer: Layer, menu = false, movingPane = false) {
   canvas.setAttribute('data-' + layer + '-glass','')
   let cards = new WeakMap<Element,Rect>()
   let rows: ReturnType<typeof measure> = [], viewport:Rect|undefined, zoomable = false
-  function draw(area: Rect, shapes: Shape[], dirty: boolean, shift: number, panes: number, wash: number, diffuseOnly=false) {
+  function draw(area: Rect, shapes: Shape[], dirty: boolean, shift: number, panes: number, wash: number) {
     if (!dst || !source || !low) return
     const fine = root.dataset.tier === 'L2', dark = root.dataset.theme === 'dark'
     const budget = previewPixels.projection[fine ? 'L2' : 'L1']
@@ -72,37 +72,30 @@ function optics(layer: Layer, menu = false, movingPane = false) {
       rows = measure(viewport,cards)
     }
     zoomable = paintScene(source,rows,area,dark,layer === 'pane')
-    const soft = wash && diffuse(low,source.canvas,area,menu ? 7 : 10)
+    const soft = wash && diffuse(low,source.canvas,area,menu ? 5 : 9)
     dst.clearRect(0,0,area.w,area.h)
-    const density = tint(), photo = layer === 'pane' && !!rows[0]?.paper
+    const density = tint()
     for (const shape of shapes) {
       if (soft) {
         dst.save()
         box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
         dst.clip()
-        if(diffuseOnly) {
-          dst.fillStyle=dark?'#292b35ef':'#f7f9ffef'
-          dst.fillRect(0,0,area.w,area.h)
-        }
+        const tintLoss = Math.max(0,density-.5)
         const transmission = dark ? .30 - .21 * density : .34 - .23 * density
-        // Keep dark-theme labels legible on bright sky and water.
-        dst.globalAlpha = photo ? Math.min(dark ? .29 : .42,transmission * Math.max(wash,1.4)) :
-          Math.min(.74,transmission * wash)
+        dst.globalAlpha = layer === 'pane' ? 1-tintLoss : Math.min(.74,transmission * wash)
         const lens = Math.min(.035,4/Math.max(shape.w,shape.h))
         const x = shape.x + shape.w/2 + 16, y = shape.y + shape.h/2 + 16
         dst.drawImage(soft.canvas,0,0,soft.w,soft.h,-16-lens*x,-16-lens*y,(area.w + 32)*(1+lens),(area.h + 32)*(1+lens))
         dst.restore()
       }
     }
-    const strength = wash ? (menu ? .46 : .65) * Math.sqrt(wash) : .75
+    const strength = layer === 'pane' ? .9 : wash ? .65 * Math.sqrt(wash) : .75
     rim(area,shapes,Math.min(1,strength * (1-.58*density)),shift,fine,dark)
   }
   return { canvas,draw,card:(node:Element)=>cards.get(node),hasCover:() => zoomable }
 }
 
-function washStrength(layer: Layer, menu: boolean, full: boolean) {
-  if (menu) return full && !needsProjection() ? .62 : 1.83
-  if (layer === 'pane') return full ? 1.35 : 2.05
+function washStrength(layer: Layer) {
   if (layer === 'player') return root.dataset.theme === 'dark' ? 3 : 2.3
   return 1
 }
@@ -146,9 +139,8 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     if (changed || project) radius = paneRadius(panel,next.h,project ? next.w/panel.offsetWidth : undefined)
     const shift = pane || live ? 0 : Math.min(2,Math.max(-2,(scrollY - lastY) * .09))
     lastY = scrollY
-    const wash = live ? 0 : washStrength(layer,menu,full)
-    const diffuseOnly=project&&!full&&panel.matches('.vq-sf dialog')
-    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash,diffuseOnly)
+    const wash = live ? 0 : washStrength(layer)
+    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash)
     cancelExposure?.()
     registerPlane(panel,canvas)
     const publish = expose(panel,canvas,pane,scroll,flight,next.w)

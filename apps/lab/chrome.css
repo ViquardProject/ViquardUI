@@ -18,14 +18,14 @@
       var(--rail-reflection,none) center/100% 100%,
       radial-gradient(ellipse 48% 21% at 0% var(--shore,23%),#ffffff5c,transparent),
       radial-gradient(ellipse 37% 22% at 100% calc(100% - var(--shore,23%)),#ffffff29,transparent),
-      color-mix(in srgb,var(--vq-surface) calc(36% + 44% * var(--vq-glass-tint,.5)),transparent);
+      color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
     box-shadow:inset 0 0 0 1px var(--vq-edge),inset 1px 1px 1.5px #fffb,
       inset -1px -1px 2px #fff6,0 0 0 .6px #52689522,0 8px 20px -8px #213a6529;
   }
   html[data-shell-art][data-theme=dark] #lab-sidebar .lab-side-panel {
     background:
       var(--rail-reflection,none) center/100% 100%,
-      color-mix(in srgb,#191b22 calc(23% + 52% * var(--vq-glass-tint,.5)),transparent);
+      color-mix(in srgb,#191b22 var(--vq-control-mix),transparent);
     box-shadow:inset 0 0 0 1px #ffffff19,inset 0 1px .5px #ffffff16,0 8px 24px -8px #0005;
   }
   .lab-brand { min-height:59px; padding-block:10px 14px; }

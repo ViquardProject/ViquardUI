@@ -75,26 +75,15 @@
   display: block;
   width: 100%;
   height: 100%;
-  opacity: calc(.995 - .18 * var(--vq-glass-tint,.5));
 }
 .vq-union:dir(rtl):not([data-union-blend],[data-union-free]) .vq-union-film canvas,
 .vq-union:dir(rtl) .vq-union-film[data-union-end] canvas { transform: scaleX(-1); }
 .vq-union > .vq-union-film:has(canvas) {
   --union-frost: none;
   --union-bend: ;
-  --union-material: none;
-  --union-opacity: 1;
+  --union-opacity: 0;
+  background: transparent;
   box-shadow: none;
-}
-.vq-union[data-union-hold] .vq-union-film:not([data-union-end]) canvas {
-  opacity: calc(1 - .08 * var(--vq-glass-tint,.5));
-}
-.vq-union > .vq-union-film:has(canvas)::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--union-material,none);
-  border-radius: inherit;
 }
 /* The canvas follows the same field through contact and separation. The
    fallback path supplies a rim only when no registered cover is available. */

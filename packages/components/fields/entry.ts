@@ -1,3 +1,4 @@
+import { adaptive } from '../../tokens/timing.js'
 import { colorMarkup } from './color.js'
 export { color } from './color.js'
 import { feedback } from './motion.js'
@@ -92,9 +93,10 @@ export function rating(root:HTMLElement,signal:AbortSignal,initial:number) {
     commit(root,score?String(score):'',notify)
   }
   clicks(root,signal,b=>{
+    const previous=score
     score=stars.indexOf(b)+1
     sync()
-    play(b.querySelector('svg')!,[{scale:'.94'},{scale:'1.13',offset:.5},{scale:'1'}],222)
+    if(previous!==score)play(b.querySelector('svg')!,[{scale:'.96'},{scale:'1.06',offset:.5},{scale:'1'}],adaptive.change)
   })
   const row=root.querySelector<HTMLElement>('.vf-stars')!
   const select=selectLens(row,signal,true,b=>paint(b?stars.indexOf(b)+1:score))

@@ -1,9 +1,7 @@
 import { escape } from '../../core/markup.js'
 import { attach } from '../shared/field-control.js'
 import { bindValue } from '../shared/field-value.js'
-import { anchorMorph } from '../../dom/morph.js'
-import { travel } from '../../dom/presence.js'
-import { anchor, placement } from './nav-popup.js'
+import { surfaceAnchor, placement } from './nav-popup.js'
 import { colorActions, colorArea, colorEditor } from '../shared/color-editor.js'
 import { onAccent } from '../shared/color.js'
 export { onAccent } from '../shared/color.js'
@@ -59,10 +57,7 @@ function positionColor(button: HTMLElement, panel: HTMLElement) {
 }
 
 function colorPanel(button: HTMLButtonElement, panel: HTMLElement, signal: AbortSignal) {
-  const layer = anchor(button,panel,signal,undefined,(el,kind,opening,done)=>{
-    if (opening) anchorMorph(el,button)
-    travel(el,kind,opening,done)
-  },() => positionColor(button,panel))
+  const layer = surfaceAnchor(button,panel,signal,() => positionColor(button,panel))
   const body = panel.firstElementChild!
   const resize = new ResizeObserver(() => { if (layer.isOpen()) layer.place() })
   resize.observe(body)

@@ -1,10 +1,12 @@
 import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
 import { anchorMorph } from '../../packages/dom/morph.js'
 import { travel, stopSurface } from '../../packages/dom/presence.js'
-import { seatCurve, revealCurve, glideCurve, contactCurve } from '../../packages/tokens/timing.js'
+import { motionPlan, visibleBox, tabMotion } from '../../packages/dom/transitions.js'
+import { seatCurve, revealCurve, adaptive } from '../../packages/tokens/timing.js'
 
 type Rect = DOMRectReadOnly
-type Slots = Map<Element,Rect>
+type Slots = Map<Element,{rect:Rect, content:Element|null, opacity:number}>
+type Flight = {from:Rect, to:Rect, duration:number}
 type Play = (el:Element,keys:Keyframe[],ms:number,curve:string,id:string)=>void
 function timeline(signal:AbortSignal) {
   const live=new Set<Animation>()
@@ -22,114 +24,120 @@ function timeline(signal:AbortSignal) {
   return {cancel,play}
 }
 function visible(node:Element) {
-  const r=node.getBoundingClientRect()
-  if(r.width>1 && r.height>1 && r.bottom>0 && r.y<innerHeight && r.right>0 && r.x<innerWidth) return r
-  return undefined
+  const r = node.getBoundingClientRect()
+  return r.width>1 && r.height>1 && visibleBox(r) ? r : undefined
 }
+
+function fade(play:Play, el:Element, duration:number, id:string, opacity=.72) {
+  play(el,[{opacity},{opacity:1}],duration,revealCurve,id)
+}
+
+// Only follow a card when its contents survive the update. A new example
+// in an existing card should appear locally, without inheriting its travel.
 function slots(root:HTMLElement):Slots {
-  const boxes:Slots=new Map()
-  const selectors=root.dataset.scene ?
-    '.song-cover,.song-row,.var-example,#doc-paper,#doc-inspector:not([inert]),#pjt-tree:not([inert]),#pjt-editor,#pjt-canvas:not([inert])':
+  const boxes:Slots = new Map()
+  const selectors = root.dataset.scene ? '#lab-studio' :
     '.lab-section:not([hidden]) .lab-card:not([hidden]),#lab-empty:not([hidden]),#lab-hero:not([hidden])'
-  for(const node of root.querySelectorAll(selectors)){
-    const r=visible(node)
-    if(r) boxes.set(node,r)
-    if(boxes.size>=18)break
+  for (const node of root.querySelectorAll(selectors)) {
+    const rect = visible(node)
+    if (!rect) continue
+    const content = (node.querySelector(':scope > .lab-stage') ?? node).firstElementChild
+    boxes.set(node,{rect,content,opacity:Number(getComputedStyle(node).opacity)})
+    if (boxes.size >= 18) break
   }
   return boxes
 }
-const clamp=(n:number,limit:number)=>Math.max(-limit,Math.min(n,limit))
-function nearest(pool:Slots,to:Rect) {
-  let best:Element|undefined, cost=Infinity
-  for(const [e,r] of pool) {
-    const d=Math.hypot(to.left-r.left,to.top-r.top)+.32*Math.hypot(to.width-r.width,to.height-r.height)
-    if(d<cost){ cost=d;best=e }
+
+// Find the part of each moving rectangle's path that crosses the new card's
+// centre. Bring the new content in as that rectangle clears its position.
+function clearance(target:Rect, flights:Flight[]) {
+  let wait = 0
+  for (const {from,to,duration} of flights) {
+    let enter = 0, exit = 1
+    function intersect(point:number, start:number, end:number, size:number) {
+      const delta = end - start
+      if (Math.abs(delta) < .5) {
+        if (point < start || point > start + size) exit = -1
+        return
+      }
+      const a = (point-start-size)/delta, b = (point-start)/delta
+      enter = Math.max(enter,Math.min(a,b))
+      exit = Math.min(exit,Math.max(a,b))
+    }
+    intersect(target.left+target.width/2,from.left,to.left,to.width)
+    intersect(target.top+target.height/2,from.top,to.top,to.height)
+    if (exit > enter) wait = Math.max(wait,Math.min(duration-adaptive.exit,.7*exit*duration))
   }
-  const pick=best && pool.get(best)
-  if(best)pool.delete(best)
-  return pick
+  return wait
 }
 
-function move(play:Play,el:Element,from:Rect|undefined,to:Rect,same:boolean) {
-  const dx=from?from.left-to.left:0,dy=from?from.top-to.top:12
-  const sx=from?from.width/to.width:1,sy=from?from.height/to.height:1
-  if(same && Math.abs(dx)+Math.abs(dy)<.45 && Math.abs(sx-1)+Math.abs(sy-1)<.004) return
-  const x=same?dx:clamp(dx,Math.min(42,.13*to.width))
-  const y=same?dy:clamp(dy,Math.min(24,.12*to.height))
-  const duration=Math.min(386,234+7*Math.sqrt(Math.hypot(x,y)))
-  const scale=(v:number)=>Math.max(.82,Math.min(1.14,v))
-  const entry=same?'1 1':scale(sx*.954)+' '+scale(sy*.92)
-  const card=el.matches('.lab-card')
-  const first={translate:x+'px '+y+'px',scale:entry,transformOrigin:'0 0',opacity: same ? 1 : from && card ? .81 : .18}
-  const end={translate:'0px 0px',scale:'1 1',transformOrigin:'0 0',opacity:1}
-  if(!same || Math.abs(sx-1)+Math.abs(sy-1)>.03) {
-    const w=from?Math.min(to.width,from.width):to.width*.76
-    const h=from?Math.min(to.height,from.height):to.height*.5
-    const right=to.width-w, bottom=to.height-h
-    const r=getComputedStyle(el).borderTopLeftRadius
-    const inset='inset(0px '+right+'px '+bottom+'px 0px round '+(same?r:'36px')+')'
-    play(el,[{...first,clipPath:inset},{...end,clipPath:'inset(0px 0px 0px 0px round '+r+')'}],
-      duration,same?seatCurve:glideCurve,same?'vq-match':'vq-swap')
-  } else play(el,[first,end],duration,seatCurve,'vq-match')
-  if(!same && card) {
-    const label=el.querySelector('.lab-heading')!
-    play(label,[{opacity:.12,translate:'0 4px'},{opacity:1,translate:'0 0'}],duration*.79,seatCurve,'vq-label')
-    const stage=el.querySelector('.lab-stage')!
-    play(stage,[{opacity:0,translate:'0 9px'},{opacity:0,offset:.14},{opacity:1,translate:'0 0'}],
-      duration,seatCurve,'vq-content')
+function transition(play:Play, before:Slots, after:Slots, jumped:boolean, clip:Rect) {
+  const flights:Flight[] = []
+  const plans = Array.from(after,([el,slot])=>{
+    const old = before.get(el)
+    const from = old?.content === slot.content ? old : undefined
+    const to = slot.rect
+    const {mode,duration} = motionPlan('gallery',from?.rect,to,clip,jumped)
+    if (mode === 'move' && from) flights.push({from:from.rect,to,duration})
+    return {el,from,to,mode,duration}
+  })
+  for (const {el,from,to,mode,duration} of plans) {
+    if (mode === 'fade') {
+      const wait = !from && el.matches('.lab-card') ? clearance(to,flights) : 0
+      if (wait > 0) {
+        const total = wait + adaptive.exit
+        play(el,[{opacity:0},{opacity:0,offset:wait/total,easing:revealCurve},{opacity:1}],total,'linear','vq-swap')
+      } else fade(play,el,duration,jumped?'vq-return':'vq-swap',from && from.opacity<1 ? from.opacity : .72)
+      continue
+    }
+    if (!from) continue
+    const x = from.rect.left-to.left, y = from.rect.top-to.top
+    if (mode === 'move' && Math.hypot(x,y)>=.5) {
+      play(el,[{translate:x+'px '+y+'px',opacity:from.opacity},{translate:'0 0',opacity:1}],duration,seatCurve,'vq-match')
+    } else if (from.opacity<1 && visibleBox(to,clip)) fade(play,el,adaptive.exit,'vq-swap',from.opacity)
   }
 }
 
-// Keep surviving cards by identity. Only the unused boxes can become a
-// destination for a new card. Never capture private editor or form contents.
 export function galleryMotion(root:HTMLElement,signal:AbortSignal) {
   const {play,cancel}=timeline(signal)
   let inside=false
-  const stop=()=>cancel()
-  window.addEventListener('resize',stop,{signal})
-  root.addEventListener('pointerdown',e=>{
-    if((e.target as Element)?.closest('.lab-card,#lab-studio')) stop()
+  const title=root.querySelector('#lab-title')!
+  const tools=root.querySelector('#lab-scene-tools')!
+  const toolbar=root.querySelector('.lab-toolbar')!
+  window.addEventListener('resize',cancel,{signal})
+  for (const type of ['pointerdown','focusin']) root.addEventListener(type,e=>{
+    if ((e.target as Element)?.closest('.lab-card,#lab-studio,#lab-rail')) cancel()
   },{capture:true,signal})
   return (change:()=>void,anchor=false)=>{
-    if(anchor){cancel();return change()}
-    if(inside || !document.documentElement.dataset.ready || !motionAllowed()) return change()
-    const before=slots(root), top=scrollY
-    const title=root.querySelector('#lab-title')!
-    const heading=title.textContent
-    const bar=root.querySelector('#lab-scene-tools')!
-    const tool=visible(bar)
+    if (inside) return change()
+    if (anchor || signal.aborted || !document.documentElement.dataset.ready || !motionAllowed()) {
+      cancel()
+      return change()
+    }
+    const before=slots(root), x=scrollX, y=scrollY, heading=title.textContent
     cancel()
     inside=true
-    try{change()} finally{inside=false}
+    try { change() } finally { inside=false }
     const after=slots(root)
-    // Returning to the top changes the viewport's coordinate space. A card
-    // from the row above the old anchor must not fly across the new buttons.
-    // Keep their hit boxes at the destination throughout the reveal.
-    const jump=Math.abs(scrollY-top)
-    if(jump>1) {
-      const duration=158+54*Math.min(1,jump/innerHeight)
-      for(const [el] of after) play(el,[{opacity:.72},{opacity:1}],duration,revealCurve,'vq-return')
-      return
+    const jumped=Math.abs(scrollY-y)>1 || Math.abs(scrollX-x)>1
+    const top=toolbar.getBoundingClientRect().bottom
+    transition(play,before,after,jumped,new DOMRect(0,top,innerWidth,Math.max(0,innerHeight-top)))
+    if (title.textContent!==heading) {
+      if (visible(title)) fade(play,title,adaptive.fade,'vq-heading')
+      if (visible(tools)) fade(play,tools,adaptive.fade,'vq-tools')
     }
-    const pool=new Map(before), matches:Slots=new Map()
-    // In a category switch the outgoing page may expose a sliver of the
-    // next row. Pulling that row through the others would leave an empty
-    // viewport. Let nearby positions exchange their content in that case.
-    for(const [el,r] of after) {
-      const prev=before.get(el)
-      if(!prev || Math.abs(prev.y-r.y)>innerHeight*.42 && title.textContent!==heading)continue
-      matches.set(el,prev)
-      pool.delete(el)
-    }
-    for(const [el,r] of after) {
-      const prior=matches.get(el)
-      move(play,el,prior??nearest(pool,r),r,!!prior)
-    }
-    if(title.textContent!==heading) {
-      play(title,[{clipPath:'inset(0 42% 0 0 round 12px)',opacity:.24},{clipPath:'inset(0 0% 0 0 round 0)',opacity:1}],215,revealCurve,'vq-heading')
-      const end=visible(bar)
-      if(end)move(play,bar,tool,end,false)
-    }
+  }
+}
+
+// Hide only the labels a travelling cover would cross.
+function captions(root:HTMLElement,paths:[Rect,Rect][],duration:number,play:Play) {
+  if (!paths.length) return
+  const labels=root.querySelectorAll('.song-caption,.song-album,.song-time,[data-song] button[data-tool]')
+  for (const label of labels) {
+    const box=visible(label)
+    if (!box || !paths.some(([a,b])=>box.right>Math.min(a.left,b.left) && box.left<Math.max(a.right,b.right) &&
+      box.bottom>Math.min(a.top,b.top) && box.top<Math.max(a.bottom,b.bottom))) continue
+    play(label,[{opacity:0},{opacity:0,offset:.82},{opacity:1}],duration,seatCurve,'vq-caption')
   }
 }
 
@@ -137,6 +145,9 @@ export function galleryMotion(root:HTMLElement,signal:AbortSignal) {
 // track in the list and let the secondary occurrence arrive locally.
 export function albumMotion(root:HTMLElement,signal:AbortSignal) {
   const {play,cancel}=timeline(signal)
+  root.addEventListener('pointerdown',cancel,{capture:true,signal})
+  root.addEventListener('focusin',cancel,{signal})
+  window.addEventListener('resize',cancel,{signal})
   const covers=()=>[...root.querySelectorAll<HTMLImageElement>('[data-song] .song-play img')]
   function scan() {
     const data=new Map<string,{node:HTMLImageElement,r:Rect}>()
@@ -147,34 +158,35 @@ export function albumMotion(root:HTMLElement,signal:AbortSignal) {
     return data
   }
   return (change:()=>void)=>{
-    if(!motionAllowed())return change()
-    const before=scan()
+    if(signal.aborted || !motionAllowed()) { cancel(); return change() }
+    const before=scan(), scroll=scrollY
     cancel()
     change()
     const after=scan()
+    if (Math.abs(scrollY-scroll)>1) {
+      for (const {node} of after.values()) fade(play,node,adaptive.fade,'vq-return')
+      return
+    }
     const longest=Math.max(0,...Array.from(after,([key,{r}])=>{
       const start=before.get(key)?.r
       return start ? Math.hypot(start.x-r.x,start.y-r.y) : 0
     }))
-    const ms=Math.min(412,229+6*Math.sqrt(longest))
-    const captions=(el:Element)=>play(el,[{opacity:0,translate:'0 6px'},
-      {opacity:0,offset:.82},{opacity:1,translate:'0 0'}],ms,seatCurve,'vq-caption')
+    const ms=Math.min(340,adaptive.change+6*Math.sqrt(longest))
+    const paths:[Rect,Rect][]=[]
     for(const [key,{node,r}] of after){
       const match=before.get(key)
       if(!match)continue
       const dx=match.r.x-r.x,dy=match.r.y-r.y,s=match.r.width/r.width
       if(Math.abs(dx)+Math.abs(dy)+Math.abs(s-1)<.2)continue
+      paths.push([match.r,r])
       const from={translate:dx+'px '+dy+'px',scale:String(s),transformOrigin:'0 0',borderRadius:(s>1?10:5)/s+'px'}
       const rest={translate:'0 0',scale:'1',transformOrigin:'0 0',borderRadius:getComputedStyle(node).borderRadius}
       const middle={offset:.5,scale:String(s+(1-s)*(s>1 ? .68 : .32))}
       play(node,[from,middle,rest],ms,seatCurve,'vq-album')
-      for(const text of node.closest('[data-song]')!.querySelectorAll('.song-caption,.song-album,.song-time,button[data-tool]')) captions(text)
     }
+    captions(root,paths,ms,play)
     if(longest>10)for(const node of covers()){
-      if(node!==after.get(node.dataset.cover!)?.node && visible(node)) {
-        play(node,[{scale:'.91',opacity:0},{opacity:0,offset:.61},{scale:'1',opacity:1}],ms,seatCurve,'vq-duplicate')
-        if(node.nextElementSibling)captions(node.nextElementSibling)
-      }
+      if(node!==after.get(node.dataset.cover!)?.node && visible(node)) fade(play,node,adaptive.fade,'vq-duplicate')
     }
   }
 }
@@ -204,10 +216,7 @@ export function searchMotion(toolbar:HTMLElement,signal:AbortSignal) {
     toolbar.classList.toggle('searching',state)
     const end=visible(field)
     if(!start||!end||Math.abs(start.width-end.width)<1)return
-    if(state){
-      const l=Math.max(0,start.left-end.left), r=Math.max(0,end.right-start.right)
-      play(field,[{clipPath:'inset(0 '+r+'px 0 '+l+'px round 22px)'},{clipPath:'inset(0 0 0 0 round 22px)'}],305,glideCurve,'vq-search')
-    }else play(field,[{scale:'1.16 .9'},{scale:'1 1'}],178,contactCurve,'vq-search')
+    fade(play,field,state ? adaptive.fade : adaptive.exit,'vq-search')
   }
 }
 
@@ -223,23 +232,15 @@ export function dockMotion(panel:HTMLElement,signal:AbortSignal) {
     const before=shown
     shown=visible
     if(before===undefined || before===visible || signal.aborted || !motionAllowed()) return
-    if(source?.getBoundingClientRect().width)anchorMorph(panel,source)
+    anchorMorph(panel,source)
     panel.setAttribute('data-flight','')
     travel(panel,'panel',visible,done)
   }
 }
 
 export function sectionMotion(signal:AbortSignal) {
-  const {play,cancel}=timeline(signal)
+  const change=tabMotion(signal)
   return (target:HTMLElement,source:Element|null)=>{
-    const box=target.getBoundingClientRect(), origin=source?.getBoundingClientRect()
-    cancel()
-    if(!box.width || !box.height || !origin?.width)return
-    const offset=Math.min(box.width,Math.max(0,origin.left+origin.width/2-box.left))
-    const left=Math.max(0,offset-origin.width*.6)
-    const right=Math.max(0,box.width-offset-origin.width*.6)
-    const clip='inset(0 '+right+'px '+Math.min(96,box.height*.35)+'px '+left+'px round 16px)'
-    play(target,[{clipPath:clip,opacity:.23},{clipPath:'inset(0 0px 0px 0px round 0px)',opacity:1}],
-      Math.min(308,193+3.8*Math.sqrt(box.width)),revealCurve,'vq-section')
+    if (source?.isConnected && !target.closest('[data-flight]')) change(target)
   }
 }

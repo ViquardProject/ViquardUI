@@ -1,3 +1,5 @@
+import { dispersion } from '../../core/optics.js'
+
 function slope(fraction: number) {
   const s = Math.min(1,Math.max(0,fraction))
   const u = 1 - (s < .075 ? .0375+s*s/.15 : s)
@@ -7,6 +9,7 @@ function slope(fraction: number) {
   const a = (cos-1.47*ct)/(cos+1.47*ct), b = (1.47*cos-ct)/(1.47*cos+ct)
   return {
     inward: sin*(ct-cos/1.47)/(cos*ct+sin*sin/1.47),
+    split: dispersion(sin,cos,1.47*ct),
     outward: 2*sin*cos, weight:(a*a+b*b)*.5,
     z: 2*cos*cos-1
   }

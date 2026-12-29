@@ -60,7 +60,7 @@
 [role="tablist"] .vq-nav-glass::before {
   opacity: 1;
   background: var(--vq-tab-paper);
-  background: color-mix(in srgb, var(--vq-tab-paper), var(--vq-tab-raised) calc(100% * var(--vq-lifted)));
+  background: color-mix(in srgb, var(--vq-tab-paper) var(--vq-control-mix,100%), transparent);
   box-shadow: none;
 }
 [role="tablist"] .vq-nav-glass::after {

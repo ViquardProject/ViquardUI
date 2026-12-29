@@ -1,5 +1,5 @@
-import { fieldMotion } from '../../packages/dom/transitions.js'
-import { contentMotion, contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
+import { fieldMotion, tabMotion } from '../../packages/dom/transitions.js'
+import { contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
 import { icon } from './icons.js'
 import { artwork } from './studio-parts.js'
 import { button, command, part, popup } from './nav-parts.js'
@@ -8,12 +8,11 @@ import type { Demo } from './types.js'
 // Keep the label wrapper so the button's shape, focus ring and pressed
 // state can continue independently of the changing ink.
 function changingLabel(target: HTMLElement, signal: AbortSignal) {
-  const shift = contentMotion(signal)
+  const shift = tabMotion(signal)
   return (text: string) => {
     if (target.textContent === text) return
-    const direction = text.length < (target.textContent?.length || 0) ? -1 : 1
     target.textContent = text
-    shift(target, direction, 5)
+    shift(target)
   }
 }
 

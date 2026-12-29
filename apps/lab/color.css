@@ -5,6 +5,7 @@
 }
 .lab-contrast-proof {
   display: grid;
+  text-shadow: none;
   align-items: center;
   min-height: 76px;
   padding: 12px 18px;

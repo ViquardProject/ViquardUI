@@ -16,10 +16,12 @@ export function facet(w: number,h: number,radius: number,x: number,y: number) {
   const ny = Math.sign(v)*(len ? ay/len : Number(dx<dy))
   const t = Math.max(0,d/band)
   const ray = bevel(t)
-  const bend = band*(2.7-.79*nx*nx*(1-t))*ray.inward
+  const depth = band*(2.7-.79*nx*nx*(1-t))
+  const bend = depth*ray.inward
+  const split = Math.min(.22,depth*ray.split)
   const outside = Math.min(15,d+ray.outward*band*(.83-.36*ray.z))
   const reflection = ray.weight*Math.min(1,Math.max(0,-ray.z*3))
-  return {nx,ny,bend,outside,reflection,mask:1-t*t*(3-2*t),d}
+  return {nx,ny,bend,split,outside,reflection,mask:1-t*t*(3-2*t),d}
 }
 
 function maps(width: number,height: number,radius: number,compact: boolean) {

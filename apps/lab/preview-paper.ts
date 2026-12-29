@@ -13,6 +13,11 @@ export function refreshPaper(bench: HTMLElement) {
 
 export function selectPaper(bench: HTMLElement, name: string) {
   bench.dataset.paper = name
+  const frame = bench.querySelector<HTMLElement>('.lab-viewport')
+  if (frame) {
+    planes.delete(frame)
+    delete frame.dataset.ink
+  }
   if ((name === 'lake' || name === 'coast') && !photos.has(name)) {
     const image = new Image()
     photos.set(name,image)
@@ -68,6 +73,14 @@ export function previewPaper(frame: HTMLElement) {
     const sw = width/cover, sh = height/cover
     ctx.drawImage(photo,(photo.naturalWidth-sw)/2,(photo.naturalHeight-sh)/2,sw,sh,0,0,w,h)
   } else soft(ctx,w,h)
+  // Read only the centre of the public background, never the live component.
+  const sample = ctx.getImageData(Math.floor(w*.34),Math.floor(h*.38),
+    Math.max(1,Math.floor(w*.32)),Math.max(1,Math.floor(h*.24)))
+  let light = 0
+  for (let i=0; i<sample.data.length; i+=4) {
+    light += .213*sample.data[i]! + .715*sample.data[i+1]! + .072*sample.data[i+2]!
+  }
+  frame.dataset.ink = light / (sample.width*sample.height) < 127 ? 'white' : 'black'
   planes.set(frame,{key,canvas})
   return {canvas,bounds}
 }

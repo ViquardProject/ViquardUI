@@ -127,7 +127,7 @@
 }
 #lab-main .lab-toolbar:has(> [data-tool-glass]) :is(.lab-search,.lab-display,.lab-rail-toggle,#lab-open,
   #lab-scene-tools .vq-toolgroup,#lab-scene-tools [data-overflow]) {
-  --lab-mix: calc(40% + 46% * var(--vq-glass-tint,.5));
+  --lab-mix: var(--vq-control-mix);
   background-color: color-mix(in srgb,var(--lab-float) var(--lab-mix),transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

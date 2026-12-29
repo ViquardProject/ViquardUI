@@ -32,6 +32,8 @@ function translateLabels(labels:Words,words:Words={}) {
   return JSON.stringify(Object.fromEntries(Object.entries(labels).map(([key,value])=>[key,words[value] ?? value])))
 }
 
+type ChangeReason = 'initial' | 'batch' | 'edit' | 'manual'
+
 function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, design:Design) {
   const card = document.getElementById(base.id)!
   const stage = card.querySelector<HTMLElement>('.lab-stage')!
@@ -39,12 +41,12 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
   const reset = card.querySelector<HTMLButtonElement>('.lab-reset')!
   const extra = alternatives.get(base.id)
   const toggle = document.createElement('button')
-  const transition = tabMotion(signal)
   let active = base
   let session = new AbortController()
   const labels=variantCopy[base.id] ?? {}
-  const copy=copyEdit(()=>active,card,signal,body=>change(active,false,body),base,design,labels)
-  function change(next: Demo, first = false, body?:DocumentFragment, editing = false) {
+  const copy=copyEdit(()=>active,card,signal,body=>change(active,'manual',body),base,design,labels)
+  function change(next: Demo, reason: ChangeReason = 'manual', body?: DocumentFragment) {
+    const first = reason === 'initial'
     const other = next !== base
     if (!first) {
       session.abort()
@@ -52,7 +54,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
       session = new AbortController()
     }
     active = next
-    card.toggleAttribute('data-edited', editing && !!body)
+    card.toggleAttribute('data-edited', reason === 'edit' && !!body)
     if (extra) {
       toggle.toggleAttribute('data-active', other)
       toggle.textContent = other ? '基础' : kind(base.id)
@@ -70,7 +72,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     if (fragment) stage.replaceChildren(fragment)
     else if (!first || other) stage.innerHTML = next.html
     next.mount?.(stage, session.signal)
-    if (!first && !editing) transition(stage)
+    if (reason === 'manual') tabMotion(session.signal)(stage)
   }
   if (extra) {
     stage.id = base.id + '-stage'
@@ -78,7 +80,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     toggle.className = 'lab-example vq-action'
     toggle.setAttribute('data-vq-elastic', 'inline')
     reset.parentElement!.append(toggle)
-    card.addEventListener('lab-example', () => { if (active !== extra) change(extra) }, { signal })
+    card.addEventListener('lab-example', () => { if (active !== extra) change(extra, 'batch') }, { signal })
     toggle.addEventListener('click', () => {
       const before = toggle.getBoundingClientRect().top
       change(active === base ? extra : base)
@@ -86,13 +88,13 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
       if (delta) window.scrollBy({ top: delta, behavior: 'instant' })
     }, { signal })
   }
-  change(extra && (initial === 'all' || initial === base.id) ? extra : base, true)
+  change(extra && (initial === 'all' || initial === base.id) ? extra : base, 'initial')
   signal.addEventListener('abort', () => session.abort(), { once: true })
   return bindPreview(base, card, reset, signal, () => active, change)
 }
 
 function bindPreview(base: Demo, card: HTMLElement, reset: HTMLElement, signal: AbortSignal,
-  active: () => Demo, change: (next: Demo, first?: boolean, body?: DocumentFragment, editing?: boolean) => void) {
+  active: () => Demo, change: (next:Demo, reason?:ChangeReason, body?:DocumentFragment)=>void) {
   // Validate and build the next example before interrupting the current one.
   const edit = (apply?: (root: HTMLElement) => void) => {
     const holder = document.createElement('div')
@@ -100,7 +102,7 @@ function bindPreview(base: Demo, card: HTMLElement, reset: HTMLElement, signal: 
     apply?.(holder)
     const body = document.createDocumentFragment()
     body.append(...holder.childNodes)
-    change(base, false, body, true)
+    change(base, 'edit', body)
   }
   reset.addEventListener('click', () => {
     if (card.closest('#lab-example')) edit()
@@ -115,7 +117,7 @@ function bindPreview(base: Demo, card: HTMLElement, reset: HTMLElement, signal: 
       return
     }
     edit(draft)
-    return () => change(previous, false, undefined, true)
+    return () => change(previous, 'edit')
   }
   return { edit, enter }
 }

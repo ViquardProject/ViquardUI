@@ -130,8 +130,6 @@
 .var-photo [data-refracting]::before {
   content: "";
   z-index: -1;
-  background: linear-gradient(165deg,#fcffff22,#ffffff08 56%,#ebf3ff17),
-    rgb(6 7 19 / calc(.07 + var(--vq-glass-tint,.5) * .24));
   box-shadow: inset 0 .85px .75px #ffffff9e, inset .8px 0 1px #ffffff24,
     inset -.65px -.65px .8px #ffffff55, inset 0 -2px 3px #05032325;
 }

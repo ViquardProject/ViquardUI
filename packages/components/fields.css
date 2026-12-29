@@ -140,7 +140,7 @@
 .vq-vf .vf-tag-slot:has([data-cancel-tag]:not([hidden])) { flex-basis:100%; }
 .vq-vf :is(.vf-tag-editor,.vf-unit) input[aria-invalid=true] { outline:2px dashed var(--vq-ink); outline-offset:1px; }
 .vq-vf[data-vq-field=rating] {
-  --vq-body-tint:calc(32% + 24% * var(--vq-glass-tint,.5));
+  --vq-body-tint:var(--vq-control-mix,0%);
   padding-block:19px;
   border-radius:32px;
   width:min(100%,294px);

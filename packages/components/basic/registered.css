@@ -2,8 +2,8 @@
    or scroll contents. Dedicated moving lenses stay in their own compositor. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .vq-glass-host {
-    --vq-coat-vitreous: color-mix(in srgb,var(--vq-surface) calc(37% + 35% * var(--vq-glass-tint,.5)),transparent);
-    --vq-coat-window: color-mix(in srgb,var(--vq-surface) calc(16% + 36% * var(--vq-glass-tint,.5)),transparent);
+    --vq-coat-vitreous: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
+    --vq-coat-window: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
     --vq-coat-seam: color-mix(in srgb,var(--vq-ink) 10%,transparent);
     --vq-coat-key: #ffffffab;
     --vq-coat-refill: #ffffff57;
@@ -13,8 +13,8 @@
       inset 0 -2.5px 4px #17182208,0 0 0 .55px var(--vq-coat-seam),0 4px 11px -5px var(--vq-coat-weight);
   }
   [data-theme=dark] .vq-glass-host {
-    --vq-coat-key: #ffffff32;
-    --vq-coat-refill: #ffffff1a;
+    --vq-coat-key: #ffffff58;
+    --vq-coat-refill: #ffffff2f;
     --vq-coat-gradient: none;
     --vq-dye-sheen: none;
     --vq-coat-weight: #0007;
@@ -39,7 +39,7 @@
      plate of its own. Preserve the fold transition and its clipping path. */
   @media (min-width:701px) {
     :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host .vq-nav-split {
-      background-color: color-mix(in srgb,var(--vq-surface) 12%,transparent);
+      background-color: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
       border-color: var(--vq-coat-seam);
       box-shadow: inset 0 1px 1px var(--vq-coat-refill);
     }

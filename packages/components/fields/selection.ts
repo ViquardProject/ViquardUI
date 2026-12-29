@@ -1,3 +1,4 @@
+import { motionPlan } from '../../dom/transitions.js'
 import { glassAllowed, interruption } from '../../dom/preferences.js'
 import { dragStrain } from '../../dom/strain.js'
 import { rubber } from '../../core/elastic.js'
@@ -144,8 +145,7 @@ function returnFrames(dx:number,dy:number,sx:number,sy:number,speed:number) {
   })
 }
 
-function landing(node:HTMLElement,dx:number,dy:number,sx:number,sy:number,held:boolean,v:number) {
-  const duration=Math.min(305,160+10.4*Math.sqrt(Math.hypot(dx,dy)))
+function landing(node:HTMLElement,dx:number,dy:number,sx:number,sy:number,duration:number) {
   const length=Math.max(1,Math.hypot(dx,dy)),stretch=Math.min(.175,length/750)
   const pose=(u:number,k:number)=>{
     const gain=k*stretch
@@ -154,8 +154,17 @@ function landing(node:HTMLElement,dx:number,dy:number,sx:number,sy:number,held:b
     return {offset:u,translate:dx*(1-u)+'px '+dy*(1-u)+'px',
       scale:(1+(sx-1)*(1-u)+tx)+' '+(1+(sy-1)*(1-u)+ty)}
   }
-  return held?node.animate(returnFrames(dx,dy,sx,sy,v),{duration:320}):
-    node.animate([pose(0,0),pose(.39,1),pose(.85,.28),pose(1,0)],{duration,easing:travel})
+  return node.animate([pose(0,0),pose(.39,1),pose(.85,.28),pose(1,0)],{duration,easing:travel})
+}
+
+function positionLens(row:HTMLElement,node:HTMLElement,end:Box,x:number,area:Box) {
+  const left=x-area.left+row.scrollLeft-end.width/2
+  const top=end.top-area.top+row.scrollTop
+  node.style.left=left+'px'
+  node.style.top=top+'px'
+  node.style.width=end.width+'px'
+  node.style.height=end.height+'px'
+  node.style.setProperty('--vf-contact',Math.round(20+60*(x-area.left)/area.width)+'%')
 }
 
 function lens(row:HTMLElement,signal:AbortSignal) {
@@ -175,19 +184,12 @@ function lens(row:HTMLElement,signal:AbortSignal) {
   }
   const guard=interruption(clear,glassAllowed)
   signal.addEventListener('abort',clear,{once:true})
-  function place(end:Box,x=center(end),landing=false) {
+  function place(end:Box,x=center(end),landing=false,area=row.getBoundingClientRect()) {
     if(signal.aborted || !glassAllowed() || !end.width || !end.height) return false
     run?.cancel()
     run=undefined
     node.toggleAttribute('data-landing',landing)
-    const area=row.getBoundingClientRect()
-    const left=x-area.left+row.scrollLeft-end.width/2
-    const top=end.top-area.top+row.scrollTop
-    node.style.left=left+'px'
-    node.style.top=top+'px'
-    node.style.width=end.width+'px'
-    node.style.height=end.height+'px'
-    node.style.setProperty('--vf-contact',Math.round(20+60*(x-area.left)/area.width)+'%')
+    positionLens(row,node,end,x,area)
     if(!node.parentElement){
       release?.()
       row.append(node)
@@ -201,9 +203,12 @@ function lens(row:HTMLElement,signal:AbortSignal) {
     if(!from || !to || !node.animate) return clear()
     const dx=center(from)-center(to),dy=from.top-to.top+(from.height-to.height)*.5
     const held=node.hasAttribute('data-tactile'),v=glass.velocity()
+    const area=row.getBoundingClientRect()
+    const plan=held?undefined:motionPlan('selection',from,to,area)
     if(held)glass.reset()
-    if((!held&&Math.hypot(dx,dy,from.width-to.width,from.height-to.height)<.25) || !place(to,center(to),true)) return clear()
-    run=landing(node,dx,dy,from.width/to.width,from.height/to.height,held,v)
+    if(plan && plan.mode!=='move' || !place(to,center(to),true,area))return clear()
+    const sx=from.width/to.width,sy=from.height/to.height
+    run=plan?landing(node,dx,dy,sx,sy,plan.duration):node.animate(returnFrames(dx,dy,sx,sy,v),{duration:320})
     const active=run
     void run.finished.then(()=>{if(run===active) clear()},()=>{})
   }
@@ -214,7 +219,7 @@ function lens(row:HTMLElement,signal:AbortSignal) {
     if(!node.hasAttribute('data-tactile'))grab(box,x)
     else glass.move(x)
   }
-  return {settle,clear,grab,follow,current:()=>node.parentElement?node.getBoundingClientRect():undefined}
+  return {settle,clear,grab,follow,held:()=>node.hasAttribute('data-tactile'),current:()=>node.parentElement?node.getBoundingClientRect():undefined}
 }
 
 export function selectLens(row:HTMLElement,signal:AbortSignal,draggable=false,preview?:(item?:HTMLButtonElement)=>void) {
@@ -245,7 +250,7 @@ export function selectLens(row:HTMLElement,signal:AbortSignal,draggable=false,pr
   return (index:number,animate=true,replace?:()=>void)=>{
     const prior=active()
     const moving=layer.current()
-    const origin=moving ?? (animate && prior ? shape(prior) : undefined)
+    const origin=moving ?? (animate && prior && !replace ? shape(prior) : undefined)
     if(replace) {
       layer.clear()
       replace()
@@ -253,6 +258,6 @@ export function selectLens(row:HTMLElement,signal:AbortSignal,draggable=false,pr
     selectRadio(row,index)
     const target=active()
     if(!animate || !target) return layer.clear()
-    if(prior!==target || moving) layer.settle(origin,shape(target))
+    if(prior!==target || layer.held()) layer.settle(origin,shape(target))
   }
 }

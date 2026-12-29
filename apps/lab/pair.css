@@ -75,9 +75,6 @@
   color: white;
 }
 .lab-pair-head .vq-union svg { filter: drop-shadow(0 1px 1.5px #00122cec); }
-.lab-pair-head .vq-union-film:has(canvas)::after {
-  background: var(--union-material,none),rgb(0 15 36 / calc(.025 + .075 * var(--vq-glass-tint,.5)));
-}
 .lab-pair-head .vq-union > button:focus-visible { outline-color: white; }
 :root:is([data-solid=true],[data-contrast=true]) .lab-pair-water { visibility: hidden; }
 @media (forced-colors:active) {

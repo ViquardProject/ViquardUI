@@ -1,7 +1,9 @@
 // Shared geometry for discrete changes. A drag continues to own its pointer
 // and value. No image of the page, text clone or duplicate control is needed.
-import { motionAllowed, watchMotion } from './preferences.js'
-import { seatCurve, expandCurve, revealCurve } from '../tokens/timing.js'
+import { interruption, motionAllowed } from './preferences.js'
+import { adaptive, seatCurve, expandCurve, revealCurve } from '../tokens/timing.js'
+import { visibleAnchor } from './anchor.js'
+import { motionPlan, visibleBox } from './transitions.js'
 
 type Box = { x:number, y:number, w:number, h:number, r:number, corners:number[] }
 type Pair = { source:Element, target:Element }
@@ -14,20 +16,25 @@ const unit=(x:number)=>Math.min(1,Math.max(0,x))
 const mix=(x:number,y:number,p:number)=>x+(y-x)*p
 const ramp=(x:number)=>{ const t=unit(x); return t*t*(3-2*t) }
 
-function frame(el:Element, seen=true):Box|undefined {
-  const {x,y,width:w,height:h}=el.getBoundingClientRect()
-  if(w<1 || h<1 || seen && (x+w<=0 || y+h<=0 || x>=innerWidth || y>=innerHeight)) return
+function frame(el:Element, box=el.getBoundingClientRect()):Box|undefined {
+  const {x,y,width:w,height:h}=box
+  if(w<1 || h<1) return
   const s=getComputedStyle(el),size=Math.min(w,h)
   const corners=[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomRightRadius,s.borderBottomLeftRadius]
     .map(v=>Math.min((parseFloat(v)||0)*(v.endsWith('%')?size/100:1),size/2))
   return {x:x+w/2,y:y+h/2,w,h,r:corners[0]!,corners}
 }
 
+function visibleFrame(el:Element) {
+  const box=el.getBoundingClientRect()
+  return visibleAnchor(el,box)?frame(el,box):undefined
+}
+
 /** Register the visible control before transferring focus or moving it to
  * another container. The same element is measured again on dismissal. */
 export function anchorMorph(panel:HTMLElement,source:Element|null|undefined,pair?:Pair) {
   if (!source || source===panel) anchors.delete(panel)
-  else anchors.set(panel,{ node:source, frame:frame(source),pair })
+  else anchors.set(panel,{ node:source, frame:visibleFrame(source),pair })
 }
 
 // The background sampler works in settled CSS pixels. The interpolated
@@ -64,8 +71,8 @@ function aligned(start:number,end:number,amount:number,size:number,travel:number
 // Compress lightly towards a bead at the tap. Open the near edge first,
 // allow a small crest, then land precisely on the untransformed element.
 // Pixel radii are divided by both scales to keep corners circular.
-type Correction={x:number,y:number,w:number,h:number}
-function outline(source:Box,end:Box,t:number,small:boolean,correction?:Correction,remaining=0) {
+const zeroCorrection={x:0,y:0,w:0,h:0}
+function outline(source:Box,end:Box,t:number,small:boolean,correction=zeroCorrection,remaining=0) {
   const travel=glide(t/.93)
   const lift=unit((t-.065)/.71)
   const body=expand(lift*ramp(lift*5))
@@ -74,12 +81,12 @@ function outline(source:Box,end:Box,t:number,small:boolean,correction?:Correctio
   const wide=unit(Math.abs(end.w-source.w)/end.w)
   const tall=unit(Math.abs(end.h-source.h)/end.h)
   const k=small ? .45 : 1
-  const w=Math.max(1,mix(source.w,end.w,body)*(1+k*(-.061*rise+.016*wide*crest))+(correction?.w??0)*remaining)
+  const w=Math.max(1,mix(source.w,end.w,body)*(1+k*(-.061*rise+.016*wide*crest))+correction.w*remaining)
   const vertical=body*(1-.15*(1-body))
-  const h=Math.max(1,mix(source.h,end.h,vertical)*(1+k*(.049*rise+.011*tall*crest))+(correction?.h??0)*remaining)
-  const x=aligned(source.x,end.x,end.w-source.w,body,travel)+(correction?.x??0)*remaining
+  const h=Math.max(1,mix(source.h,end.h,vertical)*(1+k*(.049*rise+.011*tall*crest))+correction.h*remaining)
+  const x=aligned(source.x,end.x,end.w-source.w,body,travel)+correction.x*remaining
   const swing=k*Math.sign(end.y-source.y)*Math.min(6,Math.abs(end.y-source.y)*.1)*rise
-  const y=aligned(source.y,end.y,end.h-source.h,vertical,travel)+swing+(correction?.y??0)*remaining
+  const y=aligned(source.y,end.y,end.h-source.h,vertical,travel)+swing+correction.y*remaining
   const sx=w/end.w,sy=h/end.h
   const dx=x-end.x+(end.w-w)/2, dy=y-end.y+(end.h-h)/2
   const turn=glide(t),roll=k*Math.min(22,h*.18)*Math.sin(Math.PI*turn)
@@ -97,7 +104,7 @@ function outline(source:Box,end:Box,t:number,small:boolean,correction?:Correctio
 
 function artwork(pair?:Pair):Artwork|undefined {
   if(!pair)return
-  const from=frame(pair.source),to=frame(pair.target,false)
+  const from=visibleFrame(pair.source),to=frame(pair.target)
   return from && to ? {target:pair.target,from,to} : undefined
 }
 
@@ -166,96 +173,125 @@ function link(panel:HTMLElement,source:Box,end:Box,a:number,b:number,small:boole
       el.matches('[data-example]') ? preview : visual ? image : text
     return play(el,keys)
   })
-  tracks.set(panel,{source,end,a,b,clock,art,content})
-  const dispose=()=>{
-    for (const child of content) child.cancel()
-    if(tracks.get(panel)?.clock!==clock)return
+  return remember(panel,{source,end,a,b,clock,art,content})
+}
+
+export function stopMorph(panel:HTMLElement) {
+  const current=tracks.get(panel)
+  if(current) {
     tracks.delete(panel)
-    if(art)panel.removeAttribute('data-vq-photo-flight')
+    for(const child of current.content)child.cancel()
+    if(current.art)panel.removeAttribute('data-vq-photo-flight')
   }
-  void clock.finished.then(dispose,dispose)
-  return clock
+}
+
+function remember(panel:HTMLElement,track:Track) {
+  tracks.set(panel,track)
+  const dispose=()=>{ if(tracks.get(panel)===track) stopMorph(panel) }
+  void track.clock.finished.then(dispose,dispose)
+  return track.clock
+}
+
+// When a trigger scrolls away mid-flight, keep the displayed shape and
+// its contents still for the remaining fade.
+function fade(panel:HTMLElement,track:Track,start:number) {
+  const {transform,transformOrigin,borderRadius,opacity}=getComputedStyle(panel)
+  const pose={transform,transformOrigin,borderRadius}
+  for(const child of track.content)child.pause()
+  const clock=panel.animate([{...pose,opacity},{...pose,opacity:0}],{
+    duration:adaptive.exit*Number(opacity),fill:'both'
+  })
+  clock.id='vq-fade'
+  return remember(panel,{...track,a:start,b:start,clock})
 }
 
 /** Called only by travel(). An interruption samples the last timeline
- * instead of taking the transformed bounds for the new resting geometry. */
+ * instead of taking the transformed bounds for the new resting geometry.
+ * null requests a fade, undefined defers to the surface's own transition. */
 export function shapeFlight(panel:HTMLElement,incoming:boolean,small:boolean,previous?:Animation) {
   const target=anchors.get(panel)
-  if(!target) return
   const current=tracks.get(panel)
   const stop=Number(incoming)
   if(current && current.clock===previous) {
     const {source,end,a,b,clock}=current
     const p=clock.effect?.getComputedTiming().progress??1
     const start=mix(a,b,p)
-    const live=frame(panel,false)
+    const from=target && visibleFrame(target.node)
+    if(!incoming && !from) return fade(panel,current,start)
+    const live=frame(panel)
     const first=handoff(panel,current)
-    const from=frame(target.node)??source
-    const rest=frame(panel,false)??end
-    return link(panel,from,rest,start,stop,small,artwork(target.pair)??current.art,first,live)
+    const rest=frame(panel)??end
+    return link(panel,from??source,rest,start,stop,small,artwork(target?.pair)??current.art,first,live)
   }
-  if(previous) return
-  const origin=target.node
-  const box=origin.isConnected ? frame(origin,false) : undefined
-  const source=incoming ? target.frame ?? frame(origin) : box ? frame(origin) : target.frame
-  const end=frame(panel,false)
-  if(!source||!end) return
-  target.frame=source
+  if(!target) return
+  if(previous) return null
+  const source=incoming ? target.frame : visibleFrame(target.node)
+  const end=frame(panel)
+  if(!source||!end) return null
   return link(panel,source,end,1-stop,stop,small,artwork(target.pair))
 }
 
-// Keep the partial mask when an item has entered the layout but has not
-// finished appearing. Only a running appearance can own a mask.
-function layoutFrame(el:Element,running:Set<Animation>) {
-  const box=frame(el)
-  if(!box)return
-  const pending=running.size && el.getAnimations().some(a=>a.id==='vq-appear' && running.has(a))
-  const style=pending ? getComputedStyle(el) : undefined
-  return { ...box,mask:style && {opacity:style.opacity,clipPath:style.clipPath} }
+type LayoutFrame = { box:DOMRect, opacity:number, translated:boolean }
+function measure(items:Element[],clip?:DOMRect) {
+  const data=new Map<Element,LayoutFrame>()
+  for(const item of items) {
+    if(!item.isConnected)continue
+    const box=item.getBoundingClientRect()
+    if(!visibleBox(box,clip))continue
+    const style=getComputedStyle(item)
+    if(style.visibility==='visible')data.set(item,{box,opacity:Number(style.opacity),translated:style.translate!=='none'})
+    if(data.size===32)break
+  }
+  return data
+}
+
+function layoutChange(el:Element,old:LayoutFrame|undefined,next:LayoutFrame,scrolled:boolean) {
+  const {mode,duration}=motionPlan('layout',old?.box,next.box,undefined,scrolled)
+  const move=mode==='move' && !next.translated && old
+  const dx=move?old.box.left-next.box.left:0, dy=move?old.box.top-next.box.top:0
+  const moving=Math.hypot(dx,dy)>=.5
+  const opacity=(mode==='fade' || mode==='move' && next.translated) && (!old || old.opacity===next.opacity)
+    ? next.opacity*.72 : old?.opacity
+  const fading=opacity!==undefined && Math.abs(opacity-next.opacity)>.005
+  if(!moving && !fading)return
+  const from:Keyframe={},to:Keyframe={}
+  if(moving){ from.translate=dx+'px '+dy+'px'; to.translate='0px 0px' }
+  if(fading){ from.opacity=opacity; to.opacity=next.opacity }
+  const a=el.animate([from,to],{duration:duration||adaptive.exit,easing:moving?seatCurve:revealCurve})
+  a.id=moving?'vq-move':'vq-appear'
+  return a
 }
 
 // Collect layout on each side of a synchronous change. Bounded to visible
 // elements. The application owns removal and focus, including keyboard input.
 export function flipGroup(root:HTMLElement,signal:AbortSignal) {
   const running=new Set<Animation>()
-  const stop=()=>{for(const a of running)a.cancel(); running.clear()}
-  signal.addEventListener('abort',stop,{once:true})
-  function measure(items:()=>Element[]) {
-    const data=new Map<Element,NonNullable<ReturnType<typeof layoutFrame>>>()
-    for (const item of items()){
-      if (!item.isConnected) continue
-      const rect=layoutFrame(item,running)
-      if(rect) data.set(item,rect)
-      if(data.size>=32) break
-    }
-    return data
+  const watcher=interruption(()=>stop())
+  function stop() {
+    watcher.disconnect()
+    for(const a of running)a.cancel()
+    running.clear()
   }
+  signal.addEventListener('abort',stop,{once:true})
   return (items:()=>Element[],change:()=>void)=>{
     if(signal.aborted || !root.isConnected || !root.animate || !motionAllowed()) { stop(); return change() }
-    const before=measure(items)
+    const before=measure(items()), x=scrollX,y=scrollY,top=root.scrollTop,left=root.scrollLeft
     stop()
     change()
-    if(signal.aborted||!motionAllowed()) return
-    const after=measure(items)
+    if(signal.aborted||!root.isConnected||!motionAllowed()) return
+    const box=root.getBoundingClientRect(), clipped=getComputedStyle(root).overflow!=='visible'
+    const after=measure(items(),clipped?box:undefined)
+    const scrolled=Math.abs(scrollX-x)+Math.abs(scrollY-y)+Math.abs(root.scrollTop-top)+Math.abs(root.scrollLeft-left)>1
     for(const [el,rect] of after) {
       const start=before.get(el)
-      const dx=start?start.x-rect.x:0,dy=start?start.y-rect.y:0
-      const dist=Math.hypot(dx,dy)
-      const width=start?start.w/rect.w:1,height=start?start.h/rect.h:1
-      if(start && !start.mask && dist<.4 && Math.abs(width-1)+Math.abs(height-1)<.005) continue
-      const scale=(v:number)=>Math.max(.86,Math.min(1.14,v))
-      const from=start?{translate:dx+'px '+dy+'px',scale:scale(width)+' '+scale(height),...start.mask}:
-        {clipPath:'inset(22% 13% round '+Math.min(rect.w,rect.h)*.31+'px)',opacity:0,scale:'.95 .91'}
-      const reveal=!start || start.mask
-      const to=reveal ? {clipPath:'inset(0% 0% round '+rect.r+'px)',opacity:getComputedStyle(el).opacity,scale:'1 1',translate:'0px 0px'}:
-        {translate:'0px 0px',scale:'1 1'}
-      const a=el.animate([from,to],{duration:start?Math.min(354,161+10*Math.sqrt(dist)):227,
-        easing:start?seatCurve:revealCurve})
-      a.id=reveal?'vq-appear':'vq-move'
-      watchMotion(a)
+      const outside=clipped && start && (Math.abs(start.box.top-rect.box.top)>box.height ||
+        Math.abs(start.box.left-rect.box.left)>box.width)
+      const a=layoutChange(el,start,rect,scrolled||!!outside)
+      if(!a)continue
       running.add(a)
-      const done=()=>running.delete(a)
+      const done=()=>{ if(running.delete(a) && !running.size)watcher.disconnect() }
       void a.finished.then(done,done)
     }
+    if(running.size)watcher.start()
   }
 }

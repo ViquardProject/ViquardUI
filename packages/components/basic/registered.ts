@@ -1,5 +1,6 @@
 import { pictureLens, releaseLens } from './picture-lens.js'
 import { facet } from './facet.js'
+import { sampleGlass, transferTables } from '../../core/optics.js'
 import { glassAllowed } from '../../dom/preferences.js'
 import { paintedBounds, trackMaterial } from './live-rim.js'
 
@@ -36,24 +37,15 @@ const excluded = /* @__PURE__ */ [
   '[aria-disabled=true]',':disabled'
 ].join(',')
 
-function radiometry(source:ImageData) {
-  const {width,height} = source
-  return (x:number,y:number) => {
-    if (x<0 || y<0 || x>=1 || y>=1) return -1
-    return 4*(Math.floor(y*height)*width+Math.floor(x*width))
-  }
-}
-
 interface Field {
   source:ImageData
-  sample:ReturnType<typeof radiometry>
   card: DOMRect
   crop:number
   zoom:number
 }
 
 function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number) {
-  const {source,sample,card,crop,zoom} = field
+  const {source,card,crop,zoom} = field
   const {width:w,height:h} = b
   const canvas = document.createElement('canvas')
   const sw = canvas.width = Math.max(1,Math.floor(w*scale)), sh = canvas.height = Math.max(1,Math.floor(h*scale))
@@ -62,8 +54,9 @@ function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,op
   const image = ctx.createImageData(sw,sh)
   const out = image.data
   const ox = b.left-card.left, oy = b.top-card.top
-  const get = (x:number,y:number) => x<0 || x>=card.width || y<0 || y>=card.height ? -1 :
-    sample((x/card.width+(zoom-1)*crop)/zoom,y/card.height)
+  const sx = source.width/(card.width*zoom), sy = source.height/card.height
+  const offset = source.width*(zoom-1)*crop/zoom
+  const tables = transferTables(), fine = document.documentElement.dataset.tier==='L2'
   // The facet is identically zero inside this rounded inset. Avoid the
   // centre integral, especially on wide panels and low-power devices.
   const band = Math.min(12,h*.24,w*.24)
@@ -77,19 +70,19 @@ function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,op
       const x = (col+.5)*w/sw
       const ray = facet(w,h,radius,x,y)
       if (!ray) continue
-      const {nx,ny,bend,outside,reflection,mask,d} = ray
-      const a = get(ox+x-nx*bend,oy+y-ny*bend)
-      if (a<0) continue
-      const r = get(ox+x+nx*outside,oy+y+ny*outside)
+      const {nx,ny,bend,split,outside,reflection,mask,d} = ray
+      const tx = ox+x-nx*bend, ty = oy+y-ny*bend
+      if (tx<0 || tx>=card.width || ty<0 || ty>=card.height) continue
+      const rx = ox+x+nx*outside, ry = oy+y+ny*outside
+      const weight = reflection*Math.max(0,Math.min(1,rx,ry,card.width-rx,card.height-ry))
+      const shift = fine ? split : 0
       const i = (row*sw+col)*4
       // Suppress the directional lamp only. Both scene samples continue
       // through the same Fresnel mix for light and dark palettes.
-      const light = dark ? 0 : Math.max(0,-nx*.48-ny*.87)**5*.38 + Math.max(0,nx*.7+ny*.71)**6*.22
-      for(let c=0;c<3;c++){
-        const t=source.data[a+c]!, e=r<0 ? t : source.data[r+c]!
-        const linear = Math.sqrt(t*t+reflection*(e*e-t*t))
-        out[i+c]=linear+(255-linear)*light*Math.max(0,1-Math.abs(d-1.1)*.42)
-      }
+      const light = (dark ? 0 : Math.max(0,-nx*.48-ny*.87)**5*.6 + Math.max(0,nx*.7+ny*.71)**6*.36)
+        *Math.max(0,1-Math.abs(d-.85)*.75) - .085*Math.max(0,1-Math.abs(d-2.4)*.7)
+      sampleGlass(source,tables,out,i,offset+tx*sx-.5,ty*sy-.5,nx*shift*sx,ny*shift*sy,
+        offset+rx*sx-.5,ry*sy-.5,weight,light)
       out[i+3]=Math.max(0,Math.min(1,d+.55))*mask*opacity
     }
   }
@@ -150,7 +143,7 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
   const area = new DOMRect(bounds.left+left,bounds.top+top,bounds.width-2*left,bounds.height-2*top)
   const css=getComputedStyle(card)
   const zoom=css.backgroundSize.split(' ')[0]?.endsWith('%') ? parseFloat(css.backgroundSize)/100 : 1
-  const field = source && { source, sample:radiometry(source), card:area,zoom:zoom||1,
+  const field = source && { source,card:area,zoom:zoom||1,
     crop:parseFloat(css.backgroundPositionX)/100 || 0 }
   const dark=document.documentElement.dataset.theme==='dark'
   const stale = new Set(layers.keys())
@@ -160,12 +153,12 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
     const {el,b,radius,scale}=entry
     const local=art.local?.(el)
     const data=local && read(local.canvas)
-    const plane=local && data ? { source:data,sample:radiometry(data),card:local.bounds,crop:0,zoom:1 } : field
+    const plane=local && data ? { source:data,card:local.bounds,crop:0,zoom:1 } : field
     if(!plane)continue
     const box=plane.card
-    // A saturated photo needs a thinner reflection over small controls.
-    const opacity = nested && !local ? (el.matches('[data-glass=accent],.vq-primary') ? 58 : 112) : 205
-    const key=entry.key+'/'+[dark,opacity,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
+    // Protect the contrast of an accent button over the shared artwork.
+    const opacity = nested && !local && el.matches('[data-glass=accent],.vq-primary') ? 58 : 216
+    const key=entry.key+'/'+[dark,opacity,document.documentElement.dataset.tier,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
     stale.delete(el)
     const previous=layers.get(el)
     if (previous?.key===key && previous.source===plane.source) continue
