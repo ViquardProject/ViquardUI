@@ -65,7 +65,8 @@
 @media (forced-colors:none) and (prefers-contrast:no-preference) and (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-motion=reduce],[data-contrast=true]) .vq-glass-host .vq-week {
     :is(input:enabled + span,[data-weekdays]) {
-      transition-property: background-color,color,box-shadow;
+      /* The page switches theme in one frame. Keep the ink in sync with it. */
+      transition-property: background-color,box-shadow;
       transition-duration: var(--vq-fade,180ms);
       transition-timing-function: var(--vq-ease,cubic-bezier(.183,0,.316,1));
     }
