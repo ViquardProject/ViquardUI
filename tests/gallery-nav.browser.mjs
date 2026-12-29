@@ -157,8 +157,11 @@ async function distantSection(page) {
     await page.waitForFunction(el=>!el.hasAttribute('data-distant') &&
       el.getBoundingClientRect().top < innerHeight,await node.elementHandle())
   }
-  const height = () => page.evaluate(()=>document.documentElement.scrollHeight)
-  const before = await height()
+  const measure = () => page.evaluate(()=>({
+    height: document.documentElement.scrollHeight,
+    sections: Array.from(document.querySelectorAll('.lab-section'), el => el.getBoundingClientRect().height)
+  }))
+  const before = await measure()
   // Offscreen text and hit targets must remain live outside a captured drag.
   const distant = page.locator('.lab-section[data-distant]')
   assert.equal(await distant.count(),0)
@@ -171,14 +174,19 @@ async function distantSection(page) {
   try {
     await page.mouse.move(x+14,y,{steps:4})
     assert.equal(await slot.evaluate(el=>el.closest('[data-distant]')===null),true)
-    assert.ok(Math.abs(await height()-before)<=1,'Dragging changed the scroll range')
+    const held = await measure()
+    assert.ok(Math.abs(held.height-before.height)<=1,
+      'Dragging changed the scroll range ' + JSON.stringify({before,held}))
+    held.sections.forEach((height,i)=>assert.ok(Math.abs(height-before.sections[i])<=1,
+      'Dragging resized section ' + i + ' from ' + before.sections[i] + ' to ' + height))
   } finally { await page.mouse.up() }
   assert.equal(await distant.count(),0)
+  assert.equal(await page.locator('.lab-section[style*="--lab-distant-size"]').count(),0)
   assert.equal((await page.locator('#C32 [aria-sort]').innerText()).trim(),'修改')
   await scroll(section)
   assert.equal(await section.evaluate(el=>getComputedStyle(el).contentVisibility ?? 'visible'),'visible')
   await scroll(first)
-  assert.ok(Math.abs(await height()-before)<=1,'Returning to the first section changed the page height')
+  assert.ok(Math.abs((await measure()).height-before.height)<=1,'Returning to the first section changed the page height')
   assert.equal(await page.locator('.lab-card:visible').count(),74)
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
 }

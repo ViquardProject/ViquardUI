@@ -56,6 +56,10 @@ svg { flex-shrink: 0; }
 /* Visible sections keep their normal containing block for menus and fixed panels. */
 @media screen {
   .lab-section[data-distant]:not(:focus-within, :has(:target, dialog[open], [data-holding], :popover-open)) {
+    /* Keep the measured fractional height even while a query container
+       switches between normal layout and its offscreen placeholder. */
+    block-size: var(--lab-distant-size);
+    contain-intrinsic-block-size: var(--lab-distant-size);
     content-visibility: auto;
   }
 }
