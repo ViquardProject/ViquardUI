@@ -109,10 +109,12 @@ function advance(state: State, dt: number) {
   state.rate = shape.v
 }
 
+const suspendMs = 1000
+
 export function step(state: State, dt: number): boolean {
   // Lift and deformation follow the moving spring. Sample it at bounded
   // intervals so a missed frame doesn't skip its peak or stretch the tail.
-  if (dt >= 0 && dt < 1000) {
+  if (dt >= 0 && dt < suspendMs) {
     if (dt && state.dock && !state.dragWidth && state.destination !== state.goal) rememberSweep(state, state.goal)
     const n = Math.ceil(dt / 8)
     for (let i = 0; i < n; i++) advance(state, dt / n)
@@ -134,5 +136,7 @@ export function presentStep(state: State, dt: number) {
   const travelling = Math.abs(state.goal - state.x) > .01 || Math.abs(state.v) > .45
   // The first tab overshoot peaks at 233 ms. Sample at least four times
   // along that path, then let the tail settle in real time.
-  return step(state, tap && travelling && dt < 480 ? Math.min(dt, 58) : dt)
+  // Use the integrator's suspension boundary. A missed second frame
+  // must not skip from the first few pixels straight to the resting tab.
+  return step(state, tap && travelling && dt < suspendMs ? Math.min(dt, 58) : dt)
 }

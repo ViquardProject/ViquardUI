@@ -376,3 +376,21 @@ test('sparse tab presentation retains expansion, turning point and final alignme
   }
   assert.equal(presentStep(journey(tab,1),1000),false)
 })
+
+test('a late second foreground frame cannot skip the tab crest or slow a grip', () => {
+  for (const gap of [480,720,920,999]) {
+    const state = {...journey(tab,1),lastSlot:2}
+    assert(presentStep(state,14))
+    assert(presentStep(state,gap))
+    assert(state.x > 0 && state.x < 1)
+    let peak = state.x
+    for (let frame=0; frame<65 && presentStep(state,16); frame++) peak = Math.max(peak,state.x)
+    assert(peak>1.01 && peak<1.04)
+    assert.deepEqual([state.x,state.lift,state.stretch],[1,0,0])
+    const held = {...journey(tab,1),down:true,dragWidth:90}
+    const expected = {...held}
+    step(expected,gap)
+    presentStep(held,gap)
+    assert.deepEqual(held,expected)
+  }
+})
