@@ -49,17 +49,20 @@ function job(engine, start, duration) {
 }
 const jobs = [job('chromium',0,291602), job('firefox',20000,307539),
   job('webkit',10000,460358), job('pressure',100000,217000),
-  job('chromium-2',0,291602), job('webkit-2',10000,460358)]
+  job('chromium-2',0,291602), job('webkit-2',10000,460358),
+  job('webkit-3',10000,460358), job('firefox-2',20000,307539)]
 test('hosted shards preserve every chosen page and each required cold replay exactly once', () => {
-  for (const engine of ['chromium','webkit']) for (const shard of [1,2]) {
+  for (const engine of ['chromium','firefox','webkit']) for (const shard of [1,2]) {
     const batch = { engine, shard, cases:['timing','platform','x','y','collection-variants'] }
-    const parts = [engine,engine+'-2'].map(lane=>assignLane([batch],lane))
-    assert.deepEqual(parts.map(job=>job.shard),[shard,2])
+    const lanes = [engine,engine+'-2']
+    if (engine === 'webkit') lanes.push('webkit-3')
+    const parts = lanes.map(lane=>assignLane([batch],lane))
+    assert.deepEqual(parts.map(job=>job.shard),engine === 'webkit' ? [shard,2,3] : [shard,2])
     assert(parts.every(job=>job.engine===engine))
     const pages = jobs=>jobs.flatMap(job=>replayRounds(job).flatMap(round=>round.cases)).sort()
     assert.deepEqual(pages(parts),pages([batch]))
     assert.deepEqual(parts.flatMap(job=>job.cases).sort(),[...batch.cases].sort())
-    assert.throws(()=>checkRun(run,jobs.filter(job=>job.name!=='Replay '+engine+'-2'),pr))
+    for (const lane of lanes) assert.throws(()=>checkRun(run,jobs.filter(job=>job.name!=='Replay '+lane),pr))
   }
 })
 test('browser hosts share one 660s wall clock including skew; pressure keeps its 220s limit', () => {
