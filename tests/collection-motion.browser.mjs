@@ -4,6 +4,30 @@ const root=(page,id)=>page.locator('#C'+id+' .vq-collection')
 const reset=(page,id)=>page.locator('#C'+id+' .lab-reset').evaluate(el=>el.click())
 const center=async node=>node.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
 
+// At the wrap boundary the last note needs an extra line. A centred
+// tour must keep both the step row and the action row fixed.
+async function wrappedGuide(group) {
+  const changes=await group.evaluate(async el=>{
+    const items=el.querySelectorAll('[data-item]'),guide=el.querySelector('.vc-guide')
+    const width=el.style.width
+    await Promise.allSettled(guide.getAnimations().map(a=>a.finished))
+    const measure=()=>[guide.getBoundingClientRect().top,el.getBoundingClientRect().height]
+    try {
+      return [320,280,244].map(w=>{
+        el.style.width=w+'px'
+        items[2].click()
+        const before=measure()
+        items[1].click()
+        return measure().map((value,i)=>Math.abs(value-before[i]))
+      })
+    }finally{el.style.width=width}
+  })
+  assert(changes.flat().every(value=>value<1),'Wrapped tour notes shifted the guide or its controls')
+  const message=group.locator('.vc-explain p:visible')
+  assert.equal(await message.count(),1)
+  assert.match(await message.innerText(),/焦点/)
+}
+
 async function selection(page,id) {
   const group=root(page,id)
   await center(group)
@@ -33,6 +57,7 @@ async function selection(page,id) {
   await item.press(id===62?'ArrowDown':'ArrowRight')
   assert.equal(await group.locator('[aria-pressed=true]').getAttribute('data-item'),'2')
   if(id===72){
+    await wrappedGuide(group)
     await page.keyboard.press('Escape')
     assert(await group.locator('.vc-explain').isHidden())
     assert(await group.locator('[data-cmd=advance]').evaluate(el=>el===document.activeElement))

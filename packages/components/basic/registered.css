@@ -246,6 +246,10 @@
     .vq-table-frame .vq-data-scroll { border-color: transparent; }
     .vq-table tbody td { background-color: transparent; }
     @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+      :is(.vq-nav-table,.vq-data-scroll)[data-vq-reflect] tbody {
+        position: relative;
+        clip-path: inset(var(--vq-covered,0px) 0 0);
+      }
       /* One sampling region avoids seams at the column boundaries. */
       .vq-nav-table thead:not(:has([data-vq-pin])) {
         position: sticky;

@@ -61,11 +61,13 @@ function railLight(plane:Plane, x:number, y:number, dx:number, dy:number,
 }
 
 function glint(dark:boolean, nx:number, ny:number, d:number, gleam:number) {
-  const side=nx*(-.52+gleam)-ny*.84
-  const primary=Math.max(0,side), fill=Math.max(0,-side)
-  const lamp=Math.min(.8,.06+.72*primary**6+.48*fill**6)
   const lip=Math.max(0,1-Math.abs(d-.7)*1.12)
   const trough=Math.max(0,1-Math.abs(d-2.05)*.82)
+  if(!lip)return -.14*trough
+  // Only one light faces the normal. Both lobes use the same even power.
+  const side=nx*(-.52+gleam)-ny*.84
+  const cube=side*side*side
+  const lamp=Math.min(.8,.06+(side>0 ? .72 : .48)*(cube*cube))
   return lamp*lip*(dark ? .52 : 1)-.14*trough
 }
 
@@ -82,10 +84,13 @@ export function traceLens(image:ImageData, plane:Plane, w:number, h:number, offs
   for(let row=0;row<height;row++){
     const y=(row+.5)*h/height
     const skip=Math.min(y,h-y)>band ? Math.ceil(Math.max(radius,band)*width/w) : width
+    // Along a straight shoulder the normal and ray distances depend only
+    // on the row. Each pixel still samples its own point on the artwork.
+    const flat=skip===width && radius>=band ? facet(w,h,radius,w/2,y,lift) : undefined
     for(let col=0;col<width;col++){
       if(col===skip && col<width-skip)col=width-skip
       const x=(col+.5)*w/width
-      const ray=facet(w,h,radius,x,y,lift)
+      const ray=flat && x>radius && x<w-radius ? flat : facet(w,h,radius,x,y,lift)
       if(!ray)continue
       const {nx,ny,bend,reflection,outside,mask,d}=ray
       const px=offset+x-w/2, py=y-h/2
@@ -118,40 +123,45 @@ export function fitsLensField(width:number, height:number) {
   return width>=42 && width<=165 && height>=24 && height<=64
 }
 
+// A compositor-only lens needs a filter target, not an empty drawing
+// buffer. Replace it atomically if the registered photo arrives mid-drag.
+function filteredScene(shell:HTMLElement,width:number,height:number) {
+  const layer=document.createElement('span')
+  layer.className='vq-nav-scene'
+  shell.prepend(layer)
+  const release=backdropLens(layer,new DOMRect(0,0,width,height),'dock')
+  if(!release) { layer.remove();return }
+  return () => { release();layer.remove() }
+}
+
 // One scratch buffer per active drag, capped independently of display DPR.
-// The two sources (artwork and vector ink) share the same CSS transform.
-// Cache their relative origins; document scrolling moves them together.
+// Cache the relative origins; document scrolling moves them together.
 export function sceneLens(bar:HTMLElement, shell:HTMLElement, segment:boolean, width:number, height:number) {
   const hosted=!!bar.closest('.vq-glass-host')
-  const field=fitsLensField(width,height)
-  if(!hosted && !field)return
-  const canvas=document.createElement('canvas')
-  canvas.className='vq-nav-scene'
-  const ctx=canvas.getContext('2d')
-  if(!ctx)return
   const wide=!!bar.closest('[data-vq-navigation=wide]')
   const model=segment ? wide?tab:compactTab : wide?dock:compactDock
-  let plane:Plane|undefined, buffer:ImageData|undefined, latest:LensFrame|undefined
-  let release:ReturnType<typeof backdropLens>, waiting:MutationObserver|undefined
+  let release:(()=>void)|undefined, waiting:MutationObserver|undefined, latest:LensFrame|undefined
   function attach() {
     const scene=registeredScene(bar)
     if(!scene || scene.card.width<=0 || scene.card.height<=0)return
-    plane=locate(bar,segment,scene)
+    const canvas=document.createElement('canvas')
+    canvas.className='vq-nav-scene'
+    const plane=locate(bar,segment,scene)
+    size(canvas,width,height,plane.fine)
+    const ctx=canvas.getContext('2d')
+    if(!ctx)return
+    const buffer=ctx.createImageData(canvas.width,canvas.height)
     release?.()
     waiting?.disconnect()
-    release=waiting=undefined
-    size(canvas,width,height,plane.fine)
-    buffer=ctx!.createImageData(canvas.width,canvas.height)
+    waiting=undefined
+    shell.prepend(canvas)
+    release=()=>{canvas.remove();canvas.width=canvas.height=0}
+    return {plane,buffer,ctx}
   }
-  attach()
-  shell.prepend(canvas)
-  if(!plane) {
-    size(canvas,width,height,false)
-    if(field)release=backdropLens(canvas,new DOMRect(0,0,width,height),'dock')
-    if(!hosted && !release) {
-      canvas.remove()
-      return
-    }
+  let surface=hosted ? attach() : undefined
+  if(!surface) {
+    if(fitsLensField(width,height)) release=filteredScene(shell,width,height)
+    if(!hosted && !release)return
     // A photo may decode after the spring has stopped at full lift.
     // Refresh once on registration even when the finger is motionless.
     if(hosted) {
@@ -162,13 +172,14 @@ export function sceneLens(bar:HTMLElement, shell:HTMLElement, segment:boolean, w
     }
   }
   function draw(frame:LensFrame) {
-    if(waiting) { latest=frame;attach() }
-    if(!plane || !buffer)return
+    if(waiting) { latest=frame;surface=attach() }
+    if(!surface)return
+    const {plane,buffer,ctx}=surface
     const {lift,stretch,offset}=frame
     const w=width*(model.width+lift*model.growth+stretch*model.stretch)
     const h=height*(1+lift*model.rise-stretch*model.squeeze)
     traceLens(buffer,plane,w,h,width*offset*(1+model.spread*lift),h/height,frame)
-    ctx!.putImageData(buffer,0,0)
+    ctx.putImageData(buffer,0,0)
   }
-  return {draw,close(){ waiting?.disconnect();release?.();canvas.remove();canvas.width=canvas.height=0 }}
+  return {draw,close(){ waiting?.disconnect();release?.() }}
 }

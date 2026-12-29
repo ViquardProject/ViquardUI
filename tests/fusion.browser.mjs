@@ -235,8 +235,7 @@ async function optics(page) {
     await next(page)
     await page.locator(handle+' canvas').waitFor()
   }
-  await cover(true)
-  const result = await page.locator(handle+' canvas').evaluate(el=>{
+  const sampleRamp = () => page.locator(handle+' canvas').evaluate(el=>{
     const ctx = el.getContext('2d')
     const x = Math.round(el.width*.25)
     const sample = y => {
@@ -245,6 +244,8 @@ async function optics(page) {
     }
     return {top:sample(2),center:sample(Math.floor(el.height/2)),bottom:sample(el.height-3)}
   })
+  await cover(true)
+  const result = await sampleRamp()
   near(result.center,32)
   assert(result.top > 20 && result.bottom < 44,JSON.stringify(result))
   const [x,y] = await center(page.locator(wave))
@@ -265,6 +266,20 @@ async function optics(page) {
   await page.mouse.up()
   await settled(page)
   await transmission(page,1)
+  // Reproduce a fractional cover just above the texture budget, even on
+  // systems whose fonts give the file list an integer height. Keep the
+  // toolbar anchored at the same distance from the top and right edges.
+  const water = page.locator('#C37 .lab-pair-water')
+  const original = await water.getAttribute('style')
+  await water.evaluate(img=>{ Object.assign(img.style,{left:'auto',width:'555.3125px',height:'180.5px'}) })
+  await cover(true)
+  const fractional = await sampleRamp()
+  near(fractional.center,32)
+  assert(fractional.top > 20 && fractional.bottom < 44,JSON.stringify(fractional))
+  await water.evaluate((img,style)=>{
+    if (style===null) img.removeAttribute('style')
+    else img.setAttribute('style',style)
+  },original)
   await cover(false)
 }
 

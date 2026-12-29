@@ -47,29 +47,41 @@ function texture(pair: HTMLElement, image: HTMLImageElement) {
   function crop(l: number, top: number, right: number, bottom: number, budget: number) {
     const width = right-l, height = bottom-top
     const scale = Math.min(density,Math.sqrt(budget/(width*height)))
-    const w = Math.floor(width*scale), h = Math.floor(height*scale)
+    // A fractional cover near 1:1 must not be rounded and filtered once by
+    // drawImage and again by the lens. Keep the original texel grid when
+    // it fits. Larger photos still get a filtered reduction to film density.
+    const ix = Math.max(0,Math.floor(ox+l/fit)), iy = Math.max(0,Math.floor(oy+top/fit))
+    const cols = Math.min(image.naturalWidth,Math.ceil(ox+right/fit))-ix
+    const rows = Math.min(image.naturalHeight,Math.ceil(oy+bottom/fit))-iy
+    const exact = cols>=2 && rows>=2 && cols*rows<=budget &&
+      width/fit<=width*density+1 && height/fit<=height*density+1
+    const w = exact ? cols : Math.floor(width*scale), h = exact ? rows : Math.floor(height*scale)
     if (!(w>=2 && h>=2)) return
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
     const ctx = canvas.getContext('2d',{willReadFrequently:true})
     if (!ctx) return
-    ctx.drawImage(image,ox+l/fit,oy+top/fit,width/fit,height/fit,0,0,w,h)
-    return {pixels:ctx.getImageData(0,0,w,h).data,w,h,l,top,right,bottom,sx:w/width,sy:h/height}
+    if (exact) ctx.drawImage(image,ix,iy,w,h,0,0,w,h)
+    else ctx.drawImage(image,ox+l/fit,oy+top/fit,width/fit,height/fit,0,0,w,h)
+    return {pixels:ctx.getImageData(0,0,w,h).data,w,h,l,top,right,bottom,
+      x0:exact ? (ix-ox)*fit : l, y0:exact ? (iy-oy)*fit : top,
+      sx:exact ? 1/fit : w/width, sy:exact ? 1/fit : h/height}
   }
   try {
     const rtl = getComputedStyle(pair).direction === 'rtl'
     const d = group.height
     const x = (rtl ? group.left+d/2 : group.right-d/2) - box.left
     const y = group.top + d/2 - box.top
-    // A full-screen plate would lose fine lines on downsampling. Reserve
-    // most texels for the controls and the rest for long pulls and echoes.
+    // Reserve the inset before downsampling would cost the controls detail.
+    // Give every unused texel back to the long pulls and reflected scene.
     const budget = localPixels.highlight
-    const local = box.width*box.height > budget*2 ? budget*.75 : 0
-    const screen = crop(0,0,box.width,box.height,budget-local)
-    if (!screen) return
+    const pitch = Math.min(density,1/fit)
+    const local = Math.ceil(box.width*pitch)*Math.ceil(box.height*pitch)>budget
     const focus = local ? crop(Math.max(0,group.left-box.left-d*(rtl ? .25 : .8)),Math.max(0,y-d*.77),
-      Math.min(box.width,group.right-box.left+d*(rtl ? .8 : .25)),Math.min(box.height,y+d*.77),local) : undefined
+      Math.min(box.width,group.right-box.left+d*(rtl ? .8 : .25)),Math.min(box.height,y+d*.77),budget*.75) : undefined
+    const screen = crop(0,0,box.width,box.height,budget-(focus ? focus.w*focus.h : 0))
+    if (!screen) return
     return { ...transferTables(),screen,focus,x,y,density,fine }
   } catch {
     // A tainted or undecodable cover keeps the ordinary CSS material.
@@ -82,7 +94,7 @@ type Texture = NonNullable<ReturnType<typeof texture>>
 type Plane = Texture['screen']
 
 function sample(t: Plane, linear: Float32Array, x: number, y: number, c: number) {
-  const u = clamp((x-t.l)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.top)*t.sy - .5,0,t.h-1.001)
+  const u = clamp((x-t.x0)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.y0)*t.sy - .5,0,t.h-1.001)
   const l = Math.floor(u), row = Math.floor(v)
   const fx = u-l, fy = v-row, a = (row*t.w+l)*4+c, b = a+t.w*4
   const {pixels} = t
@@ -95,7 +107,7 @@ function sample(t: Plane, linear: Float32Array, x: number, y: number, c: number)
 // bilinear coefficients there instead of sampling each channel separately.
 function center(t: Plane, linear: Float32Array, encoded: Uint8ClampedArray,
   data: Uint8ClampedArray, i: number, x: number, y: number) {
-  const u = clamp((x-t.l)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.top)*t.sy - .5,0,t.h-1.001)
+  const u = clamp((x-t.x0)*t.sx - .5,0,t.w-1.001), v = clamp((y-t.y0)*t.sy - .5,0,t.h-1.001)
   const l = Math.floor(u), row = Math.floor(v), src = t.pixels
   const fx = u-l, fy = v-row, a = (row*t.w+l)*4, b = a+t.w*4
   const tl=(1-fx)*(1-fy), tr=fx*(1-fy), bl=(1-fx)*fy, br=fx*fy
@@ -139,7 +151,7 @@ function shade(t: Texture, data: Uint8ClampedArray, i: number, x: number, y: num
   const weight = .5*(rs*rs + rp*rp)*fade*fade*(3-2*fade)
   const path = height/Math.max(-rz,.28)
   const ex = x+rx*path, ey = y+ry*path
-  const margin = Math.min(ex*screen.sx,screen.w-ex*screen.sx,ey*screen.sy,screen.h-ey*screen.sy)
+  const margin = Math.min(ex*screen.sx,(screen.right-ex)*screen.sx,ey*screen.sy,(screen.bottom-ey)*screen.sy)
   const reflection = weight*clamp((margin-1)/3)
   const glint = weight*softbox(rx,ry,rz)
   // The reflected image is highly minified. Average along its radial footprint.

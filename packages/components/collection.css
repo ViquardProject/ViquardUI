@@ -184,7 +184,11 @@
 .vc-guide button:not([aria-pressed=true]) {background:var(--vq-hover-fill)}
 .vc-guide:has([aria-pressed=true]) [aria-pressed=false] span {opacity:.72}
 .vc-explain small {color:var(--vq-accent);direction:ltr;unicode-bidi:isolate}
-.vc-explain p {margin-top:6px}
+/* Share one grid cell so wrapping, font changes and localised text size
+   the open panel once. A new step must not move the entire button row. */
+.vc-notes {display:grid;grid-template-columns:minmax(0,1fr);margin-top:6px}
+.vc-notes p {grid-area:1/1}
+.vc-notes [aria-hidden=true] {visibility:hidden}
 @media(hover:hover) {
   .vq-collection button:not(:disabled):hover {box-shadow:inset 0 0 0 1px var(--vq-accent)}
 }

@@ -31,7 +31,7 @@ function size(p: Brush, width: number, height: number, scale: number, pad = 0) {
 
 // Halve with bilinear filtering at every pass. A single large downscale can
 // skip narrow strokes entirely and make the centre flicker during scrolling.
-function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: number) {
+function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: number, soften = false) {
   let w = Math.ceil(source.width/2), h = Math.ceil(source.height/2)
   if (low.canvas.width !== w) low.canvas.width = w
   if (low.canvas.height !== h) low.canvas.height = h
@@ -43,10 +43,16 @@ function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: numb
     w = x
     h = y
   }
-  return { canvas:low.canvas,w,h }
+  // Average neighbouring text samples before magnifying them. Sample at
+  // half-texel centres and remove the corresponding half-pixel border.
+  if (soften && w > 1 && h > 1) {
+    low.drawImage(low.canvas,0,0,w,h,-.5,-.5,w,h)
+    return { canvas:low.canvas,w:w-1,h:h-1,x:(area.w+32)/(2*w),y:(area.h+32)/(2*h) }
+  }
+  return { canvas:low.canvas,w,h,x:0,y:0 }
 }
 
-function transmit(dst:Brush, scene:{canvas:HTMLCanvasElement,w:number,h:number}, area:Rect, shapes:Shape[], alpha:number) {
+function transmit(dst:Brush, scene:ReturnType<typeof diffuse>, area:Rect, shapes:Shape[], alpha:number) {
   for (const shape of shapes) {
     dst.save()
     box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
@@ -54,7 +60,7 @@ function transmit(dst:Brush, scene:{canvas:HTMLCanvasElement,w:number,h:number},
     dst.globalAlpha = alpha
     // Keep the flat centre registered to the original crop. Even a slight
     // scale here causes a second edge when the pane crosses a thin line.
-    dst.drawImage(scene.canvas,0,0,scene.w,scene.h,-16,-16,area.w+32,area.h+32)
+    dst.drawImage(scene.canvas,0,0,scene.w,scene.h,scene.x-16,scene.y-16,area.w+32-2*scene.x,area.h+32-2*scene.y)
     dst.restore()
   }
 }
@@ -103,7 +109,7 @@ function optics(layer: Layer, menu = false, movingPane = false, panel?:HTMLEleme
     if (wash && !ink) {
       // When only public text is available, separate the two reading
       // planes. The sharp source still supplies every edge ray.
-      const scene = diffuse(low,canvas,area,menu ? 10 : 14)
+      const scene = diffuse(low,canvas,area,menu ? 10 : 14,layer === 'setting')
       const transmission = dark ? .30 - .21 * density : .34 - .23 * density
       transmit(dst,scene,area,shapes,reading ? alpha : Math.min(.74,transmission*wash))
     }

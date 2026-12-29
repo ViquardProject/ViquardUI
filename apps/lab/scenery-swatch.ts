@@ -52,21 +52,34 @@ export function backdrop(variant=0,preview=false) {
 
 export function scenery(signal: AbortSignal) {
   const root=document.documentElement
-  let current:HTMLCanvasElement|undefined
+  const bench=document.getElementById('lab-workbench')
+  const current = new Map<number, HTMLCanvasElement>()
   function update() {
-    const next=backdrop(0,true)
-    if(current===next)return
-    current=next
+    // Plain controls need no wallpaper. A separately opened preview
+    // needs only its own crop, even when the gallery uses plain paper.
+    const gallery=root.hasAttribute('data-scenery')
+    const selected=bench && !bench.hidden && bench.dataset.paper==='soft'
+      ? Number(bench.querySelector<HTMLElement>('.lab-card')?.dataset.print) : -1
     for(let i=0;i<views.length;i++) {
-      const image=backdrop(i,true)
+      const image=gallery || selected===i ? backdrop(i,true) : undefined
+      if(current.get(i)===image)continue
       const token='--lab-paper-'+i
-      if(image)root.style.setProperty(token,'url("'+image.toDataURL()+'")')
-      else root.style.removeProperty(token)
+      if(image) {
+        root.style.setProperty(token,'url("'+image.toDataURL()+'")')
+        current.set(i,image)
+      } else {
+        root.style.removeProperty(token)
+        current.delete(i)
+        delete papers[i]
+      }
     }
-    if(!next)papers.length=0
   }
   const view=new MutationObserver(update)
   view.observe(root,{attributeFilter:['data-scenery','data-theme','data-solid','data-contrast']})
+  if(bench) {
+    view.observe(bench,{attributeFilter:['hidden']})
+    bench.addEventListener('vq-paper-ready',update,{signal})
+  }
   signal.addEventListener('abort',()=>view.disconnect(),{once:true})
   update()
   if(sources.size)return
@@ -84,7 +97,7 @@ export function scenery(signal: AbortSignal) {
     update()
     // Invalidate the public backing planes after decode, including a
     // detail page entered directly by hash. No editor pixels are sampled.
-    if(current && root.hasAttribute('data-scenery'))root.dataset.scenery='ready'
+    if(current.size && root.hasAttribute('data-scenery'))root.dataset.scenery='ready'
     else document.getElementById('lab-workbench')?.querySelector('.lab-card')?.dispatchEvent(
       new Event('vq-surface-change',{bubbles:true}))
   })

@@ -55,8 +55,9 @@ function tour(el:HTMLElement,signal:AbortSignal) {
   let step=-1
   const list=all(el,'[data-item]'), next=one(el,'[data-cmd=advance]'), exit=one(el,'[data-cmd=end]')
   const previousButton=one(el,'[data-cmd=previous]')
-  const hint=one(el,'.vc-explain'), note=one(hint,'p')
+  const hint=one(el,'.vc-explain'), note=one(hint,'.vc-notes'), messages=all(note,'p')
   const panel=one(el,'.vc-guide-panel')
+  note.querySelector('p:not([aria-hidden])')?.setAttribute('aria-hidden','true')
   function close(){panel.hidden=true;panel.style.removeProperty('height')}
   signal.addEventListener('abort',()=>{stopSurface(panel);if(hint.hidden)close()},{once:true})
   function show(i:number,origin=next) {
@@ -76,7 +77,10 @@ function tour(el:HTMLElement,signal:AbortSignal) {
     exit.hidden=hint.hidden=!visible
     previousButton.hidden=step<=0
     one(hint,'small').textContent=visible?word(el,'progress',{step:step+1,count:list.length},String(step+1)):''
-    note.textContent=list[step]?.dataset.note??''
+    if(previous!==step){
+      messages[previous]?.setAttribute('aria-hidden','true')
+      messages[step]?.removeAttribute('aria-hidden')
+    }
     const action=visible?step===list.length-1?'finish':'next':i===list.length?'restart':'start'
     next.textContent=word(el,action,{},word(el,'start'))
     next.setAttribute('aria-label',next.textContent)

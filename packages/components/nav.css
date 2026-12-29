@@ -86,7 +86,9 @@
 .vq-nav-work input { min-height: 40px; text-align: center; }
 .vq-nav-work input[readonly] { text-overflow: ellipsis; }
 .vq-nav-work input::selection { color: var(--vq-on-accent); background-color: var(--vq-accent); text-shadow: none; }
-.vq-nav-work > output:empty { display: block; min-height: 1lh; }
+/* Keep the same line box before and after WebKit rounds the status text. */
+.vq-nav-work > output { min-height: 1lh; }
+.vq-nav-work > output:empty { display: block; }
 .vq-nav-work .vq-tools { justify-content: center; }
 .vq-nav-work .vq-toolgroup { max-width: 100%; gap: 3px; }
 .vq-nav-work .vq-tools button { gap: 5px; }

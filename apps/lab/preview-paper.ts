@@ -36,10 +36,9 @@ export function selectPaper(bench: HTMLElement, name: string) {
 export function controlPaper(host:HTMLElement) {
   const frame=host.matches('.lab-viewport')
   const card=frame ? host.parentElement : host
+  if (frame && host.closest('#lab-workbench')?.getAttribute('data-paper')!=='soft') return previewPaper(host)?.canvas
   const print=card && backdrop(Number(card.dataset.print)||0,frame)
-  if (frame && (!print || host.closest('#lab-workbench')?.getAttribute('data-paper')!=='soft')) {
-    return previewPaper(host)?.canvas
-  }
+  if (frame && !print) return
   const ink=document.documentElement.dataset.theme==='dark' ? 'white' : 'black'
   if (print && host.dataset.ink!==ink)host.dataset.ink=ink
   if (!print)delete host.dataset.ink

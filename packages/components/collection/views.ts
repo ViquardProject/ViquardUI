@@ -38,7 +38,8 @@ const marker = '<b class="vq-crystal vc-selection" aria-hidden="true"></b>'
 function menu(entries:readonly Entry[],kind:Group['kind']) {
   return entries.map(({label,note},i)=>{
     const icon=kind==='sidebar' ? symbol((['box','star','folder'] as const)[i%3]!) : kind==='timeline'?'<i></i>':''
-    return `<button type="button" data-item="${i}" aria-pressed="${!i && kind!=='tour'}" data-note="${esc(note??'')}">${marker}${icon}<span>${esc(label)}</span></button>`
+    const message=kind==='tour'?'':` data-note="${esc(note??'')}"`
+    return `<button type="button" data-item="${i}" aria-pressed="${!i && kind!=='tour'}"${message}>${marker}${icon}<span>${esc(label)}</span></button>`
   }).join('')
 }
 function lists({kind,items}:Group,copy:Copy) {
@@ -51,7 +52,11 @@ function lists({kind,items}:Group,copy:Copy) {
   if(kind==='timeline') return `<div class="vc-steps">${menu(items,kind)}</div><output ${plate} dir="auto">${esc(first.note??'')}</output>`
   if(kind==='tour') return `<div class="vc-guide">${menu(items,kind)}</div>
     <div class="vq-crystal vc-guide-panel" data-glass="panel" hidden>
-      <div class="vc-explain" hidden><small></small><p aria-live="polite"></p></div>
+      <div class="vc-explain" hidden><small></small>
+        <div class="vc-notes" aria-live="polite" aria-atomic="true">
+          ${items.map(({note})=>`<p dir="auto" aria-hidden="true">${esc(note??'')}</p>`).join('')}
+        </div>
+      </div>
     </div>
     <div class="vc-guide-actions">${button('previous',word(copy,'previous',{},label('start')),symbol('chevron',17))}
       ${button('advance',label('start'),undefined,true)}${button('end',label('skip'))}</div>`

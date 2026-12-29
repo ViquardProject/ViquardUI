@@ -44,6 +44,27 @@ test('the travelling lens leaves the centre clear and uniform grey stays neutral
   }
 })
 
+test('straight shoulders retain the stronger upper light, the shadow and the unlit band', () => {
+  for (const dark of [false,true]) {
+    const pixels = render(grey,{dark})
+    // Samples at 0.75, 2.25 and 4.25 CSS px in from each edge on a 2× grid.
+    const at = row => pixels[(row*2*w+w)*4]
+    assert.deepEqual([1,4,8,79,83,86].map(at),dark ? [93,57,64,64,57,85] : [120,57,64,64,57,105])
+  }
+})
+
+test('each point on the straight shoulder follows its own backdrop in both directions', () => {
+  const bars = x => (x*29)%256
+  const home = render(bars)
+  const row = (data,x) => data[(2*w+x)*4+1]
+  assert.notEqual(row(home,w),row(home,w+12))
+  // Exclude the 22 px curved ends plus the 6 px travel on each side.
+  for (const offset of [-6,6]) {
+    const moved = render(bars,{offset})
+    for (let x=56;x<2*w-56;x++) assert.equal(row(moved,x),row(home,x+2*offset))
+  }
+})
+
 test('reversing monochrome bars reverses visible red/blue fringes on both axes', () => {
   for (const axis of [(x,y)=>x, (x,y)=>y]) {
     const bars = (x,y) => (Math.floor(axis(x,y)/4)%2)*255

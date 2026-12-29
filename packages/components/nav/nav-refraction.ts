@@ -257,6 +257,7 @@ function observe(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, updat
     // not change row metrics. A change of sticky ink is observed separately.
     if (entries.every(entry => entry.attributeName === 'style' && entry.target instanceof HTMLElement &&
       (entry.target === bar || entry.target.matches('[data-vq-heading],thead *') ||
+        entry.target.tagName === 'TBODY' && entry.target.style.length === 1 && entry.target.style.getPropertyValue('--vq-covered') ||
         entry.target.hasAttribute('data-vq-pin') && entry.target.style.length === 2 &&
           entry.target.style.getPropertyValue('--vq-cell-port') && entry.target.style.getPropertyValue('--vq-cell-paper') ||
         entry.target.matches('[data-track]') && entry.target.hasAttribute('data-vq-lit')))) return

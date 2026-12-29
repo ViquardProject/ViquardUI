@@ -4,6 +4,7 @@ import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
 import { position, presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
 import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
+import { wideRail } from '../../tokens/index.js'
 import { labelProjection } from './nav-dock.js'
 /** 仅接受显式标注的文本及本地图标路径，不读取其他 DOM、表单或位图。 */
 function sample(item: HTMLElement): HTMLElement | null {
@@ -119,13 +120,36 @@ function gripMode(bar:HTMLElement, caught:boolean): Grip {
   return caught ? 'finger' : bar.hasAttribute('data-vq-track') && 'rail'
 }
 
+// A press on another tab waits for horizontal intent. Let the spring
+// close that initial gap over one tracking interval. If the pointer
+// crosses the approaching lens, catch it immediately and keep the grip.
+function railGrip(state: State) {
+  let start = -Infinity, direction = 0
+  function begin(now: number, goal: number) {
+    start = state.down ? -Infinity : now
+    direction = Math.sign(goal - position(state))
+  }
+  function offset(now: number) {
+    const t = (now - start) / wideRail.tabTrack.ms
+    if (t >= 1) return 0
+    const gap = position(state) - state.goal
+    if (gap * direction >= 0) {
+      start = -Infinity
+      return 0
+    }
+    return gap * (1-t) * (1-t) * (1+2*t)
+  }
+  return { begin, offset }
+}
+
 /** 位置单位为等宽槽位，独立于字号和方向。CSS 负责转为真实位置。 */
 function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
-  const paint=projector(bar,state,signal)
+  const paint=projector(bar,state,signal), rail=railGrip(state)
   const wide=()=>!!bar.closest('[data-vq-navigation=wide]'), edge=edgePull()
   let pitch = 1, last = 0, frame = 0
   let pinned: Grip = false
-  const anchor = (lift:number, point=state.goal) => pinned==='finger' ? heldPosition(state,lift,wide(),point) : point
+  const anchor = (lift:number, point=state.goal) => pinned==='finger'
+    ? heldPosition(state,lift,wide(),point) : point + rail.offset(last)
   let painted = lensPose(state,edge,pitch,0)
   function advance(now: number) {
     const again = presentStep(state, Math.max(0, now - last))
@@ -154,10 +178,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
   }
   signal.addEventListener('abort', stop, { once: true })
   function run(active: boolean, goal: number, down = false, width = 0, beyond?: number, pin:Grip = false) {
-    if (!active || signal.aborted || document.hidden) {
-      state.goal = goal
-      return stop()
-    }
+    if (!active || signal.aborted || document.hidden) { state.goal = goal; return stop() }
     if (state.dock) bar.toggleAttribute('data-vq-moving',true)
     const now = performance.now()
     if (frame) advance(now)
@@ -168,6 +189,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
       frame = requestFrame(draw)
     }
     if (pin==='finger' && !pinned) { state.x = goal; state.v = 0; edge.hold(beyond ?? 0,Math.min(16,width*.2)) }
+    if (pin==='rail' && !pinned) rail.begin(now,goal)
     if (pinned && !pin) state.x = anchor(Math.max(0,Math.min(1,state.lift)))
     pinned = pin
     if (state.dragWidth && !width) releaseSpeed(state, goal)

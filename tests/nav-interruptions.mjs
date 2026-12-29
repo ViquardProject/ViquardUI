@@ -116,6 +116,29 @@ async function directDrag(page, { rail, read, move }) {
   assert.deepEqual(await read(),{ active:0,x:0,tracking:false })
 }
 
+// An inactive tab stays still until a drag is recognised. Cover the
+// gap without teleporting, then lock as soon as the pointer crosses it.
+async function distantDrag(page, { read, move, last }) {
+  await move(last)
+  await page.mouse.down()
+  await page.clock.runFor(240)
+  assert.equal((await read()).x,0)
+  await move(last - .15)
+  await page.clock.runFor(32)
+  const approaching = await read()
+  assert(approaching.tracking && approaching.active === 0)
+  assert(approaching.x > .2 && approaching.x < last - .3, 'off-selection drag jumped to the pointer')
+  for (const x of [.1,.8]) {
+    await move(x)
+    await page.clock.runFor(16)
+    assert(Math.abs((await read()).x - x) < .016, 'the pointer crossed the lens without catching it')
+  }
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await page.clock.runFor(700)
+  assert.deepEqual(await read(), { active:0,x:0,tracking:false })
+}
+
 // Some touch screens deliver a down/up pair before a coalesced move.
 // A horizontal flick gets a single native activation in the final slot.
 async function quickSwipe(page, { items, read }) {
@@ -215,6 +238,7 @@ export async function interruptedTrips(page) {
     const row = await track(page, id)
     await captureTransfer(page, row)
     await directDrag(page, row)
+    if (id === 'C09') await distantDrag(page, row)
     await quickSwipe(page, row)
     await burst(page, row)
     await reverse(page, row)
