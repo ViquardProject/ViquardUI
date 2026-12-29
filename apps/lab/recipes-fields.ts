@@ -44,11 +44,12 @@ export const fields: Record<string, Recipe> = {
       render(root, 'C38', { kind: 'code', length }, { complete })
     }),
   C39: recipe(
-    '输入标签后按回车。一次加好几个，可以用逗号隔开。',
+    '用逗号或换行分隔多个标签。点标签文字即可改名，按 Esc 取消。',
     { tags, limit },
     { tags: '预先放入的标签，留空可以写 []。', limit: '最多能放几个标签，至少填 1。' },
     (root, { tags, limit }) => {
-      distinct(tags, 'tags')
+      distinct(tags.map(tag => tag.trim().normalize()), 'tags')
+      if (tags.some(tag => Array.from(tag).length > 36)) throw new Error('每个标签最多 36 个字')
       if (!Number.isInteger(limit) || limit < 1) throw new Error('limit 请填正整数')
       if (tags.length > limit) throw new Error('初始标签数量超过了 limit')
       render(root, 'C39', { kind: 'tags', tags, limit })
@@ -62,7 +63,7 @@ export const fields: Record<string, Recipe> = {
       render(root, 'C40', { kind: 'rating', rating })
     }),
   C41: recipe(
-    '点色块选颜色，或在输入框里填入色值。',
+    '点选或滑过常用色，展开“调色”调整色相、饱和度和亮度，也可以直接输入 HEX 色值。',
     { colors, value },
     { colors: '常用色列表，每个色值写成 #RRGGBB。', value: '初始颜色，也可以用列表以外的颜色。' },
     (root, { colors, value }) => {
@@ -87,12 +88,14 @@ export const fields: Record<string, Recipe> = {
   C44: recipe(
     '输入一段距离，换个单位看看数值如何变化。',
     { amount, units: units.map(unit => unit.label) },
-    { amount: '起始距离，按第一个单位计算。', units: '依次填写千米、米和英里的显示名称。' },
+    { amount: '起始距离，按第一个单位计算，不能小于 0。', units: '依次填写千米、米和英里的显示名称。' },
     (root, { amount, units: labels }) => {
       if (labels.length !== units.length) throw new Error('请依次填写 3 个单位名称')
       distinct(labels, 'units')
       if (!Number.isFinite(amount * units[0]!.factor)) throw new Error('距离过大，请减小 amount')
-      render(root, 'C44', { kind: 'unit', amount, units: units.map(({ factor }, i) => ({ factor, label: labels[i]! })) })
+      if (amount < source.C44.min) throw new Error('距离不能小于 0')
+      render(root, 'C44', { kind: 'unit', amount, min: source.C44.min,
+        units: units.map(({ factor }, i) => ({ factor, label: labels[i]! })) })
     }),
   C45: choices('C45', '点一项就能把它移到另一边。点列头的箭头可以一次移动整列。', '右边已经选好的项目，写 [] 可以全部留在左边。'),
   C46: recipe(

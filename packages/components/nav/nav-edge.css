@@ -1,6 +1,13 @@
-/* 真实列表与悬浮栏共享一格。留出首末行所需空间，浏览器处理滚动与回弹。 */
+/* The outside height stays fixed. A folding bar gives the covered space
+   back to the rows at the same rate as its layout projection. */
+@property --vq-bar-reserve {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .vq-nav-edge.vq-stack {
   --vq-bar-h: max(64px, calc(3.5rem + 10px));
+  --vq-bar-reserve: var(--vq-bar-h);
   --vq-port: 6em;
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -8,7 +15,11 @@
   isolation: isolate;
 }
 .vq-nav-edge.vq-nav-edge-top { --vq-bar-h: max(52px, 3.25rem); --vq-port: 9.6em; --vq-port-align: end; }
-.vq-nav-edge.vq-nav-audio { --vq-bar-h: max(102px, 5.5rem); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-edge:is(.vq-nav-audio,.vq-nav-browse) {
+    transition: --vq-bar-reserve var(--vq-morph,210ms) cubic-bezier(.2,.76,.27,1);
+  }
+}
 .vq-nav-edge > :is(header, nav, section), .vq-nav-edge > .vq-nav-scroll {
   grid-area: 1 / 1;
   align-self: end;
@@ -17,9 +28,11 @@
   /* Header and footer swap places on resize. Keep the list's numeric position. */
   overflow-anchor: none;
   height: calc(var(--vq-port) + var(--vq-bar-h));
-  padding-block-end: var(--vq-bar-h);
-  scroll-padding-block-end: var(--vq-bar-h);
-  mask-image: linear-gradient(black calc(var(--vq-port) - 4px), transparent calc(var(--vq-port) + 12px));
+  padding-block-end: var(--vq-bar-reserve);
+  scroll-padding-block-end: var(--vq-bar-reserve);
+  /* Alpha masks alone leave the invisible buttons interactive in WebKit. */
+  clip-path: inset(0 0 calc(var(--vq-bar-reserve) - 8px));
+  mask-image: linear-gradient(to top, transparent calc(var(--vq-bar-reserve) - 8px), black calc(var(--vq-bar-reserve) + 8px));
 }
 /* Both scrollports have an explicit height and a stretched grid column.
    Replacing their rows cannot resize the grid or the neighbouring controls. */
@@ -29,7 +42,7 @@
 .vq-nav-edge-top > .vq-nav-scroll {
   padding-block: var(--vq-bar-h) 0;
   scroll-padding-block: var(--vq-bar-h) 0;
-  mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 10px), black calc(var(--vq-bar-h) + 4px));
+  clip-path: inset(calc(var(--vq-bar-h) - 15px) 0 0);
 }
 /* A mask clips the scroller's own outline. Surround the exposed rows in
    the same grid cell, keeping focus off the floating controls. */
@@ -37,7 +50,7 @@
   content: '';
   grid-area: 1 / 1;
   align-self: var(--vq-port-align,start);
-  height: var(--vq-port);
+  height: calc(100% - var(--vq-bar-reserve));
   border-radius: 12px;
   outline: 3px solid var(--vq-accent);
   outline-offset: -1px;

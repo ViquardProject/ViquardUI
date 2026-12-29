@@ -1,5 +1,5 @@
 import { word } from '../shared/copy.js'
-import { dismissModal, stopSurface } from '../../dom/presence.js'
+import { dismissModal, stopSurface, travel } from '../../dom/presence.js'
 import { surface } from '../../dom/surface.js'
 import { returnTarget, type LayerSource } from './nav-handoff.js'
 
@@ -181,5 +181,5 @@ export function decision(panel: HTMLDialogElement, signal: AbortSignal,
 
 /** Bind a labelled native dialog with a form. Only the host's acknowledgement closes it. */
 export function bindConfirmation(panel: HTMLDialogElement, signal: AbortSignal, options: ConfirmationOptions) {
-  return decision(panel,signal,options,{})
+  return decision(panel,signal,options,{ enter: () => travel(panel,'alert',true) })
 }

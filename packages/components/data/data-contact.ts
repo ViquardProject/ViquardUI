@@ -53,14 +53,14 @@ export function bindDrag(
     for (const type of ['pointercancel', 'lostpointercapture'] as const) {
       listen(scope.signal, document, type, event => { if (id === event.pointerId) finish() })
     }
-    connectCancellation(scope.signal, cancel, handle,()=>locked && !!preview.rebase?.(last[axis]))
+    connectCancellation(scope.signal, cancel, handle, down.clientY, ()=>locked && !!preview.rebase?.(last[axis]))
   })
   const stop = () => cancel?.()
   signal.addEventListener('abort', stop, { once: true })
   return stop
 }
 
-function connectCancellation(signal: AbortSignal, cancel: () => void, handle:HTMLElement, rebase:()=>boolean): void {
+function connectCancellation(signal: AbortSignal, cancel: () => void, handle: HTMLElement, grabY: number, rebase: () => boolean): void {
   listen(signal, document, 'keydown', event => {
     if (event.key === 'Escape' || event.key === 'Tab') cancel()
   })
@@ -68,15 +68,15 @@ function connectCancellation(signal: AbortSignal, cancel: () => void, handle:HTM
   listen(signal, window, 'blur', cancel)
   listen(signal, window, 'pagehide', cancel)
   listen(signal, window, 'resize', cancel)
-  // Changing Reduce Motion can reflow cards above the grip. A browser
-  // scroll-anchor correction leaves the grab coordinate in the same place.
+  // A preference change can move content above the divider. The horizontal
+  // drag stays valid while the grab point still crosses the same track.
   const anchor=handle.matches('[role=separator]') ? handle.getBoundingClientRect() : null
   listen(signal, window, 'scroll', () => {
     if (rebase()) return
     if (anchor && handle.isConnected) {
       const rect=handle.getBoundingClientRect()
-      if (Math.abs(anchor.left-rect.left)<1 && Math.abs(anchor.top-rect.top)<1 &&
-          anchor.width===rect.width && anchor.height===rect.height) return
+      if (Math.abs(anchor.left - rect.left) < 1 && anchor.width === rect.width &&
+          grabY >= rect.top && grabY <= rect.bottom) return
     }
     cancel()
   })

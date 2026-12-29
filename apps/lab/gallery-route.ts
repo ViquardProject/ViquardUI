@@ -1,3 +1,4 @@
+import { tabMotion } from '../../packages/dom/transitions.js'
 import { folderMotion } from '../../packages/components/nav.js'
 import { playground } from './playground.js'
 import type { mountGallery } from './examples.js'
@@ -22,7 +23,8 @@ export function directory(signal: AbortSignal, close: () => void, reveal: () => 
   const side = get('sidebar')
   folders(side, signal)
   return (gallery: ReturnType<typeof mountGallery>) => {
-    const display = playground(gallery, signal)
+    const arrive = tabMotion(signal)
+    const display = playground(gallery, signal, arrive)
     const links = side.querySelectorAll<HTMLAnchorElement>('.lab-directory a')
     let current = ''
     function mark(id: string) {
@@ -45,7 +47,8 @@ export function directory(signal: AbortSignal, close: () => void, reveal: () => 
         close()
         if (current === id && target !== id) return
         const card = document.getElementById(id)!
-        if (current !== id) {
+        const changed = current !== id
+        if (changed) {
           if (!current) reveal()
           current = id
           display(id)
@@ -53,6 +56,7 @@ export function directory(signal: AbortSignal, close: () => void, reveal: () => 
         mark(id)
         card.focus({ preventScroll: true })
         window.scrollTo({top:0,behavior:'instant'})
+        if (changed && document.documentElement.dataset.ready) arrive(get('example'))
       } else {
         const exiting = current && !get('main').dataset.scene
         leave()

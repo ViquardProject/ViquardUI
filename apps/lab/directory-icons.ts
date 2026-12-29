@@ -28,7 +28,7 @@ const symbols: Record<string,string> = {
   C45:'arrow-right', C46:'calendar', C47:'user', C48:'list', C49:'eye-off', C50:'layers',
   C51:'menu', C52:'search', C53:'share', C54:'popup', C55:'check', C56:'image', C57:'plus',
   C58:'grid', C59:'image', C60:'chevron-down', C61:'sliders', C62:'menu', C63:'star', C64:'list',
-  C65:'folder', C66:'popup', C67:'rotate', C68:'navigation', C69:'pause', C70:'copy', C71:'image', C72:'info',
+  C65:'folder', C66:'popup', C67:'rotate', C68:'navigation', C69:'pause', C70:'copy', C71:'image', C72:'info', C73:'drop', C74:'calendar',
 }
 export function directoryIcon(id: string) {
   if (!paths[id]) return icon(symbols[id]!, 20)

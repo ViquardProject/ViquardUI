@@ -55,7 +55,7 @@ function palette(renderer: Renderer, invalidate: () => void, signal: AbortSignal
         else renderer.hide()
         return valid
       }
-      const color = readRail(bend)
+      const color = readRail(bend, !!scene && !!renderer.backing && !!thumb.closest('.vq-adjust-range'))
       valid = !!color
       if (color) {
         const ink = rgb(color.on)

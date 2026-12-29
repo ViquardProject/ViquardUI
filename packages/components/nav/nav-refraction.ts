@@ -2,21 +2,9 @@ import { bevel } from '../shared/bevel.js'
 import { localPixels } from '../../tokens/budget.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
-interface Row {
-  top: number
-  bottom: number
-  left: number
-  width: number
-  x: number
-  y: number
-  advance: number
-  value: string
-  font: string
-  ink: string
-  rule: string
-  line: number
-  heading?: HTMLElement
-}
+import { diffuse, intersects, type Row as Ink } from './nav-rows.js'
+
+type Row = Ink & { pinned?: boolean }
 
 interface Surface {
   left: number
@@ -59,6 +47,7 @@ function measure(list: HTMLElement, viewport: DOMRect, y: number, table: boolean
       line: top || -bottom
     }
     if (row.hasAttribute('data-vq-heading')) item.heading = row
+    if (table && css.position === 'sticky') item.pinned = true
     result.push(item)
   }
   return result
@@ -137,9 +126,9 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
   if (panel.header) ctx.rect(-panel.w/2,-panel.h/2,panel.w,panel.h)
   else contour(ctx,panel,0)
   ctx.clip()
-  if (!panel.header) {
+  if (panel.icon) {
     ctx.save()
-    ctx.globalAlpha = panel.icon ? .42 : .235
+    ctx.globalAlpha = .42
     ctx.scale(1.019,1.045)
     drawRows(ctx,rows,x,y)
     ctx.restore()
@@ -149,12 +138,8 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
     ctx.save()
     ctx.translate(row.x + row.advance/2 - x,row.y - y)
     ctx.scale(row.advance * .68 + 9,17)
-    const ink = ctx.createRadialGradient(0,0,0,0,0,1)
-    ink.addColorStop(0,row.ink)
-    ink.addColorStop(1,'transparent')
-    ctx.fillStyle = ink
-    ctx.globalAlpha = .14 * Number(row.heading?.style.getPropertyValue('--vq-heading-opacity') || 1)
-    ctx.fillRect(-1,-1,2,2)
+    ctx.globalAlpha = (panel.header || panel.icon ? .14 : .045) * Number(row.heading?.style.getPropertyValue('--vq-heading-opacity') || 1)
+    diffuse(ctx,row.ink)
     ctx.restore()
   }
   ctx.restore()
@@ -164,9 +149,7 @@ function scatter(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], x: 
  * No copy of the screen or readback of page pixels is involved. */
 function bend(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], scroll: number, fine: boolean) {
   const { left, top, w, h, header } = panel
-  const start = scroll + top
-  const active = rows.filter(row => row.top < start + h && row.bottom > start &&
-    row.left < left + w && row.left + row.width > left)
+  const active = rows.filter(row => intersects(row,panel,scroll))
   if (!active.length) return
   const depth = Math.min(header ? 7 : 11, h / 3, w / 3)
   const steps = fine ? 7 : 4, x = left + w / 2, y = top + h / 2
@@ -199,11 +182,21 @@ function bend(ctx: CanvasRenderingContext2D, panel: Surface, rows: Row[], scroll
   }
   ctx.restore()
 }
+
+// A horizontal pan translates the values, but not the frozen first column.
+function pan(rows: Row[], delta: number) {
+  for (const row of rows) if (!row.pinned) {
+    row.left += delta
+    row.x += delta
+  }
+}
+
 function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
   const table = bar.tagName === 'THEAD'
   const targets = Array.from(bar.querySelectorAll<HTMLElement>(table ? 'th' : '.vq-nav-crumbs > .vq-btn,.vq-playing,.vq-track-tabs'))
   if (!targets.length) targets.push(bar)
   let rows: Row[] | undefined
+  let left = 0
   let canvas: HTMLCanvasElement | undefined
   let height = 0
   const release = () => {
@@ -215,15 +208,17 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
     height = 0
   }
   const draw = (y: number, fine: boolean, dirty: boolean) => {
-    if (table && y===0) return false
+    if (table && y<=0) return false
     const port = list.getBoundingClientRect()
     if (!port.width || !port.height || port.bottom < 0 || port.top > innerHeight) return false
     const panels = surfaces(targets, port, table)
     if (!panels.length) return false
+    const offset = list.scrollLeft
     if (!rows || dirty) rows = measure(list, port, y, table)
+    else if (offset !== left) pan(rows,left-offset)
+    left = offset
     const ink = rows
-    if (!panels.some(p => ink.some(row => row.top < y + p.top + p.h && row.bottom > y + p.top &&
-      row.left < p.left + p.w && row.left + row.width > p.left))) return false
+    if (!panels.some(p => ink.some(row => intersects(row,p,y)))) return false
     const top = Math.floor(Math.min(...panels.map(panel => panel.top)))
     const bottom = Math.max(...panels.map(panel => panel.top + panel.h))
     if (dirty || !canvas || bottom - top > height) {
@@ -258,15 +253,19 @@ function renderer(list: HTMLElement, bar: HTMLElement, holder: HTMLElement) {
 // when the source changes, and release it when the bar leaves the viewport.
 function observe(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, update: () => void, stop: () => void) {
   const source = new MutationObserver(entries => {
-    // The heading fade and the pointer light do not change the cached row ink.
+    // The heading fade, pointer light and sticky wallpaper coordinates do
+    // not change row metrics. A change of sticky ink is observed separately.
     if (entries.every(entry => entry.attributeName === 'style' && entry.target instanceof HTMLElement &&
       (entry.target === bar || entry.target.matches('[data-vq-heading],thead *') ||
+        entry.target.tagName === 'TBODY' && entry.target.style.length === 1 && entry.target.style.getPropertyValue('--vq-covered') ||
+        entry.target.hasAttribute('data-vq-pin') && entry.target.style.length === 2 &&
+          entry.target.style.getPropertyValue('--vq-cell-port') && entry.target.style.getPropertyValue('--vq-cell-paper') ||
         entry.target.matches('[data-track]') && entry.target.hasAttribute('data-vq-lit')))) return
     if (entries.some(entry => entry.attributeName === 'data-private' || entry.attributeName === 'contenteditable')) stop()
     update()
   })
   source.observe(list, { childList: true, subtree: true, characterData: true,
-    attributeFilter:['hidden','data-vq-reflect','data-private','contenteditable','dir','class','aria-current','style'] })
+    attributeFilter:['hidden','data-vq-reflect','data-vq-pin','data-private','contenteditable','dir','class','aria-current','style'] })
   source.observe(bar, { attributeFilter: ['data-compact','data-seeking'] })
   for (let parent = list.parentElement; parent; parent = parent.parentElement) {
     source.observe(parent,{ attributeFilter: parent === document.documentElement ?
@@ -274,7 +273,7 @@ function observe(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, updat
       ['hidden','data-private','contenteditable','dir'] })
   }
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
-  size?.observe(list)
+  size?.observe(list,{box:'border-box'})
   size?.observe(bar)
   const view = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
     if (entries[entries.length - 1]?.isIntersecting) update()
@@ -301,7 +300,7 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
   layer.append(holder)
   list.parentElement.append(layer)
   const paint = renderer(list,bar,holder)
-  let left = list.scrollLeft, frame = 0, dirty = true
+  let frame = 0, dirty = true
   const stop = () => {
     cancelFrame(frame)
     frame = 0
@@ -315,14 +314,13 @@ export function reflection(list: HTMLElement, bar: HTMLElement, signal: AbortSig
     cancelFrame(frame)
     frame = 0
     if (!permitted()) return stop()
-    if (!paint.draw(y,document.documentElement.dataset.tier === 'L2',dirty || left !== list.scrollLeft)) paint.release()
+    if (!paint.draw(y,document.documentElement.dataset.tier === 'L2',dirty)) paint.release()
     holder.style.setProperty('--vq-scroll-y', -y + 'px')
     dirty = false
-    left = list.scrollLeft
     if (paint.moving()) frame = requestFrame(follow)
   }
   function follow() {
-    draw(Math.max(0,Math.min(list.scrollTop,list.scrollHeight - list.clientHeight)))
+    draw(list.scrollTop)
   }
   function update() {
     dirty = true

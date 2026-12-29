@@ -60,7 +60,6 @@
 }
 .vq-adjust-number input::-webkit-inner-spin-button,
 .vq-adjust-number input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.vq-adjust-number input:focus { background: var(--vq-surface); }
 .vq-adjust-axis, .vq-adjust-segments {
   display: flex;
   position: relative;

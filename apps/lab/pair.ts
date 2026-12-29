@@ -12,30 +12,30 @@ function command(key: string, symbol: string, label: string) {
 }
 
 const menu = `<div hidden class="vq-float vq-union-menu">
-  <div id="vq-thread-menu" role="menu" aria-label="对话操作" lang="en">
-    ${command('new','note-pencil','New Thread')}
+  <div id="vq-thread-menu" role="menu" aria-label="对话操作">
+    ${command('new','note-pencil','新建对话')}
     <div role="separator"></div>
     <div role="presentation" data-thread-context lang="zh-CN"></div>
-    ${command('pin','push-pin','Pin')}
-    ${command('rename','pencil-simple','Rename')}
-    ${command('copy','copy','Copy thread ID')}
-    ${command('archive','archive','Archive')}
+    ${command('pin','push-pin','置顶')}
+    ${command('rename','pencil-simple','重命名')}
+    ${command('copy','copy','复制对话 ID')}
+    ${command('archive','archive','归档')}
     <div role="separator"></div>
-    ${command('agents','robot','Subagents')}
-    ${command('changes','git-branch','Changes')}
-    ${command('files','folder','Files')}
+    ${command('agents','list','子任务')}
+    ${command('changes','git-branch','文件更改')}
+    ${command('files','folder','项目文件')}
   </div>
 </div>`
 
 const preview = `<div class="lab-pair">
   <div class="lab-pair-head">
     <img class="lab-pair-water" alt="" draggable="false" loading="lazy">
-    <div class="lab-pair-name"><strong data-thread-title>研究网页端 Liquid Glass 实现</strong>
+    <div class="lab-pair-name"><strong data-thread-title>画廊工具栏的拖动反馈</strong>
       <span data-thread-subtitle>本机 · Viquard UI</span></div>
     <span id="lab-pull-hint">拉动波形，松手回弹</span>
     <div class="vq-union" role="group" data-split aria-label="对话工具">
-      <button type="button" class="vq-action" data-primary aria-describedby="lab-pull-hint" aria-label="融合按钮" title="融合按钮">${glyph('waveform',21)}</button>
-      <button type="button" class="vq-action" aria-label="更多对话操作" title="更多对话操作"
+      <button type="button" class="vq-action" data-primary aria-describedby="lab-pull-hint" aria-label="融合按钮" data-vq-tip="融合按钮">${glyph('waveform',21)}</button>
+      <button type="button" class="vq-action" aria-label="更多对话操作" data-vq-tip="更多对话操作"
         aria-haspopup="menu" aria-expanded="false" aria-controls="vq-thread-menu">${glyph('dots-three',24)}</button>
     </div>
     ${menu}
@@ -63,8 +63,8 @@ function spacing(root: HTMLElement, pair: HTMLElement, signal: AbortSignal) {
   background.src = artwork('coast')
   const reflect = () => {
     const label = pair.hasAttribute('data-split') ? '融合按钮' : '分离按钮'
-    if (primary.title !== label) {
-      primary.title = label
+    if (primary.dataset.vqTip !== label) {
+      primary.dataset.vqTip = label
       primary.setAttribute('aria-label',label)
     }
     for (const el of ends) {

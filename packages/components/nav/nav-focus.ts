@@ -105,12 +105,25 @@ function watchDensity(draw: () => void, signal: AbortSignal) {
   },signal)
 }
 
+// Some compositors drop backdrop-filter on sticky table rows. Only the
+// registered reflection should transmit their ink through the heading.
+function tableEdge(scroller: HTMLElement, signal: AbortSignal) {
+  if (!scroller.hasAttribute('data-vq-reflect')) return
+  const body = scroller.querySelector('tbody')
+  if (!body) return
+  const clip = (y: number) => body.style.setProperty('--vq-covered', Math.max(0, y) + 'px')
+  clip(scroller.scrollTop)
+  signal.addEventListener('abort', () => body.style.removeProperty('--vq-covered'), { once: true })
+  return clip
+}
+
 export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: AbortSignal): void {
   const density = new ScrollDensity()
   const wide = bar.hasAttribute('data-adaptive') ? matchMedia('(min-width: 701px)') : null
   const frame = scroller.parentElement
   const morph = bar.matches('.vq-nav-dock,.vq-nav-player') ? layoutMotion(bar, signal) : undefined
   const drawReflection = reflection(scroller, bar, signal)
+  const clipRows = bar.tagName === 'THEAD' ? tableEdge(scroller, signal) : undefined
   const crumbs = bar.querySelector<HTMLElement>('.vq-nav-crumbs')
   let scheduled = 0
   const refresh = () => {
@@ -118,13 +131,21 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     const locked = Boolean(bar.querySelector(':focus-visible, :active, [aria-expanded="true"]'))
     const top = scroller.scrollTop
     const max = scroller.scrollHeight - scroller.clientHeight
-    const compact = density.update(top, max, locked, reduced())
+    // Shortening the bottom padding can clamp scrollTop to a smaller maximum.
+    // Keep the current density until the finger actually leaves that edge.
+    const clamped = top >= max - 1 && bar.matches('.vq-nav-player[data-compact],.vq-nav-dock[data-compact]')
+    const compact = density.update(top, max, locked || clamped, reduced())
+    // Clamp the controls, but pass WebKit's elastic offset to the optical
+    // layer. Its cached row positions come from the moving content.
     const y = Math.max(0, Math.min(top, max))
     if (crumbs) foldTitle(scroller,crumbs,y)
-    if (bar.tagName === 'THEAD') bar.style.setProperty('--vq-edge-opacity', String(Math.min(1, y / 24)))
+    if (bar.tagName === 'THEAD') {
+      bar.style.setProperty('--vq-edge-opacity', String(Math.min(1, y / 24)))
+      clipRows?.(top)
+    }
     const upper = wide?.matches && frame
     if (bar.hasAttribute('data-compact') === (compact && !upper) &&
-      (!wide || frame?.hasAttribute('data-compact') === (compact && !!upper))) return drawReflection(y)
+      (!wide || frame?.hasAttribute('data-compact') === (compact && !!upper))) return drawReflection(top)
     const change = () => {
       if (wide) frame?.toggleAttribute('data-compact', compact && !!upper)
       bar.toggleAttribute('data-compact', compact && !upper)
@@ -132,7 +153,7 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     }
     if (morph) morph(change)
     else change()
-    drawReflection(y)
+    drawReflection(top)
   }
   const draw = () => { if (!scheduled) scheduled = requestFrame(refresh) }
   bar.closest('.vq-nav-browse')?.addEventListener('focusout', draw, { signal })
@@ -147,9 +168,7 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
     window.addEventListener('resize', draw, { signal })
   }
   watchDensity(draw,signal)
-  signal.addEventListener('abort', () => {
-    cancelFrame(scheduled)
-  }, { once: true })
+  signal.addEventListener('abort', () => cancelFrame(scheduled), { once: true })
 }
 
 /** 查询、光标由输入元素持有。取消返回按钮，清除保留焦点。 */

@@ -1,15 +1,18 @@
 import { flipGroup } from '../../dom/morph.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { seatCurve } from '../../tokens/timing.js'
 import { orderedLocalTimes } from '../../core/data.js'
+import { afterFormReset } from '../shared/field-reset.js'
 import { listen } from './data-events.js'
+import { bindLocalEditor, localValue, withinBounds } from './data-local.js'
 
-/** Fallback for engines without field-sizing. Preserve the native value and
- * caret and leave overflow scrolling to the textarea at its CSS maximum. */
+/** Use native sizing where enabled. A field with fixed sizing also needs
+ * to fit on width changes, before the user focuses or edits its text. */
 export function bindAutoSize(field: HTMLTextAreaElement, signal: AbortSignal) {
-  if (CSS.supports('field-sizing', 'content')) return
+  if (CSS.supports('field-sizing', 'content') && getComputedStyle(field).getPropertyValue('field-sizing') === 'content') return
   const original = field.style.height
-  let width = 0
+  let width = 0, frame = 0
   function fit() {
     if (signal.aborted || !field.clientWidth) return
     width = field.clientWidth
@@ -20,14 +23,21 @@ export function bindAutoSize(field: HTMLTextAreaElement, signal: AbortSignal) {
     field.scrollTop = scroll
   }
   listen(signal, field, 'input', fit)
-  field.form?.addEventListener('reset', () => queueMicrotask(fit), { signal })
+  afterFormReset(field.form, signal, fit)
+  // Measuring and writing the observed box in the same delivery can
+  // trigger a ResizeObserver loop when the column count changes.
   const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-    if (width !== field.clientWidth) fit()
+    if (frame || !field.clientWidth || width === field.clientWidth) return
+    frame = requestFrame(() => {
+      frame = 0
+      if (width !== field.clientWidth) fit()
+    })
   })
   size?.observe(field)
   const style = new MutationObserver(fit)
   style.observe(field, { attributeFilter: ['class', 'rows'] })
   signal.addEventListener('abort', () => {
+    cancelFrame(frame)
     size?.disconnect()
     style.disconnect()
     field.style.height = original
@@ -64,27 +74,63 @@ interface LocalRange {
   end: HTMLInputElement
   form: HTMLFormElement
   status: HTMLElement
-  messages: { saved: string, invalid: string, cancelled: string, dirty: string }
+  messages: { saved: string, invalid: string, cancelled: string, dirty: string, format?: string, outside?: string }
 }
 
 export function bindLocalRange(fields: LocalRange, signal: AbortSignal): void {
+  if (signal.aborted) return
   const { start, end, form, status, messages } = fields
-  function report(message: string, invalid = false): void {
+  const local = [start, end].filter(field => field.hasAttribute('data-local'))
+  const readouts = local.map(field => {
+    // Keep the browser's constraint API, but render validation in the host.
+    listen(signal, field, 'invalid', event => {
+      event.preventDefault()
+      report(field.validationMessage || messages.invalid, field)
+    })
+    signal.addEventListener('abort', () => field.setCustomValidity(''), { once: true })
+    return bindLocalEditor(field, signal)
+  })
+  function report(message: string, invalid?: HTMLInputElement): void {
     status.textContent = message
-    end.setAttribute('aria-invalid', String(invalid))
+    start.setAttribute('aria-invalid', String(invalid === start))
+    end.setAttribute('aria-invalid', String(invalid === end))
   }
-  listen(signal, form, 'input', () => report(messages.dirty))
-  listen(signal, form, 'reset', () => report(messages.cancelled))
+  function validate() {
+    const a = localValue(start), b = localValue(end)
+    let first: HTMLInputElement | undefined
+    for (const field of local) {
+      const value = field === start ? a : b
+      const error = !value ? messages.format ?? messages.invalid
+        : !withinBounds(field, value) ? messages.outside ?? messages.invalid
+        : field === end && a && !orderedLocalTimes(a, b) ? messages.invalid : ''
+      field.setCustomValidity(error)
+      if (error && !first) first = field
+    }
+    return { a, b, first }
+  }
+  validate()
+  listen(signal, form, 'input', () => { validate(); report(messages.dirty) })
+  afterFormReset(form, signal, () => {
+    for (const display of readouts) display()
+    validate()
+    report(messages.cancelled)
+  })
   listen(signal, form, 'submit', event => {
     event.preventDefault()
+    const { a, b, first } = validate()
+    if (first) {
+      report(first.validationMessage || messages.invalid, first)
+      first.focus()
+      return
+    }
     if (!form.reportValidity()) return
-    if (!orderedLocalTimes(start.value, end.value)) {
-      report(messages.invalid, true)
+    if (!orderedLocalTimes(a, b)) {
+      report(messages.invalid, end)
       end.focus()
       return
     }
-    start.defaultValue = start.value
-    end.defaultValue = end.value
+    start.defaultValue = a
+    end.defaultValue = b
     report(messages.saved)
   })
 }

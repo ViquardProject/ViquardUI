@@ -175,23 +175,46 @@ async function reverse(page) {
   near((await center(button))[0],split)
 }
 
+// 折射和反射已合成在画布内。合并、拉开和回弹时都只应看到这一份影像。
+async function transmission(page,count) {
+  const layers = await page.locator(pair+' .vq-union-film:visible').evaluateAll(films=>films.map(film=>{
+    const canvas = film.querySelector('canvas')
+    if (!canvas) return { image:'缺少折射画布' }
+    const css = getComputedStyle(film)
+    const sample = document.createElement('canvas').getContext('2d')
+    sample.canvas.width=sample.canvas.height=1
+    sample.fillStyle = css.backgroundColor
+    sample.fillRect(0,0,1,1)
+    return {
+      film:Number(css.opacity), image:Number(getComputedStyle(canvas).opacity),
+      center:canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data[3],
+      tint:sample.getImageData(0,0,1,1).data[3], coat:css.backgroundImage,
+      overlay:getComputedStyle(film,'::after').content, blur:css.backdropFilter || css.webkitBackdropFilter || 'none'
+    }
+  }))
+  assert.equal(layers.length,count,'合并时只有一块玻璃，拉开后两端各有独立画布')
+  for (const layer of layers) assert.deepEqual(layer,{
+    film:1,image:1,center:255,tint:0,coat:'none',overlay:'none',blur:'none'
+  },'原图应完整透过镜面，底色、叠层和额外模糊会改变折射结果')
+}
+
 async function optics(page) {
   await page.locator(handle+' canvas').waitFor()
-  const transmission = () => page.locator(handle+' canvas').evaluate(el=>Number(getComputedStyle(el).opacity))
-  const resting = await transmission()
-  assert(resting >= .88, 'The photograph must remain visible at rest')
+  await transmission(page,1)
   async function cover(ramp) {
     await page.locator('.lab-pair-water').evaluate(async (img,ramp) => {
       let url = document.getElementById('art-coast').textContent
       if (ramp) {
-        // A linear red ramp makes vertical source positions measurable.
+        // Match the cover's rendered dimensions so one level of red
+        // measures one CSS pixel even when the file list sets its height.
+        const box=img.getBoundingClientRect()
         const source=document.createElement('canvas')
-        source.width=600
-        source.height=158
+        source.width=Math.round(box.width)
+        source.height=Math.round(box.height)
         const ctx=source.getContext('2d')
-        for (let y=0;y<158;y++) {
+        for (let y=0;y<source.height;y++) {
           ctx.fillStyle='rgb('+y+',0,0)'
-          ctx.fillRect(0,y,600,1)
+          ctx.fillRect(0,y,source.width,1)
         }
         url=source.toDataURL()
       }
@@ -212,8 +235,7 @@ async function optics(page) {
     await next(page)
     await page.locator(handle+' canvas').waitFor()
   }
-  await cover(true)
-  const result = await page.locator(handle+' canvas').evaluate(el=>{
+  const sampleRamp = () => page.locator(handle+' canvas').evaluate(el=>{
     const ctx = el.getContext('2d')
     const x = Math.round(el.width*.25)
     const sample = y => {
@@ -222,6 +244,8 @@ async function optics(page) {
     }
     return {top:sample(2),center:sample(Math.floor(el.height/2)),bottom:sample(el.height-3)}
   })
+  await cover(true)
+  const result = await sampleRamp()
   near(result.center,32)
   assert(result.top > 20 && result.bottom < 44,JSON.stringify(result))
   const [x,y] = await center(page.locator(wave))
@@ -229,7 +253,7 @@ async function optics(page) {
   await page.mouse.down()
   await page.mouse.move(x-116,y+47)
   await next(page)
-  assert(await transmission() > resting, 'Pulling the lens should reveal more of the picture')
+  await transmission(page,2)
   const heights = await page.locator(pair+' canvas').evaluateAll(nodes=>nodes.map(el=>{
     const [r,g] = el.getContext('2d').getImageData(el.width/2,el.height/2,1,1).data
     return r-g
@@ -241,6 +265,21 @@ async function optics(page) {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await settled(page)
+  await transmission(page,1)
+  // Reproduce a fractional cover just above the texture budget, even on
+  // systems whose fonts give the file list an integer height. Keep the
+  // toolbar anchored at the same distance from the top and right edges.
+  const water = page.locator('#C37 .lab-pair-water')
+  const original = await water.getAttribute('style')
+  await water.evaluate(img=>{ Object.assign(img.style,{left:'auto',width:'555.3125px',height:'180.5px'}) })
+  await cover(true)
+  const fractional = await sampleRamp()
+  near(fractional.center,32)
+  assert(fractional.top > 20 && fractional.bottom < 44,JSON.stringify(fractional))
+  await water.evaluate((img,style)=>{
+    if (style===null) img.removeAttribute('style')
+    else img.setAttribute('style',style)
+  },original)
   await cover(false)
 }
 

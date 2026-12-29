@@ -1,3 +1,4 @@
+import { utilities } from './utilities.js'
 import { basic } from './basic.js'
 import { adjust } from './adjust.js'
 import { navigation } from './nav.js'
@@ -8,4 +9,4 @@ import { fields } from './fields.js'
 import { surfaces } from './surfaces.js'
 import { collection } from './collection.js'
 
-export const demos = [...basic, ...adjust, ...navigation, pairDemo, ...data, ...fields, ...surfaces, ...collection]
+export const demos = [...basic, ...adjust, ...navigation, pairDemo, ...data, ...fields, ...surfaces, ...collection, ...utilities]

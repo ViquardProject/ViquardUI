@@ -13,6 +13,48 @@ export function brightnessMarkup(label: string, low: number, high: number, unit:
   return rangeMarkup({ label, labels: [label + '下限', label + '上限'], entryLabel: '数值', low, high, unit });
 }
 
+// Sample imports in successive time intervals. The visible total is computed
+// from the same series that supplies the bars.
+const imports = {
+  日: ['今天', [0, 0, 1, 3, 2, 2, 1, 0]],
+  周: ['本周', [3, 6, 2, 4, 7, 5, 9]],
+  月: ['本月', [25, 38, 17, 36]],
+  年: ['今年', [92, 75, 105, 68, 87, 92, 60, 116]],
+} as const
+
+function period(root: HTMLElement, signal: AbortSignal) {
+  bindAdjust(root, signal)
+  const output = root.querySelector('output')
+  if (!output) return
+  const bars = root.querySelector('.lab-period-bars')!
+  function summarize() {
+    const key = root.querySelector<HTMLInputElement>('input:checked')!.value as keyof typeof imports
+    if (!Object.hasOwn(imports,key)) {
+      output!.textContent = key
+      bars.replaceChildren()
+      return
+    }
+    const [label, values] = imports[key]
+    const peak = Math.max(...values)
+    const total = Array.from<number>(values).reduce((a, b) => a + b, 0)
+    output!.textContent = label + '导入 ' + total + ' 张照片'
+    bars.replaceChildren(...values.map(n => {
+      const bar = document.createElement('i')
+      bar.style.height = n / peak * 100 + '%'
+      return bar
+    }))
+  }
+  root.addEventListener('change', summarize, { signal })
+  summarize()
+}
+
+export function periodMarkup(items: string[], index: number) {
+  return `<div class="lab-period vq-stack">
+    ${segmentsMarkup({ label:'查看周期', name:'period', items, index })}
+    <div><output></output><div class="lab-period-bars" aria-hidden="true"></div></div>
+  </div>`
+}
+
 export const adjust: Demo[] = [
   {
     id: 'C03', title: '开关', name: 'Switch',
@@ -34,7 +76,7 @@ export const adjust: Demo[] = [
   },
   {
     id: 'C08', title: '分段选择', name: 'Segmented Control',
-    html: segmentsMarkup({ label: '查看周期', name: 'period', items: ['日', '周', '月', '年'], index: 1 }),
-    mount: bindAdjust,
+    html: periodMarkup(['日', '周', '月', '年'], 1),
+    mount: period,
   },
 ];

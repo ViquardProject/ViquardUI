@@ -1,3 +1,4 @@
+import { stopSurface } from '../../dom/presence.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { spring } from '../../core/adjust-motion.js'
 import { expandSheet } from '../../core/nav.js'
@@ -54,6 +55,7 @@ function position(panel: HTMLDialogElement, limit: number) {
 
 export function rest(panel: HTMLDialogElement) {
   flights.delete(panel)
+  if (panel.hasAttribute('data-enter') && !panel.hasAttribute('data-leaving')) stopSurface(panel)
   panel.removeAttribute('data-enter')
   if (!panel.matches('[data-grab],[data-landing]')) return
   panel.removeAttribute('data-grab')
@@ -163,7 +165,7 @@ export function grabSheet(handle: HTMLElement, panel: HTMLDialogElement, signal:
   }
   handle.addEventListener('dragstart', event => event.preventDefault(), { signal })
   handle.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || drag) return
+    if (!event.isPrimary || event.button !== 0 || drag || panel.hasAttribute('data-leaving')) return
     drag = begin(panel,event)
     if (!drag) return
     try {

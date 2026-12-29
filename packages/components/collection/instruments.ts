@@ -3,6 +3,7 @@ import { motionAllowed, watchPreferences } from '../../dom/preferences.js'
 import { word } from '../shared/copy.js'
 import { lift, progress } from './lift.js'
 import { photoLens } from './photo.js'
+import { axisLabels, comparisonLabels } from './labels.js'
 
 export interface CollectionBinding { beforeImage?:string; afterImage?:string }
 const clamp=(x:number,max=1)=>Math.max(0,Math.min(max,x))
@@ -18,9 +19,11 @@ function artwork(frame:HTMLElement,input:HTMLInputElement,signal:AbortSignal,opt
   return photoLens(frame,input,signal)
 }
 
-function display(frame:HTMLElement,input:HTMLInputElement,kind:string) {
+function display(frame:HTMLElement,input:HTMLInputElement,kind:string,signal:AbortSignal) {
   const ticks=Array.from(frame.parentElement!.querySelectorAll<HTMLElement>('.vc-years span'))
   const dot=frame.querySelector('i')!, output=frame.parentElement!.querySelector('output')
+  const labels=kind==='chart'?axisLabels(ticks,signal):kind==='compare'?comparisonLabels(frame,signal):undefined
+  const [before,after]=Array.from(frame.querySelectorAll('span'),el=>el.textContent??'')
   const height=(n:number)=>Number(ticks[n]?.dataset.y??50)
   function chartY(n:number) {
     const index=Math.floor(n),top=height(index)
@@ -41,9 +44,10 @@ function display(frame:HTMLElement,input:HTMLInputElement,kind:string) {
       const tick=ticks[n]!, value=tick.dataset.val!
       label=word(frame,'point',{label:tick.textContent!,value},value)
       ticks.forEach((t,i)=>t.toggleAttribute('data-active',n===i))
-    }else if(kind==='compare')label=word(frame,'ratio',{value:n},label)
+    }else if(kind==='compare')label=word(frame,'ratio',{value:n,rest:100-n,before:before!,after:after!},label)
+    labels?.(n)
     if(output)output.textContent=label
-    input.setAttribute('aria-valuetext',label)
+    input.setAttribute('aria-valuetext',kind==='dial'?word(frame,'ratio',{value:n},label):label)
   }
   return {paint,announce,chartY}
 }
@@ -178,7 +182,7 @@ export function instrument(el:HTMLElement,signal:AbortSignal,opts:CollectionBind
   const photo=kind==='compare'?artwork(frame,input,signal,opts):undefined
   const lens=frame.querySelector<HTMLElement>('.vq-crystal')!
   const fluid=lift(lens,kind,signal,photo?.shape)
-  const view=display(frame,input,kind)
+  const view=display(frame,input,kind,signal)
   let position=input.valueAsNumber,pending=0
   function place(n:number) {
     position=n

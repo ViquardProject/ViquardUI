@@ -1,7 +1,10 @@
 import { escape } from '../../core/markup.js'
 import { attach } from '../shared/field-control.js'
 import { bindValue } from '../shared/field-value.js'
-import { popover } from './nav-popup.js'
+import { surfaceAnchor, placement } from './nav-popup.js'
+import { colorActions, colorArea, colorEditor } from '../shared/color-editor.js'
+import { onAccent } from '../shared/color.js'
+export { onAccent } from '../shared/color.js'
 
 interface Swatch {
   name: string
@@ -16,100 +19,96 @@ const check = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16
 
 /** Define --vq-color and --vq-on-color on the label. The radio owns selection, focus and arrow keys. */
 export function swatchMarkup({ name, value, label, checked, disabled }: Swatch) {
-  return `<label class="vq-swatch" data-hue="${escape(value)}" title="${escape(label)}">
+  return `<label class="vq-swatch" data-hue="${escape(value)}" data-vq-tip="${escape(label)}">
     <input type="radio" name="${escape(name)}" value="${escape(value)}" aria-label="${escape(label)}"
       ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>${check}</label>`
-}
-
-/** Pick the higher contrast of the black and white foregrounds for an opaque sRGB color. */
-export function onAccent(hex: string) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new RangeError('Expected a six-digit sRGB hex color')
-  const channel = (i: number) => {
-    const n = parseInt(hex.slice(i,i+2),16) / 255
-    return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4
-  }
-  const luma = .2126 * channel(1) + .7152 * channel(3) + .0722 * channel(5)
-  return (luma + .05) ** 2 > .0525 ? '#000000' : '#ffffff'
 }
 
 const palette = ['#007aff','#6250d3','#be39ab','#ce2251','#ec5228','#ff9f0a',
   '#059668','#0e9c93','#ffffff','#b4b4bb','#626268','#1c1c1e']
 
-function paletteContent(id: string, field: HTMLElement) {
+function paletteContent(id:string, field:HTMLElement) {
   const {preset,hex,format,example}=field.dataset
   const rows = palette.map(value => swatchMarkup({name:id,value,label:value.toUpperCase()}))
+  const input = `<label><input class="vq-field" type="text" dir="ltr" data-hex-editor autocomplete="off"
+    spellcheck="false" aria-label="${escape(hex || format || 'HEX')}" placeholder="${escape(example || '#RRGGBB')}"></label>`
   return `<div>
+    <div class="vq-color-head">${colorActions(field,input)}</div>
+    <div class="vq-color-note" role="status"></div>
+    ${colorArea(field)}
     <div role="radiogroup" aria-label="${escape(preset || field.getAttribute('aria-label') || id)}">${rows.join('')}</div>
-    <label><span>${escape(format ?? '#')}</span><input class="vq-field" type="text" maxlength="7" dir="ltr" autocomplete="off"
-      spellcheck="false" aria-label="${escape(hex || format || '#')}" placeholder="${escape(example || '')}"></label>
   </div>`
 }
 
-function bindHex(hex: HTMLInputElement, signal: AbortSignal, choose: (value: string) => void) {
-  let composing = false
-  function apply() {
-    if (composing) return false
-    const value = hex.value.trim().replace(/^#/,'')
-    if (!/^[0-9a-f]{6}$/i.test(value)) {
-      hex.setAttribute('aria-invalid','true')
-      return false
-    }
-    hex.removeAttribute('aria-invalid')
-    choose('#' + value.toLowerCase())
-    return true
-  }
-  function edit() {
-    hex.removeAttribute('aria-invalid')
-    if (/^#?[0-9a-f]{6}$/i.test(hex.value)) apply()
-  }
-  hex.addEventListener('compositionstart', () => { composing = true },{signal})
-  hex.addEventListener('compositionend', () => { composing = false; edit() },{signal})
-  hex.addEventListener('input', e => {
-    if (!composing && !(e instanceof InputEvent && e.isComposing)) edit()
-  },{signal})
-  hex.addEventListener('change',apply,{signal})
-  return apply
+function positionColor(button: HTMLElement, panel: HTMLElement) {
+  const box = button.getBoundingClientRect()
+  const view = window.visualViewport
+  const top = view?.offsetTop ?? 0, height = view?.height ?? innerHeight
+  const available = Math.max(box.top - top,top + height - box.bottom) - 26
+  // Reserve space for five rows of touch targets and their gaps. Under
+  // magnification the controls can wrap and cover the anchor if necessary.
+  const rows = 272, shortest = 96
+  const limit = available < rows + shortest ? height - 20 : available
+  panel.style.maxHeight = Math.max(0,height - 20) + 'px'
+  panel.style.maxWidth = Math.max(0,(view?.width ?? innerWidth) - 16) + 'px'
+  panel.style.setProperty('--vq-plane-limit',Math.max(shortest,limit - rows) + 'px')
+  placement(button,panel)
+  panel.toggleAttribute('data-cover',panel.offsetHeight > available)
 }
 
-/** The color control accepts a swatch or an exact hex value. Partial edits never enter the form. */
+function colorPanel(button: HTMLButtonElement, panel: HTMLElement, signal: AbortSignal) {
+  const layer = surfaceAnchor(button,panel,signal,() => positionColor(button,panel))
+  const body = panel.firstElementChild!
+  const resize = new ResizeObserver(() => { if (layer.isOpen()) layer.place() })
+  resize.observe(body)
+  signal.addEventListener('abort', () => resize.disconnect(),{once:true})
+  function toggle() {
+    if (layer.isOpen()) return layer.close(true)
+    layer.open()
+    body.scrollTop = 0
+    const selected = body.scrollHeight <= body.clientHeight && panel.querySelector<HTMLInputElement>('input:checked')
+    const target = selected || panel.querySelector<HTMLButtonElement>('[data-original]')!
+    target.focus({ preventScroll: true })
+  }
+  return { toggle,close:layer.close }
+}
+
+/** Native input owns form data and reset. Only committed colors reach the
+ * host. Intermediate drag positions and incomplete values stay local. */
 export function bindColor(field: HTMLInputElement, id: string, signal: AbortSignal) {
   if (signal.aborted || field.type !== 'color' || field.classList.contains('vq-form-value')) return
   const { button,panel,label } = attach(field,id,signal,'color')
   panel.innerHTML = paletteContent(id,field)
-  const hex = panel.querySelector<HTMLInputElement>('input[type=text]')!
   const colors = panel.querySelectorAll<HTMLInputElement>('input[type=radio]')
-  // Keep the radio group and its keyboard behaviour, but disassociate
-  // all internal editors from any surrounding form, including on reparent.
-  for (const editor of panel.querySelectorAll('input')) editor.setAttribute('form','')
+  for (const input of panel.querySelectorAll('input')) input.setAttribute('form','')
   for (const color of colors) {
     color.parentElement!.style.setProperty('--vq-color',color.value)
     color.parentElement!.style.setProperty('--vq-on-color',onAccent(color.value))
   }
-  const layer = popover(button,panel,signal)
-  const display = () => {
+  const layer = colorPanel(button,panel,signal)
+  const editor = colorEditor(panel,signal,field.value,field,next=>choose(next),()=>layer.close(true))
+  function display() {
     if (button.disabled) layer.close()
-    button.setAttribute('aria-label',label + '，' + field.value.toUpperCase())
+    const name = field.getAttribute('aria-label') || field.name || label || 'HEX'
+    panel.setAttribute('aria-label',name)
+    button.setAttribute('aria-label',name + '，' + field.value.toUpperCase())
     button.style.setProperty('--vq-color',field.value)
-    for (const color of colors) color.checked = color.value === field.value
-    if (hex !== document.activeElement) hex.value = field.value.toUpperCase()
-    hex.removeAttribute('aria-invalid')
+    for(const color of colors) color.checked=color.value===field.value
+    editor.sync(field.value)
   }
   const choose = bindValue(field,button,signal,display)
-  const apply = bindHex(hex,signal,choose)
-  button.addEventListener('click', () => {
-    if (!layer.isOpen()) return
-    display()
-    panel.querySelector<HTMLInputElement>('input:checked')?.focus({preventScroll:true})
+  field.addEventListener('click',event => {
+    event.preventDefault()
+    button.click()
   },{signal})
-  // Only the original input emits value changes to the host.
+  button.addEventListener('click', () => {
+    display()
+    editor.begin()
+    layer.toggle()
+  },{signal})
   panel.addEventListener('input', e => e.stopPropagation(),{signal})
   panel.addEventListener('change', e => {
     e.stopPropagation()
-    if (e.target instanceof HTMLInputElement && e.target.type === 'radio') choose(e.target.value)
-  },{signal})
-  panel.addEventListener('keydown', e => {
-    if (e.isComposing || e.key !== 'Enter') return
-    e.preventDefault()
-    if (e.target !== hex || apply()) layer.close(true)
+    if (e.target instanceof HTMLInputElement && e.target.type === 'radio') editor.select(e.target.value)
   },{signal})
 }

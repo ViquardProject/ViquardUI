@@ -10,6 +10,8 @@ export const union = { split: 298, join: 322, enter: 119, exit: 244, touchEnter:
 export const folder = { enter: 285, exit: 295, expand: 219, touchExpand: 298 } as const
 export const stack = { base: 150, distance: 245 } as const
 
+export const adaptive = { fade: 140, exit: 100, change: 180 } as const
+
 // Normalised displacement fits. See docs/research/glass-curves.md for the
 // source frames, held-out points and the distinction between light and travel.
 export const rimCurve = 'cubic-bezier(.697,0,.345,1)'

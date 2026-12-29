@@ -13,10 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, chromium-2, firefox, webkit, webkit-2, pressure]
+        engine: [chromium, chromium-2, firefox, firefox-2, webkit, webkit-2, webkit-3, pressure]
     # Only the reviewed ref creation can opt into billable graphics hosts.
     runs-on: >-
-      ${{ (matrix.engine == 'pressure' || matrix.engine == 'firefox') && 'ubuntu-24.04' ||
+      ${{ (matrix.engine == 'pressure' || startsWith(matrix.engine, 'firefox')) && 'ubuntu-24.04' ||
           contains(github.event.head_commit.message, '[render-xlarge]') && 'macos-26-xlarge' ||
           'macos-26' }}
     timeout-minutes: 18
@@ -51,17 +51,17 @@ jobs:
           git diff --exit-code --stat HEAD
           if [[ "$ENGINE" == pressure ]]; then
             pnpm exec playwright install chromium
-          elif [[ "$ENGINE" == firefox ]]; then
+          elif [[ "${ENGINE%%-*}" == firefox ]]; then
             pnpm exec playwright install --with-deps firefox
             sudo apt-get install -y fonts-noto-cjk pulseaudio
           else
             system_profiler SPDisplaysDataType
             defaults write com.apple.universalaccess reduceTransparency -bool false
-            pnpm exec playwright install "${ENGINE%-2}"
+            pnpm exec playwright install "${ENGINE%%-*}"
           fi
       - name: Run assigned checks
         run: |
-          if [[ "$ENGINE" == firefox ]]; then
+          if [[ "${ENGINE%%-*}" == firefox ]]; then
             pulseaudio --start --exit-idle-time=-1
             xvfb-run -a --server-args="-screen 0 1600x1050x24 -nolisten tcp" node .github/ci/lanes.mjs
           else

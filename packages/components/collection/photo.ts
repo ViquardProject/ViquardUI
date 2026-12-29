@@ -1,4 +1,5 @@
-import { bevel } from '../shared/bevel.js'
+import { sampleGlass, transferTables } from '../../core/optics.js'
+import { bevel, rimLight } from '../shared/bevel.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
 import { requestFrame,cancelFrame } from '../../dom/scheduler.js'
 import { localPixels } from '../../tokens/budget.js'
@@ -34,10 +35,8 @@ function trace(target:ImageData,w:number,cut:number,before:ImageData,after:Image
   const margin=Math.max(21,radius*sx+1), mid=Math.max(margin,Math.min(w-margin,cut))
   // The outer ray can cross the frame edge. Its clamped pixel belongs
   // to the only visible image when the divider is at either stop.
-  const left=cut>0?before.data:after.data, right=cut<w?after.data:before.data
-  function index(x:number,y:number) {
-    return 4*(Math.max(0,Math.min(cols-1,Math.floor(x*scale)))+cols*Math.max(0,Math.min(2*reach-1,Math.floor(reach+y))))
-  }
+  const left=cut>0?before:after, right=cut<w?after:before
+  const lut=transferTables(), fine=side>small, dark=document.documentElement.dataset.theme==='dark'
   for(let j=0;j<side;j++) for(let i=0;i<side;i++){
     const x=((i+.5)/side*2-1)*radius,y=((j+.5)/side*2-1)*radius
     const r=Math.sqrt(x*x+y*y)
@@ -45,17 +44,18 @@ function trace(target:ImageData,w:number,cut:number,before:ImageData,after:Image
     const nx=x/r,ny=y/r,t=Math.min(1,(radius-r)/9)
     const ray=bevel(t)
     const d=r*.91-ray.inward*18
-    const outer=r+ray.outward*9
+    const outer=r+Math.min(reach-radius,ray.returning*9)
     const u=mid+nx*d*sx, v=mid+nx*outer*sx
-    const a=index(u,ny*d*sy), b=index(v,ny*outer*sy)
     const transmitted=u<cut?left:right,reflected=v<cut?left:right
     const fresnel=ray.weight*Math.min(1,Math.max(0,-ray.z*3))
     const k=4*(j*side+i)
-    for(let c=0;c<3;c++) {
-      const f=transmitted[a+c]!,g=reflected[b+c]!
-      out[k+c]=Math.sqrt(f*f+(g*g-f*f)*fresnel)
-    }
-    out[k+3]=Math.min(1,(radius-r)*2)*(185-132*t)
+    // Keep the whole transmitted triplet on its side of the moving seam.
+    const split=fine ? Math.min(.22,18*ray.split) : 0
+    sampleGlass(transmitted,lut,out,k,u*scale-.5,reach+ny*d*sy-.5,nx*split*sx*scale,ny*split*sy,
+      v*scale-.5,reach+ny*outer*sy-.5,fresnel,rimLight(nx,ny,radius-r,(x/radius+1)*.5,dark),reflected)
+    // A complete ray already contains its background. Avoid doubling the
+    // comparison seam by putting a second translucent image on top of it.
+    out[k+3]=Math.min(1,(radius-r)*2)*255
   }
 }
 

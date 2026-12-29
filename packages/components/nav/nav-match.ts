@@ -1,5 +1,7 @@
+import { visibleAnchor } from '../../dom/anchor.js'
+import { motionPlan, visibleBox } from '../../dom/transitions.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
-import { revealCurve, seatCurve } from '../../tokens/timing.js'
+import { adaptive, revealCurve, seatCurve } from '../../tokens/timing.js'
 
 // Measure the ink's position rather than the entire row. No duplicated title,
 // announcement or focus target, even during repeated back/forward navigation.
@@ -37,7 +39,7 @@ export function titleTransfer(signal: AbortSignal) {
     // title. Keep its baseline still unless a matching label was selected.
     if (!first || !label || label !== to.textContent?.trim()) {
       if (previousLabel === to.textContent) return
-      running = to.animate([{ opacity: .46 }, { opacity: 1 }], { duration: 154, easing: revealCurve })
+      running = to.animate([{ opacity: .76 }, { opacity: 1 }], { duration: adaptive.fade, easing: revealCurve })
       watchMotion(running)
       return
     }
@@ -74,26 +76,31 @@ export function rowTransfer(signal: AbortSignal) {
     }
     const mid = marker?.getBoundingClientRect()
     const sheen = marker && getComputedStyle(marker).backgroundPosition
+    const opacity = marker ? getComputedStyle(marker).opacity : '1'
     const moving = mid?.width && mid.height ? mid : undefined
     const first = previous.getBoundingClientRect()
+    const from = moving ?? first
+    const visible = visibleAnchor(moving ? marker! : previous, from) && !previous.closest('details:not([open]),[inert]')
     clear()
     change()
     const last = next.getBoundingClientRect()
-    if (!last.width || !first.width || signal.aborted || previous.closest('details:not([open]),[inert]')) return
+    if (signal.aborted || !visibleAnchor(next, last)) return
     marker = document.createElement('i')
     marker.setAttribute('aria-hidden', 'true')
     marker.className = 'vq-nav-mark'
     next.setAttribute('data-vq-mark', '')
     next.append(marker)
     const end = marker.getBoundingClientRect()
-    const { distance, translate } = moving ? delta(moving, end) : delta(first, last)
-    const stretch = Math.min(.19, distance / 780)
-    const timing = { duration: Math.min(320, 168 + Math.sqrt(distance) * 11), easing: seatCurve }
-    const a = marker.animate([
-      { translate, backgroundPosition: sheen || '-90% 0%', scale: moving ? moving.width / (end.width || 1) + ' ' + moving.height / (end.height || 1) : '1 1' },
+    const to = moving ? end : last
+    const plan = motionPlan('selection', visible ? from : null, to)
+    if (plan.mode === 'still') return clear()
+    const { distance, translate } = delta(from, to)
+    const stretch = Math.min(.075, distance / 1200)
+    const a = marker.animate(plan.mode === 'fade' ? [{ opacity: .68 }, { opacity: 1 }] : [
+      { translate, opacity, backgroundPosition: sheen || '-90% 0%', scale: moving ? moving.width / (end.width || 1) + ' ' + moving.height / (end.height || 1) : '1 1' },
       { scale: (1 - stretch * .38) + ' ' + (1 + stretch), offset: .5 },
-      { translate: '0px 0px', scale: '1 1', backgroundPosition:'190% 0%' }
-    ], timing)
+      { translate: '0px 0px', opacity: 1, scale: '1 1', backgroundPosition:'190% 0%' }
+    ], { duration: plan.duration, easing: seatCurve })
     flight = a
     a.id = 'vq-mark'
     watchMotion(a)
@@ -114,21 +121,21 @@ export function tabArrival(root: HTMLElement, signal: AbortSignal) {
     if (!motionAllowed() || signal.aborted || !panel.animate) return
     const tab = root.querySelector('[role=tab][aria-selected=true]')?.getBoundingClientRect()
     const bounds = panel.getBoundingClientRect()
-    if (!tab || !bounds.width || !tab.width) return
+    if (!tab || !tab.width || !visibleBox(bounds)) return
     if (progress < 1) {
       left *= 1 - progress
       right *= 1 - progress
       closed *= 1 - progress
     } else {
-      left = Math.max(0, tab.left - bounds.left)
-      right = Math.max(0, bounds.right - tab.right)
+      left = Math.min(8, Math.max(0, tab.left - bounds.left) * .03)
+      right = Math.min(8, Math.max(0, bounds.right - tab.right) * .03)
       closed = 1
     }
-    const clipPath = 'inset(0 ' + right + 'px ' + 18 * closed + '% ' + left + 'px round ' + 14 * closed + 'px)'
+    const clipPath = 'inset(0 ' + right + 'px 0 ' + left + 'px)'
     flight = panel.animate([
-      { clipPath, translate: '0px ' + -5 * closed + 'px', opacity: 1 - .82 * closed },
-      { clipPath: 'inset(0 0 0 0 round 0px)', translate: '0px 0px', opacity: 1 }
-    ], { duration: 172 + 96 * progress, easing: revealCurve })
+      { clipPath, opacity: 1 - .24 * closed },
+      { clipPath: 'inset(0)', opacity: 1 }
+    ], { duration: adaptive.change * (.6 + .4 * progress), easing: revealCurve })
     flight.id = 'vq-tab-reveal'
     watchMotion(flight)
   }

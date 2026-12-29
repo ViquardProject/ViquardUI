@@ -3,7 +3,7 @@
 .vq-sf details + details { border-top: 1px solid var(--vq-contour); }
 :where(:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]))
   .vq-sf :is(details[open],details[open] + details) { border-top-color: transparent; }
-.vq-sf details p { margin: 0; padding: 2px 8px 13px 36px; line-height: 1.62; color: var(--sf-sub); }
+.vq-sf details p { margin: 0; padding-block: 2px 13px; padding-inline: 35px 8px; line-height: 1.62; color: var(--sf-sub); }
 .vq-sf details > summary {
   display: flex;
   align-items: center;
@@ -21,12 +21,14 @@
 .vq-sf[data-vq-surface=accordion] > [data-glass=panel] { padding-block: 7px; }
 .vq-sf[data-vq-surface=notifications] > [data-glass=panel] { padding: 9px 14px 7px; }
 .vq-sf[data-vq-surface=notifications] .vq-sf-bar { padding-inline: 4px; gap: 7px; flex-wrap: wrap; }
-.vq-sf[data-vq-surface=notifications] button[data-read] { color: var(--vq-accent); font-size: var(--vq-subhead); padding: 0 4px; }
+.vq-sf[data-vq-surface=notifications] .vq-sf-bar strong { flex-basis: 2em; }
+.vq-sf[data-vq-surface=notifications] button[data-read] { color: var(--vq-accent); font-size: var(--vq-subhead); padding: 0 4px; margin-inline-start:auto; }
 .vq-sf[data-vq-surface=notifications] output { background: var(--sf-tint); min-width: 23px; padding: 2px 6px; font-size: .8rem; text-align: center; border-radius: 100px; }
 .vq-sf[data-vq-surface=notifications] details i { border-radius: 50%; width: 8px; height: 8px; background-color: var(--vq-accent); }
 .vq-sf[data-vq-surface=notifications] details[data-read] i { opacity: 0; scale: .4; visibility: hidden; }
 .vq-sf[data-vq-surface=notifications] details[data-read] span { color: var(--sf-sub); }
 .vq-sf[data-vq-surface=wizard] output { font-variant-numeric: tabular-nums; color: var(--sf-sub); }
+.vq-sf[data-vq-surface=wizard] output,.vq-sf[data-vq-surface=carousel] small { direction:ltr; }
 .vq-sf .vq-sf-track { display: flex; gap: 4px; margin: 12px 0 15px; }
 .vq-sf .vq-sf-track i { flex: 1; height: 4px; border-radius: 8px; background: var(--vq-press-fill); }
 .vq-sf .vq-sf-track i[data-done] { background: var(--vq-accent); }
@@ -81,18 +83,19 @@
   --vq-body-tint: calc(79% + 16% * var(--vq-glass-tint,.5));
   color: var(--vq-on-accent);
 }
+.vq-sf[data-vq-surface=dial] [data-quick] svg { transition: fill var(--sf-morph,0s); fill: transparent; }
 .vq-sf[data-vq-surface=dial] [data-quick] [aria-pressed=true] svg { fill: currentColor; }
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard output.vq-crystal {
   position: absolute;
   inset-inline-start: 13px;
   top: 13px;
   border-radius: 12px;
-  color: white;
+  color: var(--vq-ink);
   padding: 5px 10px;
   font-size: .82rem;
   max-width: calc(100% - 26px);
-  --vq-film-color: #131632;
-  --vq-body-tint: calc(57% + 22% * var(--vq-glass-tint,.5));
+  --vq-film-color: var(--vq-surface);
+  --vq-body-tint: calc(81% + 12% * var(--vq-glass-tint,.5));
 }
 .vq-sf[data-vq-surface=dock] { gap: 18px; }
 .vq-sf[data-vq-surface=dock] [data-pages] { text-align: center; }
@@ -128,15 +131,15 @@
   background: var(--sf-tint);
   --vq-depth-shadow: 0 2px 7px -3px #203f7c35;
 }
-/* The floating shell diffuses the scene. The smaller lens is above the
-   ink and transmits it sharply, even between two adjacent buttons. */
+/* Keep the toolbar centre clear so a moving lens receives the original
+   contrast of both the cover and the ink. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
     .vq-sf[data-vq-surface=dock] [role=toolbar][data-vq-optical] {
-    --vq-haze: 3.5px;
-    --vq-body-tint: calc(24% + 33% * var(--vq-glass-tint,.5));
-    -webkit-backdrop-filter: saturate(1.22) blur(var(--vq-haze));
-    backdrop-filter: var(--vq-active-map,) saturate(1.22) blur(var(--vq-haze));
+    --vq-haze: var(--vq-diffusion,0px);
+    --vq-body-tint: var(--vq-control-mix);
+    -webkit-backdrop-filter: saturate(1.04) blur(var(--vq-haze));
+    backdrop-filter: var(--vq-active-map,) saturate(1.04) blur(var(--vq-haze));
   }
   .vq-sf[data-vq-surface=dock] [data-vq-optical] button svg {
     color: color-mix(in srgb,var(--vq-accent) calc(100% * var(--vq-coverage)),var(--vq-ink));
@@ -151,8 +154,8 @@
     --vq-depth-shadow: 0 2px 7px -2px #203f7c36, inset 0 -.9px 1.4px #31507f47,
       inset 0 1px 1px #ffffffad;
     background: color-mix(in srgb,var(--vq-accent) 7%,transparent);
-    -webkit-backdrop-filter: saturate(1.23);
-    backdrop-filter: var(--vq-active-map,) saturate(1.23);
+    -webkit-backdrop-filter: saturate(1.05);
+    backdrop-filter: var(--vq-active-map,) saturate(1.05);
   }
   .vq-sf[data-vq-surface=dock] [data-vq-optical][data-tracking] [data-cursor] {
     --vq-depth-shadow: 0 5px 10px -3px #1c355b4a, inset 0 -1.2px 2.2px #2e55884f,
@@ -211,3 +214,16 @@
   --vq-depth-shadow:0 2px 6px var(--vq-depth);
 }
 .vq-sf .vq-sf-results { overflow:clip; overflow-clip-margin:4px; }
+
+/* A picture is already the only layer behind these controls. Keep the
+   original hue and add contrast around the actual glyphs. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-sf .vq-sf-postcard .vq-crystal:not([data-glass=accent]) {
+  --vq-film-color: var(--vq-surface);
+  --vq-body-tint: var(--vq-control-mix);
+  --vq-haze: var(--vq-diffusion,0px);
+  color: var(--vq-ink);
+  text-shadow: 0 .55px 1px var(--vq-surface),0 0 .6px var(--vq-surface);
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-sf[data-vq-surface=dial] .vq-sf-postcard output { text-shadow: 0 .55px 1px #081426,0 0 .6px #081426; }

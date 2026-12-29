@@ -15,7 +15,8 @@ export type FieldOptions = {
   | { kind: 'color'; colors: readonly string[]; value?: string }
   | { kind: 'time'; time?: string; step?: 1 | 5 | 10 | 15 | 30 }
   | { kind: 'filters' | 'transfer'; items: readonly string[]; selected?: readonly string[] }
-  | { kind: 'unit'; units: readonly Unit[]; amount: number }
+  /** Initial amount and optional inclusive bounds are expressed in the first unit. */
+  | { kind: 'unit'; units: readonly Unit[]; amount: number; min?: number; max?: number }
   | { kind: 'slots'; days: readonly VisitDay[] }
   | { kind: 'members'; members: readonly Member[] }
   | { kind: 'address'; regions: Regions }
@@ -35,7 +36,7 @@ export function validate(o: FieldOptions) {
     case 'tags': {
       const n=o.limit ?? 8
       if (!Number.isInteger(n) || n<1 || (o.tags?.length ?? 0)>n) throw new RangeError('Invalid tag limit')
-      if (o.tags?.length) requireList(o.tags)
+      if (o.tags?.length) requireList(o.tags.map(s => s.trim().normalize()))
       break
     }
     case 'rating':
@@ -56,9 +57,7 @@ export function validate(o: FieldOptions) {
       break
     case 'unit':
       requireList(o.units.map(u=>u.label))
-      if (!Number.isFinite(o.amount) || !o.units.every(u=>Number.isFinite(u.factor) && u.factor>0)) {
-        throw new RangeError('Use a finite amount and positive conversion factors')
-      }
+      checkUnits(o)
       break
     case 'slots':
       requireList(o.days.map(d=>d.day))
@@ -76,6 +75,28 @@ export function validate(o: FieldOptions) {
       }
       break
   }
+}
+
+function checkUnits(o: Extract<FieldOptions,{kind:'unit'}>) {
+  if (!o.units.every(u=>Number.isFinite(u.factor) && u.factor>0)) {
+    throw new RangeError('Use a finite amount and positive conversion factors')
+  }
+  for (const n of [o.amount, o.min, o.max]) {
+    if (n === undefined) continue
+    if (!Number.isFinite(n) || !convertible(n * o.units[0]!.factor, o.units, n)) {
+      throw new RangeError('Value cannot be expressed in all units')
+    }
+  }
+  if (!(o.amount >= (o.min ?? -Infinity) && o.amount <= (o.max ?? Infinity))) {
+    throw new RangeError('Initial amount must be within bounds')
+  }
+}
+
+export function convertible(base: number, units: readonly Unit[], amount: number) {
+  return units.every(({factor}) => {
+    const result = base / factor
+    return Number.isFinite(result) && (result !== 0 || amount === 0)
+  })
 }
 
 export const esc = escape

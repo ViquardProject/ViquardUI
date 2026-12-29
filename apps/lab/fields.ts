@@ -20,7 +20,7 @@ export const fieldDefaults = {
     kind:'filters',items:['照片','视频','音频','文稿','链接','其他'],selected:['照片','视频']
   },
   C44: {
-    kind:'unit',amount:2.5,units:[{label:'千米',factor:1000},{label:'米',factor:1},{label:'英里',factor:1609.344}]
+    kind:'unit',amount:2.5,min:0,units:[{label:'千米',factor:1000},{label:'米',factor:1},{label:'英里',factor:1609.344}]
   },
   C45: {
     kind:'transfer',items:['相册','文件','日历','备忘录','地图','邮件'],selected:['文件','地图','日历']

@@ -59,8 +59,8 @@ export const data: Record<string, Recipe> = {
     root.querySelector('textarea')!.placeholder = placeholder
   }),
 
-  C25: recipe('先选地区，再输入城市名里的一个字，就能缩小范围。', {
-    region: '华东', placeholder: '输入或选择城市',
+  C25: recipe('先选地区，再输入城市名或拼音。按下方向键浏览建议。', {
+    region: '华东', placeholder: '城市名或拼音',
   }, {
     region: '可选华东、华南、华北或西南，城市列表会跟着换。',
     placeholder: '还没输入城市时显示的提示。',
@@ -69,7 +69,7 @@ export const data: Record<string, Recipe> = {
     root.querySelector('input')!.placeholder = placeholder
   }),
 
-  C26: recipe('安排一段行程，点日历选日期，点取消回到上次确认的时间。', {
+  C26: recipe('可以直接输入日期和时间，也可以打开日历，点击时分调整。取消会恢复上次确认的时间。', {
     start: '2028-02-29T09:00', end: '2028-03-01T10:00',
   }, {
     start: '出发的本地时间，从 2024 年起可选。',
@@ -102,12 +102,12 @@ export const data: Record<string, Recipe> = {
     input.dataset.maxMb = String(maxMB)
   }),
 
-  C28: recipe('点开始逐张生成预览图，随时可以取消。', {
+  C28: recipe('逐张读取本地封面。取消后可以从上次进度继续。', {
     title: '预览图生成', count: 5, interval: 360,
   }, {
     title: '进度条上方的任务名称。',
     count: '这次要生成几张图，可填 1 到 10。',
-    interval: '每张图耗时 100 到 5000 毫秒。',
+    interval: '相邻两张图之间等待 100 到 5000 毫秒。',
   }, (root, { title, count, interval }) => {
     integer('图片数量', count, 1, 10)
     integer('耗时', interval, 100, 5000)
@@ -228,7 +228,7 @@ export const data: Record<string, Recipe> = {
   }),
 
   C36: recipe('写一段文字，再用浮条给整段加上强调。', {
-    text: '设计始于好奇。\nStay curious.', bold: false, italic: false, underline: false,
+    text: '周六 06:20 在东码头集合。\n带上脚架和备用电池。', bold: false, italic: false, underline: false,
   }, {
     text: '编辑框里的初始文字。',
     bold: '加粗整段文字。',

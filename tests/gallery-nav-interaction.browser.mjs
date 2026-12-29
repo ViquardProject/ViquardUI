@@ -60,7 +60,34 @@ export async function check(page) {
   await page.keyboard.press('Escape')
   await tip.waitFor({ state: 'hidden' })
   await disclosure(page)
+  await longDetail(page)
   await stablePreview(page)
+}
+
+async function longDetail(page) {
+  await page.evaluate(() => { location.hash = 'C17' })
+  const route = page.locator('#lab-example #C17 .vq-nav-route')
+  const note = route.locator('nav a').first()
+  const back = route.locator('article > a')
+  await note.evaluate(el => { el.dataset.detail = '沿着山路，雾散后能看到整个河谷。'.repeat(20) })
+  await note.click()
+  await route.locator('nav').waitFor({ state: 'hidden' })
+  const pinned = await route.evaluate(async el => {
+    await Promise.allSettled(el.getAnimations({ subtree: true }).filter(a =>
+      a.effect.getTiming().iterations === 1).map(a => a.finished))
+    const body = el.querySelector('article p')
+    const arrow = el.querySelector('article > a')
+    const top = arrow.getBoundingClientRect().top
+    body.scrollTop = 120
+    const head = Math.max(arrow.getBoundingClientRect().bottom, el.querySelector('h4').getBoundingClientRect().bottom)
+    return { scroll: body.scrollTop, drift: arrow.getBoundingClientRect().top - top, gap: body.getBoundingClientRect().top - head }
+  })
+  assert(pinned.scroll > 100 && Math.abs(pinned.drift) < .5 && pinned.gap >= 0, JSON.stringify(pinned))
+  await back.click()
+  await route.locator('article').waitFor({ state: 'hidden' })
+  await note.click()
+  assert.equal(await route.locator('article p').evaluate(el => el.scrollTop), 0)
+  await back.click()
 }
 
 // Folding one directory must not recrop the picture behind the others.

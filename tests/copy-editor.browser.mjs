@@ -18,7 +18,7 @@ export async function check(page) {
     }
     return summary
   })
-  assert.equal(report.length,72)
+  assert.equal(report.length,74)
   assert(report.every(([,n,leak])=>n>0 && !leak))
   const apply=async(id,values,reset=false)=>{
     const card=page.locator('#'+id)
@@ -45,6 +45,12 @@ export async function check(page) {
   assert.equal(await page.locator('#C08 input[type=radio]').nth(2).inputValue(),'季度')
   await apply('C48',{'浙江省':'第一省','杭州市':'第一市'})
   assert((await page.locator('#C48 .lab-stage').textContent()).includes('第一市'))
+  await apply('C73',{'预设颜色':'Preset colors','十六进制颜色':'HEX color'})
+  const contrast=page.locator('#C73')
+  assert.equal(await contrast.locator('[role=radiogroup][aria-label="Preset colors"]').count(),2)
+  assert.equal(await contrast.locator('[data-hex-editor][aria-label="HEX color"][placeholder="#007AFF"]').count(),2)
+  assert.deepEqual(await contrast.locator('form').evaluate(el=>Object.fromEntries(new FormData(el))),
+    {text:'#126383',background:'#e0f2f5'})
   await apply('C61',{'圆角':'半径','饱和度':'浓度'})
   const inspector=page.locator('#C61')
   await inspector.locator('[data-open]').evaluate(el=>el.click())
@@ -52,7 +58,7 @@ export async function check(page) {
   assert.equal(await inspector.locator('input[type=number]').last().getAttribute('aria-label'),'浓度数值')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.lab-copy').count(),0)
-  assert.equal(await page.locator('article[data-vq-component]').count(),72)
+  assert.equal(await page.locator('article[data-vq-component]').count(),74)
   // Switch back and forth after translating dynamic, generated accessible names.
   const pages=page.locator('#C33')
   const swap=()=>pages.locator('.lab-example').evaluate(el=>el.click())
@@ -78,6 +84,8 @@ export async function check(page) {
   assert(!JSON.stringify(config).includes('NEVER_EXPORT'))
   assert.equal(config.components.C33.variant['第 {n} 页'],'Page {n}')
   assert.equal(config.components.C08.copy['月'],'季度')
+  assert.equal(config.components.C73.copy['预设颜色'],'Preset colors')
+  assert.equal(config.components.C73.copy['十六进制颜色'],'HEX color')
   assert.equal(config.tier,'L0')
   assert(!config.components.C01.copy)
 }

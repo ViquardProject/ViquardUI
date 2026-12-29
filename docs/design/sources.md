@@ -1,6 +1,6 @@
 # 液态玻璃与动画文件索引
 
-[文档](../README.md) · [安装与调用](../usage.md) · [实现范围](../implementation.md) · [72 组组件规范](components.md)
+[文档](../README.md) · [安装与调用](../usage.md) · [实现范围](../implementation.md) · [74 组组件规范](components.md)
 
 每行给出优先阅读的文件，点击名称可跳转。组件列默认位于 packages/components，示例列位于 apps/lab。独立宿主与画廊共用光学绑定。
 
@@ -39,7 +39,7 @@
 | 文件、进度、通知和权限 | [任务](../../packages/components/data/data-progress.ts) · [队列](../../packages/components/data/data-notices.ts) · [常驻提示](../../packages/components/data/data-recovery.ts) · [样式](../../packages/components/data/data-progress.css) | [alt-feedback.ts](../../apps/lab/alt-feedback.ts) |
 | 虚拟列表、分页、分栏、排序和白板 | [列表](../../packages/components/data/data-collections.ts) · [分页](../../packages/components/data/data-pages.ts) · [分栏](../../packages/components/data/data-split.ts) · [拖动](../../packages/components/data/data-sort.ts) · [锚定](../../packages/components/data/data-board.ts) · [样式](../../packages/components/data/data-collections.css) | [列表与分栏](../../apps/lab/alt-collections.ts) · [白板](../../apps/lab/alt-collections-board.ts) |
 
-## 从 72 组示例找行为与绘制逻辑
+## 从 74 组示例找行为与绘制逻辑
 
 同一行列出共用实现。试验页只作装配或承载示例业务。这里的覆盖范围是源码追踪，并不表示逐个动作都完成人工观感验收。
 
@@ -105,6 +105,8 @@
 | [C70](../../index.html#C70) 代码块 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
 | [C71](../../index.html#C71) 图片对比 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
 | [C72](../../index.html#C72) 操作引导 | [collection.ts](../../packages/components/collection.ts) · [collection.css](../../packages/components/collection.css) | [演示](../../apps/lab/collection.ts) · [交互](../../tests/collection.browser.mjs) |
+| [C73](../../index.html#C73) 文字配色对比度 | [contrast.ts](../../packages/components/nav/contrast.ts) · [color.ts](../../packages/components/shared/color.ts) | [utilities.ts](../../apps/lab/utilities.ts) · [utilities](../../tests/utilities.browser.mjs) |
+| [C74](../../index.html#C74) 每周重复 | [data-week.ts](../../packages/components/data/data-week.ts) · [data-week.css](../../packages/components/data/data-week.css) | [utilities.ts](../../apps/lab/utilities.ts) · [utilities](../../tests/utilities.browser.mjs) |
 
 <a id="studio-tests"></a>
 ## 共用能力与应用场景

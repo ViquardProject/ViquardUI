@@ -11,6 +11,7 @@ interface Touch {
   x: number
   y: number
   start: number
+  origin: number
   offset: number
   width: number
   moved: boolean
@@ -34,12 +35,16 @@ function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: Pointe
   const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
   const point = slot + (event.clientX - left - width / 2) / pitch
   const start = lens.press(slot, point, event, pitch, left)
-  return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start,
+  return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start, origin: point,
     offset: event.pointerType==='touch' && start!==slot ? 0 : point - start, owner, moved: false }
 }
 
+function directionOf(touch: Touch, event: PointerEvent) {
+  return intent(event.clientX-touch.x,event.clientY-touch.y,event.pointerType==='touch')
+}
+
 function capture(touch: Touch, event: PointerEvent): boolean {
-  const direction=intent(event.clientX-touch.x,event.clientY-touch.y,event.pointerType==='touch')
+  const direction=directionOf(touch, event)
   if(direction!=='drag')return direction==='wait'
   try {
     touch.owner.setPointerCapture(event.pointerId)
@@ -72,13 +77,24 @@ function track(input: Touch, x: number, count: number, lens?: Lens) {
   const delta = (x - input.x) / input.width
   // Carry the initial grab offset into motion, blending it out over one slot.
   // On release only the fixed hit cells decide, independently of lens inertia.
-  const point = input.start + delta + input.offset * (lens ? Math.min(1, Math.abs(delta)) : 1)
+  const point = lens ? input.start + delta + input.offset * Math.min(1, Math.abs(delta)) : input.origin + delta
   const slot = Math.max(0, Math.min(count - 1, point))
   if (lens) {
     const width = Math.abs(input.width)
     lens.track(slot, width, (point - slot) * width)
   }
   return Math.round(slot)
+}
+
+// Hand focus over without triggering the blur listener. A synchronous
+// commit ends the gesture. Only an ignored click needs the rollback.
+function activate(bar: HTMLElement, item: HTMLElement, gesture: AbortController) {
+  if (!enabled(bar, item)) return
+  gesture.abort()
+  // A touch drag skips mousedown. Keep roving focus on the landing
+  // slot without inheriting a keyboard ring from the previous focus.
+  item.focus({ preventScroll: true, focusVisible: false })
+  item.click()
 }
 
 /** 仅锁定后接管指针。普通点击和修饰键点击继续走浏览器原生路径。 */
@@ -128,14 +144,14 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
   function up(event: PointerEvent) {
     if (!touch || event.pointerId !== touch.id) return
     if (!enabled(bar, touch.owner)) return cancel()
-    if (!touch.moved) { end(); blockClick = false; lens.release(true); return }
-    const item = items[track(touch, event.clientX, items.length)]!
-    if (!enabled(bar, item)) return cancel()
-    // Hand focus over without triggering our blur listener. A synchronous
-    // commit ends the gesture. Only an ignored click needs the rollback.
-    gesture.abort()
-    item.focus({ preventScroll: true })
-    item.click()
+    // A quick swipe can finish before the browser delivers its first
+    // coalesced move. Respect the final hit without claiming a vertical pan.
+    if (!touch.moved) {
+      const direction = directionOf(touch, event)
+      if (direction==='cancel') return cancel()
+      if (direction==='wait') { end(); blockClick = false; lens.release(true); return }
+    }
+    activate(bar, items[track(touch, event.clientX, items.length)]!, gesture)
     cancel()
   }
   signal.addEventListener('abort', cancel, { once: true })

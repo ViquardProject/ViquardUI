@@ -1,5 +1,5 @@
 :root {
-  --lab-nav-size: 1rem;
+  --lab-nav-size: .9375rem;
   --gallery-soft: #f6f7f9;
   --gallery-blue: #0563d8;
   --gallery-selected: #e1edff;
@@ -20,21 +20,21 @@
   --gallery-rule: var(--vq-ink);
 }
 #lab-sidebar .lab-side-panel { padding-inline: 16px; border-color: var(--gallery-rule); }
-.lab-brand { min-height: 75px; padding: 10px 11px 20px; }
+.lab-brand { min-height: 54px; padding: 4px 8px 8px; }
 .lab-brand a {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   color: inherit;
   text-decoration: none;
-  font-size: 1.375rem;
+  font-size: 1.125rem;
   font-weight: 740;
   letter-spacing: -.04em;
 }
 .lab-side-panel nav { padding-right: 2px; scrollbar-color: transparent transparent; }
 .lab-side-panel nav:hover { scrollbar-color: var(--vq-contour) transparent; }
 #lab-sidebar :is(.lab-label,.lab-nav:not(:only-child)) { color: var(--gallery-dim); font-size: .9375rem; font-weight: 550; }
-.lab-category:has(.lab-disclose) { margin-top: 18px; }
+.lab-category:has(.lab-disclose) { margin-top: 12px; }
 .lab-nav { gap: 12px; padding: 8px 13px; }
 .lab-nav:not(:only-child) { padding: 6px 12px; }
 .lab-nav[aria-pressed=true] i { background: var(--gallery-selected); }
@@ -112,9 +112,92 @@ body:has([data-editing]) .lab-nav[data-group="-1"] i { visibility: hidden; }
   #lab-path { display: none; }
   #lab-main:not([data-scene]) #lab-title { font-size: 1.125rem; }
   .lab-brand { padding-inline: 4px; }
-  .lab-brand a { min-width: 0; font-size: 1.1875rem; gap: 6px; }
-  .lab-brand a > svg { width: 30px; }
+  .lab-brand a { min-width: 0; gap: 6px; }
+  .lab-brand a > svg { width: 23px; }
 }
 @media (max-width: 355px) {
   #lab-main:not([data-scene]) #lab-title { font-size: 1rem; }
+}
+
+/* The example is the primary action. Editor affordances gain colour on use. */
+#lab-main .lab-grid .lab-source { color: var(--gallery-dim); }
+#lab-main .lab-grid .lab-source:is(:focus-visible,:hover) { color: var(--vq-accent); }
+:root[data-accent] {
+  --gallery-blue: var(--vq-accent);
+  --gallery-selected: color-mix(in srgb,var(--vq-accent) 11%,var(--lab-bg));
+}
+#lab-main .lab-heading .lab-card-actions { flex-wrap: wrap; max-width: 100%; }
+@media (pointer:coarse) {
+  #lab-main .lab-card-actions :is(.lab-source,.lab-write,.lab-more,.lab-reset) { width: 44px; min-height: 44px; }
+}
+/* Let a long label claim a full line before the action cluster wraps.
+   On narrow phones Reset is also available in the existing More menu. */
+.lab-grid .lab-heading h3 { text-wrap: balance; }
+@media (max-width: 650px) {
+  #lab-main .lab-grid .lab-heading h3 { flex-basis: max-content; }
+}
+@media (max-width: 379px) {
+  #lab-main .lab-grid .lab-card-actions .lab-reset { display: none; }
+}
+
+/* A mouse can use compact menu rows. A drawer or touchscreen keeps
+   independent hit regions, even when a tablet has a desktop-sized view. */
+@media (min-width:901px) and (pointer:fine) and (not (any-pointer:coarse)) {
+  :root {
+    --lab-nav-size: .84375rem;
+    --lab-item-title: .9375rem;
+    --lab-card-radius: 15px;
+  }
+  #lab-sidebar .lab-side-panel { padding-inline: 8px; }
+  #lab-sidebar .lab-brand { min-height: 46px; padding: 6px 9px 10px; }
+  .lab-brand a { gap: 7px; font-size: 1.0625rem; }
+  .lab-brand a svg { width: 21px; height: 21px; }
+  #lab-sidebar :is(.lab-label,.lab-nav:not(:only-child)) { font-size: .75rem; }
+  #lab-sidebar .lab-label { margin: 4px 9px; }
+  #lab-sidebar .lab-library { margin-top: 15px; }
+  #lab-sidebar :is(.lab-nav,.lab-disclose,.lab-directory a,.lab-pin) {
+    min-height: 30px;
+    gap: 8px;
+    padding: 4px 9px;
+    border-radius: 7px;
+  }
+  #lab-sidebar .lab-directory a { margin-block-end: 1px; }
+  #lab-sidebar .lab-category { margin-block-end: 0; }
+  #lab-sidebar .lab-nav:not(:only-child) { padding-inline-end: 1px; gap: 6px; }
+  #lab-sidebar .lab-nav:not(:only-child) i { inset-inline-end: -26px; }
+  #lab-sidebar .lab-disclose { width: 26px; padding: 0; }
+  #lab-sidebar :is(.lab-directory a,.lab-nav,.lab-pin) svg { width: 16px; height: 16px; }
+  #lab-sidebar .lab-nav span, .lab-section h2 small { font-size: .75rem; }
+  #lab-sidebar .lab-quality { padding: 9px 3px 12px; }
+  #lab-sidebar #lab-quality-label { margin-bottom: 6px; }
+  #lab-tiers { font-size: .8125rem; padding: 2px; border-radius: 10px; }
+  #lab-tiers button { min-height: 28px; }
+  #lab-tiers::before, #lab-tiers .vq-nav-glass { border-radius: 8px; }
+  .lab-toolbar :is(.lab-rail-toggle,.lab-icon,.lab-search,#lab-showcase) { height: 32px; }
+  .lab-toolbar :is(.lab-rail-toggle,.lab-icon) { width: 32px; }
+  .lab-toolbar :is(.lab-rail-toggle,.lab-icon) svg { width: 18px; height: 18px; }
+  #lab-main:not([data-scene]) :is(#lab-title,#lab-path) { font-size: .9375rem; }
+  #lab-main { --grid-gap: clamp(10px,1vw,16px); }
+  .lab-section { margin-top: 24px; }
+  .lab-section > h2 { font-size: 1.0625rem; margin-bottom: 10px; }
+  .lab-card {
+    --card-pad: clamp(13px,1.15vw,18px);
+    min-height: 122px;
+    padding-block: 6px 11px;
+    border-radius: var(--lab-card-radius);
+  }
+  .lab-stage { padding-block: 6px 4px; }
+  .lab-grid .lab-card-actions :is(.lab-source,.lab-write,.lab-reset,.lab-more) {
+    min-height: 30px; min-width: 30px; height: 30px; width: 30px;
+  }
+  .lab-grid .lab-card-actions svg { width: 17px; height: 17px; }
+}
+@media (max-width:900px), (any-pointer:coarse) {
+  #lab-sidebar :is(.lab-nav,.lab-pin,.lab-directory a,.lab-disclose), #lab-tiers button { min-height: 44px; }
+  #lab-sidebar .lab-disclose { width: 44px; }
+  #lab-sidebar .lab-nav:not(:only-child) i { inset-inline-end: -44px; }
+  #lab-sidebar .lab-library { margin-top: 14px; }
+  #lab-sidebar .lab-quality { padding-block: 10px max(12px,env(safe-area-inset-bottom)); }
+  #lab-sidebar .lab-directory a { margin-bottom: 0; gap: 10px; }
+  #lab-sidebar .lab-side-panel { padding-inline: 10px; }
 }

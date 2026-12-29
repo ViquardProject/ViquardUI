@@ -11,6 +11,9 @@ async function split(page, card) {
   })
   assert(insets.every(distance => distance <= 1.5), 'Leading column should share the outer frame')
   await selectTier(page, 'L1', 'C13 travelling selection')
+  // A DOM click does not scroll like a user gesture. Offscreen selections
+  // update immediately without creating a travelling plate.
+  await nav.evaluate(el => el.scrollIntoView({ block:'center', behavior:'instant' }))
   const plate = await nav.evaluate(el => {
     const read = node => {
       const css = getComputedStyle(node)
@@ -19,7 +22,9 @@ async function split(page, card) {
     const first = el.querySelector('[aria-current]')
     const before = read(first)
     el.querySelector('button:not([aria-current])').click()
-    const moving = read(el.querySelector('.vq-nav-mark'))
+    const mark = el.querySelector('.vq-nav-mark')
+    if (!mark) throw Error('Expected a travelling plate between visible C13 rows at L1')
+    const moving = read(mark)
     const target = read(el.querySelector('[aria-current]'))
     first.click()
     return { before, moving, target }

@@ -1,10 +1,11 @@
 /* Library views own their own scroll offsets, independent of the gallery. */
 .vq-nav-route.vq-nav {
+  --vq-route-head: max(52px, 3.1rem);
   position: relative;
   width: min(100%, 392px);
   overflow: clip;
   grid-template-columns: minmax(0,1fr);
-  grid-template-rows: max(52px, 3.1rem) max(174px,10.25rem);
+  grid-template-rows: var(--vq-route-head) max(174px,10.25rem);
   gap: 0;
   font-size: var(--vq-body);
   background: var(--vq-surface);
@@ -25,15 +26,30 @@
   font-size: var(--vq-title);
   font-weight: var(--vq-semibold);
 }
+/* The page slides as a unit. Only its body scrolls, keeping the back
+   button and title reachable even at large text sizes. */
 .vq-nav-route article {
   grid-area: 1/1/-1/-1;
   position: relative;
   z-index: 1;
-  background: var(--vq-surface);
-  box-shadow: -6px 0 20px #0001;
-  overflow: auto;
+  display: grid;
+  grid-template: var(--vq-route-head) minmax(0,1fr) / minmax(0,1fr);
 }
-.vq-nav-route article p { margin: max(100px,5rem) 14px 12px; text-align: start; line-height: 1.5; }
+.vq-nav-route article p {
+  grid-row: 2;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px 14px;
+  text-align: start;
+  line-height: 1.5;
+}
+/* Only the clipped lines fade. The first and last resting lines always
+   clear the fade by the paragraph's own padding. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce])
+  .vq-nav-route article p {
+  mask-image: linear-gradient(transparent,black 10px,black calc(100% - 10px),transparent);
+}
 .vq-nav-route article a {
   position: absolute;
   inset-inline-start: 2px;
@@ -52,6 +68,7 @@
 .vq-nav-route > nav.vq-nav-scroll[hidden][inert] {
   display: block !important;
   visibility: hidden;
+  opacity: 0;
 }
 .vq-nav-route nav a {
   min-height: max(52px,3em);
@@ -64,7 +81,7 @@
   .vq-nav-route nav a:hover, .vq-nav-folders summary:hover { background: var(--vq-hover-fill); }
 }
 .vq-nav-route nav a:active { background: var(--vq-press-fill); }
-.vq-nav-album.vq-nav { width: min(100%,520px); }
+.vq-nav-album.vq-nav { width: min(100%,520px); isolation: isolate; border-radius: var(--vq-field-radius); }
 .vq-nav-table.vq-nav-scroll {
   height: max(194px,11.5rem);
   padding: 0;
@@ -87,16 +104,14 @@
   background: var(--vq-surface);
 }
 .vq-nav-table thead th::after {
-  opacity: var(--vq-edge-opacity, 0);
+  opacity: calc(.19 * var(--vq-edge-opacity, 0));
   content: '';
   position: absolute;
-  inset: 100% 0 auto;
-  height: 9px;
+  inset: auto 0 0;
+  height: 1px;
   pointer-events: none;
-  background: linear-gradient(var(--vq-surface), transparent);
-}
-:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-nav-table th {
-  background: color-mix(in srgb, var(--vq-surface) calc(90% + 10% * var(--vq-glass-tint,.5)), transparent);
+  background: currentColor;
+  transform: scaleY(.5);
 }
 .vq-media-skip { display: flex; direction: ltr; transform: translateX(-1.5px); }
 .vq-media-skip svg + svg { margin-left: -7px; }
@@ -122,7 +137,8 @@
   width: min(100%,360px);
 }
 .vq-nav-audio.vq-nav-edge > .vq-nav-scroll {
-  mask-image: linear-gradient(black 50%,transparent 98%);
+  /* Inherit the exact scrollport cutoff. The raised player already
+     draws the registered edge, so a second title would show through. */
   padding-inline: 4px;
 }
 .vq-nav-audio.vq-nav-edge .vq-nav-scroll > [data-track] {
@@ -243,6 +259,17 @@
 .vq-nav-player[data-compact] [data-vq-sample] { font-size: 0; gap: 0; }
 .vq-nav-player:not([data-seeking]) #vq-seek { display: none; }
 @media (max-width: 700px) {
+  /* Match the transport's 44px hit area or its two lines at larger type.
+     The scrubber adds its own 44px track and changes the vertical insets. */
+  .vq-nav-edge.vq-nav-audio {
+    --vq-transport-h: max(44px,1.28 * var(--vq-body) + 1.35 * var(--vq-caption));
+  }
+  .vq-nav-audio:has(> .vq-nav-player[data-compact]) {
+    --vq-bar-reserve: calc(10px + var(--vq-transport-h));
+  }
+  .vq-nav-audio:has(> .vq-nav-player[data-seeking]) {
+    --vq-bar-reserve: calc(50px + var(--vq-transport-h));
+  }
   .vq-nav-player[data-seeking] .vq-track-tabs { display: none; }
   .vq-nav-edge.vq-nav-audio .vq-nav-player[data-seeking] { min-height: 0; }
   .vq-nav-audio .vq-nav-player[data-seeking] .vq-playing { grid-column: 1/-1; }
@@ -264,6 +291,7 @@
   .vq-nav-edge.vq-nav-browse:has(> [data-adaptive]) > .vq-nav-scroll {
     padding-block: var(--vq-bar-h) 0;
     scroll-padding-block: var(--vq-bar-h) 0;
+    clip-path: inset(calc(var(--vq-bar-h) - 12px) 0 0);
     mask-image: linear-gradient(transparent calc(var(--vq-bar-h) - 12px),black calc(var(--vq-bar-h) + 9px));
   }
 }

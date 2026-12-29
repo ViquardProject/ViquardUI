@@ -131,6 +131,16 @@
   .vf-column { padding:3px; }
   .vf-column > div:first-child { padding-inline-start:2px; }
 }
+@media (pointer:coarse) {
+  .vq-vf .vf-column [data-vf-side], .vq-vf .vf-contact button {
+    width:44px;
+    min-height:44px;
+  }
+  .vq-vf .vf-people button { width:44px; height:44px; flex-basis:44px; }
+  .vf-people button:not(:first-child) { margin-inline-start:0; }
+  .vf-list { height:max(148px,9.25em); }
+  .vq-vf :is(.vf-list,.vf-times,.vf-days,.vf-address,.vf-options,.vf-total) button { min-height:44px; }
+}
 @media (forced-colors:active) {
   .vf-people span { border-color:ButtonText !important; }
 }

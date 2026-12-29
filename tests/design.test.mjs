@@ -10,12 +10,12 @@ const ids=read('dist/components.json').map(c=>c.id).sort()
 const catalog=new Set(ids)
 
 test('design catalog, mobile and desktop cover exactly the same components',()=>{
-  assert.equal(catalog.size,72)
+  assert.equal(catalog.size,74)
   assert.deepEqual(demos.map(d=>d.id).sort(),ids)
   for (const mode of ['mobile','desktop']) assert.deepEqual(read('tests/fixtures/'+mode+'.json').map(c=>c.id),ids)
   assert.equal(alternatives.size,18)
   assert.deepEqual(read('dist/components.json').filter(c=>c.variant).map(c=>c.id).sort(),[...alternatives.keys()].sort())
-  assert.equal((readFileSync('index.html','utf8').match(/<article id="C\d+"[^>]*data-vq-component="C\d+"/g)||[]).length,72)
+  assert.equal((readFileSync('index.html','utf8').match(/<article id="C\d+"[^>]*data-vq-component="C\d+"/g)||[]).length,74)
   assert.deepEqual(parseDesign(read('viquard.config.json'),catalog),read('viquard.config.json'))
 })
 
@@ -23,7 +23,7 @@ test('settings are bounded, isolated and reject unknown or unsafe overrides',()=
   for (const bad of [{version:0},{tier:'L3'},{theme:'dim'},{palette:'other'},{holdOptics:1},{navigation:'slim'},
     {tint:101},{tint:NaN},{tint:5.5},{script:'abc'}, {tokens:{body:10}},{light:{accent:'red'}},
     {tokens:{font:'url(abc)'}},{dark:{'panel-radius':-1}},{dark:{color:'#112233'}},
-    {components:{C73:{}}},{components:{C01:{style:'red'}}},{components:{C01:{copy:{'打开{name}':'打开'}}}},
+    {components:{C75:{}}},{components:{C01:{style:'red'}}},{components:{C01:{copy:{'打开{name}':'打开'}}}},
     {components:{C01:{copy:{'项目':'  '}}}},JSON.parse('{"tokens":{"__proto__":{}}}')]) {
     assert.throws(()=>parseDesign({version:1,...bad},catalog),TypeError)
   }

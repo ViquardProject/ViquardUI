@@ -85,7 +85,17 @@ export async function check(page) {
   }
   await page.evaluate(() => { location.hash='C56' })
   await page.locator('#lab-example #C56 .lab-stage').waitFor()
+  // A plain gallery should never rasterize the five unused wallpapers.
+  // A soft preview can request one independently of the gallery setting.
+  const papers = () => page.evaluate(() => Array.from(document.documentElement.style)
+    .filter(name => name.startsWith('--lab-paper-')))
+  assert.deepEqual(await papers(), [])
+  await page.locator('#lab-backgrounds button[data-paper=soft]').evaluate(el => el.click())
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#C56 .lab-viewport'))
+    .backgroundImage.includes('data:image/png'))
+  assert.deepEqual(await papers(), ['--lab-paper-'+await page.locator('#C56').getAttribute('data-print')])
   await page.locator('#lab-backgrounds button[data-paper=plain]').evaluate(el => el.click())
+  assert.deepEqual(await papers(), [])
   await read(page,'#lab-workbench[data-paper=plain] #lab-example '+face('C56'))
   await selectTier(page,'L0','postcard fallback')
   await page.waitForFunction(() => !document.querySelector('#lab-example .vq-sf-postcard :is([style*="--vq-ray-image"],[data-vq-lens])'))

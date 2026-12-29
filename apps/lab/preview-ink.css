@@ -1,0 +1,227 @@
+/* Keep the face free of paint. Blur lives on individual controls only,
+   so it never becomes a containing block for a fixed menu. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) #lab-main {
+  :is(.lab-grid > .lab-card,.lab-viewport) .vq-collection > [data-glass=panel]:only-child:not([data-vq-shine=bevel]),
+  :is(.lab-grid > .lab-card,.lab-viewport) .vq-sf > [data-glass=panel]:not(dialog,[data-vq-shine=bevel]),
+  :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > .vq-vf.vq-crystal:not([data-vq-shine=bevel]),
+  :is(.lab-grid > .lab-card,.lab-viewport) :is(.vq-data-list,.vq-order),
+  :is(.lab-grid > .lab-card,.lab-viewport) .vq-nav-work > .vq-field:not([data-vq-shine=bevel]),
+  :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > .vq-step:not([data-vq-shine=bevel],[data-vq-flex])::before,
+  :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > :is(.vq-row,.vq-stack,.vq-nav) > :is(.vq-chip,.vq-btn):not(.vq-primary,[data-vq-shine=bevel],[data-vq-flex],[data-vq-optic])::before {
+    -webkit-backdrop-filter: blur(var(--vq-diffusion));
+    backdrop-filter: blur(var(--vq-diffusion));
+  }
+  :is(.lab-grid > .lab-card,.lab-viewport) {
+    --vq-diffusion: calc(7px * var(--vq-glass-tint,.5));
+    /* The two native exposure intervals follow blur from 0–10–20px. */
+    --vq-soft-blur: clamp(0,2 * var(--vq-glass-tint,.5),1);
+    --vq-full-blur: clamp(0,2 * var(--vq-glass-tint,.5) - 1,1);
+    --theme-ink: var(--vq-ink);
+    --theme-muted: var(--vq-muted);
+    --paper-ink: #0c1018;
+    --paper-mark: #003b80;
+  }
+  :is(.lab-grid > .lab-card,.lab-viewport)[data-ink=white] {
+    --paper-ink: white;
+    --vq-dock-ink: #b8eeff;
+    --paper-mark: #bcefff;
+    .lab-pair { --pair-add: #96ffbd; --pair-remove: #ffb7ae; }
+  }
+  :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] .lab-stage {
+    --vq-ink: var(--paper-ink);
+    --vq-muted: #1d2129;
+    --vq-wash: color-mix(in srgb,var(--vq-accent) 20%,transparent);
+    --vq-tint: var(--vq-wash);
+    --edge: #fff8;
+    color: var(--vq-ink);
+    text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
+  }
+  :is(.lab-grid > .lab-card,.lab-viewport)[data-ink=white] .lab-stage {
+    --vq-muted: #f4f6ff;
+    --edge: #04101f94;
+  }
+  :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
+    /* Keep glyphs in the DOM, above every ray and backdrop filter. */
+    [data-vq-tone=white] {
+      --paper-ink: white;
+      --paper-mark: #bcefff;
+      --vq-dock-ink: #b8eeff;
+      --vq-muted: #f2f6fe;
+      --edge: #04101f94;
+    }
+    [data-vq-tone=black] {
+      --paper-ink: #0c1018;
+      --paper-mark: #003b80;
+      --vq-dock-ink: #003b80;
+      --vq-muted: #1d2129;
+      --edge: #fff8;
+    }
+    [data-vq-tone] {
+      --vq-ink: var(--paper-ink);
+      --sf-sub: var(--vq-muted);
+      color: var(--vq-ink);
+      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
+    }
+    /* Untinted labels need the local ink even if the active theme is light. */
+    :is(.lab-find .vq-action,.lab-pair-gap button[aria-pressed=true],.vf-column [data-vf-side],
+        .vq-sf [data-choice][aria-pressed=true],.vq-collection [aria-pressed=true]:not(.vq-crystal),
+        .vc-years [data-active],.vc-explain small,.vq-nav > output a) {
+      color: var(--paper-mark);
+      text-shadow: 0 .6px 1px var(--edge);
+    }
+    :is(.vq-collection,.vq-vf,.vq-field,.vq-nav-search) :is(input,textarea)::placeholder,
+    .vq-field::placeholder {
+      color: color-mix(in srgb,var(--vq-ink) 84%,transparent);
+      opacity: 1;
+    }
+    /* Lenses and tracks stay optically clear. Reading surfaces spread
+       fine detail in the backdrop below the DOM glyphs. */
+    .vq-nav-rail, .vq-adjust-segments, .vq-adjust-axis, .vq-sf-postcard {
+      --vq-diffusion: max(0px,4px * var(--vq-glass-tint,.5) - 2px);
+    }
+    [data-vq-detail] { --response: brightness(var(--vq-exposure,1)); }
+    /* Keep scrolling and animated pages separate from WebKit's
+       backdrop layer. Sticky cells own their crop inside the scroller. */
+    :is(.vq-nav-album,.vq-table-frame)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    :is(.vq-nav-route,.vq-nav-album,.vq-table-frame)::before {
+      --frost: blur(calc(20px * var(--vq-glass-tint,.5))) saturate(1.06) var(--response,);
+      -webkit-backdrop-filter: var(--frost);
+      backdrop-filter: var(--frost);
+    }
+    /* The ink on a shared print is known on entry. Give the outer reading
+       surfaces their blur right away, even while rim bitmaps are queued. */
+    :is(.vq-sf > [data-glass=panel],.vq-notice,.vq-toolgroup,.vq-field,.vq-playing,
+        .vq-color,.vq-drop,.vq-select,.vq-search-field,.vq-calendar-open,.vq-local-time,
+        .vq-data-list,.vq-order,.vq-nav-dock,.vq-nav-search form > div,
+        .vq-nav-folders .vq-nav-list,.vq-data-strip,
+        .vc-work nav.vq-crystal,.vc-thread > p.vq-crystal,
+        .vq-collection > [data-glass=panel],.vq-vf.vq-crystal):is([data-vq-tone],
+        :where(.vq-data-list,.vq-order,.vq-field,.lab-stage > .vq-vf,.lab-contrast .vq-color,
+            .vq-nav-work .vq-toolgroup,.vq-sf > [data-glass=panel]:not(dialog),.vq-collection > [data-glass=panel])) {
+      --focus-depth: 6px;
+      &:is(.vq-data-list,.vq-order) { --focus-depth: 9px; }
+      &:is(.vq-sf > [data-glass=panel],.vq-notice,.vq-collection > [data-glass=panel]) {
+        --focus-depth: 10px;
+      }
+      &:not([data-vq-tone]) {
+        color: var(--vq-ink);
+        text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
+      }
+      --frost: blur(calc(var(--focus-depth) * var(--vq-glass-tint,.5) * 2)) saturate(1.06) var(--response,);
+      -webkit-backdrop-filter: var(--frost);
+      backdrop-filter: var(--vq-active-map,) var(--frost);
+    }
+    :is(.vq-sf > [data-glass=panel],.vq-notice,.vq-collection > [data-glass=panel])[data-vq-tone] {
+      --sf-sub: color-mix(in srgb,var(--vq-ink) 91%,transparent);
+      --vq-muted: color-mix(in srgb,var(--vq-ink) 91%,transparent);
+      text-shadow: 0 .5px .7px color-mix(in srgb,var(--edge) 48%,transparent);
+    }
+    /* Buttons put their optical face on the pseudo-element so a
+       transformed face cannot filter its own label or capture a popup. */
+    :is(.vq-btn:not(.vq-primary),.vq-chip,.vq-step,.vq-split > div,.vq-format):is([data-vq-tone],.vq-glass-source)::before {
+      --frost: blur(calc(12px * var(--vq-glass-tint,.5))) saturate(1.14) var(--response,);
+      box-shadow: var(--vq-lip);
+      -webkit-backdrop-filter: var(--frost);
+      backdrop-filter: var(--vq-active-map,) var(--frost);
+    }
+    .vq-glass-source:not([data-vq-detail]) {
+      --response: brightness(1.06);
+      &[data-vq-tone=white] { --response: brightness(.86); }
+    }
+    :is(.vq-btn.vq-primary,button.vq-crystal[data-glass=accent]):not(:disabled,[aria-disabled=true]) {
+      --action-ink: color-mix(in srgb,var(--paper-mark) 84%,var(--vq-accent));
+      color: var(--action-ink);
+      background-color: transparent;
+      text-shadow: 0 .6px .85px var(--edge);
+    }
+    .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
+    button.vq-crystal[data-glass=accent]:not(:disabled,[aria-disabled=true]) {
+      background: var(--vq-spark,none),var(--vq-ray-image,none) center / 100% 100%;
+      box-shadow: var(--vq-rim-shadow),inset 0 0 0 1px color-mix(in srgb,var(--action-ink) 50%,transparent);
+      --frost: blur(calc(12px * var(--vq-glass-tint,.5))) saturate(1.09) var(--response,);
+      -webkit-backdrop-filter: var(--frost);
+      backdrop-filter: var(--vq-active-map,) var(--frost);
+    }
+    /* Increase glyph separation for text directly over a photograph. */
+    :is(.lab-find .vq-action,.vq-checks label,.vc-work section,.vq-nav > output) {
+      text-shadow: 0 .7px 1px var(--edge),0 0 1.6px var(--edge);
+    }
+    .vq-sf[data-vq-surface=notifications] output {
+      font-weight: 550;
+      color: color-mix(in srgb,var(--vq-ink) 95%,transparent);
+      background-color: transparent;
+    }
+    .vq-sf[data-vq-surface=notifications] > [data-glass=panel][data-vq-tone] {
+      --vq-muted: color-mix(in srgb,var(--vq-ink) 96%,transparent);
+      --sf-sub: var(--vq-muted);
+    }
+    .vq-sf[data-vq-surface=notifications] button[data-read] { font-weight: 550; }
+    .vq-sf summary { text-shadow: inherit; }
+    .vq-nav-dock .vq-nav-face [data-vq-tone], .vq-nav-scroll [data-track][aria-current][data-vq-tone] {
+      color: var(--vq-dock-ink);
+    }
+    .vq-nav-dock [data-vq-tone] { font-weight: 600; }
+    :is(.vq-btn,.vq-nav-rail)[data-vq-detail] {
+      text-shadow: 0 .6px 1.2px var(--edge),0 0 .85px var(--edge);
+    }
+    .vq-nav-dock [data-vq-tone] svg { filter: drop-shadow(0 .6px .7px var(--edge)); }
+    .vq-sf details[data-read] summary span, .vq-sf details p { color: var(--vq-muted); }
+    .vq-sf :is(summary,.vq-sf-bar) > svg:first-child, .vq-data-file > svg {
+      color: var(--paper-mark);
+      filter: drop-shadow(0 .6px .7px var(--edge));
+    }
+    .vq-sf[data-vq-surface=notifications] details i { background: var(--paper-mark); }
+    .vq-sf details p, .vq-notice { font-weight: 500; }
+    .vq-sf details summary { font-weight: 600; }
+    .lab-contrast-result button, .lab-contrast-pair > button { color: var(--paper-mark); }
+    .lab-contrast .vq-color > span > span { color: var(--vq-muted); }
+    .vq-week :checked + span { color: var(--vq-on-accent); }
+    .vq-week [data-weekdays][aria-pressed=true] {
+      font-weight: 650;
+      color: var(--paper-mark);
+    }
+    .vq-vf { --vf-fill: transparent; }
+    .vq-adjust-segments {
+      --vq-adjust-select: transparent;
+      text-shadow: 0 .5px 1px var(--edge);
+    }
+    .vq-adjust-segments .vq-adjust-thumb { box-shadow: var(--vq-rim-shadow),0 1px 4px #0003; }
+    .vq-field:focus:not([aria-invalid=true]) { caret-color: currentColor; }
+    .vq-playing, .vq-nav-dock, [data-vq-pane]:not([data-glass-ink]):is([style*="--vq-environment"],:has(> [data-pane-glass])) {
+      --vq-ink: var(--paper-ink);
+      --vq-muted: var(--paper-ink);
+      color: var(--paper-ink);
+      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
+    }
+    :is(.vq-sf-postcard,.vq-float,dialog,[data-vq-pane],.vq-primary,[data-glass=accent],.vq-adjust-slot,
+        .vq-union):not([data-glass-ink]) {
+      --vq-ink: var(--theme-ink);
+      --vq-muted: var(--theme-muted);
+      text-shadow: none;
+    }
+    :is(.vq-btn:not(.vq-primary),.vq-field,.vq-toolgroup,.vq-toolgroup button,.vq-adjust-number input,.vq-step input,
+        .vq-nav-list .vq-btn,.vq-data output,.vf-total button,.vq-sf > [data-report]) {
+      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
+    }
+    :is(.vq-checks label:has(input:checked),.vq-chip button[aria-pressed=true],.vq-data output,
+      .vq-nav-list .vq-btn[aria-pressed=true],.vf-total button,.vq-sf button[data-read],.vq-adjust-number,.vq-sf > [data-report]) {
+      color: var(--vq-ink);
+    }
+    :is(.vq-toolgroup,.vq-adjust-header,.vq-nav-icon,.vq-step,.vf-stars) svg {
+      filter: drop-shadow(0 1px 1px var(--edge));
+    }
+  }
+}
+
+/* A luminance response compresses highlights only where needed. */
+:root[data-backdrop-tone]:is([data-tier=L1],[data-tier=L2]) #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
+  [data-vq-detail][data-vq-tone=white] { --response: url(#lab-tone-white); }
+  [data-vq-detail][data-vq-tone=black] { --response: url(#lab-tone-black); }
+}

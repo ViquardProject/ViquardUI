@@ -1,14 +1,14 @@
 /* Use one local accent for text, fills and optical samples. A preview may override the entire scope. */
-:root[data-accent=blue], .lab-palette [data-hue=blue] { --lab-hue: #0061c9; }
-:root[data-accent=green], .lab-palette [data-hue=green] { --lab-hue: #007740; }
-:root[data-accent=orange], .lab-palette [data-hue=orange] { --lab-hue: #ad4800; }
-:root[data-accent=rose], .lab-palette [data-hue=rose] { --lab-hue: #bf1854; }
-:root[data-accent=violet], .lab-palette [data-hue=violet] { --lab-hue: #7942cd; }
-[data-theme=dark]:root[data-accent=blue], [data-theme=dark] .lab-palette [data-hue=blue] { --lab-hue: #63baff; }
-[data-theme=dark]:root[data-accent=green], [data-theme=dark] .lab-palette [data-hue=green] { --lab-hue: #47d47a; }
-[data-theme=dark]:root[data-accent=orange], [data-theme=dark] .lab-palette [data-hue=orange] { --lab-hue: #ffab52; }
-[data-theme=dark]:root[data-accent=rose], [data-theme=dark] .lab-palette [data-hue=rose] { --lab-hue: #ff83ac; }
-[data-theme=dark]:root[data-accent=violet], [data-theme=dark] .lab-palette [data-hue=violet] { --lab-hue: #c1a0ff; }
+:root[data-accent=blue], :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=blue] { --lab-hue: #0061c9; }
+:root[data-accent=green], :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=green] { --lab-hue: #007740; }
+:root[data-accent=orange], :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=orange] { --lab-hue: #ad4800; }
+:root[data-accent=rose], :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=rose] { --lab-hue: #bf1854; }
+:root[data-accent=violet], :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=violet] { --lab-hue: #7942cd; }
+[data-theme=dark]:root[data-accent=blue], [data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=blue] { --lab-hue: #63baff; }
+[data-theme=dark]:root[data-accent=green], [data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=green] { --lab-hue: #47d47a; }
+[data-theme=dark]:root[data-accent=orange], [data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=orange] { --lab-hue: #ffab52; }
+[data-theme=dark]:root[data-accent=rose], [data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=rose] { --lab-hue: #ff83ac; }
+[data-theme=dark]:root[data-accent=violet], [data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio)[data-hue=violet] { --lab-hue: #c1a0ff; }
 :root[data-accent] {
   --vq-accent: var(--lab-hue);
   --vq-dock-ink: var(--lab-hue);
@@ -16,8 +16,12 @@
   --vq-wash: color-mix(in srgb,var(--lab-hue) 11%,var(--vq-surface));
 }
 .lab-palette { display: flex; flex-wrap: wrap; align-items: center; }
-.lab-palette .vq-swatch { --vq-color: var(--lab-hue); }
-.lab-palette [data-hue=system] { --vq-color: #83838c; --vq-on-color: white; }
+.lab-palette .vq-swatch, .var-tints .vq-swatch, .var-studio {
+  --vq-color: var(--lab-hue);
+  --vq-on-color: #fff;
+}
+[data-theme=dark] :is(.lab-palette .vq-swatch,.var-tints .vq-swatch,.var-studio) { --vq-on-color: #0b1c38; }
+.lab-palette .vq-swatch[data-hue=system] { --vq-color: #83838c; --vq-on-color: white; }
 .lab-palette [data-hue=system] input {
   background: conic-gradient(#fc6174,#f3a136,#edd04e,#43c274,#1385ff,#9f59dc,#fc6174);
 }
@@ -31,8 +35,17 @@
 }
 .lab-section[data-set="0"] > h2 { margin: 0; }
 .lab-section[data-set="0"] > .lab-palette { justify-content: end; }
+#lab-color::before {
+  content: attr(aria-label);
+  color: var(--vq-muted);
+  font-size: var(--vq-subhead);
+  margin-inline-end: 10px;
+}
+@media (max-width: 560px) {
+  #lab-color::before { display: none; }
+}
 .lab-section[data-set="0"] > .lab-grid { grid-column: 1 / -1; margin-top: 10px; }
-@media (max-width: 440px) {
+@media (max-width: 25.5rem) {
   .lab-section[data-set="0"] { grid-template-columns: minmax(0,1fr); }
   .lab-section[data-set="0"] > .lab-palette { justify-content: start; margin-top: 4px; }
 }

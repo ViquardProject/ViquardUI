@@ -195,7 +195,6 @@
   opacity: 1;
 }
 .vq-liquid .vq-step input { border-radius: 8px; }
-.vq-liquid .vq-step input:focus { background: var(--vq-rim); }
 .vq-liquid .vq-field {
   border-color: var(--vq-contour);
   background: var(--vq-fill);

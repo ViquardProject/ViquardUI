@@ -196,16 +196,27 @@ export function box(p: Brush, x: number, y: number, w: number, h: number, radius
   else p.rect(x, y, w, h)
 }
 
-export function paintScene(p: Brush, scene: Sample[], area: Rect, dark: boolean, spill = false) {
-  let zoomable = false
+function paintCover(p: Brush, cover: HTMLImageElement, item: Sample, x: number, y: number) {
+  const {w,h} = item
+  const scale = coverZoom(cover) * Math.max(w / cover.naturalWidth,h / cover.naturalHeight)
+  const width = scale*cover.naturalWidth, height = scale*cover.naturalHeight
+  p.save()
+  box(p,x,y,w,h,item.radius)
+  p.clip()
+  p.drawImage(cover,x+(w-width)/2,y+(h-height)*(item.position ?? .5),width,height)
+  p.restore()
+}
+
+export function paintScene(p: Brush, scene: Sample[], area: Rect, dark: boolean, transmit?: () => void) {
+  let zoomable = false, image = false
   const base = dark ? '#1e1e1f' : '#fafafb'
   p.fillStyle = base
   p.fillRect(-16,-16,area.w + 32,area.h + 32)
   p.textBaseline = 'middle'
   p.textAlign = 'left'
   const halo = { x:area.x - 16,y:area.y - 16,w:area.w + 32,h:area.h + 32 }
-  for (const item of scene) {
-    if (!item.paper && !intersects(item,halo)) continue
+  function paint(item: Sample) {
+    if (!item.paper && !intersects(item,halo)) return
     const x = item.x - area.x, y = item.y - area.y
     const { w, h, clip, cover, paper } = item
     if (clip) {
@@ -213,18 +224,17 @@ export function paintScene(p: Brush, scene: Sample[], area: Rect, dark: boolean,
       box(p,clip.x - area.x,clip.y - area.y,clip.w,clip.h,0)
       p.clip()
     }
-    if (paper) paintPaper(p,paper,x,y,w,h,base,spill)
-    else if (cover) {
+    if (paper) {
+      // A sheet can sit wholly below the preview. Its reflected spill
+      // still comes from the registered paper, never the editor behind it.
+      image = true
+      paintPaper(p,paper,x,y,w,h,base,!!transmit)
+    } else if (cover) {
       zoomable ||= zooms.has(cover)
-      p.save()
-      box(p,x,y,w,h,item.radius)
-      p.clip()
       if (cover.complete && cover.naturalWidth) {
-        const scale = coverZoom(cover) * Math.max(w / cover.naturalWidth,h / cover.naturalHeight)
-        const width = scale*cover.naturalWidth, height = scale*cover.naturalHeight
-        p.drawImage(cover,x+(w-width)/2,y+(h-height)*(item.position ?? .5),width,height)
+        image ||= intersects(item,area) && (!clip || intersects(clip,area))
+        paintCover(p,cover,item,x,y)
       }
-      p.restore()
     } else if (item.text && item.font) {
       p.fillStyle = item.ink
       p.font = item.font
@@ -235,6 +245,7 @@ export function paintScene(p: Brush, scene: Sample[], area: Rect, dark: boolean,
       p.fill()
       const art = item.crop === undefined ? undefined : backdrop(item.variant)
       if (art && item.crop !== undefined) {
+        image ||= intersects(item,area)
         p.save()
         p.clip()
         p.drawImage(art,x - item.crop * .35 * w,y,w * 1.35,h)
@@ -243,5 +254,12 @@ export function paintScene(p: Brush, scene: Sample[], area: Rect, dark: boolean,
     }
     if (clip) p.restore()
   }
+  // The reading plane can diffuse the picture before public labels
+  // and controls contribute to the curved rim.
+  if (transmit) {
+    for (const item of scene) if (item.paper || item.cover || item.crop !== undefined) paint(item)
+    if (image) transmit()
+    for (const item of scene) if (!item.paper && !item.cover && item.crop === undefined) paint(item)
+  } else for (const item of scene) paint(item)
   return zoomable
 }

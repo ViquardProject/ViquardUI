@@ -1,4 +1,4 @@
-# C38–C72 表单、面板与内容组件
+# C38–C74 表单、面板与内容组件
 
 [文档](../README.md)
 
@@ -56,8 +56,9 @@ export function setup(form: HTMLFormElement) {
 
 ## 操作和数据边界
 
-- 验证码支持粘贴、全角数字、系统一次性验证码填充。标签输入支持回车或逗号确认，空框退格移除末项。
-- 颜色支持色板、系统选色及十六进制输入。按 Enter 提交，Esc 恢复。滚轮先聚焦再滚动，亦可点相邻值、拖动或用方向键。拖动释放时提交，取消手势时回到原值。
+- 验证码支持粘贴、全角数字、系统一次性验证码填充。标签输入支持回车或逗号确认，空框退格移除末项。批量粘贴可分隔多项，传入数组中的每个标签会保留原有标点。
+- 颜色支持预设色板、饱和度与明度调色区、色相条、HSB 数值及六位 HEX 输入。逐字输入时先在面板中预览，失焦、按 Enter 或点「完成」提交有效值。完整粘贴有效颜色时直接生效。输入亮度 105 或八位 HEX 不会提交中途经过的有效前缀。Esc 放弃草稿，点原色可还原打开面板时的颜色。
+- 滚轮先聚焦再滚动，亦可点相邻值、拖动或用方向键。拖动释放时提交，取消手势时回到原值。
 - 单选组支持方向键、Home、End，跳过禁用项。切换预约日期会保留仍可用的时段。地址上级变更后，下级回到首个可选项。
 - 画廊仅使用本地示例数据。接入应用时传入实际地址、人员、预约时段，并在服务端再次核验时段和验证码。密码反馈只根据字符种类和长度在本地估算，不能替代正式密码策略。请使用虚构值体验演示。
 
@@ -186,3 +187,23 @@ function mountGlass(host: HTMLElement, image: HTMLCanvasElement, signal: AbortSi
 - 图片对比仅采样把手附近的横向条带。画布无法读取外域图片时，仍能使用原生范围输入和 CSS 分界线。滑块、分段选择、开关沿用各自的 WebGL 绘制。组件库不截取整个宿主页面。
 - `bindGlassBackdrop` 管理控件底图。`bindOptics` 与 `createRenderer` 负责活动镜片，单独接入见[安装与使用](../usage.md)。画廊的浮层背景投影由应用提供。普通宿主仍可使用原生对话框和合成器支持的背景滤镜。
 - `@viquard/ui/dom/pressure` 的 `monitorOptics(signal, hold, drop)` 读取宿主的保持选项。开启时，长帧不会降低 L1 或 L2 的档位与光学细节。画廊默认保持，关闭保持选项才开始测量负载。重新开启时清除旧的慢帧记录和待执行的降档请求。浏览器失去上下文仍需宿主处理。
+
+## 配色对比度与每周重复 C73–C74
+
+[文字配色对比度](../../index.html#C73) 使用 `@viquard/ui/components/nav` 的 `contrastRatio` 和 `bindContrast`。可用同一模块的 `bindColor` 增强两个颜色字段。预览与判断均按不透明 sRGB 六位颜色计算。遇到半透明玻璃、图片或渐变时，应先确定文字背后实际合成的底色，并检查最不利位置。
+
+示例表单用 `text` 和 `background` 提交两个六位色值。预设色和 HSB 输入只用来调色。重置表单会恢复初始配色，并更新样文和对比度。
+
+`contrastRatio('#777777', '#ffffff')` 约为 4.48，低于普通正文 AA 所需的 4.5。用原始数值判断，显示时向下截到两位。大字 AA 的门槛是 3，普通正文 AAA 是 7。参见 [WCAG 对比度](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)。自动字色仅比较黑、白两种字色。
+
+[每周重复](../../index.html#C74) 通过 `@viquard/ui/components/data` 导出 `weeklySchedule`、`bindWeekdays`、`weekCodes` 和 `Weekday`。规则按周一至周日排序，先去重，再按本地日历逐日计算，包含选中的起始日。
+
+```ts
+import { weeklySchedule } from '@viquard/ui/components/data'
+
+const { dates, rule } = weeklySchedule(['MO', 'WE', 'FR'], new Date(2028, 1, 28))
+// 当地日期为 2 月 28 日、3 月 1 日和 3 月 3 日。
+// rule 为 RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR
+```
+
+`bindWeekdays(root, signal, update)` 读取带 `data-weekday` 的复选框，值为两位星期代码。快捷按钮的 `data-weekdays` 由空格分隔。表单复位或禁用单日会更新预览，空选择返回空规则和空日期数组。示例停用空的规则字段，以免提交无效值。返回日期的正午仅用于日历计算。写入日历时，宿主仍需指定开始时间和时区，详见 [RFC 5545 第 3.3.10 节](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.10)。

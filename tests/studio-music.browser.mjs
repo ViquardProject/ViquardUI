@@ -78,7 +78,7 @@ async function compactControls(page) {
   const box = await volume.boundingBox()
   assert(box.y + box.height <= expanded.y,'Volume should not cover the playback controls')
   const mute = volume.locator('[data-tool=mute]')
-  assert.equal(await mute.getAttribute('title'),'取消静音')
+  assert.equal(await mute.getAttribute('data-vq-tip'),'取消静音')
   await mute.click()
   assert.equal(await volume.locator('input').inputValue(),'100','Remember volume across scene changes')
   await page.keyboard.press('Escape')
@@ -212,7 +212,7 @@ async function narrow(page) {
   }
   await page.locator('#lab-open').click()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 72)
+  assert.equal(await page.locator('.lab-card:visible').count(), 74)
   assert.equal(await page.locator('.song-panel').count(),0)
 }
 

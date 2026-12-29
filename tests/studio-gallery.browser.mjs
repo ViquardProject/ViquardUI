@@ -42,7 +42,7 @@ async function catalog(page) {
   await page.locator('#lab-results a[href="#music"]').click()
   await page.locator('.song-panel').waitFor()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 72)
+  assert.equal(await page.locator('.lab-card:visible').count(), 74)
   await page.setViewportSize({width:320,height:590})
   await page.locator('#C04 .lab-more').click()
   const sliderMenu = page.locator('#commands-C04')
@@ -52,7 +52,15 @@ async function catalog(page) {
   assert(r.x>=0 && r.x+r.width<=320 && r.y>=0 && r.y+r.height<=590)
   await sliderMenu.locator('[data-value=focus]').click()
   assert.equal(await page.locator('.lab-card:visible').getAttribute('id'),'C04')
-  await page.locator('#C04 .lab-reset').click()
+  const range = page.locator('#C04 input[type=range]')
+  const original = await range.inputValue()
+  await range.press('ArrowRight')
+  assert.notEqual(await range.inputValue(), original)
+  assert(await page.locator('#C04 .lab-reset').isHidden())
+  await page.locator('#C04 .lab-more').click()
+  await sliderMenu.locator('[data-value=reset]').click()
+  await sliderMenu.waitFor({state:'hidden'})
+  assert.equal(await range.inputValue(), original)
 }
 
 export async function check(page) {

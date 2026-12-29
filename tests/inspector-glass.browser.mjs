@@ -66,10 +66,16 @@ function backing(thumb) {
     gl.activeTexture(gl.TEXTURE0+uniform('paperImage'))
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,frame)
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),0)
-    const pixel=new Uint8Array(4)
-    gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-    if(pixel[3]!==255)throw Error('Expected an opaque registered plane')
-    return Array.from(pixel.subarray(0,3))
+    // Two real photos can share a colour directly under the knob. Keep
+    // that exact pixel and also compare the row crossing the whole rail.
+    const row=new Uint8Array(320*4)
+    gl.readPixels(0,y,320,1,gl.RGBA,gl.UNSIGNED_BYTE,row)
+    function rgb(col) {
+      if(row[4*col+3]!==255)throw Error('Expected an opaque registered plane')
+      return Array.from(row.subarray(4*col,4*col+3))
+    }
+    const rail=Array.from({length:17},(_,i)=>Math.floor((u+axis.width*du*i/16)*320))
+    return {center:rgb(x),strip:rail.flatMap(rgb)}
   } finally {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,previous)
     gl.deleteFramebuffer(frame)
@@ -98,26 +104,47 @@ async function previewSlider(page,id) {
   try {
     await page.clock.runFor(240)
     await page.mouse.move(x+(id==='C04'?-48:48),y)
-    const normal=await sample()
+    const {center:clear,strip:softStrip}=await sample()
     assert.notEqual(await value.inputValue(),initial)
-    const sheet=await stage.evaluate(el=>{
-      const ctx=document.createElement('canvas').getContext('2d')
-      ctx.fillStyle=getComputedStyle(el,'::before').backgroundColor
-      ctx.fillRect(0,0,1,1)
-      el.style.setProperty('--sheet','transparent')
-      return Array.from(ctx.getImageData(0,0,1,1).data)
-    })
-    const clear=await sample()
-    const expected=clear.map((c,i)=>c+(sheet[i]-c)*sheet[3]/255)
+    const background=await stage.evaluate(el=>({
+      overlay:getComputedStyle(el,'::before').content,
+      color:getComputedStyle(el).backgroundColor,
+      ink:el.closest('.lab-viewport').dataset.ink
+    }))
+    assert.equal(background.overlay,'none')
+    assert.equal(background.color,'rgba(0, 0, 0, 0)')
+    assert.equal(background.ink,'black','Light gradient needs dark labels')
+    // The default optical path sees the unfiltered image. A custom
+    // component background must still composite over the sampled pixels.
+    await stage.evaluate(el=>{ el.style.backgroundColor='rgb(37 52 73 / 50%)' })
+    const {center:normal}=await sample()
+    const expected=clear.map((c,i)=>(c+[37,52,73][i])/2)
     assert(distance(normal,expected)<18,id+' panel '+normal+', expected '+expected+' over '+clear)
+    await stage.evaluate(el=>el.style.removeProperty('background-color'))
     await paper('plain')
-    const plain=await sample()
-    assert(distance(plain,clear)>20,id+' held slider must follow the new background')
-    await stage.evaluate(el=>el.style.setProperty('--sheet','#253449'))
-    assert(distance(await sample(),[37,52,73])<5,id+' opaque panel must block the wallpaper')
+    const {center:plain,strip:plainStrip}=await sample()
+    assert.equal(await stage.evaluate(el=>el.closest('.lab-viewport').hasAttribute('data-ink')),false)
+    // The matching gallery print can be almost as light as the plain
+    // surface. Check against the actual solid colour and a distinct photo.
+    const plainRGB=await stage.evaluate(el=>{
+      const css=getComputedStyle(el.closest('.lab-viewport'))
+      return css.backgroundColor.match(/\d+/g).slice(0,3).map(Number)
+    })
+    assert(distance(plain,plainRGB)<3,id+' held slider must match the plain backing')
+    await paper('coast')
+    await page.locator('#lab-example .lab-viewport[data-ink]').waitFor()
+    const {center:coast,strip:coastStrip}=await sample()
+    assert(distance(coast,plain)>20 && distance(coastStrip,softStrip)>20 &&
+      distance(coastStrip,plainStrip)>20,id+' held slider must follow the new background')
+    await paper('soft')
+    assert(distance((await sample()).strip,softStrip)<3,id+' held slider must restore its original crop')
+    await paper('coast')
+    assert(distance((await sample()).strip,coastStrip)<3,id+' held slider must restore the same photograph')
+    await stage.evaluate(el=>{ el.style.backgroundColor='#253449' })
+    assert(distance((await sample()).center,[37,52,73])<5,id+' opaque panel must block the wallpaper')
   } finally {
     await page.mouse.up()
-    await stage.evaluate(el=>el.style.removeProperty('--sheet'))
+    await stage.evaluate(el=>el.style.removeProperty('background-color'))
   }
   await page.clock.runFor(1050)
 }

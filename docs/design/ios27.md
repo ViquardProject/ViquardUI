@@ -38,6 +38,6 @@ Apple 在 [WWDC26 平台综述 22:43](https://developer.apple.com/videos/play/ww
 
 ## 本地复核
 
-当前 72 组示例见[组件画廊](../../index.html)。历史对照另需与网页散列匹配的索引、重放数据和媒体。普通构建不会生成这些原生录屏。具备配套文件后运行 `pnpm lab`，打开 `/compare.html`，选择动作。历史对照共 36 个组件、89 组动作、4,655 个时间点。含 79 组 iOS 和 10 组 [Mac 原生对照](platform-type.md)。其中 83 组可勾选“同时看修改前”。[新增六组收回动作](selection-motion.md)仅显示原生与当前网页，分别可用 `?component=close-folders`、`close-menu`、`close-popover`、`close-alert`、`close-sheet` 和 `close-date` 定位。画廊不会预载录像。影像经过裁切和 WebP 压缩。每一组的时间、动作和 SHA-256 位于 `artifacts/ios27-index.json`。旧 iOS 26 对照在 `artifacts/ios26` 中单独保存。
+当前 74 组示例见[组件画廊](../../index.html)。历史对照另需与网页散列匹配的索引、重放数据和媒体。普通构建不会生成这些原生录屏。具备配套文件后运行 `pnpm lab`，打开 `/compare.html`，选择动作。历史对照共 36 个组件、89 组动作、4,655 个时间点。含 79 组 iOS 和 10 组 [Mac 原生对照](platform-type.md)。其中 83 组可勾选“同时看修改前”。[新增六组收回动作](selection-motion.md)仅显示原生与当前网页，分别可用 `?component=close-folders`、`close-menu`、`close-popover`、`close-alert`、`close-sheet` 和 `close-date` 定位。画廊不会预载录像。影像经过裁切和 WebP 压缩。每一组的时间、动作和 SHA-256 位于 `artifacts/ios27-index.json`。旧 iOS 26 对照在 `artifacts/ios26` 中单独保存。
 
 `node tools/check-replay.mjs http://127.0.0.1:4173/` 校验构建与各组文件，并检查三引擎播放操作。具备采集目录和 FFmpeg 时，`node tools/replay-pack.mjs <采集目录>` 可重新打包。示例源码、输入和触点见 `artifacts/UIKit-27.3-Trace.zip`。回放速度、模拟器和 CPU 限速诊断均不能证明十年前设备的实机帧率。

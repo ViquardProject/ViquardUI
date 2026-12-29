@@ -153,7 +153,7 @@ function playback(root: HTMLElement, signal: AbortSignal, state: Library, error:
     }
     const btn = part(bar,'[data-tool=play]')
     btn.innerHTML = glyph(running ? 'pause-fill' : 'play-fill',24)
-    btn.setAttribute('aria-label',btn.title = running ? '暂停' : '播放')
+    btn.setAttribute('aria-label',btn.dataset.vqTip = running ? '暂停' : '播放')
     progress(state.at,true)
     syncTitles(root,state,running)
     sync()

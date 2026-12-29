@@ -32,11 +32,11 @@ function shell() {
       <span id="lab-hint"></span>
       <button id="lab-detail" class="ex-pane" hidden></button>
       <div class="ex-controls">
-        <button class="ex-pane" id="lab-letter" title="显示或隐藏文字" aria-label="文字" aria-pressed="true">Aa</button>
+        <button class="ex-pane" id="lab-letter" data-vq-tip="显示或隐藏文字" aria-label="文字" aria-pressed="true">Aa</button>
         <div class="ex-pane ex-plates" role="group" aria-label="背景">
-          ${plates.map((name,i)=>`<button data-plate="${i}" aria-label="${name}" title="${name}"><span></span></button>`).join('')}
+          ${plates.map((name,i)=>`<button data-plate="${i}" aria-label="${name}" data-vq-tip="${name}"><span></span></button>`).join('')}
         </div>
-        <button class="ex-pane" id="lab-restart" title="复位" aria-label="复位">${icon('rotate',22)}</button>
+        <button class="ex-pane" id="lab-restart" data-vq-tip="复位" aria-label="复位">${icon('rotate',22)}</button>
       </div>
     </div>`
   document.body.append(dialog)

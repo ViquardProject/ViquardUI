@@ -45,8 +45,10 @@ function template(demo:Demo,t:Translate) {
     if (!readable.test(label) || n.parentElement?.closest('svg,output,style,script,textarea,[data-private],code')) continue
     n.textContent=value.replace(label,()=>t(label))
   }
+  const names = ['placeholder','aria-label','data-vq-tip','aria-description','alt','data-expand']
+  const colorNames = [...names,'data-preset','data-hex']
   for (const el of temp.content.querySelectorAll<HTMLElement>('*:not(svg *)')) {
-    for (const name of ['placeholder','aria-label','title','alt','data-expand']) {
+    for (const name of el.matches('.vq-color-field input[type=color]') ? colorNames : names) {
       const value=el.getAttribute(name)
       if (value && readable.test(value)) el.setAttribute(name,t(value))
     }
@@ -74,14 +76,14 @@ function dialog(title:string) {
   return modal
 }
 
-function formFields(modal:HTMLDialogElement,words:Map<string,string>,saved:Map<string,string>) {
+function formFields(modal:HTMLDialogElement,words:Map<string,string>,saved:Map<string,string>,code:boolean) {
   const host=modal.querySelector('.lab-copy-items')!
   const fields=new Map<string,HTMLInputElement|HTMLTextAreaElement>()
   for(const [key,original] of words) {
     const label=document.createElement('label')
     const text=document.createElement('span')
     const multi=key.includes('\n')
-    text.textContent=multi ? '代码' : key || '附注'
+    text.textContent=multi ? (code ? '代码' : key.split('\n')[0] || '正文') : key || '附注'
     label.append(text)
     const field=multi ? document.createElement('textarea') : document.createElement('input')
     field.className='vq-field'
@@ -109,7 +111,7 @@ function edit(demo:Demo,trigger:HTMLElement,saved:Map<string,string>,apply:(valu
   template(demo,s=>{if (s.trim()) words.set(s,s);return s})
   for(const value of Object.values(labels)) words.set(value,value)
   words.set('','')
-  const fields=formFields(modal,words,saved)
+  const fields=formFields(modal,words,saved,demo.id === 'C70')
   const scope=new AbortController()
   modalExit(modal,scope.signal)
   const stop=()=>{scope.abort();modal.remove()}

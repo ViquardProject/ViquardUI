@@ -81,7 +81,6 @@
 .vq-select > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .vq-select > svg, .vq-search-field > svg { flex: none; }
 .vq-select[aria-expanded=true] > svg { transform: rotate(180deg); }
-.vq-select[aria-expanded=true]:enabled { background-color: var(--vq-line); }
 .vq-color { width: 100%; min-width: 42px; padding: 4px; }
 .vq-color::before {
   content: '';
@@ -143,20 +142,11 @@
 }
 .vq-swatch input:checked + svg { opacity: 1; transform: none; }
 .vq-swatch:has(input:disabled) { opacity: .6; cursor: default; }
-.vq-float.vq-palette { width: 288px; }
-.vq-float.vq-palette > div { padding: 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
-.vq-palette [role=radiogroup] { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.vq-palette .vq-swatch { flex: 1 1 16%; width: auto; }
-.vq-palette label:has(.vq-field) { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding-inline: 6px; }
-.vq-palette label > span { flex: none; white-space: nowrap; }
-.vq-palette input[aria-invalid=true] { outline: 2px solid var(--vq-ink); }
-.vq-palette .vq-field { flex: 1 1 9em; font: 500 1rem var(--vq-font); }
 @media (max-width: 700px), (any-pointer:coarse) {
   .vq-swatch, .vq-search-field [data-clear], .vq-search-field, .vq-select, .vq-color {
     min-height: 44px;
     min-width: 44px;
   }
-  .vq-float.vq-palette { width: min(300px,calc(100vw - 16px)); }
   .vq-search-field input[type=search] { font-size: max(16px,1em); }
 }
 
@@ -230,8 +220,8 @@
   }
   :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
     .vq-liquid :is(.vq-select,.vq-color,.vq-search-field)[data-vq-optic]::after {
-    -webkit-backdrop-filter: blur(3px) saturate(1.4);
-    backdrop-filter: blur(3px) saturate(1.4) var(--vq-bend,);
+    -webkit-backdrop-filter: blur(var(--vq-diffusion,0px)) saturate(1.05);
+    backdrop-filter: blur(var(--vq-diffusion,0px)) saturate(1.05) var(--vq-bend,);
   }
 }
 :root[data-contrast=true] :is(.vq-select,.vq-color,.vq-search-field) { outline: 1px solid var(--vq-ink); }

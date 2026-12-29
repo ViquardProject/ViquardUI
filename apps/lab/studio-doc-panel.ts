@@ -1,3 +1,5 @@
+import { copyAttr } from '../../packages/components/shared/copy.js'
+import { colorEditorCopy } from './fields-copy.js'
 import { sectionMotion } from './reflow.js'
 import { bindSelectField } from '../../packages/components/data.js'
 import { bindStepper, stepperMarkup } from '../../packages/components/basic.js'
@@ -29,7 +31,7 @@ function select(key: string, name: string, items: Parameters<typeof options>[0])
 
 function palette(key: string, name: string) {
   return `<div class="doc-pair">${name}
-    <div class="vq-color-field"><input data-setting="${key}" type="color" data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="${name}"></div></div>`
+    <div class="vq-color-field"><input data-setting="${key}" type="color" ${copyAttr(colorEditorCopy)} data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="${name}"></div></div>`
 }
 
 function field(key: keyof typeof ranges, label: string, step = 1) {
@@ -39,7 +41,7 @@ function field(key: keyof typeof ranges, label: string, step = 1) {
 
 function toggles(name: string, items: ReadonlyArray<readonly [string,string,string]>) {
   const controls = items.map(([id,label,symbol]) =>
-    `<button type="button" class="vq-action" title="${label}" aria-label="${label}" data-doc-action="${id}">${glyph(symbol,17)}</button>`)
+    `<button type="button" class="vq-action" data-vq-tip="${label}" aria-label="${label}" data-doc-action="${id}">${glyph(symbol,17)}</button>`)
   return `<div class="doc-buttons vq-tools" data-size="small" role="toolbar" aria-label="${name}">
     <div class="vq-toolgroup">${controls.join('')}</div></div>`
 }

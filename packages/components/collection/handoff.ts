@@ -8,7 +8,7 @@ const centerY=(r:DOMRect)=>r.top+r.height/2
 
 export function resumeCount(out:HTMLElement,from:DOMRect,opacity:string){
   const to=out.getBoundingClientRect()
-  if(!from.width||!to.width)return {transform:'scale(.46)',opacity:0}
+  if(!from.width||!to.width)return {transform:'scale(.9)',opacity:0}
   const x=centerX(from)-centerX(to),y=centerY(from)-centerY(to)
   return {transform:`translate(${x}px,${y}px) scale(${from.width/to.width},${from.height/to.height})`,opacity}
 }

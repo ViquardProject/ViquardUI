@@ -1,4 +1,5 @@
-import { bevel } from '../shared/bevel.js'
+import { sampleGlass, transferTables } from '../../core/optics.js'
+import { bevel, rimLight } from '../shared/bevel.js'
 
 // A curved shoulder refracts the scene across the whole face. Keep the
 // geometry separate from the pixels so a swipe only changes the sampled art.
@@ -9,6 +10,7 @@ interface Lens {
   buffer:ImageData
   rays:Float32Array
 }
+const stride = 9
 const lenses=new WeakMap<HTMLElement,Lens>()
 export function releaseLens(node:HTMLElement) {
   lenses.delete(node)
@@ -28,17 +30,22 @@ function path(w:number,h:number,r:number,x:number,y:number,table:Float32Array,i:
   const band=Math.min(25,Math.min(h,w)*.48)
   const t=Math.min(1,Math.max(0,d/band))
   const ray=bevel(t)
-  // The outer lip turns the neighbouring scene back into the lens.
-  // A continuous bend keeps the seam between two slides intact.
-  const lip=Math.max(0,1-t*5.9)
-  const bend=band*(1.87*ray.inward-1.62*lip)
+  // The near and far samples follow separate paths. Folding the
+  // transmission outwards at the lip makes the slide seam jump twice.
+  const bend=band*1.87*ray.inward
+  const split=Math.min(.22,band*1.87*ray.split)
+  const outside=Math.min(21,d+ray.returning*band)
   // A small magnification in the flat area joins the curved shoulders
   // continuously, including where the normal changes at the optical axis.
   table[i]=x-u*Math.min(.18,19/w)-nx*bend
   table[i+1]=y-v*Math.min(.18,19/h)-ny*bend*(1-.74*t*t)
-  table[i+2]=Math.max(0,1-Math.abs(d-1.1)*.49)*
-    (.1+.61*Math.max(0,-nx*.54-ny*.84)**4+.38*Math.max(0,nx*.67+ny*.74)**5)
+  table[i+2]=rimLight(nx,ny,d,x/w,false)
   table[i+3]=Math.min(1,d+.5)
+  table[i+4]=x+nx*outside
+  table[i+5]=y+ny*outside
+  table[i+6]=ray.weight*Math.min(1,Math.max(0,-ray.z*3))
+  table[i+7]=nx*split
+  table[i+8]=ny*split*(1-.74*t*t)
 }
 
 function geometry(node:HTMLElement,w:number,h:number,radius:number,scale:number) {
@@ -50,9 +57,9 @@ function geometry(node:HTMLElement,w:number,h:number,radius:number,scale:number)
   const context=canvas.getContext('2d')
   if(!context)return
   const buffer=context.createImageData(sw,sh)
-  const rays=new Float32Array(buffer.data.length)
+  const rays=new Float32Array(sw*sh*stride)
   const r=Math.min(w/2,h/2,radius)
-  for(let y=0,i=0;y<sh;y++)for(let x=0;x<sw;x++,i+=4)
+  for(let y=0,i=0;y<sh;y++)for(let x=0;x<sw;x++,i+=stride)
     path(w,h,r,(x+.5)*w/sw,(y+.5)*h/sh,rays,i)
   const lens={key,canvas,context,buffer,rays}
   lenses.set(node,lens)
@@ -66,24 +73,30 @@ export function pictureLens(node:HTMLElement,box:DOMRect,radius:number,art:DOMRe
   const lens=geometry(node,box.width,box.height,radius,scale)
   if(!lens)return
   const {context,canvas,buffer,rays}=lens
-  const {width:w,height:h,data}=src
-  const sx=w/art.width,sy=h/art.height,ox=box.x-art.x,oy=box.y-art.y
-  const out=buffer.data
-  for(let i=0;i<out.length;i+=4) {
-    if(!rays[i+3])continue
-    const x=Math.max(0,Math.min(w-1.001,(ox+rays[i]!)*sx-.5))
-    const y=Math.max(0,Math.min(h-1.001,(oy+rays[i+1]!)*sy-.5))
-    const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy
-    const p=4*(ix+iy*w),q=p+w*4
-    const light=rays[i+2]!*(dark ? .38 : 1)
-    for(let c=0;c<3;c++) {
-      const a=data[p+c]!*(1-fx)+data[p+c+4]!*fx
-      const b=data[q+c]!*(1-fx)+data[q+c+4]!*fx
-      const v=a+(b-a)*fy
-      out[i+c]=v+(255-v)*light
-    }
-    out[i+3]=255*rays[i+3]!
+  const sx=src.width/art.width,sy=src.height/art.height,ox=box.x-art.x,oy=box.y-art.y
+  const out=buffer.data, lut=transferTables()
+  for(let i=0,j=0;i<out.length;i+=4,j+=stride) {
+    if(!rays[j+3])continue
+    const rx=ox+rays[j+4]!,ry=oy+rays[j+5]!
+    const f=rays[j+6]!*Math.max(0,Math.min(1,rx,ry,art.width-rx,art.height-ry))
+    sampleGlass(src,lut,out,i,(ox+rays[j]!)*sx-.5,(oy+rays[j+1]!)*sy-.5,
+      fine ? rays[j+7]!*sx : 0,fine ? rays[j+8]!*sy : 0,
+      rx*sx-.5,ry*sy-.5,f,rays[j+2]!*(dark ? .24 : 1))
+    out[i+3]=255*rays[j+3]!
   }
+  // Estimate the light under the label from the rendered pixels. A
+  // dead band keeps the foreground stable as slide seams move across it.
+  let total=0, count=0
+  for (let y=Math.floor(canvas.height*.3);y<canvas.height*.7;y+=3) {
+    for (let x=Math.floor(canvas.width*.1);x<canvas.width*.9;x+=3) {
+      const k=(y*canvas.width+x)*4
+      total+=.213*out[k]!+.715*out[k+1]!+.072*out[k+2]!
+      count++
+    }
+  }
+  const threshold=node.dataset.vqLens==='white' ? 140 : 118
+  const ink=total<count*threshold ? 'white' : 'black'
+  if(node.dataset.vqLens!==ink)node.dataset.vqLens=ink
   context.putImageData(buffer,0,0)
   return 'url("'+canvas.toDataURL()+'")'
 }

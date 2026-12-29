@@ -64,8 +64,24 @@ export function layer(root:HTMLElement, signal:AbortSignal) {
   return modal
 }
 
+function commandShortcut(root:HTMLElement, signal:AbortSignal) {
+  const source=part<HTMLButtonElement>(root,'[data-open]')
+  const key=word(root,'shortcut',{},'K').trim()
+  const keycap=part(source,'kbd')
+  if(!/^[a-z0-9]$/i.test(key)){keycap.hidden=true;return}
+  if(!/Mac|iPhone|iPad/i.test(navigator.platform))keycap.textContent=word(root,'control',{},'Ctrl')+' '+key
+  source.setAttribute('aria-keyshortcuts','Meta+'+key+' Control+'+key)
+  source.addEventListener('keydown',e=>{
+    if(e.key.toLowerCase()===key.toLowerCase() && (e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey) {
+      e.preventDefault()
+      source.click()
+    }
+  },{signal})
+}
 function commandKeys(root:HTMLElement, modal:HTMLDialogElement, signal:AbortSignal) {
   const input=part<HTMLInputElement>(modal,'input')
+  const clear=part(modal,'[data-clear-search]')
+  commandShortcut(root,signal)
   const buttons=[...modal.querySelectorAll<HTMLButtonElement>('[data-pick]')]
   const visible=()=>buttons.filter(b=>!b.hidden)
   const size=playback(signal)
@@ -74,16 +90,14 @@ function commandKeys(root:HTMLElement, modal:HTMLDialogElement, signal:AbortSign
   const reorder=stackRows(list,()=>empty.hidden?visible():[empty],signal)
   function filter() {
     const query=input.value.trim().toLocaleLowerCase()
+    clear.hidden=!input.value
     for(const button of buttons) button.hidden=!(button.textContent ?? '').toLocaleLowerCase().includes(query)
     empty.hidden=!!visible().length
   }
-  const source=part<HTMLButtonElement>(root,'[data-open]')
-  source.setAttribute('aria-keyshortcuts','Meta+K Control+K')
-  source.addEventListener('keydown',e=>{
-    if(e.key.toLowerCase()==='k' && (e.metaKey||e.ctrlKey)) {
-      e.preventDefault()
-      source.click()
-    }
+  clear.addEventListener('click',()=>{
+    input.value=''
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+    input.focus()
   },{signal})
   function reset(){size.stop();reorder.stop();list.style.removeProperty('height')}
   root.addEventListener('vq-surface-show',()=>{reset();input.value='';filter()},{signal})
@@ -103,6 +117,7 @@ function commandKeys(root:HTMLElement, modal:HTMLDialogElement, signal:AbortSign
   },{signal})
   modal.addEventListener('keydown',e=>{
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey) return
+    if(e.key==='Escape'&&input.value){e.preventDefault();clear.click();return}
     const list=visible()
     if(!list.length) return
     if(e.key==='Enter' && e.target===input) { e.preventDefault(); list[0]!.click() }
@@ -132,26 +147,28 @@ export function share(root:HTMLElement,modal:HTMLDialogElement,signal:AbortSigna
   const report=part(modal,'[data-result]')
   const update=caption(report,signal)
   let request=0
-  root.addEventListener('vq-surface-show',()=>{ request++; update('',input) },{signal})
-  listen(modal,'[data-copy]',signal,async button=>{
+  root.addEventListener('vq-surface-show',()=>{ request++; update('') },{signal})
+  listen(modal,'[data-copy]',signal,async ()=>{
     const task=++request
     try {
       await navigator.clipboard.writeText(input.value)
       if(signal.aborted||!modal.open||modal.hasAttribute('data-leaving')||task!==request) return
-      update(word(root,'copied'),button)
+      update(word(root,'copied'))
       emit(root,'copy',input.value)
     } catch {
       if(signal.aborted||!modal.open||modal.hasAttribute('data-leaving')||task!==request) return
       input.select()
-      update(word(root,'select'),button)
+      update(word(root,'select'))
     }
   })
-  listen(modal,'[data-download]',signal,button=>{
+  listen(modal,'[data-download]',signal,()=>{
+    if(modal.hasAttribute('data-leaving'))return
+    request++
     const link=document.createElement('a')
     link.download=(root.getAttribute('aria-label')||'')+'.txt'
     link.href='data:text/plain;charset=utf-8,'+encodeURIComponent(input.value)
     link.click()
-    update(word(root,'downloaded'),button)
+    update(word(root,'downloaded'))
     emit(root,'download',input.value)
   })
   modal.addEventListener('close',()=>{part(root,'[data-report]').textContent=report.textContent},{signal})

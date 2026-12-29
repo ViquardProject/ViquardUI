@@ -1,3 +1,5 @@
+import { copyAttr } from '../../packages/components/shared/copy.js'
+import { colorEditorCopy } from './fields-copy.js'
 import { sliderMarkup, switchMarkup } from '../../packages/components/adjust.js'
 import { glyph } from './icons.js'
 import { commands, disclosure, group, row, strip, tool } from './studio-parts.js'
@@ -53,7 +55,7 @@ function tree({ files, folders }: Project) {
 function tabs({ files }: Project) {
   const buttons = files.map(({ file }, i) => `<button class="vq-action" type="button" role="tab" data-tab="${i}" id="pjt-tab-${i}"
       aria-selected="false" aria-controls="pjt-editor" aria-keyshortcuts="Delete" hidden>
-      <span data-dismiss title="关闭标签页" aria-hidden="true">${glyph('file-code',15)}${glyph('x',13)}</span>
+      <span data-dismiss data-vq-tip="关闭标签页" aria-hidden="true">${glyph('file-code',15)}${glyph('x',13)}</span>
       <span>${file}</span></button>`).join('')
   return `<div class="pjt-tabs" data-vq-shell role="tablist" aria-label="文件标签页">${buttons}</div>`
 }
@@ -92,7 +94,7 @@ function canvas() {
         <div class="pjt-body">
           <h2></h2>
           <div class="pjt-color">强调色<span></span>
-            <div class="vq-color-field"><input type="color" data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="强调色"></div>
+            <div class="vq-color-field"><input type="color" ${copyAttr(colorEditorCopy)} data-preset="预设颜色" data-hex="十六进制颜色" data-format="HEX" data-example="#007AFF" aria-label="强调色"></div>
           </div>
           ${sliderMarkup({ label:'强度', entryLabel:'数值', value:68, unit:'%', trackAction:'seek' })}
           ${switchMarkup({ label:'通知', checked:true })}

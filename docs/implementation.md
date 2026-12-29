@@ -1,9 +1,9 @@
-# 72 组组件与测试
+# 74 组组件与测试
 
 [文档](README.md) · [画廊操作](gallery/README.md) · [安装与调用](usage.md) · [源码](design/sources.md) · [工作包](delivery.md#follow-up)
 
 <a id="coverage"></a>
-[操作与调节](#c01) · [导航与布局](#c09) · [浮层与提示](#c19) · [表单与反馈](#c24) · [数据、编辑与对话](#c31) · [选择与填写](#c38) · [面板与快捷操作](#c50) · [内容与协作](#c62)
+[操作与调节](#c01) · [导航与布局](#c09) · [浮层与提示](#c19) · [表单与反馈](#c24) · [数据、编辑与对话](#c31) · [选择与填写](#c38) · [面板与快捷操作](#c50) · [内容与协作](#c62) · [表单工具](#c73)
 
 在本地打开 `index.html`，按 `/` 输入编号。点击卡片上的「变体」或「联动」切换示例。表中最后一列指向回归测试，验收项列出还需核对的行为。
 
@@ -59,9 +59,9 @@
 | --- | --- | --- | --- | --- | --- |
 | [C24](../index.html#C24) 文本输入 | WP06 | 昵称、密码显隐和选区、多行增高 | 补验证 | 系统自动填充、真实输入法、错误关联及只读复制 | [data-interactions](../tests/data-interactions.browser.mjs) |
 | [C25](../index.html#C25) 选择与补全 | WP06 | 地区下拉、城市本地过滤和键盘选择、[请求失效、空结果及重试](../index.html?example=C25) | 已接入联动 | 交错请求、空结果、失败重试和取消后迟到 | [control-variants](../tests/control-variants.browser.mjs) |
-| [C26](../index.html#C26) 日期与时间 | WP06 | 双字段、范围校验、日历与时间 | 补验证 | 区分紧凑遮罩写回、桌面外点放弃和整表保存 | [calendar](../tests/calendar.browser.mjs) |
+| [C26](../index.html#C26) 日期与时间 | WP06 | 本地日期和时间、范围校验、自绘日历与时分步进 | 补验证 | 区分紧凑遮罩写回、桌面外点放弃和整表保存 | [calendar](../tests/calendar.browser.mjs) |
 | [C27](../index.html#C27) 文件与拖放 | WP06 | 单图校验、拒绝保留、模拟取消、[校验接进度与重试](../index.html?example=C27) | 已接入联动 | 拖出、多文件、断线和重试后旧任务不能写回 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
-| [C28](../index.html#C28) 进度与加载 | WP06 | 可计量进度、忙碌、五格预览占位、[未知总量和骨架](../index.html?example=C28) | 已接入变体 | 未知进度转有值、骨架切内容，取消后无动画与播报 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
+| [C28](../index.html#C28) 进度与加载 | WP06 | 可计量进度、忙碌、逐张解码预览、取消后继续、[未知总量和骨架](../index.html?example=C28) | 已接入变体 | 未知进度转有值、骨架切内容，取消后无动画与播报 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 | [C29](../index.html#C29) 通知与撤销 | WP06 | 常驻归档提示及撤销、[排队提示与持久横幅](../index.html?example=C29) | 已接入变体 | 限时通知与持久横幅分流，去重、暂停及找回 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 | [C30](../index.html#C30) 异常与重试 | WP06 | 离线、空白、失败、无权限与模拟重试、[失权、帮助和重新授权](../index.html?example=C30) | 已接入联动 | 失权后拒绝旧成功，帮助和重新授权由宿主提供 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 
@@ -84,9 +84,9 @@
 | 组件 | 实施工作包 | 当前示例 | 实施状态 | 重点验收 | 测试入口 |
 | --- | --- | --- | --- | --- | --- |
 | [C38](../index.html#C38) 验证码输入 | WP06 | 原生单字段与分格玻璃外壳，粘贴或自动填充，聚焦对应格 | 复测 | 保留前导零，接受全角数字 | [fields](../tests/fields.browser.mjs) |
-| [C39](../index.html#C39) 标签输入 | WP06 | 可删除的标签组与输入框，逗号或回车添加，空框退格删除 | 复测 | 组合输入期间不抢回车 | [fields](../tests/fields.browser.mjs) |
+| [C39](../index.html#C39) 标签输入 | WP06 | 标签增删、改名与取消，支持中英文逗号和回车 | 复测 | 组合输入期间不抢回车 | [fields](../tests/fields.browser.mjs) |
 | [C40](../index.html#C40) 评分 | WP06 | 可用键盘选择的星级组，切换星级，显示文字反馈 | 复测 | 无光效时保留选中形状 | [fields](../tests/fields.browser.mjs) |
-| [C41](../index.html#C41) 颜色选择器 | WP06 | 色板与系统选色器，选择色块或输入十六进制颜色 | 复测 | 非法值不覆盖上次结果 | [fields](../tests/fields.browser.mjs) |
+| [C41](../index.html#C41) 颜色选择器 | WP06 | 色板、自绘调色区、色相条、HSB 和 HEX | 复测 | 非法值不覆盖上次结果 | [color](../tests/color.browser.mjs) |
 | [C42](../index.html#C42) 滚轮时间选择 | WP06 | 小时、分钟两列和固定选择带，按步长滚动、拖动和点选 | 复测 | 取消拖动还原，支持键盘 | [fields](../tests/fields.browser.mjs) |
 | [C43](../index.html#C43) 多选筛选器 | WP06 | 独立选择项和计数，切换或一键清空 | 复测 | 按原顺序提交 | [fields](../tests/fields.browser.mjs) |
 | [C44](../index.html#C44) 数值与单位 | WP06 | 数字输入和单位列表，换算到基准量，保留小数 | 复测 | 空值不提交为零 | [fields](../tests/fields.browser.mjs) |
@@ -131,6 +131,14 @@
 | [C71](../index.html#C71) 图片对比 | WP07 | 左右裁切和范围输入，按分界线位置采样黑白与彩色底图 | 复测 | 无光学时仍保留裁切和键盘 | [collection](../tests/collection.browser.mjs) |
 | [C72](../index.html#C72) 操作引导 | WP07 | 步骤按钮和局部说明，逐步推进或直接选中，Esc 退出 | 复测 | 退出后可从头开始 | [collection](../tests/collection.browser.mjs) |
 
+<a id="c73"></a>
+## C73–C74 表单工具
+
+| 组件 | 实施工作包 | 当前示例 | 实施状态 | 重点验收 | 测试入口 |
+| --- | --- | --- | --- | --- | --- |
+| [C73](../index.html#C73) 文字配色对比度 | WP06 | 交换文字和底色，自动挑选字色 | 补验证 | 临界比值按原始精度计算，交换后数值不变 | [utilities](../tests/utilities.browser.mjs) |
+| [C74](../index.html#C74) 每周重复 | WP06 | 日期多选、三次预览与 RRULE | 补验证 | 跨月、闰年和表单复位，空选择清除规则 | [utilities](../tests/utilities.browser.mjs) |
+
 ## 公共能力
 
 | 跨组工作 | 入口 | 验证位置 |
@@ -140,4 +148,4 @@
 
 组件包提供标记生成器、样式、行为和核心规则。路由、合成音频、示例文稿、上传和重试模拟仅在画廊内运行。选择文件不会上传。
 
-[C38–C72 接入示例](design/extended.md) · [C01–C37 采样范围](design/glass-coverage.md)
+[C38–C74 接入示例](design/extended.md) · [C01–C37 采样范围](design/glass-coverage.md)

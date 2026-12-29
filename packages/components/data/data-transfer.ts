@@ -1,5 +1,6 @@
+import { motionPlan } from '../../dom/transitions.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
-import { seatCurve } from '../../tokens/timing.js'
+import { adaptive, seatCurve } from '../../tokens/timing.js'
 
 // Sample before the sort direction changes. The symbol and the selection
 // background use one timing, even on a reversal shortened by the browser.
@@ -19,16 +20,14 @@ export function symbolTransfer(signal: AbortSignal, marker?: HTMLElement) {
     update?.()
     if (!first?.width || !next?.animate || signal.aborted || !motionAllowed()) return
     const last = next.getBoundingClientRect()
-    if (!last.width) return
+    const plan = motionPlan('selection', first, last, marker?.parentElement?.getBoundingClientRect())
+    if (plan.mode !== 'move' && (marker || !update || previous !== next || !last.width)) return
     const x = first.left - last.left + (first.width - last.width) / 2
     const y = first.top - last.top + (first.height - last.height) / 2
-    const distance = Math.hypot(x, y)
-    const timing = { duration: Math.min(315, 163 + Math.sqrt(distance) * (marker ? 6 : 10)), easing: seatCurve }
+    const timing = { duration: plan.duration || adaptive.change, easing: seatCurve }
     const translate = x + 'px ' + y + 'px'
-    const midpoint = marker || Math.abs(x) < 24 ? {} : { translate: x * .52 + 'px -12px' }
     active = next.animate([
       { translate, transform: pose, scale },
-      { ...midpoint, scale: marker ? .94 : .82, offset: .48 },
       { translate: '0px 0px', transform: marker ? 'none' : getComputedStyle(next).transform, scale: 1 }
     ], timing)
     active.id = 'vq-symbol'
@@ -52,11 +51,11 @@ export function sortRows(signal: AbortSignal) {
     top: row.getBoundingClientRect().top, backgroundColor: getComputedStyle(row).backgroundColor,
   })
   return (rows: HTMLTableRowElement[], change: () => void) => {
-    const enabled = rows.length > 1 && rows.length <= 8 && typeof rows[0]!.animate === 'function' && motionAllowed()
+    const enabled = !signal.aborted && rows.length > 1 && rows.length <= 8 && typeof rows[0]!.animate === 'function' && motionAllowed()
     const before = enabled && rows.map(read)
     stop()
     change()
-    if (!before) return
+    if (!before || signal.aborted || !motionAllowed()) return
     const after = rows.map(read)
     if (!after.some((item, i) => Math.abs(before[i]!.top - item.top) > .25)) return
     rows.forEach((row, i) => {

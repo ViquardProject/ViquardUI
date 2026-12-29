@@ -1,32 +1,38 @@
 /* A sibling keeps the optical edge independent of the actual controls and hit regions. */
 .vq-nav:is(.vq-nav-edge,.vq-nav-album) { position: relative; }
-.vq-table-frame { position: relative; isolation: isolate; min-width: 0; width: 100%; }
+.vq-table-frame { position: relative; isolation: isolate; min-width: 0; width: min(100%,320px); }
 .vq-table-frame .vq-nav-reflection { border-radius: var(--vq-menu-radius); }
 .vq-table-frame .vq-data-scroll { scroll-padding-block-start: 44px; }
-:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]) .vq-table-frame .vq-table thead th {
-  background-color: var(--vq-soft);
-  background-color: color-mix(in srgb,var(--vq-surface) 78%,var(--vq-soft));
-}
 /* The underlying list must never show through twice. Preserve the surface
    highlights, block the original glyphs and return their colour on the strip. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-  .vq-nav:is(.vq-nav-edge,.vq-nav-album) :is(.vq-nav-dock:not([data-vq-liquid]),.vq-nav-dock[data-compact],
-    .vq-playing,.vq-nav-crumbs > .vq-btn,.vq-nav-table th):not(.vq-nav-icon) {
+  .vq-nav-edge .vq-nav-crumbs > .vq-btn:not(.vq-nav-icon) {
   background-color: var(--vq-surface);
   background-color: color-mix(in srgb,var(--vq-surface) calc(69% + 27% * var(--vq-glass-tint,.5)),var(--vq-soft));
 }
-/* The full dock already masks the scrolling rows. Transmit the background
+/* The fixed playback controls sit beyond the scrollport mask. Let their
+   registered artwork show through while keeping a readable fallback. */
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-glass-host .vq-nav-audio .vq-nav-player .vq-playing {
+  background-color: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix,0%),transparent);
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  .vq-glass-host .vq-nav-player .vq-playing button {
+  color: var(--vq-ink);
+  text-shadow: inherit;
+}
+/* Both dock sizes already mask the scrolling rows. Transmit the background
    below that mask and keep the reflected strip as the sole copy of the text. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-nav .vq-nav-rail[role=tablist][data-vq-liquid]::after {
-  background-color: color-mix(in srgb,var(--vq-tab-rail) calc(44% + 44% * var(--density)),transparent);
+  background-color: color-mix(in srgb,var(--vq-tab-rail) var(--vq-control-mix),transparent);
 }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-nav .vq-nav-rail[role=tablist][data-vq-liquid]::after,
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-  .vq-nav-edge .vq-nav-dock[data-vq-liquid]:not([data-compact]) {
-  -webkit-backdrop-filter: saturate(1.22) blur(4px);
-  backdrop-filter: saturate(1.22) blur(4px);
+  .vq-nav-edge .vq-nav-dock {
+  -webkit-backdrop-filter: blur(var(--vq-diffusion,0px));
+  backdrop-filter: blur(var(--vq-diffusion,0px));
 }
 .vq-nav-reflection {
   display: none;

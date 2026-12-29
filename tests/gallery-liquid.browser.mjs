@@ -27,6 +27,8 @@ async function sample(panel) {
     return {
       spread:Math.max(...channels.map(c => Math.max(...c)-Math.min(...c))),
       area:image.width*image.height,
+      ink:el.dataset.glassInk,
+      text:css.color,
       visible:css.backgroundImage.includes('data:image/png'),
       blur:css.backdropFilter || css.webkitBackdropFilter || 'none'
     }
@@ -36,11 +38,28 @@ async function sample(panel) {
 async function panels(page) {
   for (const [id,trigger] of [
     ['C19','.vq-menu-source'],['C25','.vq-choice-host button'],['C26','.vq-calendar-open'],
-    ['C44','.vf-unit [aria-haspopup]'],['C50','[data-open]'],['C51','[data-open]']
+    ['C44','.vf-unit [aria-haspopup]'],['C50','[data-open]'],['C51','[data-open]'],
+    ['C73','.vq-color']
   ]) {
     await visit(page,id)
     const card = page.locator('#lab-example #'+id)
-    await card.locator('.lab-stage').locator(trigger).first().tap()
+    const button = card.locator('.lab-stage').locator(trigger).first()
+    // 切换详情时，按钮的位置可能已稳定，整张预览仍在淡入。等新图层完成合成再触摸。
+    const blocked = await button.evaluate(async el => {
+      const preview = el.closest('#lab-example')
+      await Promise.allSettled(preview.getAnimations().map(a => a.finished))
+      el.scrollIntoView({block:'center',behavior:'instant'})
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const {x,y,width,height} = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(x + width/2,y + height/2)
+      return el.contains(hit) ? '' : hit?.id || hit?.tagName || '视口外'
+    })
+    assert.equal(blocked,'',id+' 触摸区域被遮挡，命中 '+blocked)
+    if (id === 'C44' || id === 'C51') {
+      await button.focus()
+      assert(await button.evaluate(el => document.activeElement === el),id+' 切换预览后无法聚焦')
+    }
+    await button.tap()
     const panel = card.locator('[data-vq-pane]:visible').first()
     await panel.waitFor()
     await page.waitForFunction(() => {
@@ -48,18 +67,20 @@ async function panels(page) {
       return el && getComputedStyle(el).backgroundImage.includes('data:image/png')
     })
     const state = await sample(panel)
+    assert(['white','black'].includes(state.ink),id+' missing adaptive ink')
+    assert.equal(state.text,state.ink==='white' ? 'rgb(255, 255, 255)' : 'rgb(16, 17, 22)',id+' should select ink from the local paper')
     assert(state.visible && state.spread>5, id+' should carry the photograph '+JSON.stringify(state))
     assert(state.area<=16000,id+' exceeds the L1 projection budget')
     assert.equal(state.blur,'none',id+' exceeds the 3× full blur budget')
     if (id === 'C26') {
       await page.locator('#lab-solid').evaluate(el=>el.click())
-      await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass])'))
+      await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass],[data-glass-ink])'))
       await page.locator('#lab-solid').evaluate(el=>el.click())
       await page.waitForFunction(() => document.querySelector('#lab-example [style*="--vq-environment"]'))
     }
     await page.keyboard.press('Escape')
     await panel.waitFor({state:'hidden'})
-    await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass])'))
+    await page.waitForFunction(() => !document.querySelector('#lab-example :is([style*="--vq-environment"],[data-pane-glass],[data-glass-ink])'))
   }
 }
 
@@ -95,6 +116,8 @@ export async function check(page) {
     phone.on('pageerror',error => errors.push(error.message))
     await phone.goto(page.url().split('#')[0]+'#C19')
     await phone.waitForSelector('html[data-ready=true]')
+    assert.equal(await phone.locator('#lab-workbench').getAttribute('data-paper'),'plain')
+    await phone.locator(paper('lake')).evaluate(el=>el.click())
     await panels(phone)
     await background(phone)
     assert.deepEqual(errors,[])

@@ -193,7 +193,7 @@ const toolbar: Demo = {
       <button class="vq-data-icon" aria-label="收起格式栏">${icon('x', 17)}</button>
     </div>
     <button inert data-vq-reopen class="vq-btn" aria-controls="vq-format"><span>显示格式栏</span></button>
-    <textarea rows="2" aria-label="示例段落" class="vq-field">设计始于好奇。&#10;Stay curious.</textarea>
+    <textarea rows="2" aria-label="示例段落" class="vq-field">周六 06:20 在东码头集合。&#10;带上脚架和备用电池。</textarea>
   </div>`,
   mount(root, signal) {
     const bar = root.querySelector<HTMLElement>('[role=toolbar]')!
@@ -214,6 +214,20 @@ const toolbar: Demo = {
       run: command => editor.classList.toggle('vq-text-' + command),
       close: () => set(false),
     }, signal)
+    const keys = { b:'bold', i:'italic', u:'underline' }
+    for (const [letter,command] of Object.entries(keys)) {
+      const tool = bar.querySelector<HTMLButtonElement>('[data-command=' + command + ']')!
+      tool.setAttribute('aria-keyshortcuts','Control+' + letter + ' Meta+' + letter)
+      tool.dataset.vqTip = tool.getAttribute('aria-label')!
+    }
+    editor.addEventListener('keydown', event => {
+      if (event.isComposing || event.defaultPrevented || event.altKey || event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) || editor.readOnly) return
+      const command = keys[event.key.toLowerCase() as keyof typeof keys]
+      if (!command) return
+      event.preventDefault()
+      if (!event.repeat) bar.querySelector<HTMLButtonElement>('[data-command=' + command + ']')!.click()
+    },{signal})
     listen(signal, open, 'click', () => set(true))
   },
 }

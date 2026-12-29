@@ -51,7 +51,7 @@ async function variants(page) {
   const toggle = studio.getByRole('switch')
   for (const theme of ['light','dark']) {
     if (theme === 'dark') await page.locator('#lab-theme').click()
-    for (const tint of ['blue','orange','rose','violet']) {
+    for (const tint of ['blue','green','orange','rose','violet']) {
       const choice = studio.locator('.vq-swatch input[value=' + tint + ']')
       await choice.check()
       await toggle.press('Space')

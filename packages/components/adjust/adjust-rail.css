@@ -36,7 +36,7 @@
     radial-gradient(ellipse var(--vq-cap-start) .75px at var(--vq-cap-ray,var(--vq-lens-ray,37%)) 0%,var(--vq-adjust-ink),transparent),
     radial-gradient(ellipse var(--vq-cap-start) calc(4 * var(--vq-track-r, 2px)) at -.5px 50%,var(--vq-adjust-ink) 48%,transparent 90%),
     radial-gradient(ellipse var(--vq-cap-end) 7px at 100% 50%,var(--vq-adjust-rail) 18%,transparent 82%),
-    linear-gradient(#15152533,transparent 39%,transparent 70%,#ffffff17), var(--vq-surface);
+    linear-gradient(#15152529,transparent 18% 84%,#ffffff17), var(--vq-surface);
 }
 [data-vq-empty] .vq-adjust-bend { --vq-cap-start: 0px; }
 .vq-adjust-range .vq-adjust-bend::before,

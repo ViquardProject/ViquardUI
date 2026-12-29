@@ -158,7 +158,7 @@ export const navigation: Record<string, Recipe> = {
     }),
   C20: recipe(
     '点一下查看照片参数，可以直接收藏，也可以点空白处收起。',
-    { label: '照片信息', title: '白沙滩', details: '35 mm　ƒ/2.8　ISO 100' },
+    { label: '照片信息', title: '海岸线', details: '35 mm　ƒ/2.8　ISO 100' },
     {
       label: '打开浮层的按钮文字。',
       title: '浮层顶部的照片名。',
@@ -227,7 +227,7 @@ export const navigation: Record<string, Recipe> = {
     }),
   C37: recipe(
     '点波形切换合并和分离，拖动滑块可以微调间距。',
-    { title: '研究网页端 Liquid Glass 实现', subtitle: '本机 · Viquard UI', split: true },
+    { title: '画廊工具栏的拖动反馈', subtitle: '本机 · Viquard UI', split: true },
     {
       title: '对话名称，打开更多菜单也能看到。',
       subtitle: '在标题下方显示设备或项目名。',

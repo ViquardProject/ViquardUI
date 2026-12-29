@@ -54,7 +54,7 @@ export const surfaces: Record<string, Recipe> = {
       ...actions, label: title, items: rows(actions, items),
     }, { cancel })),
   C52: recipe(
-    '输入几个字筛选相册命令，用方向键选中，按回车执行。',
+    '输入几个字筛选相册命令，用方向键选中，按回车执行。按 Esc 可清空搜索，再按一次关闭面板。',
     { label: commands.label, album: surfaceCopy.commands.initial, items: labels(commands), empty: surfaceCopy.commands.empty },
     {
       label: '打开面板的按钮文字。',
@@ -76,7 +76,7 @@ export const surfaces: Record<string, Recipe> = {
     },
     (root, { title, text, label }) => render(root, { ...share, label: title, shareText: text }, { open: label })),
   C54: recipe(
-    '展开一条通知，未读数就会减一。也可以一次标记全部已读。',
+    '首次展开一条通知时，未读数会减一。也可以一次标记全部已读。',
     { title: notifications.label, items: labels(notifications), details: details(notifications) },
     {
       title: '通知列表上方的标题。',

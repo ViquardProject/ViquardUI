@@ -15,9 +15,12 @@ const material = target => target.evaluate(el => {
 async function face(item) {
   const box = await item.boundingBox()
   // CSS dimensions are exact. Gecko returns fractional viewport offsets.
-  assert.deepEqual(await item.evaluate(el => [el.offsetWidth,el.offsetHeight]),[44,44])
+  const compact = await item.evaluate(el => el.matches('.vq-actions .vq-nav-icon') &&
+    matchMedia('(min-width:901px) and (pointer:fine) and (not (any-pointer:coarse))').matches)
+  const size = compact ? 34 : 44
+  assert.deepEqual(await item.evaluate(el => [el.offsetWidth,el.offsetHeight]),[size,size])
   const glyph = await item.locator('svg').boundingBox()
-  assert(Math.hypot(glyph.x + glyph.width/2 - box.x - 22, glyph.y + glyph.height/2 - box.y - 22) < .55,
+  assert(Math.hypot(glyph.x + glyph.width/2 - box.x - size/2, glyph.y + glyph.height/2 - box.y - size/2) < .55,
     'The glyph must share the centre of its stationary tap target')
   assert.match(await material(item), /saturate/)
 }

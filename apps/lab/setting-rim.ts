@@ -1,3 +1,5 @@
+import { sampleGlass, dispersion, transferTables } from '../../packages/core/optics.js'
+import { displayGain } from './backdrop-tone.js'
 import type { Rect } from './scenery.js'
 
 type Brush = CanvasRenderingContext2D
@@ -12,7 +14,7 @@ interface Grid {
   sy: number
 }
 
-const stride = 8
+const stride = 10
 const eta = 1 / 1.47
 
 // A shallow cap meeting a flat reading surface. The optical distance is
@@ -21,27 +23,40 @@ const eta = 1 / 1.47
 // outward at the approved 16px margin, modelled as a shallow environment.
 function ray(table: Float32Array, i: number, grid: Grid, x: number, y: number,
   nx: number, ny: number, inset: number, depth: number) {
-  const t = Math.max(0,inset/depth)
+  // Coarse panes may pack 3–5 CSS px into one texel. Sample the
+  // visible shoulder of an edge texel, so its exterior ray survives the
+  // budget cap. The coverage still belongs to the full pixel footprint.
+  const step = Math.hypot(nx/grid.dx,ny/grid.dy)
+  const offset = Math.min(depth*.5,Math.max(0,step-1)*.5)
+  const t = Math.max(0,(inset-offset)/(depth-offset))
   const u = 1 - (t < .075 ? .0375 + t*t/.15 : t)
   const q = Math.sqrt(1 - u*u)
   const m = .6*u*u/q
   const cos = 1/Math.sqrt(1 + m*m), sin = m*cos
   const through = Math.sqrt(1 - eta*eta*sin*sin)
   const slope = sin*(through - eta*cos)/(cos*through + eta*sin*sin)
-  const bend = depth * (2.35 + .3*(Math.acos(u) + u*q)) * slope
+  const height = depth * (2.55 + .3*(Math.acos(u) + u*q))
+  const bend = height * slope
+  const split = Math.min(.24,height*dispersion(sin,cos,through/eta))
   const radial = 2*sin*cos, z = 2*cos*cos - 1
-  const bounce = inset + radial*(9 - 4*z)
-  const key = Math.max(0,radial*(-.51*nx - .82*ny) + .25*z)
-  const fill = Math.max(0,radial*(.54*nx + .8*ny) + .19*z)
-  const cover = Math.min(1,.5 + inset*Math.min(grid.dx,grid.dy))
+  const bounce = inset + radial*(10 - 4*z)
+  const key = Math.max(0,radial*(-.52*nx - .83*ny) + .2*z)
+  const fill = Math.max(0,radial*(.63*nx + .75*ny) + .2*z)
+  const cover = Math.max(0,Math.min(1,.5 + inset/step))
   const mask = 1 - t*t*(3 - 2*t)
   table[i+1] = (x+16 - nx*bend)*grid.sx - .5
   table[i+2] = (y+16 - ny*bend)*grid.sy - .5
   table[i+3] = (x+16 + nx*bounce)*grid.sx - .5
   table[i+4] = (y+16 + ny*bounce)*grid.sy - .5
-  table[i+5] = .036 + .964*(1 - cos)**5
-  table[i+6] = .54*key**12 + .21*fill**14 - .043*(1-ny)*Math.sin(t*Math.PI)
+  const rs = (eta*cos-through)/(eta*cos+through), rp = (cos-eta*through)/(cos+eta*through)
+  table[i+5] = .5*(rs*rs+rp*rp)*Math.min(1,Math.max(0,-3*z))
+  // A fine glint near the grazing angle followed by a narrow dark return.
+  // Neither illumination term extends into the flat face.
+  const trough = Math.max(0,1-Math.abs(t-.28)/.19)
+  table[i+6] = .69*key**14 + .43*fill**12 - (.12-.05*ny)*trough*trough
   table[i+7] = 255 * cover * mask
+  table[i+8] = nx*split*grid.sx
+  table[i+9] = ny*split*grid.sy
 }
 
 // Distances are in CSS pixels, even if the capped X and Y resolutions
@@ -75,6 +90,7 @@ function trace(grid: Grid, shape: Shape, depth: number, table: Float32Array, i: 
             table[i+5] = table[first+5]!
             table[i+6] = table[first+6]!
             table[i+7] = table[first+7]!
+            table[i+9] = table[first+9]!
           }
         }
         col = midRight-1
@@ -113,32 +129,43 @@ function prepare(grid: Grid, shapes: Shape[], depth: number) {
   return table.subarray(0,used)
 }
 
-function bilinear(data: Uint8ClampedArray, pitch: number, i: number, u: number, v: number) {
-  const a = data[i]! + u*(data[i+4]! - data[i]!)
-  const b = data[i+pitch]! + u*(data[i+pitch+4]! - data[i+pitch]!)
-  return a + v*(b-a)
-}
-
-function paint(table: Float32Array, image: ImageData, out: Uint8ClampedArray, strength: number, shift: number, dark: boolean) {
-  const { width,height,data } = image
-  const pitch = 4*width
+function paint(table: Float32Array, image: ImageData, out: Uint8ClampedArray, strength: number,
+  shift: number, dark: boolean, fine: boolean) {
+  const lut = transferTables()
   for (let i=0; i<table.length; i+=stride) {
     const index = table[i]!
-    const x = Math.max(0,Math.min(width-1.001,table[i+1]!))
-    const y = Math.max(0,Math.min(height-1.001,table[i+2]!))
-    const rx = Math.max(0,Math.min(width-1.001,table[i+3]!))
-    const ry = Math.max(0,Math.min(height-1.001,table[i+4]! + shift))
-    const left = Math.floor(x), top = Math.floor(y), side = Math.floor(rx), row = Math.floor(ry)
-    const a = left*4 + top*pitch, b = side*4 + row*pitch
-    const u = x-left, v = y-top, ru = rx-side, rv = ry-row
-    const f = table[i+5]!, light = dark ? Math.min(0,table[i+6]!) : table[i+6]!
-    for (let c=0; c<3; c++) {
-      const through = bilinear(data,pitch,a+c,u,v)
-      const bounce = bilinear(data,pitch,b+c,ru,rv)
-      const value = through + f*(bounce-through)
-      out[index+c] = value + light*(light > 0 ? 255-value : value)
-    }
+    const light = dark ? Math.min(0,table[i+6]!) : table[i+6]!
+    sampleGlass(image,lut,out,index,table[i+1]!,table[i+2]!,fine ? table[i+8]! : 0,fine ? table[i+9]! : 0,
+      table[i+3]!,table[i+4]! + shift,table[i+5]!,light)
     out[index+3] = table[i+7]! * strength
+  }
+}
+
+// Choose foreground ink from a sparse local patch of the approved image.
+// Hysteresis prevents switching twice near the threshold during a drag.
+export function panelInk(scene: ImageData, previous: string | undefined, area?: Rect) {
+  const { width,height,data } = scene
+  // Exterior rays see a 16px margin. Those pixels must not change the
+  // foreground of a short menu when it moves across a bright boundary.
+  const left = area ? width*16/(area.w+32) : 0
+  const top = area ? height*16/(area.h+32) : 0
+  let sum = 0
+  for (let y = 1; y < 8; y++) for (let x = 1; x < 12; x++) {
+    const i = (Math.floor(top+y*(height-2*top)/8)*width + Math.floor(left+x*(width-2*left)/12))*4
+    sum += .2126*data[i]! + .7152*data[i+1]! + .0722*data[i+2]!
+  }
+  return sum/77 < (previous === 'white' ? 138 : previous === 'black' ? 116 : 127) ? 'white' : 'black'
+}
+
+// Use the same transfer as the live backdrop on the small, diffused
+// picture only. The original scene stays intact for the curved rim.
+export function exposePaper(image:ImageData,ink:'black'|'white') {
+  const {data}=image
+  const base=ink==='white' ? 0 : 255
+  for (let i=0;i<data.length;i+=4) {
+    const y=(.2126*data[i]!+.7152*data[i+1]!+.0722*data[i+2]!)/255
+    const gain=displayGain(y,ink)
+    for (let j=i;j<i+3;j++) data[j]=base+(data[j]!-base)*gain
   }
 }
 
@@ -160,7 +187,7 @@ export function projection(dst: Brush, source: Brush) {
     let image: ImageData
     try { image = source.getImageData(0,0,w,h) }
     catch { return } // Keep the diffuse layer if the browser declines local reads.
-    paint(cache.table,image,cache.output.data,strength,shift*sy,dark)
+    paint(cache.table,image,cache.output.data,strength,shift*sy,dark,fine)
     source.putImageData(cache.output,0,0)
     dst.drawImage(source.canvas,0,0,width,height,0,0,area.w,area.h)
   }

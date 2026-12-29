@@ -42,12 +42,49 @@ async function ready(page,theme) {
   },[theme,control],{timeout:10000})
 }
 
+// 用画布读取浏览器实际合成的底色，兼容 rgb、color(srgb …) 等不同的序列化结果。
+// 有实景背景时强度只调节扩散，不应向透射图像添加底色。
+async function controlTint(page) {
+  const samples = await page.evaluate(()=>{
+    const root=document.documentElement, key='--vq-glass-tint'
+    const previous=root.style.getPropertyValue(key)
+    const faces=[
+      ['#C01 .vq-btn:not(.vq-primary)','::before'],['#C09 [role=tablist] .vq-nav-glass','::before'],
+      ['#C01 .vq-primary','::before'],['#C01 output'],['#C10 .vq-nav-dock'],['#C13 [data-dock]'],['#C38 .vq-crystal'],['#C62 .vq-crystal']
+    ]
+    const paint=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+    paint.canvas.width=paint.canvas.height=1
+    paint.globalCompositeOperation='copy'
+    try {
+      return [0,.5,.75,1].flatMap(tint=>{
+        root.style.setProperty(key,String(tint))
+        return faces.map(([selector,pseudo])=>{
+          paint.fillStyle='#000'
+          const style=getComputedStyle(document.querySelector(selector),pseudo)
+          paint.fillStyle=style.backgroundColor
+          paint.fillRect(0,0,1,1)
+          return {theme:root.dataset.theme,tint,selector,filter:style.backdropFilter,alpha:paint.getImageData(0,0,1,1).data[3]}
+        })
+      })
+    } finally {
+      if(previous)root.style.setProperty(key,previous)
+      else root.style.removeProperty(key)
+    }
+  })
+  for(const {theme,tint,selector,alpha} of samples) {
+    assert.equal(alpha,0,`${theme} · ${selector} 强度 ${tint} 时底色透明通道应为 0，实际为 ${alpha}`)
+  }
+  const blur=samples.filter(s=>s.selector===control).map(s=>Number(s.filter.match(/blur\(([.\d]+)px\)/)?.[1] ?? 0))
+  assert(blur[0]===0 && blur.slice(1).every((b,i)=>b>blur[i]),'Glass diffusion must increase with strength: '+blur)
+}
+
 export async function check(page) {
   await page.locator('#lab-scenery').evaluate(el=>{if (!el.checked) el.click()})
   await page.locator('[data-grade=L2]').evaluate(el=>el.click())
   const toggle=()=>page.locator('#lab-theme').evaluate(el=>el.click())
   if(await page.locator('html').getAttribute('data-theme')!=='light') await toggle()
   await ready(page,'light')
+  await controlTint(page)
   const light=await exposure(page)
   assert(light.every(({peak})=>peak>175),JSON.stringify(light))
   const button=page.locator(control).first()
@@ -56,6 +93,7 @@ export async function check(page) {
 
   await toggle()
   await ready(page,'dark')
+  await controlTint(page)
   const dark=await exposure(page)
   assert(dark.every(({low,peak})=>low>18 && peak<62 && peak>=low),JSON.stringify(dark))
   assert(dark.slice(0,6).every(({low,peak})=>peak-low>=2),JSON.stringify(dark))

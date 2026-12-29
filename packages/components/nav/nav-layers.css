@@ -36,10 +36,11 @@
 }
 :root[data-theme=dark] { --vq-pane-rgb: 43 43 46; --vq-pane-depth: #0006; --vq-glint: #fff4; }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) {
-  /* The foreground never inherits the density of the colour layer. */
-  --vq-control-mix: calc(32% + 56% * var(--vq-glass-tint,.5));
+  /* Controls take their colour from the scene at every strength. Resolve
+     this before the shell, contact and card tokens inherit the mix. */
+  --vq-control-mix: 0%;
   --vq-pane-alpha: calc(.71 + .26 * var(--vq-glass-tint,.5));
-  --vq-frost-alpha: calc(.34 + .47 * var(--vq-glass-tint,.5));
+  --vq-frost-alpha: var(--vq-control-mix);
 }
 :where([data-tier=L1],[data-tier=L2]) :is(.vq-float:not([data-flow]),.vq-menu-outline,.vq-nav-modal) {
   box-shadow: var(--vq-pane-shadow);
@@ -60,7 +61,7 @@
   }
   :root[data-tier=L1] [data-vq-pane][data-small],
   :root[data-tier=L2] [data-vq-pane][data-frost] {
-    --vq-pane-blur: blur(6px) saturate(1.38);
+    --vq-pane-blur: blur(calc(6px + 8px * var(--vq-glass-tint,.5))) saturate(1.18);
     --vq-alpha: var(--vq-frost-alpha,1);
   }
   :root:not([data-solid=true],[data-contrast=true],[data-motion=reduce])

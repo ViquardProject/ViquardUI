@@ -1,23 +1,5 @@
-// A compact toolbar has a flat centre and bends only within a finite
-// distance of its sides. Cache the two bilinear footprints at each pixel.
-// sw/sh include a margin for light arriving from outside the toolbar.
-function lookup(count: number, sw: number, sh: number) {
-  const origin = new Uint32Array(count), fx = new Float32Array(count), fy = new Float32Array(count)
-  function store(i: number, x: number, y: number) {
-    const u = Math.max(0,Math.min(sw-1,x-.5)), v = Math.max(0,Math.min(sh-1,y-.5))
-    const l = Math.min(sw-2,Math.floor(u)), t = Math.min(sh-2,Math.floor(v))
-    origin[i] = (t*sw + l)*4
-    fx[i] = u-l
-    fy[i] = v-t
-  }
-  function sample(src: Uint8ClampedArray,i: number,c: number) {
-    const a = origin[i]!+c, b = a+sw*4, u = fx[i]!, v = fy[i]!
-    const top = src[a]!*(1-u) + src[a+4]!*u
-    const bottom = src[b]!*(1-u) + src[b+4]!*u
-    return top*(1-v) + bottom*v
-  }
-  return { store,sample }
-}
+import { sampleGlass, dispersion, transferTables } from '../../packages/core/optics.js'
+import { previewPixels } from '../../packages/tokens/budget.js'
 
 // Fit of the clear, straight wall to the published 300x64 pt ramp test.
 // Round ends have less reach. The effective distance for the *reflection*
@@ -30,49 +12,54 @@ export function wallRay(depth: number, band: number, cap: number) {
   const cos = 1/Math.sqrt(1+slope*slope), sin = slope*cos
   const ct = Math.sqrt(1-(sin/1.47)**2)
   const angle = sin*(ct-cos/1.47)/(cos*ct+sin*sin/1.47)
-  const bend = height*angle*(1-.375*cap*cap*Math.max(0,1-s/.55)**2)
+  const distance = height*(1-.375*cap*cap*Math.max(0,1-s/.55)**2)
+  const bend = distance*angle
+  const split = Math.min(.24,distance*dispersion(sin,cos,ct*1.47))
   const z = 2*cos*cos-1
   const bounce = 2*cos*sin*(.8-.4*z)*band
-  const fresnel = .036+.964*(1-cos)**5
-  return {bend,bounce,fresnel,z}
+  const rs = (cos-1.47*ct)/(cos+1.47*ct), rp = (1.47*cos-ct)/(1.47*cos+ct)
+  const fresnel = .5*(rs*rs+rp*rp)
+  return {bend,bounce,fresnel,z,split}
 }
 
+// Store distances in the bounded cover texture. The camera crop is supplied
+// by the host, and zoom can reuse every ray without remeasuring the toolbar.
 export function lens(w: number,h: number,fine: boolean) {
   const r = h/2, band = .625*r, pad = Math.ceil(1.12*band)
-  const density = fine ? .78 : .68
-  const sw = Math.ceil((w+2*pad)*density), sh = Math.ceil((h+2*pad)*density)
+  const density = Math.min(1,Math.sqrt(previewPixels.photoToolbar/((w+2*pad)*(h+2*pad))))
+  const sw = Math.floor((w+2*pad)*density), sh = Math.floor((h+2*pad)*density)
   const sx = sw/(w+2*pad), sy = sh/(h+2*pad)
-  const transmitted = lookup(w*h,sw,sh), reflected = lookup(w*h,sw,sh)
-  const f = new Float32Array(w*h), shine = new Float32Array(w*h)
+  const stride = 8, rays = new Float32Array(w*h*stride)
   for (let y=0; y<h; y++) {
     const dy = y+.5-r
     for (let x=0; x<w; x++) {
       const dx = x+.5-Math.max(r,Math.min(w-r,x+.5))
-      const d = Math.hypot(dx,dy), i = y*w+x
+      const d = Math.hypot(dx,dy), i = (y*w+x)*stride
       const nx = dx/(d||1), ny = dy/(d||1)
-      const {bend,bounce,fresnel,z} = wallRay(r-d,band,nx)
+      const {bend,bounce,fresnel,z,split} = wallRay(r-d,band,nx)
       const cx = x+.5+pad, cy = y+.5+pad
-      transmitted.store(i,(cx-nx*bend)*sx,(cy-ny*bend)*sy)
+      rays[i] = (cx-nx*bend)*sx-.5
+      rays[i+1] = (cy-ny*bend)*sy-.5
       if (d <= r-band) continue
-      reflected.store(i,(cx+nx*bounce)*sx,(cy+ny*bounce)*sy)
-      f[i] = fresnel
+      rays[i+2] = (cx+nx*bounce)*sx-.5
+      rays[i+3] = (cy+ny*bounce)*sy-.5
+      rays[i+4] = fresnel*Math.min(1,Math.max(0,-z*3))
       const face = -.43*nx-.9*ny, grazing = Math.max(0,1-z*z)
-      shine[i] = grazing*(.48*Math.max(0,face)**6+.31*Math.max(0,-face)**8) - .062*(1-z)*Math.max(0,-ny)
+      rays[i+5] = grazing*(.5*Math.max(0,face)**6+.34*Math.max(0,-face)**8) - .065*(1-z)*Math.max(0,-ny)
+      rays[i+6] = fine ? nx*split*sx : 0
+      rays[i+7] = fine ? ny*split*sy : 0
     }
   }
   function project(crop: Uint8ClampedArray, pixels: Uint8ClampedArray) {
-    for (let i=0; i<w*h; i++) {
-      const weight = f[i]!, key = shine[i]!
-      for (let c=0; c<3; c++) {
-        let value = transmitted.sample(crop,i,c)
-        if (weight) {
-          const a = reflected.sample(crop,i,3)/255
-          value += (reflected.sample(crop,i,c)-value)*a*weight
-          value += key*(key > 0 ? 255-value : value)
-        }
-        pixels[4*i+c] = value
-      }
-      pixels[i*4+3] = 255
+    const scene = {width:sw,height:sh,data:crop}, lut = transferTables()
+    for (let i=0,p=0; i<rays.length; i+=stride,p+=4) {
+      const rx = rays[i+2]!, ry = rays[i+3]!
+      // Outside the cover the canvas can be transparent. Do not turn a
+      // missing environment sample into a black ring around the picture.
+      const visible = rays[i+4] && crop[4*(Math.round(ry)*sw+Math.round(rx))+3]
+      sampleGlass(scene,lut,pixels,p,rays[i]!,rays[i+1]!,rays[i+6]!,rays[i+7]!,
+        rx,ry,visible ? rays[i+4]!*visible/255 : 0,rays[i+5]!)
+      pixels[p+3] = 255
     }
   }
   return {sw,sh,project,pad}

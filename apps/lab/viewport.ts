@@ -16,7 +16,7 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
     frame = 0
     for (const section of distant) {
       section.removeAttribute('data-distant')
-      section.style.removeProperty('contain-intrinsic-block-size')
+      section.style.removeProperty('--lab-distant-size')
     }
     distant.clear()
   }
@@ -36,7 +36,7 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
       sections.forEach((section, index) => {
         const box = boxes[index]!
         if (!box.height || (box.bottom >= -320 && box.top <= edge) || section.contains(owner)) return
-        section.style.setProperty('contain-intrinsic-block-size', box.height + 'px')
+        section.style.setProperty('--lab-distant-size', box.height + 'px')
         section.setAttribute('data-distant', '')
         distant.add(section)
       })

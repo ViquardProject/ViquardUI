@@ -1,4 +1,9 @@
+import { sampleGlass, transferTables } from '../../core/optics.js'
+import { rimLight } from '../shared/bevel.js'
+import { registerScene, type GlassScene } from '../shared/scene.js'
 import { pictureLens, releaseLens } from './picture-lens.js'
+import { adaptInk, clearInk, readingList } from './reading.js'
+import { tablePaper } from './table-paper.js'
 import { facet } from './facet.js'
 import { glassAllowed } from '../../dom/preferences.js'
 import { paintedBounds, trackMaterial } from './live-rim.js'
@@ -12,6 +17,8 @@ export interface GlassSource {
   viewport?:(host:HTMLElement)=>HTMLElement|undefined
   /** Immutable, same-origin image matching the host's background. */
   background:(host:HTMLElement)=>HTMLCanvasElement|undefined
+  /** Opt in to foreground contrast hints for transparent controls. */
+  readable?:(host:HTMLElement)=>boolean
   /** Hosts with their own artwork can paint even without a shared backdrop. */
   hasLocal?:(host:HTMLElement)=>boolean
   /** Optional local artwork in viewport coordinates, e.g. a slide. */
@@ -21,11 +28,12 @@ export interface GlassSource {
 // The background is the same image that scenery() gives the card. Never
 // copy DOM text or read fields, live media or the compositor into this cache.
 const shells = /* @__PURE__ */ [
-  '.vq-crystal','.vq-btn','.vq-chip','.vq-step','.vq-format','.vq-choice',
-  '.vq-pages','.vq-notice','.vq-nav-search form > div','.vq-drop','.vq-toolgroup',
-  '.vq-field','.vq-color','.vq-select','.vq-nav-rail:not(.vq-nav-dock)',
-  '.vq-calendar-open','.vq-local-time','.vq-nav-file [aria-haspopup]','.vq-split > div','.vq-meter-track','.vq-data-strip',
+  '[data-vq-rim]','.vq-crystal','.vq-btn','.vq-chip','.vq-step','.vq-format','.vq-choice',
+  '.vq-pages','.vq-notice','.vq-nav-search form > div','.vq-drop','.vq-toolgroup','.vq-tools:not([data-style=plain],[data-style=inset])>button',
+  '.vq-adjust-segments','.vq-field','.vq-color','.vq-select','.vq-search-field','.vq-nav-rail',
+  '.vq-calendar-open','.vq-local-time','.vq-nav-file [aria-haspopup]','.vq-nav-file button[aria-controls=vq-sidebar]','.vq-split > div','.vq-meter-track','.vq-data-strip',
   '.vq-nav-split [data-dock]','.vq-nav-folders .vq-nav-list','.vq-nav-route','.vq-nav-table','.vq-playing',
+  '.vq-week input:enabled:not(:checked) + span','.vq-week [data-weekdays]',
   '.vq-data-list','.vq-order','.vq-data-scroll'
 ].join(',')
 const excluded = /* @__PURE__ */ [
@@ -36,24 +44,8 @@ const excluded = /* @__PURE__ */ [
   '[aria-disabled=true]',':disabled'
 ].join(',')
 
-function radiometry(source:ImageData) {
-  const {width,height} = source
-  return (x:number,y:number) => {
-    if (x<0 || y<0 || x>=1 || y>=1) return -1
-    return 4*(Math.floor(y*height)*width+Math.floor(x*width))
-  }
-}
-
-interface Field {
-  source:ImageData
-  sample:ReturnType<typeof radiometry>
-  card: DOMRect
-  crop:number
-  zoom:number
-}
-
-function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number) {
-  const {source,sample,card,crop,zoom} = field
+function render(field:GlassScene,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number) {
+  const {source,card,crop,zoom} = field
   const {width:w,height:h} = b
   const canvas = document.createElement('canvas')
   const sw = canvas.width = Math.max(1,Math.floor(w*scale)), sh = canvas.height = Math.max(1,Math.floor(h*scale))
@@ -62,8 +54,9 @@ function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,op
   const image = ctx.createImageData(sw,sh)
   const out = image.data
   const ox = b.left-card.left, oy = b.top-card.top
-  const get = (x:number,y:number) => x<0 || x>=card.width || y<0 || y>=card.height ? -1 :
-    sample((x/card.width+(zoom-1)*crop)/zoom,y/card.height)
+  const sx = source.width/(card.width*zoom), sy = source.height/card.height
+  const start = source.width*(zoom-1)*crop/zoom
+  const lut = transferTables(), fine = document.documentElement.dataset.tier==='L2'
   // The facet is identically zero inside this rounded inset. Avoid the
   // centre integral, especially on wide panels and low-power devices.
   const band = Math.min(12,h*.24,w*.24)
@@ -77,19 +70,17 @@ function render(field:Field,b:DOMRect,radius:number,scale:number,dark:boolean,op
       const x = (col+.5)*w/sw
       const ray = facet(w,h,radius,x,y)
       if (!ray) continue
-      const {nx,ny,bend,outside,reflection,mask,d} = ray
-      const a = get(ox+x-nx*bend,oy+y-ny*bend)
-      if (a<0) continue
-      const r = get(ox+x+nx*outside,oy+y+ny*outside)
+      const {nx,ny,bend,split,outside,reflection,mask,d} = ray
+      const tx=ox+x-nx*bend, ty=oy+y-ny*bend
+      if (tx<0 || tx>=card.width || ty<0 || ty>=card.height) continue
+      const rx=ox+x+nx*outside, ry=oy+y+ny*outside
+      // Let exterior reflections fall away at the edge of the known scene.
+      const f=reflection*Math.max(0,Math.min(1,rx,ry,card.width-rx,card.height-ry))
+      const delta=fine ? split : 0
       const i = (row*sw+col)*4
-      // Suppress the directional lamp only. Both scene samples continue
-      // through the same Fresnel mix for light and dark palettes.
-      const light = dark ? 0 : Math.max(0,-nx*.48-ny*.87)**5*.38 + Math.max(0,nx*.7+ny*.71)**6*.22
-      for(let c=0;c<3;c++){
-        const t=source.data[a+c]!, e=r<0 ? t : source.data[r+c]!
-        const linear = Math.sqrt(t*t+reflection*(e*e-t*t))
-        out[i+c]=linear+(255-linear)*light*Math.max(0,1-Math.abs(d-1.1)*.42)
-      }
+      const light = rimLight(nx,ny,d,x/w,dark)
+      sampleGlass(source,lut,out,i,start+tx*sx-.5,ty*sy-.5,nx*delta*sx,ny*delta*sy,
+        start+rx*sx-.5,ry*sy-.5,f,light)
       out[i+3]=Math.max(0,Math.min(1,d+.55))*mask*opacity
     }
   }
@@ -121,20 +112,35 @@ function detached(el:HTMLElement,card:HTMLElement) {
   return false
 }
 
-interface Ray { source:ImageData, key:string }
+interface Ray { source:ImageData, key:string, labels:HTMLElement[]|undefined, releaseList:ReturnType<typeof readingList>, pinned?:ReturnType<typeof tablePaper> }
 type Layers = Map<HTMLElement,Ray>
+
+function releaseRay(el:HTMLElement,ray:Ray|undefined) {
+  ray?.pinned?.release()
+  ray?.releaseList?.()
+  clearInk(el,ray?.labels)
+  releaseLens(el)
+}
 
 function surfaces(card: HTMLElement,bounds: DOMRect,crop: number) {
   const entries = []
-  const density = document.documentElement.dataset.tier==='L2' ? 1.25 : .88
+  const density = document.documentElement.dataset.tier==='L2' ? Math.min(2,Math.max(1.25,devicePixelRatio)) : 1
   for (const el of card.querySelectorAll<HTMLElement>(shells)) {
     if (el.closest(excluded) || el.parentElement?.closest(shells)) continue
-    const b = paintedBounds(el,el.getBoundingClientRect())
+    let b = paintedBounds(el,el.getBoundingClientRect())
+    // Tab and page hit areas are taller than their painted capsules.
+    const faceLayer=el.matches('.vq-nav-rail[role=tablist]') ? '::after' :
+      el.matches('.vq-page-control,.vq-adjust-segments') ? '::before' : undefined
+    if(faceLayer) {
+      const face=getComputedStyle(el,faceLayer)
+      const top=parseFloat(face.top)||0, bottom=parseFloat(face.bottom)||0
+      b=new DOMRect(b.left,b.top+top,b.width,b.height-top-bottom)
+    }
     if (b.width<12 || b.height<4 || b.left>=bounds.right || b.right<=bounds.left ||
         b.top>=bounds.bottom || b.bottom<=bounds.top) continue
     const css = getComputedStyle(el)
     if (css.visibility!=='visible' || css.position==='fixed' || (el.matches('.vq-crystal') && detached(el,card))) continue
-    const radius = css.borderTopLeftRadius.endsWith('%') ? Math.min(b.width,b.height)/2 :
+    const radius = faceLayer || css.borderTopLeftRadius.endsWith('%') ? Math.min(b.width,b.height)/2 :
       parseFloat(css.borderTopLeftRadius)||Math.min(b.height*.5,16)
     const scale = Math.min(density,Math.sqrt(42000/(b.width*b.height)))
     const key = [b.left-bounds.left,b.top-bounds.top,b.width,b.height,bounds.width,bounds.height,
@@ -144,40 +150,57 @@ function surfaces(card: HTMLElement,bounds: DOMRect,crop: number) {
   return entries
 }
 
-function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:GlassSource,read:ReturnType<typeof field>) {
+function backdrop(card:HTMLElement,source:ImageData|undefined) {
   const bounds = card.getBoundingClientRect()
   const left=card.clientLeft, top=card.clientTop
   const area = new DOMRect(bounds.left+left,bounds.top+top,bounds.width-2*left,bounds.height-2*top)
   const css=getComputedStyle(card)
   const zoom=css.backgroundSize.split(' ')[0]?.endsWith('%') ? parseFloat(css.backgroundSize)/100 : 1
-  const field = source && { source, sample:radiometry(source), card:area,zoom:zoom||1,
+  const plane = source && { source, card:area,zoom:zoom||1,
     crop:parseFloat(css.backgroundPositionX)/100 || 0 }
+  return {area,plane}
+}
+
+function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:GlassSource,read:ReturnType<typeof field>) {
+  const {area,plane:field}=backdrop(card,source)
   const dark=document.documentElement.dataset.theme==='dark'
   const stale = new Set(layers.keys())
-  const nested = !card.classList.contains('vq-glass-host')
+  const readable = art.readable?.(card)
+  const aspect = Number(card.style.getPropertyValue('--vq-paper-aspect'))
   const entries = area.width>0 && area.height>0 ? surfaces(card,area,field?.crop ?? 0) : []
   for (const entry of entries) {
     const {el,b,radius,scale}=entry
     const local=art.local?.(el)
     const data=local && read(local.canvas)
-    const plane=local && data ? { source:data,sample:radiometry(data),card:local.bounds,crop:0,zoom:1 } : field
+    const plane=local && data ? { source:data,card:local.bounds,crop:0,zoom:1 } : field
     if(!plane)continue
     const box=plane.card
-    // A saturated photo needs a thinner reflection over small controls.
-    const opacity = nested && !local ? (el.matches('[data-glass=accent],.vq-primary') ? 58 : 112) : 205
-    const key=entry.key+'/'+[dark,opacity,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
-    stale.delete(el)
+    // Keep the accent dye dominant. The untinted shoulder can transmit
+    // the actual image even when the reading area is heavily diffused.
+    const opacity = !local && el.matches('[data-glass=accent],.vq-primary') ? 58 : 250
+    const key=entry.key+'/'+[dark,opacity,document.documentElement.dataset.tier,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
     const previous=layers.get(el)
-    if (previous?.key===key && previous.source===plane.source) continue
+    if (previous?.key===key && previous.source===plane.source) {
+      previous.pinned?.position()
+      stale.delete(el)
+      continue
+    }
     const image = data ? pictureLens(el,b,radius,box,data,dark) : render(plane,b,radius,scale,dark,opacity)
     if (image) {
+      stale.delete(el)
+      const labels=readable && !local ? adaptInk(el,plane,b) : undefined
+      if(previous?.labels)for(const label of previous.labels)if(!labels?.includes(label))clearInk(label)
+      previous?.releaseList?.()
+      // The transport stays mounted when its tab row is hidden for seeking or desktop playback.
+      const releaseList=labels && el.matches('.vq-nav-browse > .vq-nav-dock,.vq-nav-audio .vq-playing') ? readingList(card,plane) : undefined
       el.toggleAttribute('data-vq-lens',!!data)
       el.style.setProperty('--vq-ray-image',image)
-      layers.set(el,{source:plane.source,key})
+      previous?.pinned?.release()
+      layers.set(el,{source:plane.source,key,labels,releaseList,pinned:tablePaper(el,b,plane,aspect)})
     }
   }
   for (const n of stale) {
-    releaseLens(n)
+    releaseRay(n,layers.get(n))
     layers.delete(n)
   }
 }
@@ -244,8 +267,9 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     frame = idle ? window.requestIdleCallback(flush,{timeout:130}) : window.setTimeout(flush,42)
   }
   const clear = (el:HTMLElement) => {
-    maps.get(el)?.forEach((_,n)=>releaseLens(n))
+    maps.get(el)?.forEach((ray,n)=>releaseRay(n,ray))
     maps.delete(el)
+    registerScene(el)
   }
   function flush(deadline?: IdleDeadline) {
     frame=0
@@ -272,6 +296,10 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     if (!shown.has(el) || !glassAllowed() || (!art.hasLocal?.(host) && !read(art.background(host)))) {
       clear(el);queue.delete(el);return
     }
+    registerScene(el,()=>{
+      const active=viewport(el)
+      return backdrop(active,read(art.background(active))).plane
+    })
     queue.add(el)
     schedule()
   }

@@ -1,18 +1,18 @@
-import { fieldMotion } from '../../packages/dom/transitions.js'
-import { contentMotion, contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
+import { fieldMotion, tabMotion } from '../../packages/dom/transitions.js'
+import { contextMenu, dismissModal, modal, popover, sheet, tooltip } from '../../packages/components/nav.js'
 import { icon } from './icons.js'
+import { artwork } from './studio-parts.js'
 import { button, command, part, popup } from './nav-parts.js'
 import type { Demo } from './types.js'
 
 // Keep the label wrapper so the button's shape, focus ring and pressed
 // state can continue independently of the changing ink.
 function changingLabel(target: HTMLElement, signal: AbortSignal) {
-  const shift = contentMotion(signal)
+  const shift = tabMotion(signal)
   return (text: string) => {
     if (target.textContent === text) return
-    const direction = text.length < (target.textContent?.length || 0) ? -1 : 1
     target.textContent = text
-    shift(target, direction, 5)
+    shift(target)
   }
 }
 
@@ -40,7 +40,7 @@ const fileMenu: Demo = {
     <output class="vq-muted">海岸日记 · 收件箱</output>
     <div class="vq-row">
       <button type="button" class="vq-btn vq-glass-source vq-menu-source" aria-label="文件操作"
-        aria-haspopup="menu" aria-controls="vq-file" aria-expanded="false"><span>操作</span></button>
+        aria-haspopup="menu" aria-controls="vq-file" aria-expanded="false"><span>操作</span>${icon('chevron-down',15)}</button>
     </div>
     ${popup('vq-file', '文件操作',
       command('star', '标星', 'star', 'data-no-icon') + folder('移动到', 'move') +
@@ -79,15 +79,17 @@ const fileMenu: Demo = {
 
 const bubble: Demo = {
   id: 'C20', title: '信息浮层', name: 'Popover',
-  html: `<div class="vq-nav">
+  html: `<div class="vq-nav lab-photo">
+    <img alt="海面上的船迹" loading="lazy" draggable="false">
     <button type="button" class="vq-btn vq-glass-source" aria-expanded="false" aria-controls="vq-info"><span class="vq-popover-label">照片信息</span></button>
     <section id="vq-info" aria-label="照片信息" class="vq-float vq-callout" hidden>
-      <div><strong>白沙滩</strong><p>35 mm　ƒ/2.8　ISO 100</p>
+      <div><strong>海岸线</strong><p>35 mm　ƒ/2.8　ISO 100</p>
         ${button('', '收藏', 'aria-pressed="false"')}${button('', '关闭', 'data-close')}
       </div>
     </section>
   </div>`,
   mount(root, signal) {
+    part<HTMLImageElement>(root, 'img').src = artwork('coast')
     const panel = part(root, 'section')
     const layer = popover(part(root, '[aria-expanded]'), panel, signal)
     const save = part(panel, '[aria-pressed]')
@@ -105,7 +107,7 @@ const bubble: Demo = {
 const hint: Demo = {
   id: 'C21', title: '悬停提示', name: 'Tooltip',
   html: `<div class="vq-nav vq-row">
-    <button type="button" class="vq-btn vq-glass-source" aria-pressed="false" aria-describedby="vq-tip"><span>收藏</span></button>
+    <button type="button" class="vq-btn vq-glass-source" aria-pressed="false" aria-describedby="vq-tip">${icon('heart',18)}<span>收藏</span></button>
     <div hidden id="vq-tip" role="tooltip" class="vq-float vq-callout"><div><span>保存到个人收藏夹</span></div></div>
   </div>`,
   mount(root, signal) {
@@ -129,7 +131,7 @@ const confirm: Demo = {
   id: 'C22', title: '确认对话框', name: 'Dialog',
   html: `<div class="vq-nav vq-stack">
     <button type="button" class="vq-btn vq-glass-source" aria-haspopup="dialog"
-      aria-controls="vq-confirm" aria-expanded="false"><span>移除草稿</span></button>
+      aria-controls="vq-confirm" aria-expanded="false">${icon('trash',17)}<span>移除草稿</span></button>
     <output class="vq-muted"></output>
     <dialog class="vq-nav-modal vq-nav-confirm" id="vq-confirm" aria-labelledby="vq-confirm-heading" aria-describedby="vq-confirm-copy">
       <form method="dialog">
@@ -177,7 +179,7 @@ const bottomSheet: Demo = {
   id: 'C23', title: '城市选择器', name: 'Picker',
   html: `<div class="vq-nav vq-stack">
     <button type="button" class="vq-btn vq-glass-source" aria-haspopup="dialog"
-      aria-expanded="false" aria-controls="vq-city-picker"><span>选择城市</span></button>
+      aria-expanded="false" aria-controls="vq-city-picker"><span>选择城市</span>${icon('chevron-down',15)}</button>
     <output class="vq-muted">当前城市 · 杭州</output>
     <dialog class="vq-nav-modal vq-nav-sheet" data-options id="vq-city-picker" aria-labelledby="vq-city-title">
       <div data-handle aria-hidden="true"></div>

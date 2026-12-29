@@ -1,4 +1,3 @@
-import { flipGroup } from '../../dom/morph.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { seatCurve } from '../../tokens/timing.js'
 import { choicePanel } from './data-picker.js'
@@ -34,20 +33,15 @@ function move(config: Suggestions, items: HTMLElement[], selected: number, direc
   return next
 }
 
-// Keep the opening edge fixed. The matched rows measure in the old port,
-// including when the popover is above its anchor and grows upwards.
+// Keep each match in its new slot while the opening edge resizes.
 function suggestionMotion(list: HTMLElement, signal: AbortSignal) {
-  const reorder = flipGroup(list, signal)
   let resizing: Animation | undefined
   signal.addEventListener('abort', () => resizing?.cancel(), { once: true })
   return (render: () => void, refresh: boolean) => {
     const height = refresh ? parseFloat(getComputedStyle(list).height) : 0
     resizing?.cancel()
     if (!refresh || !motionAllowed() || !list.animate) return render()
-    const initial = list.style.height
-    if (height) list.style.height = height + 'px'
-    reorder(() => [...list.querySelectorAll('[role=option]')], render)
-    list.style.height = initial
+    render()
     const end = parseFloat(getComputedStyle(list).height)
     if (!height || !end || height === end) return
     resizing = list.animate([height, end].map(n => ({ height: n + 'px', overflow: 'hidden' })), {
@@ -167,7 +161,10 @@ function connectSuggestions({ input, list, retry }: Suggestions, signal: AbortSi
   })
   listen(signal, input, 'keydown', event => {
     if (actions.composing() || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey) return
-    if (event.key === 'Escape' && actions.hasResults()) close()
+    if (event.altKey && event.key === 'ArrowDown') search()
+    else if (event.altKey && event.key === 'ArrowUp' && actions.hasResults()) close()
+    else if (event.altKey) return
+    else if (event.key === 'Escape' && actions.hasResults()) close()
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') search(event.key === 'ArrowDown' ? 1 : -1)
     else if (event.key === 'Enter' && active()) select(active()!)
     else return

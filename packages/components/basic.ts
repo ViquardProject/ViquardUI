@@ -1,4 +1,5 @@
-import { repeatButton } from './basic/stepper.js'
+import { afterReset, watchState } from './basic/form-state.js'
+import { repeatButton, restoreStep, stepCeiling } from './basic/stepper.js'
 import { flipGroup } from '../dom/morph.js'
 import { roll, pickRadio, shrinkChip } from './basic/swap.js'
 export { bindGlassBackdrop,type GlassSource,type GlassPlane } from './basic/registered.js'
@@ -55,42 +56,27 @@ export function bindChips(root: HTMLElement, signal: AbortSignal) {
   }
 }
 
-// reset 发生在原生值恢复之前，成功后也不发 change。表单归属可在挂载后改变。
-function afterReset(inputs: HTMLInputElement[], signal: AbortSignal, sync: () => void) {
-  inputs[0]?.getRootNode().addEventListener('reset', event => {
-    const owns = () => inputs.some(input => input.form === event.target)
-    if (!owns()) return
-    const restore = () => {
-      if (!event.defaultPrevented && !signal.aborted && owns()) sync()
-    }
-    // A scripted reset finishes before the next microtask. A native reset
-    // button can run that checkpoint while the reset is still dispatching.
-    queueMicrotask(() => {
-      if (event.eventPhase === Event.NONE) restore()
-      else setTimeout(restore, 0)
-    })
-  }, { capture: true, signal })
-}
-
 // 原生输入保留键盘和组字。宿主可为指针显式开启长按连调。
 export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { repeat?: boolean } = {}) {
+  if (signal.aborted) return
   const input = root.querySelector<HTMLInputElement>('input[type=number]')
   if (!input) throw new Error('Missing numeric field')
   const down = button(root, 'down')
   const up = button(root, 'up')
   let composing = false
-  const blocked = () => composing || input.matches(':disabled') || input.readOnly
+  const blocked = () => composing || input.matches(':disabled') || input.readOnly || input.step.toLowerCase() === 'any'
+  let upper = stepCeiling(input)
   let last = input.valueAsNumber
   if (!input.validity.valid || !Number.isFinite(last)) throw new RangeError('Invalid initial value')
 
   function sync() {
     const n = input!.valueAsNumber
     down.setAttribute('aria-disabled', String(blocked() || n <= Number(input!.min || -Infinity)))
-    up.setAttribute('aria-disabled', String(blocked() || n >= Number(input!.max || Infinity)))
+    up.setAttribute('aria-disabled', String(blocked() || n >= upper))
   }
 
   function commit() {
-    if (!input!.validity.valid || !Number.isFinite(input!.valueAsNumber)) input!.valueAsNumber = last
+    if (!input!.validity.valid || !Number.isFinite(input!.valueAsNumber)) restoreStep(input!,last)
     last = input!.valueAsNumber
     sync()
   }
@@ -121,24 +107,37 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
   input.addEventListener('input', sync, { signal })
   input.addEventListener('change', commit, { signal })
   input.addEventListener('blur', commit, { signal })
+  watchState([input], signal, () => {
+    upper = stepCeiling(input)
+    if (!composing && input.valueAsNumber === last && !input.validity.valid) commit()
+    else sync()
+  })
   afterReset([input], signal, commit)
   sync()
 }
 
 export function bindChecks(root: HTMLElement, signal: AbortSignal) {
+  if (signal.aborted) return
   const all = root.querySelector<HTMLInputElement>('input[data-all]')
   if (!all) throw new Error('Missing group control')
   const list = Array.from(root.querySelectorAll<HTMLInputElement>('input[data-choice]'))
+  let disabledByGroup = false
+  signal.addEventListener('abort', () => { if (disabledByGroup) all.disabled = false }, {once:true})
   const sync = () => {
-    const count = list.filter(item => item.checked).length
-    all.checked = count === list.length && count > 0
-    all.indeterminate = count > 0 && count < list.length
+    const enabled = list.filter(item => !item.matches(':disabled'))
+    // Restore only the state owned by this group, preserving an explicit host lock.
+    if (!enabled.length && !all.disabled) all.disabled = disabledByGroup = true
+    if (enabled.length && disabledByGroup) all.disabled = disabledByGroup = false
+    const count = enabled.filter(item => item.checked).length
+    all.checked = count === enabled.length && count > 0
+    all.indeterminate = count > 0 && count < enabled.length
   }
   pickRadio(root,signal)
   all.addEventListener('change', () => {
+    if (all.matches(':disabled')) return sync()
     const checked = all.checked
     for (const item of list) {
-      if (item.disabled || item.checked === checked) continue
+      if (item.matches(':disabled') || item.checked === checked) continue
       item.checked = checked
       item.dispatchEvent(new Event('input', { bubbles: true }))
       item.dispatchEvent(new Event('change', { bubbles: true }))
@@ -146,6 +145,7 @@ export function bindChecks(root: HTMLElement, signal: AbortSignal) {
     sync()
   }, { signal })
   for (const item of list) item.addEventListener('change', sync, { signal })
+  watchState(list, signal, sync)
   afterReset([all, ...list], signal, sync)
   sync()
 }

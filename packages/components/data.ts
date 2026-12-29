@@ -1,3 +1,4 @@
+export { bindWeekdays, weeklySchedule, weekCodes, type Weekday, type WeeklySchedule } from "./data/data-week.js"
 import { symbolTransfer } from './data/data-transfer.js'
 import { listen } from './data/data-events.js'
 import { layoutMotion } from '../dom/transitions.js'

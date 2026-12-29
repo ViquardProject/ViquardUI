@@ -11,15 +11,15 @@
 :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav {
   --density: var(--vq-glass-tint,.5);
   --vq-bar-edge: rgb(23 23 28 / calc(.24 - .08 * var(--density)));
-  --vq-bar-glass: linear-gradient(175deg, #fff6 0%, transparent 34%, #d4d4df14 86%, #fff4),
-    rgb(252 252 254 / calc(.36 + .49 * var(--density)));
+  --vq-bar-glass: linear-gradient(175deg, #fff6, transparent 13%, transparent 86%, #fff4),
+    rgb(255 255 255 / var(--vq-control-mix));
   --vq-bar-shadow: 0 0 0 .65px var(--vq-bar-edge), inset 0 1px 1px var(--vq-edge),
     inset 0 -1px 1px #ffffff40, 0 4px 14px rgb(22 22 30 / .055);
 }
 :root[data-theme=dark]:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav {
   --vq-bar-edge: rgb(255 255 255 / calc(.2 - .08 * var(--density)));
-  --vq-bar-glass: linear-gradient(168deg, #ffffff0c,transparent 42%, #0001),
-    rgb(28 28 30 / calc(.32 + .52 * var(--density)));
+  --vq-bar-glass: linear-gradient(168deg,#ffffff22,transparent 12% 88%,#ffffff0c),
+    rgb(20 21 26 / var(--vq-control-mix));
   --vq-bar-shadow: 0 0 0 .65px var(--vq-bar-edge), inset .5px 1px .8px #ffffff1a,
     inset -.5px -.5px .6px #ffffff13, 0 4px 16px #0003;
 }
@@ -45,21 +45,32 @@
 .vq-nav .vq-nav-tools button[aria-haspopup] { padding: 0; width: 48px; }
 .vq-nav-tools button[aria-haspopup] svg { width: 25px; height: 25px; }
 .vq-nav .vq-nav-tools .vq-btn::before, .vq-nav-search > .vq-btn::before { background: none; }
-.vq-nav-edge.vq-nav .vq-nav-dock[data-vq-liquid]::after {
-  background: var(--vq-bar-glass);
-  opacity: calc(var(--vq-lifted) * .44);
+/* Let the lens lift away from a single rail. The icon positions spread
+   as it rises, without fading in a second enlarged colour layer. */
+:root:where([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav-edge.vq-nav .vq-nav-dock {
+  background: rgb(255 255 255 / var(--vq-control-mix));
+  box-shadow: inset .4px .8px .65px #ffffff73, inset -.35px -.65px .6px #ffffff3b,
+    0 0 0 .5px #1521382b, 0 6px 16px -4px #221c311f;
 }
-/* Selected ink is already projected into this shell. A second, unmagnified
-   print showing through the film would double the label during a drag. */
-:root:not([data-theme=dark]) .vq-nav-edge.vq-nav .vq-nav-dock[data-vq-liquid] {
-  background: rgb(255 255 255 / calc(.49 + .28 * var(--density,.5) + .34 * var(--vq-lifted)));
-  box-shadow: inset 0 0 0 .8px #ffffffed,0 8px 20px #493a3016;
+:root[data-theme=dark]:where([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-nav-edge.vq-nav .vq-nav-dock {
+  background: rgb(20 21 26 / var(--vq-control-mix));
+  box-shadow: inset .4px .8px .65px #ffffff45, inset -.35px -.65px .6px #ffffff29,
+    0 0 0 .5px #0004, 0 6px 16px -4px #0005;
 }
+/* The contact shadow belongs to the seated selection. At full lift
+   the moving contour takes over, with no stationary seam underneath. */
 .vq-nav .vq-nav-rail[data-vq-liquid] .vq-nav-glass::before {
-  opacity: 1;
+  opacity: calc(1 - var(--vq-lifted));
+}
+.vq-nav .vq-nav-rail[role=tablist][data-vq-liquid] .vq-nav-glass::before {
+  box-shadow: var(--vq-rim-shadow),0 0 0 .5px #1521382b,0 1px 3px #17274538;
+}
+.vq-nav .vq-nav-rail.vq-nav-dock[data-vq-liquid] .vq-nav-glass {
+  color: var(--vq-dock-ink,var(--vq-accent));
 }
 .vq-nav .vq-nav-rail.vq-nav-dock[data-vq-liquid] .vq-nav-glass::before {
-  background: color-mix(in srgb,var(--vq-dock-selection),var(--vq-surface) calc(var(--vq-lifted) * 60%));
+  background: color-mix(in srgb,var(--vq-dock-selection) var(--vq-control-mix),transparent);
+  box-shadow: var(--vq-rim-shadow),0 1px 5px #0002;
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-nav-search [data-cancel] {

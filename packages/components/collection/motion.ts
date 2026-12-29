@@ -1,3 +1,5 @@
+import { motionPlan } from '../../dom/transitions.js'
+import { revealCurve } from '../../tokens/timing.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 
 const playing = new WeakMap<Element, Animation>()
@@ -32,6 +34,7 @@ export function select(items:HTMLElement[], index:number, signal:AbortSignal) {
   if(previous===index)return false
   const before=items[previous]?.querySelector('.vc-selection')
   const from=before&&motionAllowed()?before.getBoundingClientRect():null
+  const opacity=before&&playing.has(before)?Number(getComputedStyle(before).opacity):1
   if(before)stop(before)
   items[previous]?.setAttribute('aria-pressed','false')
   const next=items[index]
@@ -40,13 +43,15 @@ export function select(items:HTMLElement[], index:number, signal:AbortSignal) {
   const marker=next.querySelector('.vc-selection')!
   // Each folder clips its own rows. A travelling marker crossing that
   // boundary would disappear, then sweep over the next folder's heading.
-  if(before&&before.closest('details')!==next.closest('details')) {
-    play(marker,signal,[{opacity:0},{opacity:1}],150,'cubic-bezier(.23,.62,.28,1)')
+  if(!motionAllowed())return true
+  const different=!!before&&before.closest('details')!==next.closest('details')
+  const to=marker.getBoundingClientRect()
+  const clip=next.closest('.vc-directory')??next.parentElement
+  const plan=motionPlan('selection',different?null:from,to,clip?.getBoundingClientRect())
+  if(!from||plan.mode!=='move') {
+    if(plan.mode==='fade')play(marker,signal,[{opacity:.62},{opacity:1}],plan.duration,revealCurve)
     return true
   }
-  if(!from?.width||!from.height){reveal(marker,signal,0,2);return true}
-  const to=marker.getBoundingClientRect()
-  if(!to.width||!to.height)return true
   const x=from.left-to.left,y=from.top-to.top
   const length=Math.hypot(x,y),lateral=Math.abs(x)>Math.abs(y)
   const pose=(u:number,extension=0)=>{
@@ -55,22 +60,22 @@ export function select(items:HTMLElement[], index:number, signal:AbortSignal) {
     const sx=w+(lateral?gain:-gain*.34),sy=h+(lateral?-gain*.34:gain)
     const tx=x*(1-u)+(w-sx)*to.width*.5,ty=y*(1-u)+(h-sy)*to.height*.5
     const radius=Math.min(to.height*sy/2,22+extension*8)
-    return {offset:u,transform:`translate(${tx}px,${ty}px) scale(${sx},${sy})`,
+    return {offset:u,opacity:opacity+(1-opacity)*u,transform:`translate(${tx}px,${ty}px) scale(${sx},${sy})`,
       borderRadius:`${radius/sx}px / ${radius/sy}px`}
   }
   // Normalized short-tap travel in tests/fixtures/switch-motion.json,
   // from the 70ms release marker to 278ms. Time follows local distance.
-  const ms=Math.min(285,164+Math.hypot(x,y)*.44)
-  play(marker,signal,[pose(0),pose(.46,1),pose(.8,.48),pose(1)],ms,'cubic-bezier(.32,0,.495,1)')
+  play(marker,signal,[pose(0),pose(.46,1),pose(.8,.48),pose(1)],plan.duration,'cubic-bezier(.32,0,.495,1)')
   return true
 }
 
 export function navigate(items:HTMLElement[],signal:AbortSignal,vertical=false) {
   items.forEach((item,i)=>item.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
-    const rtl=!vertical&&getComputedStyle(item).direction==='rtl'
-    const forward=vertical?'ArrowDown':rtl?'ArrowLeft':'ArrowRight'
-    const backward=vertical?'ArrowUp':rtl?'ArrowRight':'ArrowLeft'
+    const stacked=vertical||getComputedStyle(item.parentElement!).flexDirection==='column'
+    const rtl=!stacked&&getComputedStyle(item).direction==='rtl'
+    const forward=stacked?'ArrowDown':rtl?'ArrowLeft':'ArrowRight'
+    const backward=stacked?'ArrowUp':rtl?'ArrowRight':'ArrowLeft'
     const n=items.length
     const j=e.key===forward?(i+1)%n:e.key===backward?(i+n-1)%n:
       e.key==='Home'?0:e.key==='End'?n-1:-1

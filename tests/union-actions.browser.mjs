@@ -75,17 +75,17 @@ async function rename({ card, title, choose, trigger, form, body }) {
 
 async function commands({ card, trigger, item, choose, body, title, undo }) {
   await choose('pin')
-  assert.equal(await item('pin').locator('span').textContent(), 'Unpin')
+  assert.equal(await item('pin').locator('span').textContent(), '取消置顶')
   assert.match(await card.locator('[data-thread-subtitle]').textContent(), /已置顶/)
   const name = await title.textContent()
   await choose('archive')
-  assert.equal(await item('archive').locator('span').textContent(), 'Unarchive')
+  assert.equal(await item('archive').locator('span').textContent(), '取消归档')
   await undo.press('Space')
   assert(await focused(trigger))
-  assert.equal(await item('archive').locator('span').textContent(), 'Archive')
+  assert.equal(await item('archive').locator('span').textContent(), '归档')
   assert.equal(await title.textContent(), name)
   await choose('pin')
-  assert.equal(await item('pin').locator('span').textContent(), 'Pin')
+  assert.equal(await item('pin').locator('span').textContent(), '置顶')
   for (const [key, text] of [['agents','玻璃材质'],['files','TypeScript'],['changes','+6']]) {
     await choose(key)
     assert.equal(await body.getAttribute('data-view'), key)

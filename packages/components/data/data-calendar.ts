@@ -1,5 +1,6 @@
 import { stopSurface } from '../../dom/presence.js'
 import { word } from '../shared/copy.js'
+import { afterFormReset } from '../shared/field-reset.js'
 import { calendar as msFor } from '../../tokens/timing.js'
 import { CalendarGrid } from './data-calendar-grid.js'
 import { calendarMotion, watchMotion } from './data-calendar-motion.js'
@@ -50,12 +51,14 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
   const left = (view?.offsetLeft ?? 0) + 8, top = (view?.offsetTop ?? 0) + 8
   const right = left + (view?.width ?? innerWidth) - 16
   const bottom = top + (view?.height ?? innerHeight) - 16
-  const rtl = getComputedStyle(panel).direction === 'rtl'
+  const style = getComputedStyle(panel)
+  const rtl = style.direction === 'rtl'
   const center = row.left + row.width / 2
   const fieldY = box.top + box.height / 2
   // Match the field when its width is within a few pixels of the compact grid.
-  const flush = !touch && Math.abs(box.width - 218) <= 6
+  const flush = !touch && parseFloat(style.fontSize) <= 16 && box.width >= 212 && box.width <= 240
   panel.style.width = flush ? box.width + 'px' : ''
+  panel.style.maxHeight = Math.max(0, bottom - top) + 'px'
   const w = panel.offsetWidth, h = panel.offsetHeight
   const desired = touch ? center - w / 2 : rtl ? box.right - w : box.left
   const x = Math.max(left, Math.min(right - w, desired))
@@ -69,6 +72,10 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
   panel.dataset.side = above ? 'above' : 'below'
   panel.toggleAttribute('data-flush', flush && x === desired)
   if (!touch) line.dataset.calendarSide = panel.dataset.side
+  // 软键盘压缩可视区域时，让当前时分和确认操作一起留在视野内。
+  if (panel.querySelector('.vq-clock :focus') && panel.scrollHeight > panel.clientHeight) {
+    panel.scrollTop = panel.scrollHeight
+  }
   surface(panel, w, h)
 }
 
@@ -81,6 +88,7 @@ function openPanel(panel: HTMLDialogElement, touch: boolean) {
   if (touch && typeof panel.showModal === 'function') panel.showModal()
   else if (typeof panel.show === 'function') panel.show()
   else panel.setAttribute('open', '')
+  panel.scrollTop = 0
 }
 
 function hide(panel: HTMLDialogElement) {
@@ -88,6 +96,7 @@ function hide(panel: HTMLDialogElement) {
   panel.removeAttribute('data-closing')
   if (panel.open && typeof panel.close === 'function') panel.close()
   else panel.removeAttribute('open')
+  panel.querySelector('template[data-clock] + .vq-clock')?.remove()
   panel.getAnimations?.().forEach(animation => animation.cancel())
 }
 
@@ -117,7 +126,7 @@ function wirePanel(
     } else if (!panel.contains(event.target)) close(false, false)
   })
   listen(signal, document, 'pointerup', event => {
-    if (event.pointerId === outside) close(true)
+    if (event.pointerId === outside) close(false)
     outside = undefined
   })
   listen(signal, document, 'pointercancel', () => { outside = undefined })
@@ -132,7 +141,10 @@ function wirePanel(
     size.observe(panel)
     signal.addEventListener('abort', () => size.disconnect(), { once: true })
   }
-  listen(signal, window, 'resize', () => place(panel, trigger, touch))
+  const resize = () => place(panel, trigger, touch)
+  listen(signal, window, 'resize', resize)
+  window.visualViewport?.addEventListener('resize', resize, { signal })
+  if (touch) window.visualViewport?.addEventListener('scroll', resize, { signal })
 }
 
 function commitDate(field: HTMLInputElement, value: string) {
@@ -143,6 +155,7 @@ function commitDate(field: HTMLInputElement, value: string) {
 }
 
 export function bindCalendar(options: Options, signal: AbortSignal): void {
+  if (signal.aborted) return
   const { form, start, end, panel } = options
   let opened: HTMLButtonElement | undefined
   let session: AbortController | undefined
@@ -159,7 +172,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
   }
   function open(trigger: HTMLButtonElement, field: HTMLInputElement, touch: boolean) {
     if (trigger === opened && dismiss) return dismiss()
-    if (field.disabled || field.readOnly || signal.aborted) return clear()
+    if (field.matches(':disabled') || field.readOnly || signal.aborted) return clear()
     // Re-grabbing a desktop calendar during its fade keeps the same anchor,
     // top layer and opacity. Other fields still get a fresh placement.
     if (trigger === opened && touch===panel.hasAttribute('data-touch')) panel.removeAttribute('data-closing')
@@ -169,14 +182,16 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     scope.signal.addEventListener('abort', () => trigger.parentElement?.removeAttribute('data-calendar-side'), { once: true })
     trigger.setAttribute('aria-expanded', 'true')
     panel.querySelector('strong')!.textContent = word(panel,field === start ? 'start' : 'end',{},trigger.getAttribute('aria-label') || '')
-    const other = field === start ? end : start
-    const grid = new CalendarGrid({ panel, field, other, touch, apply: () => close(true) }, scope.signal)
+    const isStart = field === start, other = isStart ? end : start
+    const grid = new CalendarGrid({ panel, field, other, isStart, touch, apply: () => close(true) }, scope.signal)
     function close(apply: boolean, restore = true) {
       if (scope.signal.aborted) return
+      const invalid = panel.querySelector<HTMLInputElement>('.vq-clock [aria-invalid=true]')
+      if (apply && invalid) return invalid.focus()
       scope.abort()
       trigger.setAttribute('aria-expanded', 'false')
       dismiss = undefined
-      if (apply) commitDate(field, grid.value())
+      if (apply && !field.matches(':disabled') && !field.readOnly) commitDate(field, grid.value())
       if (scope !== session || opened !== trigger) return
       panel.setAttribute('data-closing', '')
       transition = reveal(panel, false, transition, () => {
@@ -196,7 +211,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     const field = button.dataset.calendar === 'start' ? start : end
     watchTrigger(button, field, signal, touch => open(button, field, touch))
   }
-  listen(signal, form, 'reset', clear)
+  afterFormReset(form, signal, clear)
   signal.addEventListener('abort', clear, { once: true })
 }
 

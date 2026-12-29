@@ -1,6 +1,6 @@
 import { bounds, clearProjection, expose, moving as flightState, paneRadius, projecting, type Layer } from './surfaces-projection.js'
 import { registerPlane } from './planes.js'
-import { projection, type Shape } from './setting-rim.js'
+import { exposePaper, panelInk, projection, type Shape } from './setting-rim.js'
 import { previewPixels } from '../../packages/tokens/budget.js'
 import { glassAllowed as enabled } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
@@ -31,21 +31,41 @@ function size(p: Brush, width: number, height: number, scale: number, pad = 0) {
 
 // Halve with bilinear filtering at every pass. A single large downscale can
 // skip narrow strokes entirely and make the centre flicker during scrolling.
-function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: number) {
+function diffuse(low: Brush, source: HTMLCanvasElement, area: Rect, spread: number, soften = false) {
   let w = Math.ceil(source.width/2), h = Math.ceil(source.height/2)
   if (low.canvas.width !== w) low.canvas.width = w
   if (low.canvas.height !== h) low.canvas.height = h
   low.drawImage(source,0,0,w,h)
-  while (w > (area.w + 32)/spread && h > 1) {
-    const x = Math.ceil(w/2), y = Math.ceil(h/2)
+  const width = Math.ceil((area.w + 32)/spread), height = Math.ceil((area.h + 32)/spread)
+  while (w > width && h > height) {
+    const x = Math.max(width,Math.ceil(w/2)), y = Math.max(height,Math.ceil(h/2))
     low.drawImage(low.canvas,0,0,w,h,0,0,x,y)
     w = x
     h = y
   }
-  return { canvas:low.canvas,w,h }
+  // Average neighbouring text samples before magnifying them. Sample at
+  // half-texel centres and remove the corresponding half-pixel border.
+  if (soften && w > 1 && h > 1) {
+    low.drawImage(low.canvas,0,0,w,h,-.5,-.5,w,h)
+    return { canvas:low.canvas,w:w-1,h:h-1,x:(area.w+32)/(2*w),y:(area.h+32)/(2*h) }
+  }
+  return { canvas:low.canvas,w,h,x:0,y:0 }
 }
 
-function optics(layer: Layer, menu = false, movingPane = false) {
+function transmit(dst:Brush, scene:ReturnType<typeof diffuse>, area:Rect, shapes:Shape[], alpha:number) {
+  for (const shape of shapes) {
+    dst.save()
+    box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
+    dst.clip()
+    dst.globalAlpha = alpha
+    // Keep the flat centre registered to the original crop. Even a slight
+    // scale here causes a second edge when the pane crosses a thin line.
+    dst.drawImage(scene.canvas,0,0,scene.w,scene.h,scene.x-16,scene.y-16,area.w+32-2*scene.x,area.h+32-2*scene.y)
+    dst.restore()
+  }
+}
+
+function optics(layer: Layer, menu = false, movingPane = false, panel?:HTMLElement) {
   const dst = brush(), source = brush(true), low = brush()
   if (!dst || !source || !low) return
   const canvas = dst.canvas
@@ -54,12 +74,12 @@ function optics(layer: Layer, menu = false, movingPane = false) {
   canvas.setAttribute('data-' + layer + '-glass','')
   let cards = new WeakMap<Element,Rect>()
   let rows: ReturnType<typeof measure> = [], viewport:Rect|undefined, zoomable = false
-  function draw(area: Rect, shapes: Shape[], dirty: boolean, shift: number, panes: number, wash: number, diffuseOnly=false) {
+  function draw(area: Rect, shapes: Shape[], dirty: boolean, shift: number, panes: number, wash: number) {
     if (!dst || !source || !low) return
     const fine = root.dataset.tier === 'L2', dark = root.dataset.theme === 'dark'
     const budget = previewPixels.projection[fine ? 'L2' : 'L1']
     const cap = layer === 'pane' ? budget.pane / panes : budget[layer]
-    const scale = Math.min(1, Math.sqrt(cap / ((area.w + 32) * (area.h + 32))))
+    const scale = Math.min(fine && layer === 'pane' ? Math.min(2,devicePixelRatio) : 1, Math.sqrt(cap / ((area.w + 32) * (area.h + 32))))
     size(dst,area.w,area.h,scale)
     size(source,area.w,area.h,scale,16)
     if (dirty || !viewport || area.x - 16 < viewport.x || area.y - 16 < viewport.y ||
@@ -71,38 +91,39 @@ function optics(layer: Layer, menu = false, movingPane = false) {
       cards = new WeakMap()
       rows = measure(viewport,cards)
     }
-    zoomable = paintScene(source,rows,area,dark,layer === 'pane')
-    const soft = wash && diffuse(low,source.canvas,area,menu ? 7 : 10)
+    const face = dst
+    const {canvas} = source
     dst.clearRect(0,0,area.w,area.h)
-    const density = tint(), photo = layer === 'pane' && !!rows[0]?.paper
-    for (const shape of shapes) {
-      if (soft) {
-        dst.save()
-        box(dst,shape.x,shape.y,shape.w,shape.h,shape.radius)
-        dst.clip()
-        if(diffuseOnly) {
-          dst.fillStyle=dark?'#292b35ef':'#f7f9ffef'
-          dst.fillRect(0,0,area.w,area.h)
-        }
-        const transmission = dark ? .30 - .21 * density : .34 - .23 * density
-        // Keep dark-theme labels legible on bright sky and water.
-        dst.globalAlpha = photo ? Math.min(dark ? .29 : .42,transmission * Math.max(wash,1.4)) :
-          Math.min(.74,transmission * wash)
-        const lens = Math.min(.035,4/Math.max(shape.w,shape.h))
-        const x = shape.x + shape.w/2 + 16, y = shape.y + shape.h/2 + 16
-        dst.drawImage(soft.canvas,0,0,soft.w,soft.h,-16-lens*x,-16-lens*y,(area.w + 32)*(1+lens),(area.h + 32)*(1+lens))
-        dst.restore()
-      }
+    const density = tint()
+    const alpha = 1 - Math.max(0,density-.5)
+    let ink: 'black' | 'white' | undefined
+    zoomable = paintScene(source,rows,area,dark,layer === 'pane' || layer === 'setting' ? () => {
+      const scene = diffuse(low,canvas,area,8+16*density)
+      const image = low.getImageData(0,0,scene.w,scene.h)
+      ink = panelInk(image,panel?.dataset.glassInk,area)
+      exposePaper(image,ink)
+      low.putImageData(image,0,0)
+      transmit(face,scene,area,shapes,1)
+    } : undefined)
+    const reading = layer === 'pane' || ink
+    if (wash && !ink) {
+      // When only public text is available, separate the two reading
+      // planes. The sharp source still supplies every edge ray.
+      const scene = diffuse(low,canvas,area,menu ? 10 : 14,layer === 'setting')
+      const transmission = dark ? .30 - .21 * density : .34 - .23 * density
+      transmit(dst,scene,area,shapes,reading ? alpha : Math.min(.74,transmission*wash))
     }
-    const strength = wash ? (menu ? .46 : .65) * Math.sqrt(wash) : .75
-    rim(area,shapes,Math.min(1,strength * (1-.58*density)),shift,fine,dark)
+    const strength = reading ? 1 : wash ? .73 * Math.sqrt(wash) : .88
+    rim(area,shapes,Math.min(1,strength * (1-.38*density)),shift,fine,dark)
+    if (panel && panel.dataset.glassInk !== ink) {
+      if (ink) panel.dataset.glassInk = ink
+      else delete panel.dataset.glassInk
+    }
   }
   return { canvas,draw,card:(node:Element)=>cards.get(node),hasCover:() => zoomable }
 }
 
-function washStrength(layer: Layer, menu: boolean, full: boolean) {
-  if (menu) return full && !needsProjection() ? .62 : 1.83
-  if (layer === 'pane') return full ? 1.35 : 2.05
+function washStrength(layer: Layer) {
   if (layer === 'player') return root.dataset.theme === 'dark' ? 3 : 2.3
   return 1
 }
@@ -119,6 +140,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     cancelFrame(frame)
     frame = 0
     registerPlane(panel)
+    delete panel.dataset.glassInk
     surface?.canvas.remove()
     surface = area = undefined
     if (pane) { clearProjection(panel); key = '' }
@@ -137,7 +159,7 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     const scroll = moving || flight, stale = dirty
     moving = dirty = false
     if (pane && !changed && key === state) return
-    surface ??= optics(layer,menu,project)
+    surface ??= optics(layer,menu,project,panel)
     if (!surface) return
     const { canvas,draw } = surface
     key = state
@@ -146,9 +168,8 @@ function attach(panel: HTMLElement, signal: AbortSignal, layer: Layer) {
     if (changed || project) radius = paneRadius(panel,next.h,project ? next.w/panel.offsetWidth : undefined)
     const shift = pane || live ? 0 : Math.min(2,Math.max(-2,(scrollY - lastY) * .09))
     lastY = scrollY
-    const wash = live ? 0 : washStrength(layer,menu,full)
-    const diffuseOnly=project&&!full&&panel.matches('.vq-sf dialog')
-    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash,diffuseOnly)
+    const wash = live ? 0 : washStrength(layer)
+    draw(next,[{x:0,y:0,w:next.w,h:next.h,radius}],project?stale:changed,shift,panel.dataset.vqPane === '3' ? 3 : 1,wash)
     cancelExposure?.()
     registerPlane(panel,canvas)
     const publish = expose(panel,canvas,pane,scroll,flight,next.w)

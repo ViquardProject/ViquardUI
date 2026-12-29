@@ -9,21 +9,22 @@ import limits from '../../spec/budgets.json' with { type: 'json' }
 export const browserLimit = 660000
 export const pressureLimit = 220000
 export const engines = ['chromium', 'firefox', 'webkit', 'pressure']
-const split = ['chromium','webkit']
-export const lanes = [...engines, ...split.map(name => name + '-2')]
+const split = { chromium: 2, firefox: 2, webkit: 3, pressure: 1 }
+export const lanes = engines.flatMap(name =>
+  Array.from({length:split[name]}, (_,i) => i === 0 ? name : name + '-' + (i+1)))
 
 // Split only the hosted schedule. The PR base still chooses the full plan.
 // Viewport checks, when assigned locally, belong to the first host only.
 export function assignLane(plan, lane) {
   assert(lanes.includes(lane))
-  const engine = lane.replace(/-2$/, '')
+  const [engine, ordinal = '1'] = lane.split('-')
   const job = plan.find(worker => worker.engine === engine)
   assert(job)
-  if (!split.includes(engine)) return job
-  const second = engine !== lane
-  const cases = job.cases.filter((_,i) => i % 2 === Number(second))
+  if (split[engine] === 1) return job
+  const slot = Number(ordinal) - 1
+  const cases = job.cases.filter((_,i) => i % split[engine] === slot)
   assert(cases.length)
-  return { ...job, shard: second ? 2 : job.shard, cases }
+  return { ...job, shard: slot === 0 ? job.shard : slot + 1, cases }
 }
 
 export const workflow = '.github/workflows/reviewed-render.yml'

@@ -7,8 +7,18 @@
   --vq-control-art:var(--lab-paper);
   background-image: var(--lab-paper);
   background-size: 135% 100%;
-  background-position: 52% 0;
+
+  background-position: var(--lab-crop) 0;
 }
-:root[data-scenery] .lab-card:nth-child(3n+1) { background-position: left top; }
-:root[data-scenery] .lab-card:nth-child(3n) { background-position: right top; }
+.lab-card { --lab-crop: 52%; }
+.lab-card[data-crop="0"] { --lab-crop: 0%; }
+.lab-card[data-crop="2"] { --lab-crop: 100%; }
+/* Carry the same print and its horizontal crop with the card when it
+   moves out of the grid. Photo choices intentionally override the print. */
+:root:not([data-solid=true],[data-contrast=true]) #lab-workbench[data-paper=soft] .lab-viewport {
+  --paper: var(--lab-paper);
+  background-size: 135% 100%;
+  background-position: var(--lab-crop) 0;
+}
+:root #lab-backgrounds button[data-paper=soft] { --swatch: var(--lab-paper); }
 :root[data-scenery] .lab-card :is(.vq-muted,.lab-heading small) { color: var(--vq-ink); }

@@ -1,12 +1,27 @@
 import { flipGroup } from '../../packages/dom/morph.js'
 import { bindRowMarker, bindTask, bindUndo, listen } from '../../packages/components/data.js'
 import { choiceField, mountField, statusLine } from './data-picker.js'
+import { copyAttr, word } from '../../packages/components/shared/copy.js'
+import { artwork } from './studio-parts.js'
 import { icon } from './icons.js'
 import type { Demo } from './types.js'
 
+const covers = ['coast','night','sun','hour','homeward','motion']
+
+async function decodeCover(index: number) {
+  const image = new Image()
+  image.alt = ''
+  image.draggable = false
+  image.src = artwork(covers[index % covers.length]!)
+  await image.decode()
+  return image
+}
+
 const progress: Demo = {
   id: 'C28', title: '进度与加载', name: 'Progress',
-  html: `<div class="vq-stack vq-data">
+  html: `<div class="vq-stack vq-data lab-previews"
+    ${copyAttr({busy:'生成中…', retry:'重试', error:'第 {number} 张读取失败', again:'重新开始',
+      ready:'已完成', resume:'继续', stopped:'已取消'})}>
     <div class="vq-data-meter" aria-busy="false">
       <div><strong>预览图生成</strong><span class="vq-muted">0 / 5</span></div>
       <span class="vq-meter-track"><progress aria-label="已生成预览图" max="5" value="0"></progress><i aria-hidden="true"></i></span>
@@ -28,23 +43,41 @@ const progress: Demo = {
     const fill = meter.nextElementSibling as HTMLElement
     const start = root.querySelector('button')!
     const cancel = root.querySelector<HTMLButtonElement>('button + button')!
+    const initial = start.textContent
     const status = statusLine(root.querySelector('small')!, signal)
     const thumbnails = Array.from(root.querySelectorAll('.vq-data-strip > i'))
     const stop = bindTask(region, start, signal, (task, done) => {
-      thumbnails.forEach(item => item.removeAttribute('data-ready'))
-      meter.value = 0
-      fill.style.removeProperty('--vq-unfilled')
-      count()
-      status('生成中…')
+      if (meter.value === meter.max) {
+        thumbnails.forEach(item => { item.replaceChildren(); item.removeAttribute('data-ready') })
+        meter.value = 0
+        fill.style.removeProperty('--vq-unfilled')
+        count()
+      }
+      start.textContent = initial
+      status(word(region,'busy'))
       cancel.setAttribute('aria-disabled', 'false')
-      const render = () => {
-        thumbnails[meter.value]?.setAttribute('data-ready', '')
+      const render = async () => {
+        const item = thumbnails[meter.value]!
+        let image: HTMLImageElement
+        try {
+          image = await decodeCover(meter.value)
+        } catch {
+          if (task.aborted) return
+          done()
+          start.textContent = word(region,'retry')
+          status(word(region,'error',{number:meter.value + 1}))
+          return
+        }
+        if (task.aborted) return
+        item.replaceChildren(image)
+        item.setAttribute('data-ready', '')
         meter.value += 1
         fill.style.setProperty('--vq-unfilled', (meter.value / meter.max - 1) * 100 + '%')
         count()
         if (meter.value === meter.max) {
           done()
-          status('已完成')
+          start.textContent = word(region,'again')
+          status(word(region,'ready'))
         } else timer = window.setTimeout(render, interval)
       }
       let timer = window.setTimeout(render, interval)
@@ -56,7 +89,8 @@ const progress: Demo = {
     listen(signal, cancel, 'click', () => {
       if (cancel.getAttribute('aria-disabled') === 'true') return
       stop()
-      status('已取消', -1)
+      if (meter.value) start.textContent = word(region,'resume')
+      status(word(region,'stopped'), -1)
     })
   },
 }

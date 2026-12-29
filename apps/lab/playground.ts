@@ -1,3 +1,5 @@
+import { tabMotion } from '../../packages/dom/transitions.js'
+import { utilityRecipes } from './utilities.js'
 import type { mountGallery } from './examples.js'
 import { fields } from './recipes-fields.js'
 import { surfaces } from './recipes-surfaces.js'
@@ -11,7 +13,7 @@ import { refreshPaper, selectPaper } from './preview-paper.js'
 import { artwork } from './studio-parts.js'
 import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
 
-const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection }
+const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection, ...utilityRecipes }
 const get = (key: string) => document.getElementById('lab-' + key)!
 type Tab = 'json' | 'css'
 interface Draft {
@@ -56,7 +58,7 @@ function describe(info: Recipe, tab: Tab, field: HTMLTextAreaElement) {
     if (tab === 'json') {
       const link = document.createElement('button')
       link.textContent = name
-      link.title = '选中 ' + name + ' 的值'
+      link.dataset.vqTip = '选中 ' + name + ' 的值'
       link.addEventListener('click', () => selectValue(field, name))
       term.append(link)
     } else term.textContent = name
@@ -87,11 +89,11 @@ function clipboard(field: HTMLTextAreaElement, signal: AbortSignal) {
   signal.addEventListener('abort', () => clearTimeout(timer), { once:true })
 }
 
-function preview(signal: AbortSignal) {
+function preview(signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
   const zoom = get('zoom')
   const buttons = get('backgrounds').querySelectorAll<HTMLElement>('button')
-  const chosen = new URLSearchParams(location.search).get('glass') === '1' ? 'soft' : 'lake'
+  const chosen = (get('scenery') as HTMLInputElement).checked ? 'soft' : 'plain'
   const paper = (name: string) => {
     selectPaper(bench,name)
     buttons.forEach(node => {
@@ -116,8 +118,8 @@ function preview(signal: AbortSignal) {
   const expand = (state: boolean) => {
     bench.toggleAttribute('data-zoom', state)
     zoom.setAttribute('aria-expanded', String(state))
-    zoom.title = state ? '退出放大预览' : '放大预览'
-    zoom.setAttribute('aria-label', zoom.title)
+    zoom.dataset.vqTip = state ? '退出放大预览' : '放大预览'
+    zoom.setAttribute('aria-label', zoom.dataset.vqTip)
     for (const item of document.querySelectorAll<HTMLElement>('#lab-main > :not(#lab-workbench), .lab-lower, #lab-example .lab-heading')) {
       item.inert = state
     }
@@ -125,18 +127,34 @@ function preview(signal: AbortSignal) {
     get('skip').inert = state
     refreshPaper(bench)
     zoom.focus({ preventScroll: true })
+    reveal(get('example'))
   }
   const close = () => { if (bench.hasAttribute('data-zoom')) expand(false) }
   zoom.addEventListener('click', () => expand(!bench.hasAttribute('data-zoom')), { signal })
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !bench.hasAttribute('data-zoom')) return
-    const layers = document.querySelectorAll('dialog[open], [role=menu]:not([hidden]), [role=listbox]:not([hidden])')
+    if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented || !bench.hasAttribute('data-zoom')) return
+    // Anchored dialog popovers listen on document as well. Let the innermost
+    // open control handle this key, but ignore a panel already fading out.
+    const layers = document.querySelectorAll(
+      'dialog[open], [role=dialog][popover]:not([hidden],[inert]), [role=menu]:not([hidden]), [role=listbox]:not([hidden])')
     if (!Array.from(layers).some(el => el.getClientRects().length)) close()
   }, { signal })
   window.addEventListener('hashchange', () => {
     if (location.hash && !/^#C\d{2}-/.test(location.hash)) close()
   }, { signal })
   return close
+}
+
+function editorTabs(signal: AbortSignal, select: (key:Tab) => boolean) {
+  const reveal = tabMotion(signal)
+  for (const key of ['json','css'] as const) get(key).addEventListener('click', () => {
+    if (select(key)) reveal(get('tips'))
+  }, { signal })
+}
+
+function reportError(field: HTMLTextAreaElement, message: string) {
+  get('error').textContent = message
+  field.setAttribute('aria-invalid', String(!!message))
 }
 
 function editor(signal: AbortSignal, render: (id: string, json: string) => void) {
@@ -148,21 +166,20 @@ function editor(signal: AbortSignal, render: (id: string, json: string) => void)
   let active = ''
   let tab: Tab = 'json'
   let draft: Draft
-  const report = () => {
-    get('error').textContent = draft.errors[tab]
-    field.setAttribute('aria-invalid', String(!!draft.errors[tab]))
-  }
-  const edit = () => {
+  const edit = (restore = false) => {
     draft[tab] = field.value
     highlight()
     try {
       if (tab === 'json') { render(active, field.value); draft.valid = field.value }
-      else sheet.textContent = draft.style = scopedStyles(field.value)
+      else sheet.textContent = draft.style = restore ? '' : scopedStyles(field.value)
+      // The editor is outside the glass host. A same-size replacement or
+      // CSS edit need not produce a resize or a pointer event in the card.
+      refreshPaper(get('workbench'))
       draft.errors[tab] = ''
     } catch (error) {
       draft.errors[tab] = error instanceof Error ? error.message : '请检查输入'
     }
-    report()
+    reportError(field,draft.errors[tab])
   }
   const show = (key: Tab) => {
     tab = key
@@ -172,14 +189,17 @@ function editor(signal: AbortSignal, render: (id: string, json: string) => void)
     for (const name of ['json','css']) get(name).setAttribute('aria-pressed', String(tab === name))
     describe(recipes[active]!, tab, field)
     highlight()
-    report()
+    reportError(field,draft.errors[tab])
   }
-  for (const key of ['json','css'] as const) get(key).addEventListener('click', () => show(key), { signal })
-  field.addEventListener('input', edit, { signal })
+  editorTabs(signal, key => {
+    if (key === tab) return false
+    show(key)
+    return true
+  })
+  field.addEventListener('input', () => edit(), { signal })
   get('restore').addEventListener('click', () => {
     field.value = initial(active)[tab]
-    edit()
-    if (tab === 'css') sheet.textContent = draft.style = ''
+    edit(true)
   }, { signal })
   clipboard(field, signal)
   return (id: string, reset = false) => {
@@ -213,9 +233,8 @@ function scrollMemory() {
   return { save, restore }
 }
 
-export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal) {
+export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
-  const example = get('example')
   let close: (() => void) | undefined
   const scroll = scrollMemory()
   const apply = (id: string, source: string) => (root: HTMLElement) => recipes[id]!.apply(root, parseOptions(source))
@@ -225,7 +244,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     document.querySelector('#' + id + ' .lab-reset')!.addEventListener('click', () => edit(id, true), { signal })
   }
   return (id: string) => {
-    if (id) close ??= preview(signal)
+    if (id) close ??= preview(signal,reveal)
     close?.()
     putBack?.()
     putBack = undefined
@@ -235,6 +254,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
       return scroll.restore(get('main'))
     }
     const card = document.getElementById(id)!
+    const example = get('example')
     const stage = card.querySelector<HTMLElement>('.lab-stage')!
     const heading = card.querySelector<HTMLElement>('h3 span')!
     const marker = document.createComment(id)
@@ -261,6 +281,10 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
       bench.append(intro, get('stage-tools'))
       frame.replaceWith(stage)
       marker.replaceWith(card)
+      // Some Chromium versions retain modal inertness on the query container
+      // after its dialog moves away. Renew only the empty wrapper. The card
+      // and all its live controls keep their identities and input state.
+      if (card.querySelector('dialog')) example.replaceWith(example.cloneNode(false))
       heading.hidden = true
       resume?.()
       card.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))

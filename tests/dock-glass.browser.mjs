@@ -15,7 +15,7 @@ async function read(bar) {
       map:lens.style.getPropertyValue('--vq-active-map'),
       filter:style.backdropFilter, coverage:Array.from(el.querySelectorAll('button'),
         button=>Number(button.style.getPropertyValue('--vq-coverage'))),
-      current:el.querySelector('button[aria-pressed=true]').title,
+      current:el.querySelector('button[aria-pressed=true]').dataset.vqTip,
       count:el.querySelectorAll('[data-cursor],button[aria-pressed=true]').length
     }
   })
@@ -38,6 +38,7 @@ export async function check(page) {
   await bar.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   await page.waitForSelector('#C58 [data-vq-optical]')
   const start=await read(bar)
+  assert.equal(start.current,await bar.locator('button[aria-pressed=true]').getAttribute('aria-label'))
   const mapped=page.context().browser()?.browserType().name()==='chromium'
   if(mapped) {
     assert.match(start.filter,/vq-facet-/)

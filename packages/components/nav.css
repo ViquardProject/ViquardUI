@@ -12,6 +12,8 @@
 @import "./nav/nav-tools.css";
 @import "./nav/nav-variants.css";
 @import "./nav/controls.css";
+@import "./nav/hints.css";
+@import "./nav/color.css";
 @import "./nav/nav-union.css";
 @import "./nav/nav-pair.css";
 @import "./nav/menu-material.css";
@@ -58,7 +60,7 @@
 .vq-nav-dock[data-compact] [data-vq-sample] { font-size: 0; gap: 0; }
 .vq-nav-dock[data-compact] [data-vq-sample] svg { width: 26px; height: 26px; }
 .vq-nav-browse.vq-nav-edge { --vq-port: 8.75rem; }
-.vq-nav-browse:has(> [data-compact]) > .vq-nav-scroll { mask-image: none; }
+.vq-nav-browse:has(> .vq-nav-dock[data-compact]) { --vq-bar-reserve: 55px; }
 .vq-nav-browse.vq-nav-edge .vq-nav-scroll > :is(strong,div) {
   font-size: var(--vq-body);
   line-height: max(52px,3em);
@@ -80,16 +82,21 @@
   box-shadow: none;
 }
 .vq-nav-tools button { min-width: 0; position: relative; }
-.vq-nav-work { gap: 16px; width: min(100%,310px); container-type: inline-size; }
+.vq-nav-work { gap: 16px; width: min(100%,310px); grid-template-columns: minmax(0,1fr); container-type: inline-size; }
 .vq-nav-work input { min-height: 40px; text-align: center; }
+.vq-nav-work input[readonly] { text-overflow: ellipsis; }
+.vq-nav-work input::selection { color: var(--vq-on-accent); background-color: var(--vq-accent); text-shadow: none; }
+/* Keep the same line box before and after WebKit rounds the status text. */
+.vq-nav-work > output { min-height: 1lh; }
+.vq-nav-work > output:empty { display: block; }
 .vq-nav-work .vq-tools { justify-content: center; }
 .vq-nav-work .vq-toolgroup { max-width: 100%; gap: 3px; }
 .vq-nav-work .vq-tools button { gap: 5px; }
 .vq-nav-work .vq-tools button svg { width: 18px; height: 18px; }
 .vq-nav-work .vq-tools [data-tool=more] svg { width: 21px; height: 21px; }
-.vq-nav-work .vq-tools[data-edit] [data-tool=more] { color: var(--vq-accent); font-weight: 600; }
+.vq-nav-work .vq-tools[data-edit] [data-tool=more] { color: var(--paper-mark,var(--vq-accent)); font-weight: 600; }
 @container (max-width: 15rem) {
-  .vq-nav-work .vq-toolgroup button span { display: none; }
+  .vq-nav-work .vq-toolgroup button > svg + span { display: none; }
   .vq-nav-work .vq-tools button { padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -250,11 +250,11 @@ const mini: Demo = {
 }
 
 export const entries = [
-  { name: '松林', detail: '沿着溪水走过针叶林，薄雾散开，松针上还挂着水珠。' },
-  { name: '河谷', detail: '顺着河谷向北，风把山坡上的野花吹向同一个方向。' },
-  { name: '海岸', detail: '夜色降临前，潮水在礁石边留下一道银色的光。' },
-  { name: '灯塔', detail: '灯塔的光扫过海面，远处的帆船亮起了星星点点的灯。' },
-  { name: '雪山', detail: '穿过最后一片云，雪线上的山峰被朝阳照亮。' },
+  { name: '松林', detail: '6:20 从东侧步道进林。雾散前逆光拍松针，快门保持在 1/125 秒以上。' },
+  { name: '河谷', detail: '木桥往北约两百米有一块平地，适合架三脚架。雨后别走河滩。' },
+  { name: '海岸', detail: '退潮后从码头西侧下到礁石。下次带偏振镜，记得先查潮汐表。' },
+  { name: '灯塔', detail: '灯塔每十秒闪一次。站在旧堤尽头，长焦可以把帆船和灯塔拍进同一张照片。' },
+  { name: '雪山', detail: '5:40 到观景台，日出前先测一次光。备用电池放在内袋保温。' },
 ]
 const detail: Demo = {
   id: 'C17', title: '列表与详情', name: 'Navigation Stack',
@@ -268,6 +268,7 @@ const detail: Demo = {
   mount(root, signal) {
     const list = part(root, 'nav')
     const article = part(root, 'article')
+    const body = part(article, 'p')
     const heading = part(root, 'h4')
     const links = list.querySelectorAll('a')
     const title = heading.textContent
@@ -282,8 +283,9 @@ const detail: Demo = {
         index = Number(key)
         transfer(focus ? links[index]?.querySelector('span') : null, true, () => {
           heading.textContent = part(links[index]!, 'span').textContent
-          part(article, 'p').textContent = links[index]!.dataset.detail ?? entry.detail
+          body.textContent = links[index]!.dataset.detail ?? entry.detail
           swap(true, focus)
+          body.scrollTop = 0
         })
         if (focus) heading.focus({ preventScroll: true })
       } else {

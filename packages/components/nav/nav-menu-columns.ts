@@ -8,7 +8,8 @@ interface Column {
   scope: AbortController
 }
 
-function limits() {
+/** Share the same visual viewport and edge inset at every menu depth. */
+export function menuBounds() {
   const { offsetLeft:x, offsetTop:y, width, height } = window.visualViewport ||
     { offsetLeft:0, offsetTop:0, width:innerWidth, height:innerHeight }
   return { left:x+8,top:y+8,right:x+width-8,bottom:y+height-8 }
@@ -23,7 +24,7 @@ function sidePosition(parent: HTMLElement, item: HTMLElement, node: HTMLElement,
   // Anchor to resting layout, even if the parent is still springing home.
   const left = parent.offsetLeft
   const top = parent.offsetTop + parent.clientTop + item.offsetTop - parent.scrollTop
-  const view = limits()
+  const view = menuBounds()
   const edge = sign > 0 ? left + parent.offsetWidth - 5 : left + 5
   const room = sign > 0 ? view.right-edge : edge-view.left
   const next = node.querySelector(':scope > [data-branch]') ? parent.offsetWidth : 0
@@ -175,7 +176,7 @@ function presentation(trigger: HTMLElement, panel: HTMLElement) {
   const isMenu = panel.classList.contains('vq-nav-menu')
   const mouse = isMenu && matchMedia('(pointer:fine)').matches
   if (isMenu) {
-    const {left,right,top,bottom} = limits()
+    const {left,right,top,bottom} = menuBounds()
     panel.style.setProperty('--vq-menu-width',Math.max(0,right-left)+'px')
     panel.style.setProperty('--vq-menu-height',Math.max(0,bottom-top)+'px')
     panel.toggleAttribute('data-short-menu',bottom-top < 370)
@@ -185,7 +186,7 @@ function presentation(trigger: HTMLElement, panel: HTMLElement) {
 }
 
 function room(panel: HTMLElement) {
-  const view = limits()
+  const view = menuBounds()
   if (!panel.hasAttribute('data-fine') || view.right-view.left < 684 || typeof panel.showPopover !== 'function') return 0
   const right = view.right - panel.offsetLeft - panel.offsetWidth
   const left = panel.offsetLeft - view.left

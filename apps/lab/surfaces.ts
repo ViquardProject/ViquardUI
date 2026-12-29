@@ -1,6 +1,6 @@
 import { authored } from './copy-edit.js'
 import { surfaceCopy, fileFeedback } from './surfaces-copy.js'
-import { coast, folds, pathMap } from './surfaces-art.js'
+import { coast, folds, pathMap, pier, beacon, estuary, nightPort, sail } from './surfaces-art.js'
 import { bindSurface, surfaceMarkup, type SurfaceOptions, type SurfaceKind, type SurfaceChange } from '../../packages/components/surfaces.js'
 import type { Demo } from './types.js'
 
@@ -36,7 +36,7 @@ const layers: Sample[] = [
     ]
   }],
   [53,'分享面板','Share Sheet',{
-    kind:'share',label:'周末散步',items:[{label:'海岸',image:coast}],
+    kind:'share',label:'周末散步',items:[{label:'海岸',image:pier,alt:'白帆码头两侧的橙色小艇'}],
     shareText:'周六 09:00 白帆码头见。'
   }],
   [54,'通知中心','Notification Center',{
@@ -60,12 +60,16 @@ const layers: Sample[] = [
 const navigation: Sample[] = [
   [56,'轮播','Carousel',{
     kind:'carousel',label:'海岸光影',
-    items:[{label:'晨曦'},{label:'晴湾'},{label:'晚霞'}]
+    items:[
+      {label:'晨曦',image:beacon,alt:'红白灯塔和远处刚升起的太阳'},
+      {label:'晴湾',alt:'晴空下驶出海湾的帆船'},
+      {label:'晚霞',image:estuary,alt:'三只鸟掠过橘红色的浅滩'}
+    ]
   }],
   [57,'悬浮快捷按钮','Speed Dial',{
     kind:'dial',label:'照片快捷操作',
     items:[
-      {label:'收藏',icon:'heart'},
+      {label:'收藏',icon:'heart',image:nightPort,alt:'月光下的码头与岸边灯火'},
       {label:'标记',icon:'save'},
       {label:'置顶',icon:'pin'}
     ]
@@ -80,7 +84,7 @@ const navigation: Sample[] = [
     ]
   }],
   [59,'图片预览','Image Viewer',{
-    kind:'viewer',label:'晴湾',items:[{label:'晴湾',alt:'远山与海湾间的一艘白帆船'}]
+    kind:'viewer',label:'晴湾',items:[{label:'晴湾',alt:'远山与海湾间的一艘白帆船',image:sail}]
   }],
   [60,'手风琴','Accordion',{
     kind:'accordion',label:'步道指南',
@@ -97,9 +101,14 @@ function files(root:HTMLElement,signal:AbortSignal,kind:string) {
   const report=root.querySelector('output')!
   const docs=kind==='actions'
   const text=fileFeedback(root)
+  const toggleLabel=(value:string,key:string)=>{
+    const caption=root.querySelector(`[data-pick][data-value="${value}"] strong`)
+    const label=caption?.textContent??''
+    return (on:boolean)=>{ if(caption)caption.textContent=on?text(key,{label})||label:label }
+  }
+  const favorite=toggleLabel('star','unstar'), archive=toggleLabel('archive','restore')
   const title=document.createElement('small')
   if(docs) {
-    title.textContent=text('docs',{count:1})
     root.querySelector('[data-open] strong')!.after(title)
   }
   let star=false, archived=false, copies=1, albums=1, name=text('initial')
@@ -110,13 +119,15 @@ function files(root:HTMLElement,signal:AbortSignal,kind:string) {
   input.setAttribute('aria-label',text('renameField'))
   input.className='vq-sf-rename'
   const show=()=>{
+    favorite(star)
+    archive(archived)
     if(docs) title.textContent=text(star?'starred':'docs',{count:copies})
     report.value=docs ? text(archived?'archived':'library') : star?text('starred',{name}):name
     input.hidden=true
   }
+  show()
   if(!docs) {
     report.after(input)
-    show()
     input.addEventListener('blur',()=>{ name=input.value.trim()||name; show() },{signal})
     input.addEventListener('keydown',e=>{
       if(e.key==='Enter'&&!e.isComposing) { name=input.value.trim()||name; show() }

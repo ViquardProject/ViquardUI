@@ -11,7 +11,7 @@ const right=icon('M4 12H20M13.5 5.5 20 12 13.5 18.5',16)
 const left=icon('M20 12H4 M10.5 5.5 4 12 10.5 18.5',16)
 function side(label:string,selected:boolean,all:string) {
   return `<section class="vf-column" aria-label="${label}"><div><strong>${label}</strong>
-    <button type="button" aria-label="${all}" title="${all}" data-vf-side="${Number(selected)}">${selected?left:right}</button>
+    <button type="button" aria-label="${all}" data-vq-tip="${all}" data-vf-side="${Number(selected)}">${selected?left:right}</button>
     </div><div class="vf-list"></div></section>`
 }
 function memberTiles(people:readonly Member[]) {
@@ -139,14 +139,14 @@ export function slots(root:HTMLElement,signal:AbortSignal,days:readonly VisitDay
   const selectDay=selectLens(dates,signal,true)
   const selectTime=selectLens(times,signal)
   const change=rowChange(signal)
-  function renderTimes(delta=0) {
+  function renderTimes(animate=false) {
     const current=days[day]!
     const previous=times.querySelector('[aria-checked=true]')?.textContent
     time=previous && !current.unavailable?.includes(previous) ? current.times.indexOf(previous) : -1
-    selectTime(time,!!delta,()=>change(times,()=>{
+    selectTime(time,animate,()=>change(times,()=>{
       times.innerHTML=current.times.map((s,i)=>radio(i,s,`<span>${esc(s)}</span>`,current.unavailable?.includes(s))).join('')
-    },delta))
-    selectDay(day,!!delta)
+    },animate))
+    selectDay(day,animate)
   }
   function sync(notify=true) {
     const current=days[day]!
@@ -160,9 +160,8 @@ export function slots(root:HTMLElement,signal:AbortSignal,days:readonly VisitDay
     if(dates.contains(b)){
       const next=Number(b.dataset.vfAt)
       if(day===next) return selectDay(day)
-      const delta=next-day
       day=next
-      renderTimes(delta)
+      renderTimes(true)
     } else {
       time=Number(b.dataset.vfAt)
       selectTime(time)
@@ -191,7 +190,7 @@ export function address(root:HTMLElement,signal:AbortSignal,regions:Regions) {
       const replace=()=>change(column,()=>{
         column.innerHTML=all[i]!.map((name,j)=>radio(j,name,`<span>${esc(name)}</span>`)).join('')
         column.scrollTop=0
-      },Number(notify),i-start)
+      },notify)
       selectors[i]!(active[i]!,notify,i>=start?replace:undefined)
     })
     output(root,result.join(word(root,'separator',{},' ')))

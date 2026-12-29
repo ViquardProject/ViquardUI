@@ -166,6 +166,9 @@ async function lens(page) {
 
 export async function check(page) {
   const button = page.locator('#C01 [data-clear]')
+  const status = page.locator('#C01 output')
+  const before = await status.textContent()
+  assert.equal(before,'待导入照片 · 0 项')
   const tool = page.locator('#C12 [data-tool=edit]')
   const step = page.locator('#C06 [data-action=up]')
   const chip = page.locator('#C02 .vq-chip').first()
@@ -177,7 +180,7 @@ export async function check(page) {
   }
   assert.equal(await page.locator('#C06 input').inputValue(),'3')
   assert.equal(await bold.getAttribute('aria-pressed'),'false')
-  assert.equal(await button.evaluate(el=>el.parentElement.querySelector('output').textContent),'')
+  assert.equal(await status.textContent(),before,'Pulling must leave the import count unchanged')
   await lens(page)
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('html[data-tier=L0]')

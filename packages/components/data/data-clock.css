@@ -1,0 +1,72 @@
+.vq-local-time :is(input[data-local], input[data-local] + span) {
+  grid-area: 1 / 1;
+  font-variant-numeric: tabular-nums;
+  word-spacing: .4em;
+}
+@media (forced-colors: none) {
+  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) { color: transparent; }
+  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) + span {
+    display: block;
+    align-self: center;
+    padding: 6px 14px;
+    pointer-events: none;
+    position: relative;
+  }
+  .vq-local-time input[data-local][aria-invalid=true]:not(:focus) { border-color: var(--vq-ink); }
+}
+@container (width < 13em) {
+  .vq-local-time input[data-local].vq-field,
+  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) + span { padding-inline: 8px; word-spacing: .15em; }
+}
+.vq-clock {
+  --vq-clock-size: max(32px, 2rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  margin-block: 5px;
+  border-top: 1px solid var(--vq-line);
+  padding-block-start: 7px;
+}
+.vq-calendar[data-touch] .vq-clock { --vq-clock-size: max(44px, 1.5rem); margin-block: 8px 4px; }
+.vq-clock > span { font-size: var(--vq-subhead); padding-inline-start: 3px; }
+.vq-clock > div {
+  display: flex;
+  align-items: center;
+  background: var(--vq-soft);
+  border-radius: 100px;
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+}
+.vq-clock > div[dir] { border-radius: calc(var(--vq-clock-size) * .33); gap: 2px; }
+.vq-clock > div[dir] span { align-self: center; line-height: 1; }
+.vq-clock :is(input,button) {
+  box-sizing: border-box;
+  width: var(--vq-clock-size);
+  height: var(--vq-clock-size);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  color: inherit;
+  text-align: center;
+  background: transparent;
+  border: none;
+}
+.vq-clock input { border-radius: inherit; }
+.vq-clock input[data-active] { color: var(--vq-accent); background: var(--vq-wash); }
+.vq-clock input:is(:focus,[aria-invalid=true]) { outline: 2px solid var(--vq-accent); outline-offset: -2px; }
+.vq-clock input[aria-invalid=true] { outline-style: dashed; outline-color: var(--vq-ink); }
+.vq-clock button:active { background: var(--vq-press-fill); }
+@media (hover:hover) {
+  .vq-clock button:not(:active):hover { background: var(--vq-hover-fill); }
+}
+.vq-clock ~ .vq-calendar-actions { justify-content: flex-end; }
+.vq-clock ~ .vq-calendar-actions [data-accept] {
+  color: var(--vq-on-accent);
+  background: var(--vq-accent);
+}
+.vq-clock ~ .vq-calendar-actions [data-accept]:active { opacity: .8; }
+@media (forced-colors: active) {
+  .vq-clock input[data-active] { outline: 2px solid Highlight; }
+}

@@ -98,9 +98,11 @@ html[data-theme=dark] #lab-viewer { background:#171820; }
   pointer-events: auto;
   font-weight: 500;
 }
-:root:is([data-tier=L1],[data-tier=L2]) .ex-pane {
-  -webkit-backdrop-filter: blur(11px) saturate(1.32);
-  backdrop-filter: blur(11px) saturate(1.32) var(--vq-bend,);
+:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .ex-pane {
+  background: color-mix(in srgb,#172951 var(--vq-control-mix),transparent);
+  text-shadow: 0 1px 2px #081632ad,0 0 5px #081632b3;
+  -webkit-backdrop-filter: saturate(1.05);
+  backdrop-filter: saturate(1.05) var(--vq-bend,);
 }
 #lab-exit { gap:4px; padding: 0 19px 0 12px; }
 .ex-modes { position:relative; padding: 4px; isolation:isolate; }

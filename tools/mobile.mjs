@@ -9,7 +9,7 @@ const width=Number(process.env.MOBILE_WIDTH||390)
 const height=Number(process.env.MOBILE_HEIGHT||844)
 const colorScheme=process.env.MOBILE_THEME||'dark'
 const only=process.argv.slice(2)
-assert.deepEqual(scenes.map(s=>s.id),Array.from({length:72},(_,i)=>'C'+String(i+1).padStart(2,'0')))
+assert.deepEqual(scenes.map(s=>s.id),Array.from({length:74},(_,i)=>'C'+String(i+1).padStart(2,'0')))
 assert(only.every(id=>scenes.some(s=>s.id===id)))
 const origin='http://localhost:3000/'
 const page=await readFile('dist/Liquid-Glass-Components.html')
@@ -70,7 +70,11 @@ function state(el){
   return [el.innerText,...Array.from(el.querySelectorAll('*'),n=>[n.value,n.checked,n.hidden,n.open,
     n.scrollTop,n.scrollLeft,n.style?.getPropertyValue('--vq-pull'),n.style?.getPropertyValue('--vq-union-travel'),...keys.map(k=>n.getAttribute(k))].join(':'))].join('|')
 }
-const send=(type,x,y)=>driver.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y,id:1,radiusX:3,radiusY:3}]})
+// CDP otherwise uses wall time and can suppress a tap after a virtual pan.
+const send=async(type,x,y)=>driver.send('Input.dispatchTouchEvent',{
+  type,timestamp:await p.evaluate(()=>Date.now()/1000),
+  touchPoints:x==null?[]:[{x,y,id:1,radiusX:3,radiusY:3}]
+})
 async function play(ms,move){
   const count=Math.round(ms*24/1000)
   for(let i=1;i<=count;i++){

@@ -101,6 +101,11 @@ async function controls(page) {
     await center(list)
     const pixels = await sample(list, y)
     assert(pixels?.ink > 10 && pixels.area <= 48000, id + ' must show a bounded edge while scrolling')
+    if (id === 'C32') {
+      const strip = await page.locator('#C32 .vq-nav-reflection canvas').boundingBox()
+      const port = await list.boundingBox()
+      assert(Math.abs(strip.x - port.x) + Math.abs(strip.width - port.width) < 1, 'The strip must fit the actual table')
+    }
     await list.dispatchEvent('pointercancel')
     const layer = page.locator('#' + id + ' .vq-nav-reflection canvas')
     await retained(layer)
@@ -133,11 +138,37 @@ async function controls(page) {
   await retained(page.locator('#C18 .vq-nav-reflection canvas'))
 }
 
+// Simulate a WebKit rubber-band offset independently of platform gesture
+// support. A measurement made at the limit must survive the return trip.
+async function rebound(table) {
+  const rest = await sample(table, 1e4)
+  const stretched = await table.evaluate(async el => {
+    const top = el.scrollTop + 27
+    const shift = el.querySelector('tbody').animate({ translate: ['0 -27px','0 -27px'] }, 1000)
+    shift.pause()
+    Object.defineProperty(el, 'scrollTop', { configurable: true, value: top })
+    try {
+      el.setAttribute('data-vq-reflect', '')
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+      const holder = el.parentElement.querySelector('.vq-nav-reflection span')
+      return holder.style.getPropertyValue('--vq-scroll-y') === -top + 'px'
+    } finally {
+      shift.cancel()
+      delete el.scrollTop
+    }
+  })
+  assert(stretched, 'Optical coordinates should include the elastic offset')
+  const returned = await sample(table, 1e4)
+  assert.equal(returned?.ink, rest?.ink, 'No stale projection once the rows settle')
+}
+
 async function touch(page) {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('#lab-theme').click()
   const table = page.locator('#C18 [data-vq-reflect]')
   await center(table)
+  await rebound(table)
   const dark = await sample(table, 31)
   assert(dark?.light > 8, 'A dark surface needs the light ink of its own rows')
   if (page.context().browser().browserType().name() !== 'chromium') return

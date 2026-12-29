@@ -61,7 +61,7 @@ export function volume(root: HTMLElement, signal: AbortSignal, state: Playback,
     if (value) state.audible = value
     if (muted === !value) return
     muted = !value
-    mute.setAttribute('aria-label',mute.title = value ? '静音' : '取消静音')
+    mute.setAttribute('aria-label',mute.dataset.vqTip = value ? '静音' : '取消静音')
     mute.innerHTML = btn.innerHTML = glyph(value ? 'speaker-high' : 'speaker-slash')
   }
   level.addEventListener('input', () => update(level.valueAsNumber), {signal})
@@ -81,7 +81,7 @@ export function details(bar: HTMLElement, signal: AbortSignal) {
   function toggle(expanded: boolean, animate = true) {
     clearTimeout(timer)
     button.setAttribute('aria-expanded',String(expanded))
-    button.setAttribute('aria-label',button.title = expanded ? '收起播放控制' : '展开播放控制')
+    button.setAttribute('aria-label',button.dataset.vqTip = expanded ? '收起播放控制' : '展开播放控制')
     const apply = () => {
       delete bar.dataset.folding
       extra.forEach(el => { el.inert = false })
@@ -118,7 +118,7 @@ export function playbackOrder(bar: HTMLElement, state: Playback, signal: AbortSi
   function refresh() {
     shuffle.setAttribute('aria-pressed',String(state.shuffled))
     const label = ['开启列表循环','切换到单曲循环','关闭单曲循环'][state.repeat]!
-    repeat.setAttribute('aria-label',repeat.title = label)
+    repeat.setAttribute('aria-label',repeat.dataset.vqTip = label)
     repeat.setAttribute('aria-pressed',String(!!state.repeat))
     repeat.innerHTML = glyph(state.repeat === 2 ? 'repeat-once' : 'repeat')
   }
