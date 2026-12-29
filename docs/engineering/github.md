@@ -62,6 +62,24 @@ git push origin --delete "$ref"
 
 只有新建临时分支才会启动回放。同一提交需要重跑时，在 Actions 中重跑整组。更换提交前，确认旧回放已结束且临时分支仍指向自己创建的旧提交，再删除旧临时分支并按上面的命令重建。压力报告保留七天。压力任务还把同一份报告压缩编码后分段写入这次检查的通知，每段最多 3600 个字符。验证命令核对归档所属的提交、轮次、摘要和有效期，再按序号还原报告并校验文件的 SHA-256。缺段、重复、截断和混用其他报告都会导致验证失败。普通单机回放命令和时限不变。
 
+### 用只读权限复核完整回放
+
+当验证人没有提交状态写权限时，可在完整回放结束后单独启动只读复核。先确认八个任务属于同一次成功的运行，审阅候选提交和验证脚本，再从同一 PR 任务分支执行以下命令。普通推送和单独回放均不会触发复核。
+
+```sh
+pr=$(gh pr view --json number --jq .number)
+base=$(git rev-parse origin/main)
+run=123456789  # 换成完整回放的运行编号
+pnpm verify:pr --run="$run" --report-only
+review=ci/verify-reviewed-$pr-$base-$run
+git push origin "HEAD:refs/heads/$review"
+gh run list --branch "$review"
+# 完成后核对远端仍为本次提交，再清理自己的临时分支
+git push origin --delete "$review"
+```
+
+本地 `--report-only` 只生成记录。独立复核工作流核对临时分支、PR、基线和提交，调用同一命令从 GitHub 重新获取证据并在干净目录重建。它只读仓库、PR、运行和检查记录，由 GitHub 根据任务实际结果提供 `ViquardUI rendering` 检查。缺失完整回放、构建不一致或证据过期都会失败。更换候选提交后必须重新回放。只读复核不适用于部分回放。
+
 ## 怎样选测试
 
 工作流从主线读取选测规则，核对合并提交的两个父提交，再比较完整树。重命名按删除和新增两端计算，多个范围取并集。缺基线、空差异、必要任务跳过、失败或取消都会阻止放行。具体分组见 `.github/ci/plan.mjs` 与 `.github/ci/distribute.mjs`。

@@ -15,6 +15,9 @@ const dir = mkdtempSync(join(realpathSync(tmpdir()), 'viquard-review-'))
 const logs = resolve('artifacts', 'review', head)
 const started = Date.now()
 const context = 'ViquardUI rendering'
+// A separate read-only Actions job can publish its own check result.
+// Both routes use the same full verifier and exact-commit evidence.
+const reportOnly = process.argv[3] === '--report-only'
 function current() {
   const rows = JSON.parse(output('gh','api',`repos/${repo}/pulls?state=open&base=main&head=ViquardProject:${branch}`))
   assert.equal(rows.length, 1, 'Expected one open PR from this branch to main')
@@ -27,6 +30,7 @@ function current() {
 }
 
 function status(state, description) {
+  if (reportOnly) return console.log(state, description)
   output('gh','api','-X','POST',`repos/${repo}/statuses/${head}`,
     '-f','context=' + context,'-f','state=' + state,'-f','description=' + description)
 }
@@ -65,10 +69,13 @@ async function verify() {
   assert.match(process.version, /^v24\./)
   assert(!process.env.VQ_WORKER && !process.env.VQ_REPLAY)
   assert.equal(output('git','status','--porcelain'), '', 'Commit the reviewed changes before verification')
-  const [option, ...extra] = process.argv.slice(2)
-  assert(!extra.length && (option === undefined || /^--run=[1-9]\d*$/.test(option)))
+  const [option, mode, ...extra] = process.argv.slice(2)
+  assert(!extra.length && (mode === undefined || reportOnly))
+  assert(option === undefined || /^--run=[1-9]\d*$/.test(option))
+  if (reportOnly) assert(option, 'An independent report requires a completed run')
   const { base, number } = current()
   const local = await reviewedPlan(base, head)
+  if (option) assert(local.length, 'An empty plan cannot verify a hosted run')
   if (!local.length) return console.log('No local rendering tasks for this PR.')
   console.log({ base, head, local, logs })
   // Invalidate any earlier result on this head before checking the new attempt.

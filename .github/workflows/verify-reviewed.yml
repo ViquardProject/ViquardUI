@@ -1,0 +1,69 @@
+name: Verify reviewed rendering
+on:
+  push:
+    branches: ['ci/verify-reviewed-*']
+
+# A reviewer explicitly requests an independent verification of a completed
+# run. Neither these jobs nor the replay hosts may write commit statuses.
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  review:
+    name: ${{ github.event.created && !github.event.deleted && 'ViquardUI rendering' || 'Review ref maintenance' }}
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Require the exact reviewed PR and base before checkout
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == ViquardProject/ViquardUI ]]
+          [[ "$GITHUB_REF_NAME" =~ ^ci/verify-reviewed-([1-9][0-9]*)-([a-f0-9]{40})-([1-9][0-9]*)$ ]]
+          pr="${BASH_REMATCH[1]}"
+          base="${BASH_REMATCH[2]}"
+          run="${BASH_REMATCH[3]}"
+          branch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" |
+            jq -er --arg sha "$GITHUB_SHA" --arg base "$base" --arg repo "$GITHUB_REPOSITORY" '
+              select(.state == "open" and .draft == false and .head.repo.full_name == $repo and
+                     .head.sha == $sha and .base.ref == "main" and .base.sha == $base) | .head.ref')
+          git check-ref-format --branch "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - name: Check out the verified task branch at this SHA
+        env:
+          BRANCH: ${{ steps.review.outputs.branch }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "refs/remotes/origin/$BRANCH")" = "$GITHUB_SHA"
+          git switch -c "$BRANCH" "$GITHUB_SHA"
+          npm install --global --ignore-scripts --no-audit --no-fund pnpm@10.34.5
+      - name: Verify the completed replay, rebuild, and verify its evidence again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.review.outputs.run }}
+        run: |
+          node .github/ci/render.mjs --run="$RUN" --report-only
+          test -s "artifacts/review/$GITHUB_SHA/rendering.json"
+          test -s "artifacts/review/$GITHUB_SHA/pressure.json"
+          git diff --exit-code --stat HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-${{ github.run_attempt }}
+          path: artifacts/review/${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 7
