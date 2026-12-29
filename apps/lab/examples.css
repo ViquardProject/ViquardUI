@@ -66,6 +66,8 @@
   padding: 0 0 10px;
   aspect-ratio: auto;
   min-height: max(166px, 100cqw / 1.84);
+  /* Match the illustration's sand behind the image while it decodes. */
+  background-color: #f4d4a8;
 }
 .vq-sf .lab-dock-coast [data-pages] {
   width: 100%;
