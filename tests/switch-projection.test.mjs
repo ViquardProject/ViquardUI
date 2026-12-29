@@ -6,16 +6,17 @@ import { lens, switchLens } from '../dist/packages/components/adjust/adjust-lens
 test('a cold switch publishes complete frames only and can redirect a pending raster', t => {
   let clock = 0, cost = 3, requested = false, projected = false
   const images = []
+  let attachments = 0
   const ctx = {
     createImageData: (w,h) => ({ data: new Uint8ClampedArray(w*h*4) }),
     putImageData: pixels => images.push(pixels.data.slice())
   }
   const canvas = Object.assign(new EventTarget(), {
-    setAttribute() {}, getContext: () => ctx,
+    style:{}, setAttribute() {}, getContext: () => ctx,
     remove() { this.parentNode = null },
   })
   const bend = {
-    append(child) { child.parentNode = this },
+    append(child) { attachments++; child.parentNode = this },
     toggleAttribute(name, ready) {
       assert.equal(name, 'data-projected')
       projected = ready
@@ -49,7 +50,7 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   function tick(x) {
     requested = false
     paint(true,x,1.59,1.54,x,1)
-    assert.equal(projected, canvas.parentNode === bend)
+    assert.equal(projected, canvas.parentNode === bend && canvas.style.display !== 'none')
     assert.notEqual(requested, projected)
   }
   // Full focus on the very first sample, then reverse during a partial draw.
@@ -61,8 +62,12 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   assert.equal(images.length,1, 'a held projection must not repaint')
   tick(1)
   assert(!projected)
+  assert.equal(canvas.parentNode,bend)
+  assert.equal(canvas.style.display,'none')
+  assert.equal(attachments,1,'a drag reversal must retain the mounted canvas')
   paint(false,1,1,1,1,0)
   assert.equal(canvas.width,0)
+  assert.equal(canvas.parentNode,null)
   cost = 0
   tick(0)
   assert(!projected)
@@ -77,12 +82,14 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   requested = false
   paint(true,0,1.59,1.54,0,1)
   assert(requested && !projected)
+  assert.equal(canvas.style.display,'none')
   assert.equal(images.length,2)
   assert.equal(canvas.parentNode,bend)
   cost = 0
   tick(0)
   assert(projected)
   assert.equal(images.length,3)
+  assert.equal(attachments,2,'palette changes keep the same canvas attached')
   assert.notDeepEqual(images[1],images[2])
   paletteChanged()
   tick(0)

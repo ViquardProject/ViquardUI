@@ -148,12 +148,13 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
   return true;
 }
 
-// Keep the same canvas during a multi-frame palette update. The CSS
-// rail stays visible until the new frame is complete.
-function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean, moved = true) {
+// Attach once per gesture. Removing the node on every partial raster
+// invalidates ancestor selectors throughout the gallery. Keep the CSS
+// rail visible and the previous pixels hidden until the next full frame.
+function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean) {
   bend.toggleAttribute('data-projected', ready);
   if (ready && !canvas.parentNode) bend.append(canvas);
-  if (!ready && moved) canvas.remove();
+  canvas.style.display = ready ? '' : 'none';
 }
 
 // When the spring rests, finish the private raster in short tasks. Do not
@@ -171,6 +172,7 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     clearTimeout(task);
     if (p) {
       present(bend, p.canvas, false);
+      p.canvas.remove();
       p.canvas.width = p.canvas.height = 0;
       p = undefined;
     }
@@ -196,7 +198,7 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     }
     if (dirty) {
       const colors = readRail(bend);
-      if (!colors) { release(); return; }
+      if (!colors) return release();
       dirty = p.key !== colors.key;
       if (dirty) Object.assign(p, colors);
     }
@@ -205,16 +207,15 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
   function project(x: number, width: number, height: number, fill: number, focus: number, settled?: boolean): boolean | undefined {
     clearTimeout(task);
     if (!p) return;
-    const moved = Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
+    if (dirty || Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
-      || Math.abs(focus - lastFocus) >= .003;
-    if (dirty || moved) {
+      || Math.abs(focus - lastFocus) >= .003) {
       p.cursor = 0; dirty = false;
       lastX = x; lastW = width; lastH = height;
       lastFill = fill; lastFocus = focus;
     } else if (!p.cursor && p.canvas.parentNode) return true;
     const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
-    present(bend, p.canvas, ready, moved);
+    present(bend, p.canvas, ready);
     if (!ready && settled) task = setTimeout(() => !dirty && project(lastX, lastW, lastH, lastFill, lastFocus, true));
     else if (!ready) request();
     return ready;

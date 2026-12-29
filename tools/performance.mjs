@@ -60,9 +60,14 @@ async function instrument(page) {
       if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
       return draw.apply(this, args)
     }
+    // The first complete switch raster is written before it is attached.
+    // Count by identity so unrelated gallery canvases cannot satisfy it.
+    const submissions = new WeakMap()
+    window.submittedFrames = canvas => submissions.get(canvas) || 0
     const write = CanvasRenderingContext2D.prototype.putImageData
     CanvasRenderingContext2D.prototype.putImageData = function (image, ...args) {
       sample.writes++
+      submissions.set(this.canvas, window.submittedFrames(this.canvas) + 1)
       // The CPU refraction pass submits ImageData directly. Only count the
       // mounted C08 sheet, never an unrelated repaint or an offscreen copy.
       if (this.canvas.matches('#C08 .vq-adjust-glyphs')) sample.glyphDraws++
@@ -224,12 +229,20 @@ async function toggle(page, key = 'toggle') {
     await new Promise(resolve => setTimeout(resolve, 450))
     return [window.observation.writes - start[0], window.observation.count - start[1]]
   })
+  const projection = await axis.evaluate(el => {
+    const canvas = el.querySelector('.vq-adjust-bend[data-projected] > canvas')
+    if (!canvas || !canvas.getClientRects().length) return null
+    return { width:canvas.width, height:canvas.height, frames:window.submittedFrames(canvas) }
+  })
+  const density = key === 'toggle3x' ? 3 : 2
+  assert(projection && projection.frames > 0, 'No complete projection on the held switch')
+  assert.deepEqual([projection.width, projection.height], [58*density,38*density])
   await page.keyboard.press('Escape')
   await page.mouse.up()
   assert.deepEqual(held, [0, 0])
   assert.equal(await input.getAttribute('data-changes'), '1')
   await axis.locator('canvas').waitFor({ state: 'detached' })
-  const result = { startTier, endTier, changes, final, writes, maxPixels, held, ...stats.summary }
+  const result = { startTier, endTier, changes, final, writes, maxPixels, held, projection, ...stats.summary }
   console.log('Switch reversals', result)
   report[key] = { ...result, gaps: stats.gaps }
   assert.equal(changes, 1)
