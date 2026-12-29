@@ -29,7 +29,9 @@
 .vq-data > *, .vq-data-field > *, .vq-data-field { min-width: 0; }
 .vq-data .vq-field { width: 100%; min-height: 44px; font-size: var(--vq-body); }
 .vq-data textarea { resize: none; line-height: 1.5; field-sizing: content; max-height: 10lh; }
-.vq-editor textarea.vq-field { min-height: calc(2lh + 22px); }
+/* WebKit can defer fitting wrapped lines until the toolbar returns focus.
+   Let bindAutoSize measure them as soon as the editor changes width. */
+.vq-editor textarea.vq-field { min-height: calc(2lh + 22px); field-sizing: fixed; }
 .vq-data .vq-field::placeholder { color: var(--vq-muted); opacity: 1; }
 .vq-data .vq-field:focus { border-color: var(--vq-accent); }
 .vq-data .vq-field[aria-invalid=true] { border-color: currentColor; border-style: dashed; }

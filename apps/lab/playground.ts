@@ -232,7 +232,6 @@ function scrollMemory() {
 
 export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
-  const example = get('example')
   let close: (() => void) | undefined
   const scroll = scrollMemory()
   const apply = (id: string, source: string) => (root: HTMLElement) => recipes[id]!.apply(root, parseOptions(source))
@@ -252,6 +251,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
       return scroll.restore(get('main'))
     }
     const card = document.getElementById(id)!
+    const example = get('example')
     const stage = card.querySelector<HTMLElement>('.lab-stage')!
     const heading = card.querySelector<HTMLElement>('h3 span')!
     const marker = document.createComment(id)
@@ -278,6 +278,10 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
       bench.append(intro, get('stage-tools'))
       frame.replaceWith(stage)
       marker.replaceWith(card)
+      // Some Chromium versions retain modal inertness on the query container
+      // after its dialog moves away. Renew only the empty wrapper. The card
+      // and all its live controls keep their identities and input state.
+      if (card.querySelector('dialog')) example.replaceWith(example.cloneNode(false))
       heading.hidden = true
       resume?.()
       card.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))

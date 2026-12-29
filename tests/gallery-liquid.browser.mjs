@@ -53,6 +53,10 @@ async function panels(page) {
       return el.contains(hit) ? '' : hit?.id || hit?.tagName || '视口外'
     })
     assert.equal(blocked,'',id+' 触摸区域被遮挡，命中 '+blocked)
+    if (id === 'C44' || id === 'C51') {
+      await button.focus()
+      assert(await button.evaluate(el => document.activeElement === el),id+' 切换预览后无法聚焦')
+    }
     await button.tap()
     const panel = card.locator('[data-vq-pane]:visible').first()
     await panel.waitFor()

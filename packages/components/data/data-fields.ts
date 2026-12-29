@@ -6,10 +6,10 @@ import { afterFormReset } from '../shared/field-reset.js'
 import { listen } from './data-events.js'
 import { bindLocalEditor, localValue, withinBounds } from './data-local.js'
 
-/** Fallback for engines without field-sizing. Preserve the native value and
- * caret and leave overflow scrolling to the textarea at its CSS maximum. */
+/** Use native sizing where enabled. A field with fixed sizing also needs
+ * to fit on width changes, before the user focuses or edits its text. */
 export function bindAutoSize(field: HTMLTextAreaElement, signal: AbortSignal) {
-  if (CSS.supports('field-sizing', 'content')) return
+  if (CSS.supports('field-sizing', 'content') && getComputedStyle(field).getPropertyValue('field-sizing') === 'content') return
   const original = field.style.height
   let width = 0
   function fit() {
