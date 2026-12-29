@@ -157,7 +157,7 @@ export function bindSegments(host: HTMLElement, signal: AbortSignal) {
     if (selected) light.position(selected.x, selected.width, mode);
   }
   const change = () => { cancel(); glyphs.release(); sync('select'); };
-  // A newly bold label can resize in the first frame of a selection.
+  // A late font load can resize labels during a selection.
   // Retarget the spring without snapping it to the destination.
   const resize = () => { if (!host.dataset.holding) sync(travel.busy() ? 'select' : 'direct'); };
   const observer = window.ResizeObserver ? new ResizeObserver(resize) : null;

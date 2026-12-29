@@ -12,7 +12,7 @@
 :root[data-theme=dark] { --lab-tile: #27282c; }
 :root[data-theme=dark] .lab-card { --vq-soft: #3b3b3e; }
 #lab-sidebar .lab-library { margin-top: 24px; }
-#lab-sidebar .lab-label { font-weight: 600; margin-bottom: 6px; }
+#lab-sidebar .lab-label { margin-bottom: 6px; }
 #lab-results a { display: inline-block; margin-inline-start: 16px; }
 #lab-appearance { display: none; }
 .lab-rail-toggle {
@@ -55,7 +55,6 @@
 #lab-main:is([data-scene=document],[data-scene=project]) .lab-toolbar::before { display: none; }
 #lab-main:is([data-scene=document],[data-scene=project]) h1 {
   font-size: var(--vq-title);
-  font-weight: 600;
   letter-spacing: -.01em;
   white-space: nowrap;
   overflow: hidden;

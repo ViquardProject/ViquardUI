@@ -123,7 +123,6 @@
   padding: 5px;
   border-radius: var(--vq-panel-radius);
   font-size: .8125rem;
-  font-weight: 500;
   letter-spacing: -.007em;
 }
 .vq-nav-menu[data-fine] :is(button,.vq-fade-row) {
@@ -160,7 +159,7 @@
   line-height: 1.28;
   font-size: var(--vq-title);
 }
-.vq-menu-after.vq-nav-menu[data-fine] { font-size: .8125rem; font-weight: 500; }
+.vq-menu-after.vq-nav-menu[data-fine] { font-size: .8125rem; }
 .vq-menu-after[data-depart=inline] { z-index: 0; }
 .vq-nav-menu .vq-menu-ink > .vq-fade-row { position: absolute; inset-inline: 6px; width: auto; margin: 0; }
 .vq-menu-after[data-fine] .vq-fade-row { inset-inline: 5px; }

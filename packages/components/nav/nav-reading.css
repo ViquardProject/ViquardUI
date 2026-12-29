@@ -100,7 +100,7 @@
   height: max(33px,1.9em);
   top: 0;
   color: var(--vq-muted);
-  font-weight: 500;
+  font-weight: inherit;
   background: var(--vq-surface);
 }
 .vq-nav-table thead th::after {

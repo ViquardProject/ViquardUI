@@ -182,7 +182,6 @@
 }
 .vq-data-strip i[data-ready]::before { opacity: 1; transform: rotate(45deg); }
 .vq-notice { padding-inline: 14px; justify-self: center; min-height: 54px; max-width: 100%; }
-.vq-data-action { font-weight: 600; }
 .vq-data-choices { position: relative; }
 .vq-data-list, .vq-order { margin: 0; padding: 0; list-style: none; }
 .vq-data-list { position: relative; display: grid; grid-auto-rows: 1fr; }
@@ -233,7 +232,7 @@
 .vq-table th:not([aria-sort]) svg { visibility: hidden; }
 .vq-table th:first-child { border-inline-end: 1px solid var(--vq-line); }
 .vq-format, .vq-pages { justify-self: center; justify-content: center; gap: 0; border-radius: 32px; flex-wrap: wrap; }
-.vq-pages a { text-decoration: none; font-weight: 600; }
+.vq-pages a { text-decoration: none; }
 .vq-pages a[aria-current] { color: var(--vq-on-accent); background: var(--vq-accent); }
 [dir=rtl] .vq-pages svg { transform: rotate(180deg); }
 .vq-page-items { text-align: center; font-weight: var(--vq-semibold); }

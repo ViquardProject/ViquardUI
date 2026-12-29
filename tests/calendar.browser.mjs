@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { selectTier } from './motion-setup.mjs'
+import { regularText } from './regular-text.mjs'
 
 const popup = '#C26 .vq-calendar'
 const startButton = '#C26 [data-calendar=start]'
@@ -31,7 +32,7 @@ async function keyboard(page) {
   assert.equal(seam.far, '18px')
   assert(await dialog.locator('.vq-calendar-head [data-earlier] + [data-today] + [data-later]').isVisible())
   assert.equal(await dialog.locator('[role=columnheader]').first().textContent(), '日')
-  assert.equal(await dialog.locator('[data-period]').evaluate(el => getComputedStyle(el).fontWeight), '600')
+  await regularText(dialog)
   assert.equal(await page.locator(date('2028-02-29')).evaluate(el => el === document.activeElement), true)
   // Deliver a pending page scroll between opening the calendar and crossing leap day.
   await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
@@ -64,6 +65,7 @@ async function keyboard(page) {
   assert.equal(period.clip, 'none')
   assert(period.opacity >= .7, 'Keep the month labels readable throughout the switch')
   assert.equal(await dialog.locator('[data-date]').count(), 12)
+  await regularText(dialog)
   await dialog.locator('[data-earlier]').click()
   await page.locator(date('2027-02-01')).click()
   assert.equal(await page.locator(date('2027-02-29')).count(), 0)
@@ -151,6 +153,7 @@ async function compact(page) {
   assert.equal(await dialog.getAttribute('data-touch'), '')
   assert(await dialog.locator('.vq-calendar-actions [data-today]').isVisible())
   assert.equal(await dialog.locator('[role=columnheader]').first().textContent(), '周日')
+  await regularText(dialog)
   assert.equal(await dialog.locator('[role=row]:visible').count(), 6) // 星期栏与闰年二月的五周
   const bounds = await dialog.boundingBox()
   assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 570)

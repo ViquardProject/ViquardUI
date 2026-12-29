@@ -11,7 +11,7 @@
   <path fill="#d50943" d="M0 243h480v237H0z"/>
   <path fill="#970944" d="M0 306h480v174H0z"/>
   <path fill="#5c133d" d="M0 395h480v85H0z"/>
-  <g font-family="Helvetica,Arial,sans-serif" font-weight="700" fill="#fff1d3">
+  <g font-family="Helvetica,Arial,sans-serif" fill="#fff1d3">
     <text x="15" y="369" font-size="147" letter-spacing="-11">4 PM</text>
     <text x="29" y="442" font-size="23" letter-spacing="6">ORIEL</text>
   </g>

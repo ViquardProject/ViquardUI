@@ -75,12 +75,11 @@
 .vq-liquid .vq-data-list { isolation: isolate; }
 .vq-liquid .vq-data-list label { border-radius: 22px; }
 .vq-liquid .vq-data-list label:has(input:focus:not(:focus-visible)) { outline: none; }
-.vq-liquid .vq-data-list input:checked ~ span { font-weight: 550; }
 .vq-liquid .vq-data .vq-btn[aria-pressed=true] { background: transparent; }
 .vq-liquid .vq-data .vq-btn[aria-pressed=true]::before { background: var(--vq-tint); }
 .vq-liquid .vq-pages { --vq-direction: 1; }
 [dir=rtl] .vq-liquid .vq-pages { --vq-direction: -1; }
-.vq-liquid .vq-pages a[aria-current] { color: var(--vq-accent); font-weight: 700; background: none; }
+.vq-liquid .vq-pages a[aria-current] { color: var(--vq-accent); background: none; }
 .vq-page-mark { display: none; }
 .vq-liquid .vq-page-mark {
   display: block;

@@ -73,7 +73,6 @@
   padding: 0 10px;
   background: none;
   box-shadow: none;
-  font-weight: 450;
   font-size: inherit;
 }
 .vq-float.vq-callout .vq-btn:is(:active,:focus-visible) { background: var(--vq-press-fill); }
@@ -88,7 +87,7 @@
     padding-block: 5px;
     border-radius: var(--vq-field-radius);
     corner-shape: superellipse(1.22);
-    font: 500 var(--vq-body)/var(--vq-tight) var(--vq-font);
+    font: var(--vq-body)/var(--vq-tight) var(--vq-font);
     letter-spacing: var(--vq-tracking);
   }
   .vq-float.vq-callout { border-radius: 26px; }
@@ -102,7 +101,6 @@
     border-radius: 13px;
     min-height: 27px;
     min-width: 42%;
-    font-weight: 500;
   }
   .vq-float[role=tooltip] { font-size: var(--vq-subhead); border-radius: var(--vq-menu-radius); }
   .vq-float[role=tooltip] > div { padding: 10px; }
@@ -134,7 +132,6 @@
 .vq-nav-confirm .vq-btn {
   min-height: 48px;
   font-size: var(--vq-title);
-  font-weight: 500;
   background: rgb(88 88 95 / .2);
   white-space: normal;
   padding-inline: 8px;
@@ -204,7 +201,7 @@
   padding-inline-start: 30px;
   border: 0;
   border-radius: calc(var(--vq-panel-radius) - 5px);
-  font: 500 .8125rem/1.28 var(--vq-font);
+  font: .8125rem/1.28 var(--vq-font);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -212,7 +209,6 @@
   position: absolute;
   inset-inline-start: 13px;
   color: inherit;
-  font-weight: 600;
 }
 :root:not([data-contrast=true]) .vq-nav-sheet[data-fine] .vq-nav-list .vq-btn[aria-pressed]:is(:hover,:focus-visible,:active) {
   background: var(--vq-menu-highlight);
@@ -295,7 +291,7 @@
   margin: 0;
   text-align: center;
   font-size: var(--vq-title);
-  font-weight: 530;
+  font-weight: inherit;
   overflow-wrap: anywhere;
 }
 .vq-nav-sheet form [data-expand] { justify-self: start; }
@@ -313,7 +309,6 @@
   width: 100%;
   min-height: 44px;
   font-size: var(--vq-body);
-  font-weight: 420;
   background: none;
   color: inherit;
   padding-inline: 0;

@@ -36,12 +36,11 @@
   min-width: 38px;
   gap: 7px;
   font-size: 1rem;
-  font-weight: 530;
   border-radius: 10px;
   outline-offset: -2px;
 }
 .lab-editor-bar > div button { min-height: 55px; border-radius: 0; position: relative; }
-.lab-editor-bar button[aria-pressed=true] { color: var(--gallery-blue); font-weight: 600; }
+.lab-editor-bar button[aria-pressed=true] { color: var(--gallery-blue); }
 .lab-editor-bar button[aria-pressed=true]::after {
   content: '';
   position: absolute;

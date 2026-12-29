@@ -82,7 +82,6 @@
   transform: translateX(calc(var(--vq-pitch) * var(--vq-unit)));
   border-radius: 100px;
   color: var(--vq-accent);
-  font-weight: 650;
 }
 .vq-nav-glass::before, .vq-nav-glass::after {
   /* 只改变外壳比例。文字和命中区不跟随拉伸，运动方向上的伸长由垂直方向收窄抵消。 */

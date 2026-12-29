@@ -61,6 +61,7 @@
   transform-origin: var(--vq-tip-x, 50%) 0;
   color: var(--vq-ink);
   font-family: var(--vq-font, inherit);
+  font-weight: 400;
   font-size: var(--vq-body, .875rem);
   letter-spacing: var(--vq-tracking, -.01em);
   font-variant-numeric: tabular-nums;
@@ -124,14 +125,12 @@
   height: var(--vq-day-h);
   min-width: var(--vq-day-h);
   color: var(--vq-cal-link,var(--vq-accent));
-  font-weight: 500;
 }
 .vq-calendar-head [data-period] {
   margin-inline-end: auto;
   padding-inline: 6px;
   gap: 4px;
   font-size: var(--vq-title, 1rem);
-  font-weight: var(--vq-semibold, 600);
 }
 .vq-calendar-head [data-period] span { color: var(--vq-ink); }
 
@@ -172,7 +171,6 @@
   color: var(--vq-muted);
   font-size: var(--vq-caption, .75rem);
   text-align: center;
-  font-weight: 550;
 }
 .vq-calendar-body [role=gridcell] {
   display: grid;
@@ -213,7 +211,7 @@
   border-radius: 18px;
 }
 .vq-calendar-body button[data-endpoint]::before { box-shadow: inset 0 0 0 1.5px var(--vq-accent); }
-.vq-calendar-body button[aria-current] { font-weight: var(--vq-semibold, 600); color: var(--vq-cal-link,var(--vq-accent)); }
+.vq-calendar-body button[aria-current] { color: var(--vq-cal-link,var(--vq-accent)); }
 @media (hover:hover) and (pointer:fine) {
   .vq-calendar-body :where([aria-selected=false]) button:where(:enabled):hover::before,
   .vq-calendar :is(.vq-calendar-head,.vq-calendar-actions) button:hover:not(:disabled,[data-accept]) {
@@ -221,11 +219,12 @@
   }
 }
 .vq-calendar-body button[data-aim]::before { background: var(--vq-wash); }
-.vq-calendar-body [aria-selected=true] button { color: var(--vq-ink); font-weight: var(--vq-semibold,600); }
+.vq-calendar-body [aria-selected=true] button { color: var(--vq-ink); }
 .vq-calendar[data-touch] [aria-selected=true] button { color: var(--vq-on-accent); }
 .vq-calendar-body [aria-selected=true] button::before { background-color: var(--vq-cal-active); }
 .vq-calendar button:disabled { color: var(--vq-muted); opacity: .55; cursor: default; }
 .vq-calendar-body button:focus-visible { outline-offset: -2px; outline-width: 2px; }
+.vq-calendar-caption strong { font-weight: inherit; }
 .vq-calendar-caption {
   position: absolute;
   width: 1px;
@@ -237,7 +236,6 @@
 .vq-calendar[data-touch] .vq-calendar-actions { gap: 1px; margin-top: 2px; }
 .vq-calendar-actions button { padding-inline: .72em; font-size: var(--vq-subhead, .875rem); }
 .vq-calendar-actions [data-today] { margin-inline-end: auto; }
-.vq-calendar-actions [data-accept] { font-weight: var(--vq-semibold,600); }
 .vq-calendar-actions [data-dismiss] { color: var(--vq-ink); }
 .vq-calendar[data-touch] .vq-calendar-head { margin-bottom: 5px; }
 .vq-calendar[data-touch] .vq-calendar-head button:not([data-period]) { color: var(--vq-ink); }

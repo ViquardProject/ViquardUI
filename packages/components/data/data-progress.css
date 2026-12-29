@@ -43,7 +43,6 @@
   background: var(--vq-panel);
   color: var(--vq-ink);
   border: 1px solid var(--vq-line);
-  font-weight: 550;
   max-width: 100%;
   text-align: center;
   overflow-wrap: anywhere;
@@ -109,7 +108,6 @@
   align-items: center;
   gap: 10px;
   min-height: var(--vq-preview-row);
-  font-weight: 500;
 }
 .vq-preview svg { color: var(--vq-accent); }
 .vq-preview[data-skeleton] > div > * {

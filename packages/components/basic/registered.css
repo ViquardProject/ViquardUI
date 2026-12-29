@@ -279,7 +279,6 @@
         --vq-accent: #9be5ff;
       }
       color: var(--vq-ink);
-      text-shadow: 0 .55px 1px var(--vq-pin-shadow),0 0 .6px var(--vq-pin-shadow);
       background: var(--vq-ray-image),var(--vq-control-art);
       background-origin: border-box;
       background-size: var(--vq-port-size),var(--vq-paper-size);
@@ -297,7 +296,6 @@
         -webkit-backdrop-filter: blur(7px);
         backdrop-filter: blur(7px);
       }
-      & button { text-shadow: inherit; }
       & [aria-orientation=vertical]::after { box-shadow: 0 0 2px var(--vq-pin-shadow); }
     }
     .vq-data .vq-order li:is([data-dragging],[data-placing=front])::before {

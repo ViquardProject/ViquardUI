@@ -21,7 +21,7 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.vq-week :checked + span { background: var(--vq-accent); color: var(--vq-on-accent); font-weight: 650; }
+.vq-week :checked + span { background: var(--vq-accent); color: var(--vq-on-accent); }
 .vq-week :focus-visible + span { outline: 2px solid var(--vq-accent); outline-offset: 1px; }
 .vq-week label:has(:disabled) { opacity: .5; cursor: default; }
 .vq-week [data-weekdays] {

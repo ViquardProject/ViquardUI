@@ -1,6 +1,5 @@
 .vq-nav-dock [data-vq-sample], .vq-nav-dock .vq-nav-print > span {
   flex-direction: column;
-  font-weight: 500;
   font-size: .625rem;
   gap: 1px;
   line-height: 1.2;

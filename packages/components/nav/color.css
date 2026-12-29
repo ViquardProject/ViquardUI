@@ -26,7 +26,7 @@
   min-height: var(--vq-color-hit);
   border-radius: var(--vq-picker-radius);
   padding: 4px;
-  font: 500 1rem/var(--vq-tight) ui-monospace,monospace;
+  font: 1rem/var(--vq-tight) ui-monospace,monospace;
   text-align: center;
   color: var(--vq-ink);
   caret-color: var(--vq-ink);

@@ -39,7 +39,6 @@
   object-position: 50% 9%;
   z-index: -1;
 }
-.lab-pair-name, #lab-pull-hint { text-shadow: 0 1px 2px #041324, 0 0 1px #041324; }
 .lab-pair-name {
   position: absolute;
   inset-inline: 16px;
@@ -51,7 +50,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.lab-pair-head strong { font-size: var(--vq-body); font-weight: 600; }
+.lab-pair-head strong { font-size: var(--vq-body); }
 .lab-pair-head [data-thread-subtitle] {
   font-size: var(--vq-caption);
   margin-top: 2px;
@@ -60,7 +59,6 @@
   margin-inline-end: auto;
   align-self: flex-start;
   font-size: var(--vq-caption);
-  font-weight: 500;
   line-height: 1.4;
   max-width: calc(100% - 106px);
   margin-block-start: 9px;
@@ -69,7 +67,6 @@
 .lab-pair-head .vq-union {
   color: white;
 }
-.lab-pair-head .vq-union svg { filter: drop-shadow(0 1px 1.5px #00122cec); }
 .lab-pair-head .vq-union > button:focus-visible { outline-color: white; }
 :root:is([data-solid=true],[data-contrast=true]) .lab-pair-water { visibility: hidden; }
 @media (forced-colors:active) {
@@ -89,7 +86,6 @@
   display: block;
   padding: 8px 14px;
   background: var(--pair-well,var(--vq-line));
-  font-weight: 530;
 }
 .lab-pair ul { padding: 0; margin: 0; list-style: none; }
 .lab-pair li {
@@ -103,7 +99,6 @@
 .lab-pair li + li { border-top: .5px solid var(--pair-line); }
 .lab-pair li > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-pair li small { color: var(--vq-muted); font-size: var(--vq-caption); font-variant-numeric: tabular-nums; }
-.lab-pair li :is([data-added],[data-removed]) { font-weight: 540; }
 .lab-pair li [data-added] { color: var(--pair-add); }
 .lab-pair li [data-removed] { color: var(--pair-remove); }
 .lab-pair [data-pair-edit] { flex-wrap: wrap; justify-content: flex-end; }
@@ -121,7 +116,7 @@
   font-size: var(--vq-subhead);
   color: var(--vq-muted);
 }
-.lab-pair-gap button[aria-pressed=true] { color: var(--vq-accent); font-weight: 550; }
+.lab-pair-gap button[aria-pressed=true] { color: var(--vq-accent); }
 @media (max-width:700px), (pointer:coarse) {
   .lab-pair-head { padding: 12px; min-height: max(166px,9em); }
   .lab-pair-head strong { font-size: .875rem; }

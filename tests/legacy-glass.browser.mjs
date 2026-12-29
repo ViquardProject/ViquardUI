@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regularText } from './regular-text.mjs'
 
 // Exercise the surfaces that actually paint the ray bitmap. An inherited
 // custom property on an empty wrapper would not satisfy this check.
@@ -156,6 +157,7 @@ export async function check(page) {
   await sharedMaterial(page)
   await continuity(page)
   for(const group of groups) await registered(page,group)
+  await regularText(page.locator('#lab-main'))
   const sample = page.locator('#C35 .vq-order')
   const before = await sample.evaluate(el=>el.style.getPropertyValue('--vq-ray-image'))
   await page.locator('#lab-theme').evaluate(el=>el.click())
@@ -217,7 +219,7 @@ export async function check(page) {
     const label=getComputedStyle(n)
     const row=getComputedStyle(n.closest('details'),'::before')
     return label.filter==='none' && (label.backdropFilter || label.webkitBackdropFilter)==='none' && label.opacity==='1' &&
-      row.backgroundColor==='rgba(0, 0, 0, 0)' && !label.textShadow.includes(' 5px')
+      row.backgroundColor==='rgba(0, 0, 0, 0)' && label.textShadow==='none' && label.fontWeight==='400'
   })
   assert(clear,'clear foreground on expanded notification')
   for(const paper of ['coast','lake']) {

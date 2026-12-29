@@ -19,7 +19,6 @@
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-glass-host .vq-nav-player .vq-playing button {
   color: var(--vq-ink);
-  text-shadow: inherit;
 }
 /* Both dock sizes already mask the scrolling rows. Transmit the background
    below that mask and keep the reflected strip as the sole copy of the text. */

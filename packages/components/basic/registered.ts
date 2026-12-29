@@ -11,6 +11,8 @@ import { paintedBounds, trackMaterial } from './live-rim.js'
 export interface GlassPlane {
   canvas:HTMLCanvasElement
   bounds:DOMRect
+  /** Adjacent artwork to the right, starting at a viewport x coordinate. */
+  neighbor?:{canvas:HTMLCanvasElement,bounds:DOMRect,start:number}
 }
 export interface GlassSource {
   /** Optional nested element that paints the background and contains the controls. */
@@ -112,7 +114,7 @@ function detached(el:HTMLElement,card:HTMLElement) {
   return false
 }
 
-interface Ray { source:ImageData, key:string, labels:HTMLElement[]|undefined, releaseList:ReturnType<typeof readingList>, pinned?:ReturnType<typeof tablePaper> }
+interface Ray { source:ImageData, neighbor:ImageData|undefined, key:string, labels:HTMLElement[]|undefined, releaseList:ReturnType<typeof readingList>, pinned?:ReturnType<typeof tablePaper> }
 type Layers = Map<HTMLElement,Ray>
 
 function releaseRay(el:HTMLElement,ray:Ray|undefined) {
@@ -174,18 +176,21 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
     const data=local && read(local.canvas)
     const plane=local && data ? { source:data,card:local.bounds,crop:0,zoom:1 } : field
     if(!plane)continue
-    const box=plane.card
+    const box=plane.card, next=local?.neighbor
+    const neighbor=next && read(next.canvas)
+    const join=next && neighbor && {src:neighbor,art:next.bounds,start:next.start-b.left}
     // Keep the accent dye dominant. The untinted shoulder can transmit
     // the actual image even when the reading area is heavily diffused.
     const opacity = !local && el.matches('[data-glass=accent],.vq-primary') ? 58 : 250
-    const key=entry.key+'/'+[dark,opacity,document.documentElement.dataset.tier,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y].join('/')
+    const key=entry.key+'/'+[dark,opacity,document.documentElement.dataset.tier,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y,
+      join && [join.start,join.art.width,join.art.height,join.art.x-b.x,join.art.y-b.y]].join('/')
     const previous=layers.get(el)
-    if (previous?.key===key && previous.source===plane.source) {
+    if (previous?.key===key && previous.source===plane.source && previous.neighbor===neighbor) {
       previous.pinned?.position()
       stale.delete(el)
       continue
     }
-    const image = data ? pictureLens(el,b,radius,box,data,dark) : render(plane,b,radius,scale,dark,opacity)
+    const image = data ? pictureLens(el,b,radius,box,data,dark,join) : render(plane,b,radius,scale,dark,opacity)
     if (image) {
       stale.delete(el)
       const labels=readable && !local ? adaptInk(el,plane,b) : undefined
@@ -196,7 +201,7 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
       el.toggleAttribute('data-vq-lens',!!data)
       el.style.setProperty('--vq-ray-image',image)
       previous?.pinned?.release()
-      layers.set(el,{source:plane.source,key,labels,releaseList,pinned:tablePaper(el,b,plane,aspect)})
+      layers.set(el,{source:plane.source,neighbor,key,labels,releaseList,pinned:tablePaper(el,b,plane,aspect)})
     }
   }
   for (const n of stale) {

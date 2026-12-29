@@ -25,7 +25,6 @@
 .lab-palette [data-hue=system] input {
   background: conic-gradient(#fc6174,#f3a136,#edd04e,#43c274,#1385ff,#9f59dc,#fc6174);
 }
-.lab-palette [data-hue=system] svg { filter: drop-shadow(0 1px 1px #0008); }
 #lab-settings .lab-palette { margin: 0 0 10px; justify-content: space-between; }
 #lab-settings .vq-swatch { display: inline-grid; justify-content: center; gap: 0; }
 .lab-section[data-set="0"] {

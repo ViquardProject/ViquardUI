@@ -7,7 +7,6 @@
   min-height: 44px;
   padding: 0 .65em;
   font-size: var(--vq-caption);
-  font-weight: var(--vq-semibold);
   position: relative;
   border-radius: 99px;
 }
@@ -72,7 +71,6 @@
   width: 100%;
   padding: 14px 17px 42px;
   color: #000;
-  text-shadow: 0 .6px 1px #fffb, 0 0 1px #fffb;
   text-align: start;
 }
 .lab-dock-coast [data-pages] span {
@@ -92,6 +90,5 @@
 :root:is([data-contrast=true],[data-solid=true]) .lab-dock-coast [data-pages] {
   background: var(--vq-surface);
   color: var(--vq-ink);
-  text-shadow: none;
   padding-block: 12px;
 }

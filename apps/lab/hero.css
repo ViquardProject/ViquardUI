@@ -28,7 +28,6 @@
   white-space: pre;
   user-select: none;
   -webkit-user-select: none;
-  font-weight: 596;
   font-size: var(--lab-letter, 7vw);
   letter-spacing: -.032em;
   font-kerning: normal;

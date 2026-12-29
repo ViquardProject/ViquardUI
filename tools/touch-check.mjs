@@ -133,7 +133,7 @@ const style = `<style>
 #touch-check nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;border-bottom:1px solid var(--gallery-rule)}
 #touch-check a,#touch-check button,#touch-check summary{min-height:44px;line-height:44px;color:inherit;cursor:pointer}
 #touch-check a{text-decoration:none;text-align:center;border-bottom:2px solid transparent}
-#touch-check a[aria-current=true]{font-weight:650;color:var(--vq-accent);border-color:currentColor}
+#touch-check a[aria-current=true]{color:var(--vq-accent);border-color:currentColor}
 #touch-check p{margin:12px 0}
 #touch-check pre{white-space:pre-wrap;font:inherit;user-select:text;-webkit-user-select:text}
 #touch-check button{border:0;padding:0;background:none;font:inherit;color:var(--vq-accent)}
