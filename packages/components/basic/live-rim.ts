@@ -1,3 +1,5 @@
+import { lensEvent, type Thumb } from '../../dom/rail.js'
+import { segmentProjection } from '../shared/segment-seam.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { glassAllowed } from '../../dom/preferences.js'
 
@@ -60,4 +62,27 @@ export function trackMaterial(root:HTMLElement,signal:AbortSignal,projected:(car
     root.addEventListener(name,wake,{signal,passive:true,capture:true})
   }
   signal.addEventListener('abort',()=>{cancelFrame(frame);active.clear();samples.clear()},{once:true})
+}
+
+export function segmentSeam(root: HTMLElement, signal: AbortSignal) {
+  const active = new WeakMap<HTMLElement,ReturnType<typeof segmentProjection>>()
+  root.addEventListener(lensEvent, event => {
+    const t = (event as CustomEvent<Thumb>).detail
+    if (t?.kind !== 'segments' || t.element !== event.target) return
+    const node = t.element
+    if (!t.active || t.lift < .03 || document.documentElement.dataset.tier !== 'L1') {
+      active.get(node)?.clear()
+      active.delete(node)
+      return
+    }
+    if (!active.has(node)) {
+      const rail = node.closest<HTMLElement>('.vq-glass-host .vq-adjust-segments')
+      if (!rail) return
+      active.set(node,segmentProjection(node,rail.offsetWidth,node.offsetWidth,node.offsetHeight))
+    }
+    active.get(node)?.draw(t)
+  }, {signal})
+  signal.addEventListener('abort',()=>{
+    for (const canvas of root.querySelectorAll('canvas.vq-segment-seam')) canvas.remove()
+  },{once:true})
 }

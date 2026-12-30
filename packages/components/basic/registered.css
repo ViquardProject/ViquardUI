@@ -303,17 +303,48 @@
    clear thumb contributes a rim, without an additional neutral film. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host {
   .vq-adjust-thumb, .vq-adjust-range .vq-adjust-bend { background-color:transparent; }
-  .vq-adjust-segments {
-    --vq-adjust-track:color-mix(in srgb,var(--vq-surface) var(--vq-control-mix,0%),transparent);
-    --vq-adjust-select:var(--vq-adjust-track);
-  }
   .vq-adjust-segments::before {
     background-image: var(--vq-ray-image,none);
-    background-size:100% 100%;
-    box-shadow: inset 0 .8px .8px #fffa, inset 0 -.6px 1px #fff5, 0 0 0 .55px #17254035;
+    background-size: 100% 100%;
+    box-shadow: inset 0 .7px 1px #fff7, inset 0 -.6px .8px #fff4, 0 0 0 .5px #12132030;
   }
   .vq-adjust-segments .vq-adjust-thumb {
+    --vq-rail-alpha: var(--vq-lens-glow,0);
     background: transparent;
-    box-shadow: inset 0 0 0 .7px #fff8, 0 1px 4px #12254240;
+    box-shadow: 0 1px 4px #13131c2b;
+  }
+  .vq-adjust-segments .vq-adjust-thumb::before { box-shadow: inset 0 .65px .8px #ffffff5c, inset 0 -.5px .65px #fff2; }
+  .vq-adjust-segments .vq-adjust-thumb::after {
+    background: none;
+    box-shadow: inset 0 0 0 .75px #10101960, inset 0 1.6px 1px #fffa, inset 0 -1.6px 1px #fffa, 0 3px 7px #10101830;
+  }
+  .vq-adjust-thumb > .vq-segment-seam {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    border-radius: inherit;
+    opacity: var(--vq-lens-glow);
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
+  }
+  /* The projected rail already returns the lip and its inner reflection. */
+  .vq-adjust-segments .vq-adjust-thumb:has(> canvas)::after {
+    box-shadow: inset 0 0 0 .5px #10101940, 0 3px 7px #10101830;
+  }
+  .vq-adjust-segments .vq-adjust-thumb:has(> .vq-segment-seam)::after {
+    box-shadow: inset 0 0 0 .8px #14141b77, inset 0 2px 5px #14141b38, 0 3px 7px #10101830;
+  }
+  @supports (backdrop-filter: contrast(.77)) or (-webkit-backdrop-filter: contrast(.77)) {
+    /* Match underSelector. Only the rail compresses background contrast.
+       The resting face lifts the local exposure and fades out on pickup. */
+    .vq-adjust-segments::before {
+      background-color: transparent;
+      -webkit-backdrop-filter: contrast(.77);
+      backdrop-filter: contrast(.77);
+    }
+    .vq-adjust-segments .vq-adjust-thumb::before {
+      background: transparent;
+      -webkit-backdrop-filter: brightness(1.34);
+      backdrop-filter: brightness(1.34);
+    }
   }
 }

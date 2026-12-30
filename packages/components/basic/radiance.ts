@@ -86,7 +86,9 @@ export function radiance(root:HTMLElement,signal:AbortSignal) {
     for (const key of ['--vq-ray-x','--vq-ray-y','--vq-spec-strength']) light.el.style.removeProperty(key)
     light = undefined
   }
-  function stop() {
+  function stop(event?: Event) {
+    // A queued scroll can arrive one frame after the next pointer sample.
+    if (event?.type === 'scroll' && point && event.timeStamp < point.timeStamp) return
     cancelFrame(pending)
     pending=0
     point=contact=over=undefined

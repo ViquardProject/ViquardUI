@@ -162,10 +162,6 @@
       color: var(--paper-mark);
     }
     .vq-vf { --vf-fill: transparent; }
-    .vq-adjust-segments {
-      --vq-adjust-select: transparent;
-    }
-    .vq-adjust-segments .vq-adjust-thumb { box-shadow: var(--vq-rim-shadow),0 1px 4px #0003; }
     .vq-field:focus:not([aria-invalid=true]) { caret-color: currentColor; }
     .vq-playing, .vq-nav-dock, [data-vq-pane]:not([data-glass-ink]):is([style*="--vq-environment"],:has(> [data-pane-glass])) {
       --vq-ink: var(--paper-ink);

@@ -6,7 +6,7 @@ import { adaptInk, clearInk, readingList } from './reading.js'
 import { tablePaper } from './table-paper.js'
 import { facet } from './facet.js'
 import { glassAllowed } from '../../dom/preferences.js'
-import { paintedBounds, trackMaterial } from './live-rim.js'
+import { paintedBounds, trackMaterial, segmentSeam } from './live-rim.js'
 
 export interface GlassPlane {
   canvas:HTMLCanvasElement
@@ -310,6 +310,7 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
   }
   // A visible card without a photo has nothing to resample during motion.
   trackMaterial(root,signal,card=>maps.has(card)||queue.has(card),draw)
+  segmentSeam(root,signal)
   observeCards(root,signal,shown,update)
   observeTheme(signal,()=>shown.forEach(update),()=>shown.forEach(clear))
   invalidate(signal,update)

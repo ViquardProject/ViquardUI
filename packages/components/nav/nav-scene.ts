@@ -1,3 +1,4 @@
+import { segmentProjection } from '../shared/segment-seam.js'
 import { sampleGlass, transferTables } from '../../core/optics.js'
 import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
 import { limitDetail } from '../../dom/pressure.js'
@@ -134,6 +135,23 @@ function filteredScene(shell:HTMLElement,width:number,height:number) {
   return () => { release();layer.remove() }
 }
 
+// Without a registered image the browser can still project the tab
+// track analytically. Do not allocate an SVG scene filter as well.
+function plainTabs(bar: HTMLElement, shell: HTMLElement, width: number, height: number, model: typeof tab) {
+  const length = bar.offsetWidth
+  const view = segmentProjection(shell,length,width,height)
+  if (!view) return
+  view.canvas.classList.add('vq-nav-scene')
+  return {
+    clear: view.clear,
+    draw({lift,stretch,offset}:LensFrame) {
+      view.draw({ lift, fill:width, value:length/2+width*offset,
+        scaleX:model.width+lift*model.growth+stretch*model.stretch,
+        scaleY:1+lift*model.rise-stretch*model.squeeze })
+    },
+  }
+}
+
 // One scratch buffer per active drag, capped independently of display DPR.
 // Cache the relative origins; document scrolling moves them together.
 export function sceneLens(bar:HTMLElement, shell:HTMLElement, segment:boolean, width:number, height:number) {
@@ -159,8 +177,10 @@ export function sceneLens(bar:HTMLElement, shell:HTMLElement, segment:boolean, w
     return {plane,buffer,ctx}
   }
   let surface=hosted ? attach() : undefined
+  const tabs = !surface && segment && hosted ? plainTabs(bar,shell,width,height,model) : undefined
   if(!surface) {
-    if(fitsLensField(width,height)) release=filteredScene(shell,width,height)
+    if(tabs) release=tabs.clear
+    else if(fitsLensField(width,height)) release=filteredScene(shell,width,height)
     if(!hosted && !release)return
     // A photo may decode after the spring has stopped at full lift.
     // Refresh once on registration even when the finger is motionless.
@@ -173,7 +193,7 @@ export function sceneLens(bar:HTMLElement, shell:HTMLElement, segment:boolean, w
   }
   function draw(frame:LensFrame) {
     if(waiting) { latest=frame;surface=attach() }
-    if(!surface)return
+    if(!surface)return tabs?.draw(frame)
     const {plane,buffer,ctx}=surface
     const {lift,stretch,offset}=frame
     const w=width*(model.width+lift*model.growth+stretch*model.stretch)

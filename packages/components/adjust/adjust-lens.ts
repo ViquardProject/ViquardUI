@@ -73,7 +73,7 @@ function lighting(element: HTMLElement, kind: Kind) {
 type Light = ReturnType<typeof lighting>;
 
 function emit(light: Light, active: boolean, lift: number) {
-  const optical = document.documentElement.dataset.tier === 'L2' && glassAllowed();
+  const optical = (light.kind === 'segments' || document.documentElement.dataset.tier === 'L2') && glassAllowed();
   if (!light.active && !(active && optical)) return;
   light.lift = lift;
   light.active = active && optical;
@@ -93,7 +93,7 @@ function shade(light: Light, lift: number, strain: number, speed: number, decora
   // A quality change can remove the optical plane mid-drag. Keep the
   // captured silhouette in place even when only the CSS light remains.
   const width = (1 + heightGain * (compact ? .1 : segment ? .32 : dimensions.width - 1)) * stretch;
-  const height = (1 + heightGain * (compact ? .1 : segment ? .45 : dimensions.height - 1)) / (segment ? Math.pow(stretch, .76) : stretch);
+  const height = (1 + heightGain * (compact ? .1 : segment ? .40 : dimensions.height - 1)) / (segment ? Math.pow(stretch, .76) : stretch);
   light.scaleX = width;
   light.scaleY = height;
   element.style.transform = 'scale(' + width + ',' + height + ')';
