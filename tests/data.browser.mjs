@@ -45,8 +45,9 @@ async function fields(page) {
   await accept.click()
   await end.fill('2028-03-05T11:00')
   await page.locator('#C26 button[type=reset]').click()
-  assert.equal(await end.inputValue(), '2028-02-29T11:00')
-  assert.equal(await page.locator('#C26 .vq-local-time > span').last().textContent(), '2028-02-29 11:00')
+  assert.equal(await end.inputValue(), '2028-02-29 11:00')
+  assert.equal(await end.evaluate(input => new FormData(input.form).get(input.name)), '2028-02-29T11:00')
+  assert.equal(await end.evaluate(input => getComputedStyle(input).opacity), '1')
 }
 
 async function tasks(page) {

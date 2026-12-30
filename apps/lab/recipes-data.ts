@@ -1,4 +1,4 @@
-import { orderedLocalTimes } from '../../packages/core/data.js'
+import { dateRecipe } from './data-dates.js'
 import { compareRows, pageLabel, pageTitles } from './data.js'
 import { checkIndex, recipe, type Recipe } from './recipe.js'
 
@@ -13,12 +13,6 @@ function selectOption(root: HTMLElement, label: string) {
   const option = options.find(item => item.label === label)
   if (!option) throw new Error('请选择' + options.map(item => item.label).join('、'))
   option.defaultSelected = true
-}
-
-function checkTime(value: string) {
-  if (value.length !== 16 || !orderedLocalTimes('2024-01-01T00:00', value)) {
-    throw new Error('请填写 2024 年起的有效时间，例如 2028-02-29T09:00')
-  }
 }
 
 function setPages(root: HTMLElement, pages: string[], numbered: boolean) {
@@ -69,19 +63,7 @@ export const data: Record<string, Recipe> = {
     root.querySelector('input')!.placeholder = placeholder
   }),
 
-  C26: recipe('可以直接输入日期和时间，也可以打开日历，点击时分调整。取消会恢复上次确认的时间。', {
-    start: '2028-02-29T09:00', end: '2028-03-01T10:00',
-  }, {
-    start: '出发的本地时间，从 2024 年起可选。',
-    end: '返回时间，日期和时分之间用 T 隔开。',
-  }, (root, { start, end }) => {
-    checkTime(start)
-    checkTime(end)
-    if (!orderedLocalTimes(start, end)) throw new Error('返回时间不能早于出发时间')
-    const fields = root.querySelectorAll('input')
-    fields[0]!.defaultValue = start
-    fields[1]!.defaultValue = end
-  }),
+  C26: dateRecipe,
 
   C27: recipe('拖入一张图片试试，文件只在本地检查，不会上传。', {
     formats: ['PNG', 'JPEG'], maxMB: 2,

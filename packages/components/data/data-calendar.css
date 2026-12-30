@@ -288,8 +288,7 @@
   background: var(--vq-surface);
   box-shadow: 0 0 0 1px var(--vq-line);
 }
-.vq-calendar-line[data-calendar-side] .vq-field,
-.vq-calendar-line[data-calendar-side] .vq-local-time input + span { background: transparent; }
+.vq-calendar-line[data-calendar-side] .vq-field { background: transparent; }
 .vq-calendar-line[data-calendar-side=below] .vq-local-time { border-radius: var(--vq-field-radius) var(--vq-field-radius) 0 0; }
 .vq-calendar-line[data-calendar-side=above] .vq-local-time { border-radius: 0 0 var(--vq-field-radius) var(--vq-field-radius); }
 .vq-calendar[data-side=below]:not([data-touch]) { border-start-start-radius: 0; }

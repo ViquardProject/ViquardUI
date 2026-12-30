@@ -1,7 +1,8 @@
 import {
-  bindAutoSize, bindCalendar, bindFileSelection, bindLocalRange, bindPassword, bindSuggestions, bindTask, listen,
+  bindAutoSize, bindFileSelection, bindPassword, bindSuggestions, bindTask, listen,
 } from '../../packages/components/data.js'
 import { choiceField, mountField, statusLine } from './data-picker.js'
+import { dates } from './data-dates.js'
 import { icon } from './icons.js'
 import { copyAttr, word } from '../../packages/components/shared/copy.js'
 import type { Demo } from './types.js'
@@ -113,91 +114,6 @@ const combo: Demo = {
       changed()
       suggestions.refresh()
     })
-  },
-}
-
-function localField(part: string, label: string, value: string) {
-  return `<div class="vq-calendar-line">
-    <label class="vq-data-field">${label}<span class="vq-local-time" dir="ltr">
-      <input class="vq-field" type="text" name="${part}" data-local data-min="2024-01-01T00:00" required
-        autocomplete="off" placeholder="年-月-日 时:分" aria-keyshortcuts="Alt+ArrowDown"
-        aria-describedby="vq-range-format vq-range-status" value="${value}"><span aria-hidden="true"></span>
-    </span></label>
-    <button type="button" class="vq-calendar-open" data-vq-elastic="inline" data-calendar="${part}" aria-expanded="false"
-      aria-haspopup="dialog" aria-controls="vq-range-calendar" aria-label="选择${label}日期和时间">${icon('calendar', 20)}</button>
-  </div>`
-}
-
-const dates: Demo = {
-  id: 'C26', title: '日期与时间', name: 'Date Range',
-  html: `<form class="vq-stack vq-data" novalidate ${copyAttr({
-    saved:'时间已确认', invalid:'结束时间不能早于开始时间', cancelled:'已还原时间', dirty:'待确认',
-    invalidFormat:'请按年-月-日 时:分填写有效时间', outside:'请选择 2024 年及以后的日期'
-  })}>
-    ${localField('start', '开始', '2028-02-29T09:00')}
-    ${localField('end', '结束', '2028-03-01T10:00')}
-    <div class="vq-row">
-      <button class="vq-btn" type="reset">取消</button>
-      <button class="vq-btn vq-primary" type="submit">确认</button>
-    </div>
-    <span id="vq-range-format" class="vq-calendar-caption">格式为年-月-日 时:分，按 Alt 加下方向键打开日历</span>
-    <small role="status" id="vq-range-status" class="vq-muted">本地时间，24 小时制</small>
-  </form>
-  <dialog ${copyAttr({
-    today:'今天',start:'开始日期和时间',end:'结束日期和时间',peerStart:'，开始日期',peerEnd:'，结束日期',
-    startTime:'开始时间',endTime:'结束时间',hour:'小时',minute:'分钟',decreaseUnit:'减少一{unit}',increaseUnit:'增加一{unit}',
-    day0:'日',day1:'一',day2:'二',day3:'三',day4:'四',day5:'五',day6:'六',
-    shortDay:'周{day}',weekday:'星期{day}',year:'{year}年',period:'{year}年{month}月',month:'{month}月',
-    fullDate:'{year}年{month}月{day}日 星期{weekday}',prevYear:'上一年',nextYear:'下一年',prevMonth:'上个月',nextMonth:'下个月'
-  })} class="vq-calendar" id="vq-range-calendar" aria-labelledby="vq-range-title">
-    <div class="vq-calendar-head">
-      <button type="button" data-period aria-expanded="false" aria-controls="vq-range-days">
-        <span aria-live="polite"></span>${icon('chevron-right', 15)}
-      </button>
-      <button type="button" data-vq-elastic="inline" data-earlier aria-label="上个月">${icon('chevron-left', 18)}</button>
-      <button type="button" data-vq-elastic="inline" data-later aria-label="下个月">${icon('chevron-right', 18)}</button>
-    </div>
-    <div class="vq-calendar-window">
-      <div class="vq-calendar-body" id="vq-range-days" role="grid"></div>
-    </div>
-    <div class="vq-calendar-caption">
-      <strong id="vq-range-title"></strong>
-      <span data-preview aria-live="polite"></span>
-    </div>
-    <template data-clock>
-      <div class="vq-clock">
-        <span data-time-label aria-live="polite"></span>
-        <div dir="ltr">
-          <input aria-label="小时" role="spinbutton" aria-valuemin="0" aria-valuemax="23" inputmode="numeric"
-            maxlength="2" autocomplete="off"><span aria-hidden="true">:</span>
-          <input aria-label="分钟" role="spinbutton" aria-valuemin="0" aria-valuemax="59" inputmode="numeric"
-            maxlength="2" autocomplete="off">
-        </div>
-        <div>
-          <button type="button" tabindex="-1" data-decrease>${icon('minus', 16)}</button>
-          <button type="button" tabindex="-1" data-increase>${icon('plus', 16)}</button>
-        </div>
-      </div>
-    </template>
-    <div class="vq-calendar-actions">
-      <button type="button" data-today>今天</button>
-      <button type="button" data-dismiss>取消</button>
-      <button type="button" data-accept>完成</button>
-    </div>
-  </dialog>`,
-  mount(root, signal) {
-    const form = root.querySelector('form')!
-    const start = form.querySelector('input')!
-    const end = form.querySelector<HTMLInputElement>('.vq-calendar-line:nth-child(2) input')!
-    bindCalendar({ form, start, end, panel: root.querySelector('dialog')! }, signal)
-    bindLocalRange({
-      form, start, end,
-      status: root.querySelector('small')!,
-      messages: {
-        saved: word(form,'saved'), invalid: word(form,'invalid'), cancelled: word(form,'cancelled'),
-        dirty: word(form,'dirty'), format: word(form,'invalidFormat'), outside: word(form,'outside'),
-      },
-    }, signal)
   },
 }
 

@@ -76,6 +76,7 @@ function checkMarkdown(path, body, files, version) {
         for (const [name, value] of new URLSearchParams(query)) {
           const allowed = name === 'theme' ? ['light','dark'] : name === 'rail' ? ['0','1'] : name === 'glass' ? ['1'] :
             name === 'specimen' ? ['pull','glass'] : name === 'example' ? ['all', ...Object.values(examples).flat()] :
+            name === 'picker' && id === 'C26' ? ['date','time','datetime','date-range','time-range','datetime-range'] :
             name === 'accent' ? Array.from(files.get(key).matchAll(/name="lab-color" value="([a-z]+)"/g), m => m[1]) : []
           assert(allowed.includes(value), path + ' query ' + query)
         }

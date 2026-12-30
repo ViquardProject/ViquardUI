@@ -39,8 +39,8 @@
 .lab-nav[aria-pressed=true] i { background: var(--gallery-selected); }
 .lab-nav[aria-pressed=true] { color: var(--gallery-blue); }
 .lab-nav span, .lab-section h2 small { font-size: .9375rem; }
-body:has([data-editing]) .lab-nav[data-group="-1"] { color: var(--vq-ink); }
-body:has([data-editing]) .lab-nav[data-group="-1"] i { visibility: hidden; }
+body[data-editing] .lab-nav[data-group="-1"] { color: var(--vq-ink); }
+body[data-editing] .lab-nav[data-group="-1"] i { visibility: hidden; }
 .lab-brand a svg { color: var(--vq-accent); flex: none; }
 .lab-directory a svg { flex: none; }
 #lab-sidebar .lab-directory a {

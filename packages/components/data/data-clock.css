@@ -1,22 +1,11 @@
-.vq-local-time :is(input[data-local], input[data-local] + span) {
-  grid-area: 1 / 1;
+.vq-local-time input[data-local] {
+  min-width: 0;
   font-variant-numeric: tabular-nums;
-  word-spacing: .4em;
+  word-spacing: .35em;
 }
-@media (forced-colors: none) {
-  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) { color: transparent; }
-  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) + span {
-    display: block;
-    align-self: center;
-    padding: 6px 14px;
-    pointer-events: none;
-    position: relative;
-  }
-  .vq-local-time input[data-local][aria-invalid=true]:not(:focus) { border-color: var(--vq-ink); }
-}
+.vq-local-time input[data-local][aria-invalid=true]:not(:focus) { border-color: var(--vq-ink); }
 @container (width < 13em) {
-  .vq-local-time input[data-local].vq-field,
-  .vq-local-time input[data-local]:not(:focus):has(+ span:not(:empty)) + span { padding-inline: 8px; word-spacing: .15em; }
+  .vq-local-time input[data-local].vq-field { padding-inline: 8px; word-spacing: .15em; }
 }
 .vq-clock {
   --vq-clock-size: max(32px, 2rem);
@@ -82,12 +71,29 @@
 @media (hover:hover) {
   .vq-clock button:not(:active):hover { background: var(--vq-hover-fill); }
 }
+.vq-calendar[data-kind=time] {
+  padding: 12px;
+  width: min(max(218px, 14rem), calc(100vw - 16px));
+}
+.vq-calendar[data-kind=time][data-touch] {
+  width: min(max(264px, 16.5rem), calc(100vw - 20px));
+  border-radius: 24px;
+}
+.vq-calendar[data-kind=time] .vq-clock {
+  margin-block: 0 10px;
+  padding: 0;
+  border: none;
+  row-gap: 9px;
+}
+.vq-calendar[data-kind=time] .vq-clock > span { flex-basis: 100%; }
+.vq-calendar[data-kind=time] .vq-clock > div[dir] { font-size: var(--vq-title); }
+.vq-calendar[data-kind=time]:not([data-touch]) .vq-clock { --vq-clock-size: max(38px, 2rem); }
 .vq-clock ~ .vq-calendar-actions { justify-content: flex-end; }
-.vq-clock ~ .vq-calendar-actions [data-accept] {
+.vq-calendar-actions [data-accept] {
   color: var(--vq-on-accent);
   background: var(--vq-accent);
 }
-.vq-clock ~ .vq-calendar-actions [data-accept]:active { opacity: .8; }
+.vq-calendar-actions [data-accept]:active { opacity: .8; }
 @media (forced-colors: active) {
   .vq-clock input[data-active] { outline: 2px solid Highlight; }
 }

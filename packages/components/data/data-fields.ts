@@ -2,10 +2,9 @@ import { flipGroup } from '../../dom/morph.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { seatCurve } from '../../tokens/timing.js'
-import { orderedLocalTimes } from '../../core/data.js'
 import { afterFormReset } from '../shared/field-reset.js'
 import { listen } from './data-events.js'
-import { bindLocalEditor, localValue, withinBounds } from './data-local.js'
+import { bindLocalEditor, displayValue, localValue, orderedValues, withinBounds } from './data-local.js'
 
 /** Use native sizing where enabled. A field with fixed sizing also needs
  * to fit on width changes, before the user focuses or edits its text. */
@@ -71,7 +70,7 @@ export function bindPassword(input: HTMLInputElement, button: HTMLButtonElement,
 
 interface LocalRange {
   start: HTMLInputElement
-  end: HTMLInputElement
+  end?: HTMLInputElement
   form: HTMLFormElement
   status: HTMLElement
   messages: { saved: string, invalid: string, cancelled: string, dirty: string, format?: string, outside?: string }
@@ -80,8 +79,8 @@ interface LocalRange {
 export function bindLocalRange(fields: LocalRange, signal: AbortSignal): void {
   if (signal.aborted) return
   const { start, end, form, status, messages } = fields
-  const local = [start, end].filter(field => field.hasAttribute('data-local'))
-  const readouts = local.map(field => {
+  const local = (end ? [start, end] : [start]).filter(field => field.hasAttribute('data-local'))
+  const normalize = local.map(field => {
     // Keep the browser's constraint API, but render validation in the host.
     listen(signal, field, 'invalid', event => {
       event.preventDefault()
@@ -93,44 +92,46 @@ export function bindLocalRange(fields: LocalRange, signal: AbortSignal): void {
   function report(message: string, invalid?: HTMLInputElement): void {
     status.textContent = message
     start.setAttribute('aria-invalid', String(invalid === start))
-    end.setAttribute('aria-invalid', String(invalid === end))
+    end?.setAttribute('aria-invalid', String(invalid === end))
   }
   function validate() {
-    const a = localValue(start), b = localValue(end)
+    const a = localValue(start), b = end ? localValue(end) : ''
+    const reversed = !!(end && a && b && !orderedValues(start, a, b))
     let first: HTMLInputElement | undefined
     for (const field of local) {
       const value = field === start ? a : b
       const error = !value ? messages.format ?? messages.invalid
         : !withinBounds(field, value) ? messages.outside ?? messages.invalid
-        : field === end && a && !orderedLocalTimes(a, b) ? messages.invalid : ''
+        : field === end && reversed ? messages.invalid : ''
       field.setCustomValidity(error)
       if (error && !first) first = field
     }
-    return { a, b, first }
+    return { a, b, first, reversed }
   }
   validate()
   listen(signal, form, 'input', () => { validate(); report(messages.dirty) })
   afterFormReset(form, signal, () => {
-    for (const display of readouts) display()
+    for (const sync of normalize) sync()
     validate()
     report(messages.cancelled)
   })
   listen(signal, form, 'submit', event => {
     event.preventDefault()
-    const { a, b, first } = validate()
+    const { a, b, first, reversed } = validate()
     if (first) {
       report(first.validationMessage || messages.invalid, first)
       first.focus()
       return
     }
     if (!form.reportValidity()) return
-    if (!orderedLocalTimes(a, b)) {
+    if (end && reversed) {
       report(messages.invalid, end)
       end.focus()
       return
     }
-    start.defaultValue = a
-    end.defaultValue = b
+    for (const sync of normalize) sync()
+    start.defaultValue = displayValue(start, a)
+    if (end) end.defaultValue = displayValue(end, b)
     report(messages.saved)
   })
 }

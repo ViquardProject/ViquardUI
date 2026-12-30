@@ -308,7 +308,8 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     queue.add(el)
     schedule()
   }
-  trackMaterial(root,signal,shown,draw)
+  // A visible card without a photo has nothing to resample during motion.
+  trackMaterial(root,signal,card=>maps.has(card)||queue.has(card),draw)
   observeCards(root,signal,shown,update)
   observeTheme(signal,()=>shown.forEach(update),()=>shown.forEach(clear))
   invalidate(signal,update)

@@ -104,7 +104,6 @@
 .vq-local-time:focus-within { outline: 2px solid var(--vq-accent); outline-offset: 2px; }
 .vq-local-time .vq-field:focus { outline: none; }
 .vq-data input[type=datetime-local] { padding-inline: 5px; font-variant-numeric: tabular-nums; }
-.vq-local-time span { display: none; }
 .vq-options, .vq-notice, .vq-format, .vq-pages {
   margin: 0;
   padding: 4px;

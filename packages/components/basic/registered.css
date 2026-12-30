@@ -191,16 +191,6 @@
       border-color: transparent;
     }
     .vq-data .vq-local-time .vq-field { --vq-ray-image: inherit; }
-    @container (width < 14.5em) {
-      .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus):has(+ span:not(:empty)) {
-        opacity: 0;
-      }
-      .vq-data .vq-calendar-line:not([data-calendar-side]) .vq-local-time input:not(:focus) + span:not(:empty) {
-        background-color: var(--vq-coat-vitreous);
-        background-image: var(--vq-ray-image,none),var(--vq-coat-gradient);
-        background-size: 100% 100%;
-      }
-    }
     .vq-data .vq-drop:not([data-over]) {
       background-color: var(--vq-coat-vitreous);
       box-shadow: var(--vq-coat-inlay);

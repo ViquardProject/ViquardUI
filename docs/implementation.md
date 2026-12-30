@@ -59,7 +59,7 @@
 | --- | --- | --- | --- | --- | --- |
 | [C24](../index.html#C24) 文本输入 | WP06 | 昵称、密码显隐和选区、多行增高 | 补验证 | 系统自动填充、真实输入法、错误关联及只读复制 | [data-interactions](../tests/data-interactions.browser.mjs) |
 | [C25](../index.html#C25) 选择与补全 | WP06 | 地区下拉、城市本地过滤和键盘选择、[请求失效、空结果及重试](../index.html?example=C25) | 已接入联动 | 交错请求、空结果、失败重试和取消后迟到 | [control-variants](../tests/control-variants.browser.mjs) |
-| [C26](../index.html#C26) 日期与时间 | WP06 | 本地日期和时间、范围校验、自绘日历与时分步进 | 补验证 | 区分紧凑遮罩写回、桌面外点放弃和整表保存 | [calendar](../tests/calendar.browser.mjs) |
+| [C26](../index.html#C26) 日期与时间 | WP06 | 日期、时间、日期与时间各有单值和范围，按需显示日历与时分步进 | 补验证 | 区分紧凑遮罩写回、桌面外点放弃和整表保存 | [calendar](../tests/calendar.browser.mjs) |
 | [C27](../index.html#C27) 文件与拖放 | WP06 | 单图校验、拒绝保留、模拟取消、[校验接进度与重试](../index.html?example=C27) | 已接入联动 | 拖出、多文件、断线和重试后旧任务不能写回 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 | [C28](../index.html#C28) 进度与加载 | WP06 | 可计量进度、忙碌、逐张解码预览、取消后继续、[未知总量和骨架](../index.html?example=C28) | 已接入变体 | 未知进度转有值、骨架切内容，取消后无动画与播报 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 | [C29](../index.html#C29) 通知与撤销 | WP06 | 常驻归档提示及撤销、[排队提示与持久横幅](../index.html?example=C29) | 已接入变体 | 限时通知与持久横幅分流，去重、暂停及找回 | [feedback-variants](../tests/feedback-variants.browser.mjs) |

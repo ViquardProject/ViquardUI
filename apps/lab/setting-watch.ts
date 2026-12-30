@@ -69,6 +69,9 @@ function watchContent(main: HTMLElement, signal: AbortSignal, schedule: Schedule
       if (!entry.attributeName && node.closest('.vq-playing [data-seek],.vq-playing [data-play]')) continue
       if (entry.attributeName === 'aria-current' && !node.matches('[data-track]')) continue
       if ((node.matches('[data-track]') || !entry.attributeName && node.matches('.vq-nav-scroll')) && !intersects(node)) continue
+      // Public labels outside the panel's measured strip are sampled on
+      // scroll. ResizeObserver still invalidates changes to page geometry.
+      if (typeof ResizeObserver === 'function' && node.closest('.lab-card .lab-stage') && !intersects(node)) continue
       if (!entry.attributeName && node.matches('.var-zoom > span')) { zoom = true; continue }
       if (entry.attributeName || node.closest('.lab-section,.song-library,.var-matrix,.pjt-tree-body')) return schedule(true)
     }
@@ -130,7 +133,7 @@ export function observe(panel: HTMLElement, signal: AbortSignal, schedule: Sched
   document.getElementById('lab-tint')?.addEventListener('input',() => schedule(),{signal,capture:true})
   main.addEventListener('change', event => {
     if (stages && event.target instanceof Element && event.target.closest('.lab-stage[data-private]')) return
-    const control = event.target instanceof Element && event.target.closest('[data-adjust]')
+    const control = event.target instanceof Element && event.target.closest('[data-adjust],.lab-card .lab-stage')
     if (!control || intersects(control)) invalidate()
   },{signal})
   if (panel.classList.contains('lab-side-panel')) {

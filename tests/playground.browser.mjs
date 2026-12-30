@@ -27,7 +27,7 @@ const edits = {
   C23: [{ items: ['天津', '深圳'] }, 'output', '天津'],
   C24: [{ nickname: '小溪' }, 'input[value="小溪"]'],
   C25: [{ region: '华南' }, '.vq-choice-host button', '华南'],
-  C26: [{ start: '2028-02-28T11:00' }, 'input[value="2028-02-28T11:00"]'],
+  C26: [{ start: '2028-02-28T11:00' }, 'input[value="2028-02-28 11:00"]'],
   C27: [{ formats: ['WebP'] }, 'input[accept="image/webp"]'],
   C28: [{ count: 7 }, 'progress[max="7"]'],
   C29: [{ file: '七月游记' }, '.vq-data-file', '七月游记'],

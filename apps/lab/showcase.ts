@@ -188,6 +188,7 @@ export function showcase(scene: Snapshot, signal: AbortSignal, setImage: (url:st
   let saved: { hidden:boolean, grid:boolean, src:string, tier:string, free:boolean, u:number, v:number }
   const free = get('free')
   function close() {
+    root.removeAttribute('data-viewer-open')
     const {hidden,grid,src,tier,u,v} = saved
     reference.before(art)
     art.hidden = hidden
@@ -218,6 +219,7 @@ export function showcase(scene: Snapshot, signal: AbortSignal, setImage: (url:st
     view.prepend(art)
     art.hidden = false
     view.showModal()
+    root.setAttribute('data-viewer-open','')
     // A link or downloaded demonstration opens without a previous control.
     if (root.hasAttribute('data-showcase') || new URLSearchParams(location.search).get('specimen') === 'glass') {
       get('exit').blur()

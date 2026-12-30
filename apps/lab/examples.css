@@ -94,3 +94,65 @@
   color: var(--vq-ink);
   padding-block: 12px;
 }
+
+/* C26 keeps both choices outside the submitted form and its reset scope. */
+.lab-date-picker { gap: 10px; }
+.lab-date-picker > * { min-width: 0; }
+.lab-date-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lab-date-modes label { display: grid; flex: 1 1 9em; min-width: 0; }
+.lab-date-modes :is(select, svg) { grid-area: 1 / 1; }
+.lab-date-modes select {
+  appearance: none;
+  width: 100%;
+  min-height: 34px;
+  border-radius: 100px;
+  padding: 6px 2em 6px 14px;
+  cursor: pointer;
+}
+.lab-date-modes option { color: var(--vq-ink); background: var(--vq-surface); }
+.lab-date-modes svg { align-self: center; justify-self: end; margin-inline-end: 12px; pointer-events: none; }
+.lab-date-modes [data-date-range] {
+  min-height: 34px;
+  margin-inline-start: auto;
+  gap: 7px;
+  padding-inline: 12px;
+  font: inherit;
+}
+.lab-date-modes [data-date-range] span {
+  position: relative;
+  width: 27px;
+  height: 17px;
+  border-radius: 100px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+.lab-date-modes [data-date-range] span::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: white;
+}
+.lab-date-modes [aria-pressed=true] span { background: var(--vq-switch-on); }
+.lab-date-modes [aria-pressed=true] span::after { transform: translateX(10px); }
+.lab-date-modes [aria-pressed=true]:dir(rtl) span::after { transform: translateX(-10px); }
+@media (pointer:coarse), (max-width:700px) {
+  .lab-date-modes :is(select,[data-date-range]) { min-height: 44px; }
+  .lab-date-modes select { font-size: 1rem; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduce]) .lab-date-modes [data-date-range] span::after {
+    transition: transform 140ms cubic-bezier(.183,0,.316,1);
+  }
+}
+@media (forced-colors:active) {
+  .lab-date-modes [data-date-range] span { outline: 1px solid ButtonText; }
+  .lab-date-modes [data-date-range] span::after { background: ButtonText; }
+}
