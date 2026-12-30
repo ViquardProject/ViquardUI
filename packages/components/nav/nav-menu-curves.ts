@@ -6,7 +6,7 @@ import { desktopMenu, motionAllowed } from './nav-menu-trail.js'
 import { desktopFlight } from './nav-menu-desktop.js'
 import { menuCurves, type Box, type MenuPoint } from './nav-menu.js'
 
-const ellipsis = '[data-vq-icon=more],[data-overflow]'
+const ellipsis = '[data-vq-icon=more],[data-vq-ellipsis],[data-overflow]'
 
 function source(trigger: HTMLElement, at?: MenuPoint): Box {
   if (at) return { left: at.x - 12, top: at.y - 12, width: 24, height: 24 }
@@ -146,12 +146,12 @@ function dismiss(trigger: HTMLElement, point: MenuPoint | undefined, start: Box,
           { transform:'none', opacity:alpha, borderRadius, easing:seatCurve },
           { ...pose(end,start,Math.min(end.width,end.height)/2,1), opacity:0 }
         ]
-        return { frames, ms, inkMs:ms, handoff:trigger.animate([{ opacity },{}], ms) }
+        return { frames, ms, inkMs:ms, handoff:trigger.animate([{ opacity },{}], { duration:ms, id:'vq-menu-return' }) }
       }
       const ms = union.touchExit
       const frames = mobileFrames(end, end, start, previous?.x ?? 34, false, up)
       Object.assign(frames[0]!, { opacity:alpha, borderRadius })
-      return { frames, ms, inkMs:ms * .31, handoff:trigger.animate(handoff(false, opacity), ms) }
+      return { frames, ms, inkMs:ms * .31, handoff:trigger.animate(handoff(false, opacity), { duration:ms, id:'vq-menu-return' }) }
     }
     if (trigger.classList.contains('vq-menu-source')) {
       const ms = menu.touchExit

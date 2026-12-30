@@ -14,7 +14,7 @@ export function artwork(id: string) {
 }
 
 export function tool(id: string, name: string, symbol: string, attrs = '', label = '') {
-  const icon = symbol === 'dots-three' ? ' data-vq-icon="more"' : ''
+  const icon = symbol === 'dots-three' ? ' data-vq-ellipsis' : ''
   return `<button type="button" class="vq-action" data-tool="${id}"${icon} data-vq-tip="${name}" aria-label="${name}" ${attrs}>${symbol ? glyph(symbol) : ''}${label}</button>`
 }
 

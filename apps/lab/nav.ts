@@ -132,7 +132,11 @@ function workActions(start: HTMLElement, end: HTMLElement, edit: boolean) {
   end.innerHTML = edit ? '<span>完成</span>' : glyph('dots-three')
   start.setAttribute('aria-label', start.dataset.vqTip = edit ? '取消' : '编辑')
   end.setAttribute('aria-label', end.dataset.vqTip = edit ? '完成' : '更多操作')
+  end.toggleAttribute('data-vq-ellipsis', !edit)
   if (edit) {
+    // Rename reuses this button immediately. Its new label must not
+    // inherit the departing ellipsis's delayed return.
+    end.getAnimations?.().find(a => a.id === 'vq-menu-return')?.cancel()
     end.removeAttribute('aria-haspopup')
     end.removeAttribute('aria-controls')
     end.removeAttribute('aria-expanded')

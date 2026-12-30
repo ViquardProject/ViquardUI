@@ -115,6 +115,31 @@ async function touch(page, id) {
   },id)
 }
 
+async function rename(page) {
+  const edit = page.locator('[aria-controls=vq-edit]')
+  await edit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await selectTier(page,'L1','toolbar rename')
+  await edit.tap()
+  await page.waitForSelector('#vq-edit:not([data-flow])')
+  const state = await edit.evaluate(button => {
+    const group = button.closest('.vq-toolgroup')
+    document.querySelector('#vq-edit [data-value=edit]').click()
+    for (const a of group.getAnimations({subtree:true})) {
+      a.pause()
+      a.currentTime = 180
+    }
+    const box = group.getBoundingClientRect(), done = button.getBoundingClientRect()
+    const result = [button.innerText, +getComputedStyle(button).opacity, done.right <= box.right + 1,
+      document.activeElement === document.querySelector('#C12 input')]
+    for (const a of group.getAnimations({subtree:true})) a.finish()
+    return result
+  })
+  assert.equal(state[0],'完成')
+  assert(state[1] > .9 && state[2] && state[3], JSON.stringify(state))
+  await page.keyboard.press('Escape')
+  await page.locator('.vq-menu-after').waitFor({state:'detached'})
+}
+
 export async function check(page) {
   const browser = page.context().browser()
   if (browser.browserType().name() === 'firefox') return
@@ -133,6 +158,8 @@ export async function check(page) {
     await edit.tap()
     await phone.locator('#vq-edit [data-value=star]').tap()
     assert.equal(await phone.locator('#C12 .lab-stage output').first().innerText(),'已标星')
+    await phone.locator('.vq-menu-after').waitFor({state:'detached'})
+    await rename(phone)
     assert.deepEqual(errors,[])
   } finally { await phone.close() }
 }

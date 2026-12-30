@@ -113,7 +113,7 @@
    leaves the button intact, as do fine pointers and reduced motion. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-    :is(.vq-menu-source,[data-vq-icon=more],[data-overflow])[aria-haspopup=menu][data-vq-open]:not([data-vq-context],[data-fine]) {
+    :is(.vq-menu-source,[data-vq-icon=more],[data-vq-ellipsis],[data-overflow])[aria-haspopup=menu][data-vq-open]:not([data-vq-context],[data-fine]) {
     opacity: 0;
   }
   .vq-nav-menu[data-flow=bead] > button {
