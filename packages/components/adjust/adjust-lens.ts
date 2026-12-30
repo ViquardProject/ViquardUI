@@ -84,9 +84,9 @@ function emit(light: Light, active: boolean, lift: number) {
 function shade(light: Light, lift: number, strain: number, speed: number, decorate?: Decorate, settled = false) {
   const { element, contact, kind } = light;
   const segment = kind === 'segments', toggle = kind === 'switch', compact = toggle && !animated();
-  // Clear the backing at the spring's .002 position tolerance. On sparse
-  // frames the second stable sample can arrive well after the visible lift.
-  const progress = clamp(lift / (toggle ? .95 : .998));
+  // The first trough of the lift spring is .99156 at 267 ms. Finish the
+  // fade before that height so the backing stays clear throughout recoil.
+  const progress = clamp(lift / (toggle ? .95 : .99));
   const blend = progress * progress * (3 - 2 * progress);
   // Opacity is bounded. The physical shell is allowed to overshoot.
   const heightGain = clamp(lift, toggle ? -.035 : 0, 1.19);

@@ -220,16 +220,20 @@ test('a returning segment releases invisible optics before travel sleeps and can
   assert.equal(left,160)
 })
 
-test('a held slider drops its backing even when sparse frames skip a settling sample', t => {
+test('a held slider stays clear through the first trough and sparse settling frames', t => {
   const { node, signal, step } = rails(t)
   let now = 10
   t.mock.method(performance, 'now', () => now)
   const thumb = node(node(node())), drag = lens(thumb,signal,'slider')
   drag.bounds(100,100)
   drag(true,now,.5)
-  for (const elapsed of [83,165,325,525]) step(now=10+elapsed)
-  assert.equal(thumb.style['--vq-lens-base'],'0')
-  assert.equal(thumb.style['--vq-lens-glow'],'1')
+  step(now+=83)
+  assert(Number(thumb.style['--vq-lens-base']) > 0)
+  for (const elapsed of [165,267,325,525]) {
+    step(now=10+elapsed)
+    assert.equal(thumb.style['--vq-lens-base'],'0')
+    assert.equal(thumb.style['--vq-lens-glow'],'1')
+  }
 })
 
 test('a slider paints one area-preserving deformation per frame even on in-frame reversals', t => {
