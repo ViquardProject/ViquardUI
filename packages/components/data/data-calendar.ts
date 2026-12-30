@@ -19,8 +19,8 @@ interface Options {
 
 function reveal(panel: HTMLDialogElement, opening: boolean, previous?: Animation, done?: () => void) {
   const compact=panel.hasAttribute('data-touch')
-  const current = getComputedStyle(panel)
-  const start = { opacity: Number(current.opacity), transform: current.transform }
+  const current = previous || !opening ? getComputedStyle(panel) : null
+  const start = current ? { opacity: Number(current.opacity), transform: current.transform } : { opacity: 0, transform: 'none' }
   if (previous) previous.onfinish = null
   previous?.cancel()
   if (!calendarMotion() || !panel.animate) {
@@ -32,11 +32,11 @@ function reveal(panel: HTMLDialogElement, opening: boolean, previous?: Animation
   // A swipe can start on the very first frame. Keep the grid close to its
   // final bounds while lifting from the field, including after cancellation.
   const shown={transform:'none',opacity:1}
-  const enter = previous ? [start,shown] : [{transform:compact ? 'scale(.93,.94)' : 'scale(.987)',opacity:0},
+  const enter = previous ? [start,shown] : [{transform:compact ? 'scale(.965)' : 'scale(.987)',opacity:compact ? .58 : 0},
     { opacity:1,transform:compact ? 'scale(1.009)' : 'scale(1.005)',offset:.78 },shown]
   const exit = compact ? [start,{transform:'scale(.91)',opacity:0}] : [start,{...start,offset:.25},{...start,opacity:0}]
   const animation = panel.animate(opening ? enter : exit, {
-    duration: opening ? (compact ? 262 : msFor.enter) * (previous ? Math.max(.22,1-start.opacity) : 1) : compact ? 181 : msFor.exit,
+    duration: opening ? (compact ? 178 : msFor.enter) * (previous ? Math.max(.22,1-start.opacity) : 1) : compact ? 143 : msFor.exit,
     easing: opening ? 'cubic-bezier(.22,.65,.28,1)' : compact ? 'cubic-bezier(.35,.04,.63,.89)' : 'linear',
     fill: opening ? 'none' : 'forwards',
   })
@@ -81,6 +81,28 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
   surface(panel, w, h)
 }
 
+// The optional host keeps touch hit testing local. showModal() makes every
+// other control inert, forcing a full document style walk on open and close.
+function touchLayer(panel: HTMLDialogElement) {
+  const host = panel.parentElement
+  return host?.classList.contains('vq-calendar-layer') && typeof host.showPopover === 'function' ? host : null
+}
+
+function containFocus(panel: HTMLDialogElement, signal: AbortSignal) {
+  listen(signal, panel, 'keydown', event => {
+    if (event.key !== 'Tab' || event.altKey || event.metaKey || event.ctrlKey) return
+    const stops = [...panel.querySelectorAll<HTMLElement>('button,input,[tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length)
+    const index = stops.indexOf(document.activeElement as HTMLElement)
+    if (index >= 0 && (event.shiftKey ? index > 0 : index < stops.length - 1)) return
+    event.preventDefault()
+    stops[event.shiftKey ? stops.length - 1 : 0]?.focus()
+  })
+  listen(signal, document, 'focusin', event => {
+    if (event.target instanceof Node && !panel.contains(event.target)) panel.focus({ preventScroll: true })
+  })
+}
+
 function openPanel(panel: HTMLDialogElement, touch: boolean) {
   panel.toggleAttribute('data-touch', touch)
   const today = panel.querySelector<HTMLButtonElement>('[data-today]')
@@ -95,7 +117,13 @@ function openPanel(panel: HTMLDialogElement, touch: boolean) {
     label.tabIndex = -1
     label.autofocus = true
   }
-  if (touch && typeof panel.showModal === 'function') panel.showModal()
+  const host = touch && touchLayer(panel)
+  if (host) {
+    host.popover = 'manual'
+    host.showPopover()
+    panel.setAttribute('aria-modal', 'true')
+    panel.show()
+  } else if (touch && typeof panel.showModal === 'function') panel.showModal()
   else if (typeof panel.show === 'function') panel.show()
   else panel.setAttribute('open', '')
   panel.scrollTop = 0
@@ -106,6 +134,12 @@ function hide(panel: HTMLDialogElement) {
   panel.removeAttribute('data-closing')
   if (panel.open && typeof panel.close === 'function') panel.close()
   else panel.removeAttribute('open')
+  const host = touchLayer(panel)
+  if (host?.popover === 'manual') {
+    if (host.matches(':popover-open')) host.hidePopover()
+    host.removeAttribute('popover')
+    panel.removeAttribute('aria-modal')
+  }
   panel.querySelector('template[data-clock] + .vq-clock')?.remove()
   panel.getAnimations?.().forEach(animation => animation.cancel())
 }
@@ -125,10 +159,15 @@ function wirePanel(
   listen(signal, trigger, 'keydown', escape)
   listen(signal, panel.querySelector<HTMLElement>('[data-accept]')!, 'click', () => close(true))
   listen(signal, panel.querySelector<HTMLElement>('[data-dismiss]')!, 'click', () => close(false))
+  const host = touch && touchLayer(panel)
+  if (host) containFocus(panel, signal)
   let outside: number | undefined
   listen(signal, document, 'pointerdown', event => {
     if (!(event.target instanceof Node) || trigger.contains(event.target)) return
-    if (event.target === panel && touch) {
+    if (event.target === host) {
+      outside = event.pointerId
+      event.preventDefault()
+    } else if (event.target === panel && touch) {
       const b = panel.getBoundingClientRect()
       if (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom) {
         outside = event.pointerId

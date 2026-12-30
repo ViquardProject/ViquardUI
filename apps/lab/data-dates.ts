@@ -97,7 +97,7 @@ function formMarkup(kind: Kind, range: boolean, start: string, end: string) {
     </div>
     <span id="vq-range-format" class="vq-calendar-caption">格式为${format}，按 Alt 加下方向键打开选择器</span>
     <small role="status" id="vq-range-status" class="vq-muted">${hint}</small>
-  </form>${panel(kind,range)}`
+  </form><div class="vq-calendar-layer">${panel(kind,range)}</div>`
 }
 
 function bind(root: HTMLElement, signal: AbortSignal) {

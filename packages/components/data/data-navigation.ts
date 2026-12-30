@@ -1,15 +1,14 @@
-import { sortRows, symbolTransfer } from './data-transfer.js'
+import { sortRows } from './data-transfer.js'
 import { listen } from './data-events.js'
 
 export function bindSort(
   table: HTMLTableElement, signal: AbortSignal,
   compare: (left: HTMLTableRowElement, right: HTMLTableRowElement, column: number) => number,
-): void {
+): () => void {
   const body = table.tBodies.item(0)
-  if (!body) return
+  if (!body) return () => {}
   const headings = table.querySelectorAll<HTMLElement>('th[scope=col]')
-  const transfer = symbolTransfer(signal)
-  const sort = sortRows(signal)
+  const sort = sortRows(body,signal)
   headings.forEach((header, column) => {
     const trigger = header.querySelector('button')
     if (!trigger) return
@@ -18,15 +17,18 @@ export function bindSort(
       const rows = Array.from(body.rows)
       rows.sort((a, b) => (asc ? 1 : -1) * compare(a, b, column))
       const arrow = table.querySelector('th[aria-sort] button svg')
-      transfer(arrow, trigger.querySelector('svg'), () => {
+      sort.run(rows, arrow, trigger.querySelector('svg'), () => {
         headings.forEach(th => th.removeAttribute('aria-sort'))
         header.setAttribute('aria-sort', asc ? 'ascending' : 'descending')
-      })
-      sort(rows, () => {
-        for (const row of rows) body.appendChild(row)
+        let cursor = body.firstElementChild
+        for (const row of rows) {
+          if (row===cursor) cursor=cursor.nextElementSibling
+          else body.insertBefore(row,cursor)
+        }
       })
     })
   })
+  return sort.stop
 }
 
 export interface CommandHost {

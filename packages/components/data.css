@@ -5,6 +5,7 @@
 @import './data/data-light.css';
 @import './data/data-pager.css';
 @import './data/data-calendar.css';
+@import './data/data-files.css';
 
 .vq-editor { grid-template-rows: minmax(54px, auto) auto; align-items: center; }
 .vq-editor > :is([role=toolbar],[data-vq-reopen]) { grid-area: 1 / 1; }
@@ -228,7 +229,7 @@
 .vq-table button { gap: 4px; white-space: nowrap; }
 .vq-table [aria-sort] button { color: var(--vq-accent); }
 .vq-table [aria-sort=ascending] svg { transform: rotate(180deg); }
-.vq-table th:not([aria-sort]) svg { visibility: hidden; }
+.vq-table thead th:not([aria-sort]) svg { visibility: hidden; }
 .vq-table th:first-child { border-inline-end: 1px solid var(--vq-line); }
 .vq-format, .vq-pages { justify-self: center; justify-content: center; gap: 0; border-radius: 32px; flex-wrap: wrap; }
 .vq-pages a { text-decoration: none; }

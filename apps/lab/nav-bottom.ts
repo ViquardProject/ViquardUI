@@ -12,63 +12,71 @@ const places = [
 ]
 
 export const albumDefaults = {
-  items: places.map(place => place.name),
+  items: /* @__PURE__ */ places.map(place => place.name),
   index: 0,
   adaptive: true,
-  headings: places.map(place => place.rows[0]!),
+  headings: /* @__PURE__ */ places.map(place => place.rows[0]!),
 }
 
-export const bottomBar: Demo = {
-  id: 'C10', title: '栏目导航', name: 'Tab Bar',
-  html: `<div class="vq-nav vq-stack vq-nav-edge vq-nav-browse">
+// The standalone dock already has its markup. Keep its interactive
+// entry independent of the gallery's SVG templates.
+function bottomMarkup() {
+  return `<div class="vq-nav vq-stack vq-nav-edge vq-nav-browse">
     <div class="vq-nav-scroll" data-vq-reflect tabindex="0" role="region" aria-label="栏目内容"></div>
     <nav class="vq-nav-rail vq-nav-dock" aria-label="浏览相册">
       ${places.map(({ key, name }) => `<a href="#C10-${key}" data-key="${key}"><span data-vq-sample>${albumIcon(key)}${name}</span></a>`).join('')}
     </nav>
-  </div>`,
-  mount(root, signal) {
-    const rail = part(root, 'nav')
-    const scroll = part(root, '.vq-nav-scroll')
-    const links = Array.from(rail.querySelectorAll('a'))
-    const move = navigationLens(rail, links, signal)
-    const enter = tabMotion(signal)
-    let previous: number | undefined
-    if (root.closest('.lab-card') && !rail.hasAttribute('data-bottom')) rail.setAttribute('data-adaptive', '')
-    scrollBar(scroll, rail, signal)
-    rail.addEventListener('click', event => {
-      if (!rail.hasAttribute('data-compact') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      event.preventDefault()
-      scroll.dispatchEvent(new Event('vq-expand'))
-    }, { signal })
-    routeLinks(rail, signal, 'C10-', (key, focus) => {
-      const route = places.findIndex(p => p.key === key)
-      const index = route < 0 ? Number(rail.dataset.initial ?? 0) : route
-      // Reset a departing route before invalidating its rows. Opening a
-      // compact dock or reselecting the current tab keeps the reader's offset.
-      if (previous !== undefined && previous !== index && scroll.scrollTop) scroll.scrollTop = 0
-      links.forEach((link, i) => {
-        if (i === index) link.setAttribute('aria-current', 'page')
-        else link.removeAttribute('aria-current')
-      })
-      move(index)
-      const place = places[index]
-      if (!place) return
-      // Reselecting the active route must not replace the rows under the reader.
-      if (previous === index) {
-        if (focus) links[index]?.focus({ preventScroll: true })
-        return
-      }
-      const more = ['沙丘', '湖畔', '绿洲', '山谷', '白桦林', '远山', '雪原', '风车', '海岛']
-      scroll.replaceChildren(...place.rows.concat(more).map((title, i) => {
-        const row = document.createElement(i ? 'div' : 'strong')
-        row.textContent = i ? title : links[index]?.dataset.heading ?? title
-        return row
-      }))
-      if (previous !== undefined) enter(scroll)
-      previous = index
-      rail.removeAttribute('data-compact')
-      scroll.parentElement?.removeAttribute('data-compact')
-      if (focus) links[index]?.focus({ preventScroll: true })
+  </div>`
+}
+
+export const bottomBar: Demo = {
+  id: 'C10', title: '栏目导航', name: 'Tab Bar',
+  html: /* @__PURE__ */ bottomMarkup(),
+  mount: mountBottomBar,
+}
+
+export function mountBottomBar(root: HTMLElement, signal: AbortSignal) {
+  const rail = part(root, 'nav')
+  const scroll = part(root, '.vq-nav-scroll')
+  const links = Array.from(rail.querySelectorAll('a'))
+  const move = navigationLens(rail, links, signal)
+  const enter = tabMotion(signal)
+  let previous: number | undefined
+  if (root.closest('.lab-card') && !rail.hasAttribute('data-bottom')) rail.setAttribute('data-adaptive', '')
+  scrollBar(scroll, rail, signal)
+  rail.addEventListener('click', event => {
+    if (!rail.hasAttribute('data-compact') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    event.preventDefault()
+    scroll.dispatchEvent(new Event('vq-expand'))
+  }, { signal })
+  routeLinks(rail, signal, 'C10-', (key, focus) => {
+    const route = places.findIndex(p => p.key === key)
+    const index = route < 0 ? Number(rail.dataset.initial ?? 0) : route
+    // Reset a departing route before invalidating its rows. Opening a
+    // compact dock or reselecting the current tab keeps the reader's offset.
+    if (previous !== undefined && previous !== index && scroll.scrollTop) scroll.scrollTop = 0
+    links.forEach((link, i) => {
+      if (i === index) link.setAttribute('aria-current', 'page')
+      else link.removeAttribute('aria-current')
     })
-  },
+    move(index)
+    const place = places[index]
+    if (!place) return
+    // Reselecting the active route must not replace the rows under the reader.
+    if (previous === index) {
+      if (focus) links[index]?.focus({ preventScroll: true })
+      return
+    }
+    const more = ['沙丘', '湖畔', '绿洲', '山谷', '白桦林', '远山', '雪原', '风车', '海岛']
+    scroll.replaceChildren(...place.rows.concat(more).map((title, i) => {
+      const row = document.createElement(i ? 'div' : 'strong')
+      row.textContent = i ? title : links[index]?.dataset.heading ?? title
+      return row
+    }))
+    if (previous !== undefined) enter(scroll)
+    previous = index
+    rail.removeAttribute('data-compact')
+    scroll.parentElement?.removeAttribute('data-compact')
+    if (focus) links[index]?.focus({ preventScroll: true })
+  })
 }

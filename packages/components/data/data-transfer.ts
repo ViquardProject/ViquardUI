@@ -40,42 +40,97 @@ export function symbolTransfer(signal: AbortSignal, marker?: HTMLElement) {
   }
 }
 
-// In a complete reversal the centres of every row would otherwise coincide
-// on the same frame. Bring upper slots in first and mask the ink crossing
-// underneath. Only the live table rows move, with no duplicate cell text.
-export function sortRows(signal: AbortSignal) {
-  const active: Animation[] = []
-  const stop = () => { for (const animation of active.splice(0)) animation.cancel() }
-  signal.addEventListener('abort', stop, { once: true })
-  const read = (row: HTMLTableRowElement) => ({
-    top: row.getBoundingClientRect().top, backgroundColor: getComputedStyle(row).backgroundColor,
+function arrowPose(arrow: Element) {
+  const box = arrow.getBoundingClientRect()
+  const { transform, scale, opacity } = getComputedStyle(arrow)
+  return { x:box.x+box.width/2, y:box.y+box.height/2, transform, scale, opacity }
+}
+
+// Rotate in place on the same heading. Across columns the chevron folds
+// at its old position and opens in the new one. Never sweep across text.
+function arrowFrames(a: ReturnType<typeof arrowPose>, b: ReturnType<typeof arrowPose>): Keyframe[] {
+  const x = a.x-b.x, y = a.y-b.y
+  const from = { translate:x+'px '+y+'px', transform:a.transform, scale:a.scale, opacity:a.opacity }
+  const to = { translate:'0px 0px', transform:b.transform, scale:b.scale, opacity:b.opacity }
+  if (Math.hypot(x,y)<1) return [{...from,easing:seatCurve},to]
+  return [from,
+    {...from,opacity:0,scale:.72,offset:.31},
+    {...to,opacity:0,scale:.72,offset:.32,easing:seatCurve},to]
+}
+
+function rowPose(row: HTMLTableRowElement) {
+  const { top,height } = row.getBoundingClientRect()
+  const { opacity,pointerEvents } = getComputedStyle(row)
+  return { top,height,opacity:Number(opacity),pointerEvents }
+}
+
+type RowPose = ReturnType<typeof rowPose>
+const vertical = (y: number) => '0px '+y+'px'
+
+// Each visible slot gives up its old text before accepting its new row.
+// A reversal samples the actual positions, including partly returned rows.
+// The long displacement happens at zero opacity; only a short local turn
+// is visible, without copying text, changing backgrounds or clipping cells.
+function rowFrames(before: RowPose[], after: RowPose[]) {
+  const moves = before.map((start,i) => {
+    const end = after[i]!
+    const delta = start.top-end.top
+    const old = after.findIndex(slot => Math.abs(slot.top-start.top)<slot.height/2)
+    const turn = .21+.14*(Math.min(i,Math.max(0,old))%4)
+    const leave = start.opacity ? turn : .01
+    return { start,end,delta,leave,old }
   })
-  return (rows: HTMLTableRowElement[], change: () => void) => {
-    const enabled = !signal.aborted && rows.length > 1 && rows.length <= 8 && typeof rows[0]!.animate === 'function' && motionAllowed()
-    const before = enabled && rows.map(read)
+  return moves.map(({start,end,delta,leave,old},i): Keyframe[] | undefined => {
+    const from = { translate:vertical(delta),opacity:start.opacity,pointerEvents:start.pointerEvents }
+    const to = { translate:vertical(0),opacity:end.opacity,pointerEvents:end.pointerEvents }
+    if (Math.abs(delta)<.1 && start.opacity===end.opacity) return
+    if (Math.abs(delta)<start.height/2 && start.opacity) return [{...from,easing:seatCurve},to]
+    const distance = Math.sign(delta)*Math.min(5,start.height*.12)
+    // Refer to the slot, not the interrupted translation. Repeated sorts
+    // cannot accumulate a few pixels of departure on every click.
+    const origin = (after[old]?.top ?? start.top)-end.top
+    let enter = leave
+    for (const other of moves) if (other.old===i) enter=Math.max(enter,other.leave)
+    enter += .01
+    return [from,
+      {...from,offset:Math.max(0,leave-.21),easing:'cubic-bezier(.42,0,1,1)'},
+      {translate:vertical(origin-distance),opacity:0,pointerEvents:'none',offset:leave},
+      {translate:vertical(distance),opacity:0,pointerEvents:'none',offset:enter,easing:seatCurve},
+      {...to,offset:Math.min(1,enter+.36)},to]
+  })
+}
+
+export function sortRows(body: HTMLTableSectionElement, signal: AbortSignal) {
+  const active = new Set<Animation>()
+  const stop = () => {
+    for (const animation of active) animation.cancel()
+    active.clear()
+  }
+  function play(el:Element, frames:Keyframe[], id:string, duration:number) {
+    const animation = el.animate(frames,{duration,easing:'linear'})
+    animation.id = id
+    active.add(animation)
+    watchMotion(animation)
+    const done = () => {
+      if (active.delete(animation) && !active.size && !signal.aborted && body.isConnected)
+        body.dispatchEvent(new Event('vq-surface-settled',{bubbles:true}))
+    }
+    void animation.finished.then(done,done)
+  }
+  signal.addEventListener('abort', stop, { once:true })
+  function run(rows: HTMLTableRowElement[], prior: Element|null, next: Element|null, change: () => void) {
+    const enabled = !signal.aborted && typeof body.animate==='function' && motionAllowed()
+    const visible = enabled ? rows.filter(row=>!row.hidden) : []
+    const before = visible.length>1 && visible.length<=10 ? visible.map(rowPose) : []
+    const arrow = enabled && prior && next && arrowPose(prior)
     stop()
     change()
-    if (!before || signal.aborted || !motionAllowed()) return
-    const after = rows.map(read)
-    if (!after.some((item, i) => Math.abs(before[i]!.top - item.top) > .25)) return
-    rows.forEach((row, i) => {
-      const a = before[i]!, b = after[i]!
-      const translate = '0px ' + (a.top - b.top) + 'px'
-      const delay = i / (rows.length - 1) * .33
-      const backgroundColor = 'var(--vq-surface)'
-      const animation = row.animate([
-        { translate, backgroundColor: a.backgroundColor },
-        { translate, backgroundColor, offset: .035 },
-        { translate, backgroundColor, offset: .04 + delay, easing: seatCurve },
-        { translate: '0px 0px', backgroundColor, offset: .56 + delay },
-        { translate: '0px 0px', backgroundColor, offset: .90 },
-        { translate: '0px 0px', backgroundColor: b.backgroundColor },
-      ], { duration: 332 })
-      animation.id = 'vq-sort'
-      active.push(animation)
-      watchMotion(animation)
-    })
+    if (!enabled || signal.aborted || !motionAllowed()) return
+    const frames = before.length ? rowFrames(before,visible.map(rowPose)) : []
+    if (arrow && next) play(next,arrowFrames(arrow,arrowPose(next)),'vq-symbol',adaptive.change)
+    frames.forEach((path,i)=>{ if (path) play(visible[i]!,path,'vq-sort',210) })
   }
+  return {run,stop}
 }
 
 // The semantic value changes once. Animate the two actual grid tracks and

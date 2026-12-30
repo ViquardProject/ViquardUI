@@ -2,10 +2,9 @@ import { lensEvent, type Thumb } from '../../dom/rail.js'
 import { rail as dimensions } from '../../tokens/geometry.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { motionAllowed as animated, glassAllowed, watchPreferences } from '../../dom/preferences.js'
-import { segmentStrain } from '../../core/geometry.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
-import { filteredSpeed, controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
+import { dropMode, filteredSpeed, controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
 import { switchProjection } from './adjust-optics.js';
 import { controlMotion as motion } from '../../tokens/index.js';
 
@@ -93,7 +92,7 @@ function shade(light: Light, lift: number, strain: number, speed: number, decora
   // A quality change can remove the optical plane mid-drag. Keep the
   // captured silhouette in place even when only the CSS light remains.
   const width = (1 + heightGain * (compact ? .1 : segment ? .32 : dimensions.width - 1)) * stretch;
-  const height = (1 + heightGain * (compact ? .1 : segment ? .40 : dimensions.height - 1)) / (segment ? Math.pow(stretch, .76) : stretch);
+  const height = (1 + heightGain * (compact ? .1 : segment ? .40 : dimensions.height - 1)) / stretch;
   light.scaleX = width;
   light.scaleY = height;
   element.style.transform = 'scale(' + width + ',' + height + ')';
@@ -183,95 +182,78 @@ function projectRail(light: Light, start: number, end: number) {
   style.setProperty('--vq-track-r', 3 * light.thin / scaleY + 'px');
 }
 
-function contact() {
-  let x = 0, time = 0, speed = 0;
-  return function move(point: number, ms: number, pressed: boolean) {
-    const dt = ms - time;
-    speed = pressed ? filteredSpeed(dt > 70 ? 0 : speed, point - x, Math.min(dt, 40)) : 0;
-    time = ms;
-    x = point;
-    return speed;
-  }
-}
-
-function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>) {
+function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>, signal: AbortSignal) {
   const edge = springChannel(12);
-  const geometry = { start: 0, end: 0, margin: 1, tip: 0, touch: false, pickup, bounds, paintTrack, busy: edge.busy };
+  let start = 0, end = 0, tip = 0, finger = false;
+  const geometry = { margin: 1, pickup, bounds, paintTrack, busy: edge.busy };
   function pickup(touch: boolean, offset: number) {
     if (touch) edge.set(0, 'direct', 0);
-    if (touch || geometry.touch) stretch.hold(touch ? offset : 0, 13);
-    geometry.touch = touch;
+    if (touch || finger) stretch.hold(touch ? offset : 0, 13);
+    finger = touch;
   }
   function bounds(before: number, after: number, gap?: number, beyond?: number) {
     // A mouse pulls the single rail with the thumb. Touch contacts and
     // paired handles stretch the lens independently of the bounded rail.
     const now = performance.now();
-    if (light.kind === 'slider' && !geometry.touch) {
+    if (light.kind === 'slider' && !finger) {
       const extra = Math.max(0, Math.abs(beyond || 0) - 1);
       edge.set(Math.sign(beyond || 0) * 14 * extra / (extra + 29), animated() ? 'segmentTrack' : 'direct', now);
     } else stretch.set(beyond, 13, now);
-    geometry.start = Math.min(54, before + dimensions.cap);
-    geometry.end = Math.min(54, after + dimensions.cap);
-    light.fill = Math.min(54, gap ?? geometry.start);
+    start = Math.min(54, before + dimensions.cap);
+    end = Math.min(54, after + dimensions.cap);
+    light.fill = Math.min(54, gap ?? start);
     const t = clamp(Math.min(before, after, gap ?? Infinity) / 30);
     geometry.margin = t * t * (3 - 2 * t);
     // The centre of a full-width fill travels the last 18px inside the
     // lens. At min/max it must coincide exactly with the physical cap.
-    geometry.tip = gap === undefined ? Math.sign(before - after) * dimensions.cap * (1 - geometry.margin) : 0;
-    return geometry.tip / dimensions.cap;
+    tip = gap === undefined ? Math.sign(before - after) * dimensions.cap * (1 - geometry.margin) : 0;
+    return tip / dimensions.cap;
   }
   function paintTrack(now: number, glow: number, lag: number, focus: number, full: boolean, extra = 0) {
-    const { start, end, margin, tip } = geometry;
+    const { margin } = geometry;
     const pull = edge.tick(now, !full) * (1 - margin);
     // During an interrupted return the two handles can already be touching.
     const rebound = light.reversed ? Math.min(extra, light.fill) : Math.max(extra, -light.fill);
     const shift = full ? (lag * margin + pull) * glow + rebound : 0;
     light.tip = tip - (light.reversed ? -shift : shift);
-    light.thin = full ? 1 - Math.min(.32, Math.abs(geometry.touch ? rebound : pull) * glow / 36) : 1;
+    light.thin = full ? 1 - Math.min(.32, Math.abs(finger ? rebound : pull) * glow / 36) : 1;
     rail(light, shift, focus);
     if (full && glow) projectRail(light, start, end);
   }
+  signal.addEventListener('abort', () => {
+    emit(light, false, 0)
+    if (light.kind !== 'segments') paintTrack(performance.now(), 0, 0, 0, false)
+    shade(light, 0, 0, 0)
+  }, { once:true })
   return geometry;
-}
-
-function clearLens(light: Light, geometry: ReturnType<typeof railGeometry>, segment: boolean) {
-  emit(light, false, 0)
-  if (!segment) geometry.paintTrack(performance.now(), 0, 0, 0, false)
-  shade(light, 0, 0, 0)
-}
-
-function stretchTarget(speed: number, segment: boolean, touch: boolean) {
-  if (segment) return segmentStrain(speed);
-  return touch ? .088 * Math.tanh((speed / 735) ** 2) : .18 * Math.tanh((speed / 810) ** 5);
 }
 
 // Segment release is immediately followed by the final slot position.
 // Queue a free tick in case the selection has been removed during the gesture.
+// Travel and edge springs can outlast the visible lens. Return the shared
+// canvas at the switch cutoff while continuing to tick position and width.
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
-  const lift = springChannel(), shape = springChannel(), edge = edgePull();
-  const light = lighting(element, kind), move = contact(), geometry = railGeometry(light, edge);
-  let speed = 0, time = 0, pressed = false, settleAt = 0, release = -Infinity, selectAt = 0;
-  const request = frames(signal, now => {
-    selectAt = 0; // Only selections in the same frame share the spring timestamp.
-    speed = filteredSpeed(speed, 0, now - time)
-    time = Math.max(time, now)
-    paint(now)
-  })
+  const lift = springChannel(), shape = dropMode(), edge = edgePull();
+  const light = lighting(element, kind), geometry = railGeometry(light, edge, signal);
+  let velocity = 0, time = 0, last = 0, x = 0, pressed = false, settleAt = 0, release = -Infinity, selectAt = 0;
+  const request = frames(signal, paint);
   const pending = () => settleAt || lift.busy() || (travel && travel.busy()) || edge.busy()
   watchPreferences(() => { if (pressed || light.active || pending()) paint(performance.now()) }, signal)
   function paint(now: number) {
     const full = animated();
+    selectAt = 0; // Only selections in the same frame share the spring timestamp.
     if (settleAt && (now >= settleAt || !full)) {
       lift.set(0, travel ? 'settle' : 'sliderLower', Math.min(now, settleAt));
       settleAt = 0;
     }
     const pull = edge.tick(now, !glassAllowed());
+    const speed = full ? filteredSpeed(velocity, 0, now - time) : 0;
     const projected = speed + (travel ? travel.tick(now, pull, light) : 0), height = lift.tick(now, !full);
-    if (!full) speed = 0;
-    shape.set(full ? stretchTarget(projected, !!travel, geometry.touch) : 0, !full ? 'direct' : travel ? 'deform' : 'railDeform', now);
-    const strain = shape.tick(now, !full) * geometry.margin + .105 * edge.strain();
-    const active = pressed || !!pending();
+    const wave = full ? shape.tick(projected / (travel ? 780 : 980), now - last) : shape.reset();
+    last = Math.max(now,last);
+    const strain = wave * (travel ? .132 : .152) * geometry.margin + .105 * edge.strain();
+    const active = pressed || !!settleAt || height > .02;
     const glow = shade(light, height, strain, projected, decorate, !active);
     if (!travel) {
       const focus = pressed || settleAt ? clamp((height - .22) / .72) : clamp(1 - (now - release) / 117);
@@ -284,8 +266,12 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     if (signal.aborted) return;
     const now = performance.now();
     if (active && !pressed) light.claim = true;
-    if (active) speed = move(point, ms, pressed);
-    time = now;
+    if (active) {
+      const dt = ms - time;
+      velocity = pressed ? filteredSpeed(dt > 70 ? 0 : velocity, point - x, Math.min(dt, 40)) : 0;
+      time = ms;
+      x = point;
+    }
     pressed = active;
     light.value = value;
     light.reversed = reversed;
@@ -304,6 +290,5 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     if (mode !== 'drag' && mode !== 'grab') paint(now);
     selectAt = mode === 'select' && travel.busy() ? now : 0;
   }
-  signal.addEventListener('abort', () => clearLens(light, geometry, !!travel), { once:true })
   return Object.assign(update, { position, bounds: geometry.bounds, pickup: geometry.pickup, touch: contactPoint(light), pause: request.pause, catchUp: travel && travel.catchUp });
 }

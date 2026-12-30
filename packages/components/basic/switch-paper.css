@@ -1,0 +1,22 @@
+/* The same registered shoulder surrounds both committed pigments. The
+   centre of the image has zero coverage. Keep the white rest cap legible. */
+.vq-glass-host .vq-adjust-switch[style*="--vq-switch-paper"] {
+  .vq-adjust-path::before, .vq-adjust-path::after {
+    background-image: var(--vq-ray-image);
+    background-size: 100% 100%;
+    box-shadow: inset 0 .6px 1px color-mix(in srgb,var(--vq-switch-north) 75%,var(--vq-ink));
+  }
+  .vq-adjust-bend {
+    background-color: var(--vq-switch-paper);
+    box-shadow: none;
+  }
+  .vq-adjust-thumb::before {
+    box-shadow: inset 0 1px 1.4px var(--vq-switch-north), inset 0 -1px 1.4px var(--vq-switch-south),
+      inset 0 0 0 .5px var(--vq-switch-paper);
+  }
+  .vq-adjust-thumb::after {
+    background: none;
+    box-shadow: inset 0 .9px .7px var(--vq-switch-north), inset 0 -.9px .7px var(--vq-switch-south),
+      0 3px 5px -2px color-mix(in srgb,var(--vq-switch-paper) 62%,transparent);
+  }
+}

@@ -23,6 +23,12 @@ pnpm lab
 | `dist/packages/`、`dist/base.css`、`dist/viquard.css` | ESM、声明文件、基础样式和完整样式 |
 | `dist/size.json` | 原始体积与 gzip、Brotli 压缩体积 |
 
+## 在 iPhone 上检查拖动
+
+构建后执行 `node tools/touch-check.mjs` 生成独立的 `dist/touch.html`。在受信任的测试站点上用 Safari 打开 `touch.html?reference=1&theme=dark#C08`。从 Week 拖到 Month，停半秒后松手。再用 `#C09` 比较急停和反向。松手一秒后查看记录，确认镜片复位且临时画布已释放。用录屏对照真实边缘和文字，记录系统版本与画质档位。
+
+检测页只在本机记录尺寸。可读的中性轨道投影另有边缘分色和中心非透明像素计数。照片本身的颜色和 WebGL 投影需要人工检查。普通画廊不加载这段检测脚本。
+
 ## 只检查文档
 
 使用 Node.js 即可。检查器核对首页版本和下载路径、截图链接、手册目录、表格、画廊参数和锚点、组件编号、验收范围及预算。修改画廊源码时，请先重建 `index.html`。

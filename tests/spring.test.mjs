@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spring, springChannel, switchMotion } from '../dist/packages/core/adjust-motion.js'
+import { dropMode, spring, springChannel, switchMotion } from '../dist/packages/core/adjust-motion.js'
 import { motion } from '../dist/packages/tokens/index.js'
 import data from './fixtures/switch-motion.json' with { type: 'json' }
 
@@ -155,4 +155,43 @@ test('C04 regular refresh, release, interruption and long background stalls neve
   lift.set(1, 'lift', 420)
   assert.equal(lift.tick(1420), 1)
   assert.equal(lift.busy(), false)
+})
+
+test('liquid pressure stores momentum, compresses on braking and rebounds at 30–144 Hz', () => {
+  for (const hz of [30, 60, 120, 144]) {
+    const dt = 1000 / hz
+    function sweep(speed, reverse = false) {
+      const drop = dropMode()
+      const approach = Array.from({length: hz/2}, () => drop.tick(speed, dt))
+      assert.equal(drop.tick(-speed, 0), approach.at(-1), 'input cannot advance the display clock')
+      const brake = Array.from({length: Math.round(hz/10)}, () => drop.tick(reverse ? -speed : 0, dt))
+      const rebound = Array.from({length: Math.round(hz/5)}, () => drop.tick(0, dt))
+      for (let i=0; i<hz/3; i++) drop.tick(0, dt)
+      assert(!drop.busy())
+      assert.equal(drop.tick(0, dt), 0)
+      return [Math.max(...approach), Math.min(...brake), Math.max(...rebound), brake[0]]
+    }
+    const [peak, trough, rebound, first] = sweep(1)
+    assert(peak > .54 && peak < .58)
+    assert(trough < -.22 && trough > -.26)
+    assert(rebound > .06 && rebound < .1)
+    assert(sweep(1, true)[3] < first - .06, 'reversing has a stronger initial impulse than stopping')
+    assert.deepEqual(sweep(-1), [peak, trough, rebound, first])
+    assert(sweep(.2)[0] < peak / 8, 'fine adjustments must not wobble like flicks')
+  }
+})
+
+test('rapid reversals, suspended frames and motion cancellation leave finite, bounded drop strain', () => {
+  for (const toggle of [false, true]) {
+    const drop = dropMode(toggle)
+    for (let i=0; i<150; i++) assert(Math.abs(drop.tick(i%2 ? 100 : -100, 4)) <= 1)
+    assert(drop.busy())
+    assert.equal(drop.tick(1, 500), 0)
+    assert(!drop.busy())
+    assert(drop.tick(.8, 32) > 0)
+    assert.equal(drop.reset(), 0)
+    assert(!drop.busy())
+    assert.equal(drop.tick(NaN, 16), 0)
+    assert.equal(drop.tick(1, Infinity), 0)
+  }
 })

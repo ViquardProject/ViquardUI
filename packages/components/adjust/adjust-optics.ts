@@ -102,15 +102,16 @@ function draw(p: Projection, x: number, sx: number, sy: number, fill: number, fo
   const softnessWidth = .72 + 19 * softness;
   const radius = 10.54 - 4.95 * softness;
   // Dark glass returns room light even over the neutral off rail.
-  const ambient = p.dark ? 94 * (1 - fill) : 0;
+  const ambient = Math.max(0, 118 - (paper[0]! + 2 * paper[1]! + paper[2]!) / 4) * (1 - fill);
   const tint = (.055 + .74 * fill + .0042 * ambient) * focus;
   const span = 18.2 - 1.18 * ramp(1 - Math.abs(offset) / 10);
   const haze = .029 * fill + .17 * softness;
   for (let c = 0; c < 3; c++) {
     const color = off[c]! + (on[c]! - off[c]!) * fill;
     ink[c] = color * (.992 - haze) + paper[c]! * haze;
-    reflection[c] = p.dark ? color * fill * .88 + 65 * (1 - fill) :
-      color * fill * .68 + paper[c]! * (1 - fill) * .024;
+    // The curved surface reflects the surrounding paper as well as the
+    // committed pigment. Keep this contribution out of the flat centre.
+    reflection[c] = paper[c]! * (.1 + .004 * ambient) + color * fill * .57;
   }
   const dispersion = .54 * focus;
   // A cold raster can outlast the lift on a slow CPU. Yield with the

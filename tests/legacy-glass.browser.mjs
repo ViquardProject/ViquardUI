@@ -109,6 +109,20 @@ async function continuity(page) {
     await header.waitFor()
     assert(await header.evaluate(n=>{
       const style=getComputedStyle(n), layer=getComputedStyle(n,'::before')
+      const files=n.closest('.vq-files')
+      if(files){
+        // At the horizontal origin every column sees the same sheet.
+        // A separate filter per sticky cell makes seams over bright waves.
+        const art=getComputedStyle(n.closest('.lab-card')).backgroundImage.match(/data:image\/[^"')]+/)?.[0]
+        const sheet=getComputedStyle(files,'::before')
+        const cells=Array.from(files.querySelectorAll('thead th'))
+        return !!art && style.getPropertyValue('--vq-control-art').includes(art) &&
+          sheet.content!=='none' && (sheet.backdropFilter || sheet.webkitBackdropFilter).includes('blur(') &&
+          Math.abs(parseFloat(sheet.width)-files.clientWidth)<1 && Math.abs(parseFloat(sheet.height)-files.clientHeight)<1 &&
+          getComputedStyle(files.querySelector('tbody')).clipPath!=='none' &&
+          cells.length===3 && cells.every(cell=>getComputedStyle(cell).backgroundImage==='none' &&
+            getComputedStyle(cell,'::before').content==='none')
+      }
       return style.backgroundImage.includes(getComputedStyle(n.closest('.lab-card')).backgroundImage) &&
         (layer.backdropFilter || layer.webkitBackdropFilter).includes('blur(')
     }),id+' grid header must diffuse the same print as the frame')
@@ -289,7 +303,9 @@ export async function check(page) {
         const css=getComputedStyle(th), rect=th.getBoundingClientRect()
         const [x,y]=css.backgroundPosition.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
         const [w,h]=css.backgroundSize.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
+        const layer=getComputedStyle(th,'::before')
         return css.position==='sticky' && css.backgroundImage.includes(art) &&
+          (layer.backdropFilter || layer.webkitBackdropFilter).includes('blur(') &&
           Math.abs(rect.left+x+w/2-box.left-box.width/2)<1 && Math.abs(rect.top+y+h/2-box.top-box.height/2)<1
       })
     })

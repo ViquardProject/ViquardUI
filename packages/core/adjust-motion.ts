@@ -94,49 +94,49 @@ function channel<K extends Curve>(unit: number, curves: Record<K | 'select',{ome
 
 export type SwitchPhase = 'sync' | 'press' | 'drag' | 'tap' | 'release' | 'cancel';
 
-// Drive strain with distance actually travelled. The shell can elongate
-// after the pointer has stopped, then compress once before settling.
-function switchStrain() {
-  let previous = 0, time = 0, lastMove = 0, stretch = 0, rate = 0;
-  let returning = false;
-  function tick(x: number, now: number, instant: boolean) {
-    const dt = now - time;
-    if (dt <= 0 && !instant) return stretch;
-    const dx = Math.abs(x - previous);
-    const drive = dt > 0 ? Math.min(.032, 3.7 * dx / dt) : 0;
-    if (dx > .001) {
-      lastMove = now;
-      returning = false;
-    }
-    if (instant || dt > 250 || now - lastMove > 650) {
-      stretch = rate = 0;
-      returning = false;
-    } else {
-      const { omega, damping } = controlMotion.switchDeform;
-      const next = spring(stretch, rate, drive, dt, returning ? 23 : omega, returning ? 1 : damping);
-      stretch = clamp(next.x, -.023, .038);
-      if (stretch < -.001 && rate < 0 && next.v >= 0) returning = true;
-      rate = next.v;
-    }
-    time = now;
-    previous = x;
-    return stretch;
+// One axial capillary mode. Input is signed screen speed relative to a
+// fast swipe. Dynamic pressure stretches the drop in either direction.
+// A change in velocity transfers momentum to the leading edge: braking
+// compresses the drop, reversal more strongly than simply stopping.
+export function dropMode(toggle = false) {
+  let strain = 0, rate = 0, previous = 0, quiet = 0;
+  function reset() {
+    return strain = rate = previous = quiet = 0;
   }
-  return { tick, busy: () => Math.abs(stretch) > .0005 || Math.abs(rate) > .008 };
+  function tick(speed: number, dt: number) {
+    if (dt > 250 || !Number.isFinite(speed + dt)) return reset();
+    if (dt <= 0) return strain;
+    const u = toggle ? clamp(speed, -.84, .84) : Math.tanh(speed);
+    quiet = Math.abs(u) < .001 ? quiet + dt : 0;
+    if (quiet && (quiet > (toggle ? 650 : 490) || Math.hypot(strain, rate / 31) < .002)) return reset();
+    // The short switch follows the longer, single measured compression.
+    // A direct reversal can interrupt it before the first trough.
+    if (!toggle || previous*u < 0) rate += (u - previous) * previous * (toggle ? 5 : 24);
+    previous = u;
+    const { omega, damping } = controlMotion.switchDeform;
+    const target = toggle ? Math.abs(u) : .72 * u*u;
+    const returning = quiet && strain < 0 && rate > 0;
+    const next = spring(strain, rate, target, dt, !toggle ? 31 : returning ? 23 : omega,
+      !toggle ? .32 : returning ? 1 : damping);
+    strain = clamp(next.x, -1, 1);
+    rate = clamp(next.v, -40, 40);
+    return strain;
+  }
+  return { tick, reset, busy: () => !!(previous || strain || rate) };
 }
 
 // The position follows the visible knob in screen coordinates. Tint follows
 // the committed checkbox only. Lifting and lowering have their own timing.
 export function switchMotion() {
   const position = controlChannel(), lift = controlChannel(), tint = controlChannel();
-  const strain = switchStrain();
+  const strain = dropMode(true);
+  let at = 0, prior = 0;
   let lowering = -Infinity, lastX = 0, lastTime = 0;
   let tintedAt = -Infinity;
   let lowerAt = 0, downAt: number | undefined, held = false;
   function update(phase: SwitchPhase, point: number, checked: boolean, now: number, instant = false) {
     const direct = instant || phase === 'sync';
-    // The opaque cap over a tinted rail clears a little later. Keep the
-    // onset continuous when a second touch interrupts the first lift.
+    // Re-grabbing a tinted rail must not restart its delayed lift.
     if (direct) tintedAt = -Infinity;
     else if (phase === 'press' && !lift.busy()) tintedAt = checked ? now : -Infinity;
     held = phase === 'press' || phase === 'drag';
@@ -144,16 +144,14 @@ export function switchMotion() {
     const start = downAt ?? now;
     lowerAt = phase === 'tap' && !direct ? Math.max(start + 190, now + 135) : 0;
     const glide = !direct && phase === 'release' && Math.abs(point - position.tick(now)) > .4;
-    // A quick swipe can end during the first lift. Let the cap clear the
-    // middle of the track before it loses focus, without delaying the value.
+    // Let a flick clear the midpoint without delaying its committed value.
     if (glide) lowerAt = now + clamp(start + 268 - now, 18, 66);
     if (!held) downAt = undefined;
     const raised = held || lowerAt > 0;
     lowering = raised ? Infinity : now;
     const flick = Math.abs(point - lastX) > Math.max(.185, (now - lastTime) * .008);
     const lifting = downAt !== undefined && now - downAt < 230;
-    // After the clear cap has lifted on an empty rail it follows the
-    // finger directly. A filled rail still resists a sudden reversal.
+    // A filled rail still resists sudden reversal after pickup.
     const tracking = (flick && checked) || lifting ? 'switchFlick' : 'switchTrack';
     const landing = phase === 'tap' ? 'switchTravel' : glide ? 'switchGlide' : 'switchSnap';
     // A regrab takes ownership of the displayed position immediately. Keep
@@ -175,7 +173,10 @@ export function switchMotion() {
     const height = clamp(lift.tick(now, instant), -.035, 1.19);
     const onset = clamp((now - tintedAt) / 106);
     const h = height * onset * (2 - onset);
-    const stretch = strain.tick(x, now, instant || h <= 0);
+    const dt = now - at;
+    const stretch = instant || h <= 0 ? strain.reset() : .038 * strain.tick(97 * (x - prior) / (dt || 1), dt);
+    at = now;
+    prior = x;
     const remaining = clamp(1 - (now - lowering) / 126);
     const focus = lowering === Infinity ? clamp((h - .36) / .64) : remaining * remaining * (3 - 2 * remaining);
     const fill = clamp(tint.tick(now, instant));

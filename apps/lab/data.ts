@@ -1,8 +1,9 @@
 import { anchorMorph } from '../../packages/dom/morph.js'
 import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
 import { seatCurve } from '../../packages/tokens/timing.js'
-import { scrollBar, stopSurface, travel } from '../../packages/components/nav.js'
-import { bindAutoSize, bindDivider, bindPager, bindReorder, bindSort, bindToolbar, listen } from '../../packages/components/data.js'
+import { stopSurface, travel } from '../../packages/components/nav.js'
+import { bindAutoSize, bindDivider, bindPager, bindReorder, bindToolbar, listen } from '../../packages/components/data.js'
+import { table } from './data-table.js'
 import { fieldExamples } from './data-fields.js'
 import { statusExamples } from './data-status.js'
 import { icon } from './icons.js'
@@ -16,43 +17,6 @@ const records = [
 function divider(label: string, controls: string): string {
   return `<span class="vq-divider" role="separator" tabindex="0"
     aria-label="${label}" aria-controls="${controls}" aria-orientation="vertical"></span>`
-}
-
-export function compareRows(a: HTMLTableRowElement, b: HTMLTableRowElement, column: number) {
-  const first = a.cells.item(column)?.textContent || ''
-  const second = b.cells.item(column)?.textContent || ''
-  return column === 1 ? Number(first) - Number(second) : first.localeCompare(second, 'zh')
-}
-
-const table: Demo = {
-  id: 'C32', title: '表格与排序', name: 'Data Table',
-  html: `<div class="vq-table-frame"><div class="vq-data vq-data-scroll" data-vq-reflect role="region" aria-label="最近文件，可滚动" tabindex="0">
-    <table class="vq-table" aria-label="最近文件">
-      <colgroup><col><col><col></colgroup>
-      <thead><tr>
-        <th scope="col" id="vq-name-col">
-          <button data-vq-elastic="row">名称${icon('chevronDown', 14)}</button>${divider('名称列宽', 'vq-name-col')}
-        </th>
-        <th scope="col"><button data-vq-elastic="row">页数${icon('chevronDown', 14)}</button></th>
-        <th scope="col" aria-sort="descending"><button data-vq-elastic="row">修改${icon('chevronDown', 14)}</button></th>
-      </tr></thead>
-      <tbody>
-        ${records.map(([name, count, date]) => `<tr>
-          <th scope="row">${name}</th><td>${count}</td><td>${date}</td>
-        </tr>`).join('')}
-      </tbody>
-    </table>
-  </div></div>`,
-  mount(root, signal) {
-    const element = root.querySelector('table')!
-    scrollBar(element.parentElement!,element.tHead!,signal)
-    bindSort(element, signal, compareRows)
-    bindDivider({
-      handle: root.querySelector<HTMLElement>('[role=separator]')!, region: element,
-      min: 34, max: 50, initial: Number(element.dataset.nameWidth ?? 40),
-      apply: value => { element.querySelector('col')!.style.width = value + '%' },
-    }, signal)
-  },
 }
 
 export const pageTitles = [1, 2, 3].map(page => {

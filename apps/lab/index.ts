@@ -165,7 +165,7 @@ function searchLabels(items: HTMLElement[]) {
     C20:'弹出框', C21:'帮助', C22:'弹窗 删除 alert modal', C24:'昵称 密码 备注 多行 文本框 input password textarea',
     C25:'城市 拼音 地区 自动完成 下拉框 select autocomplete', C26:'日历 时分 日期范围 calendar time',
     C27:'文件 上传 图片 upload', C28:'等待 取消 缩略图 骨架 loading', C29:'归档 消息',
-    C30:'离线 空态 失败 错误 权限 retry', C31:'文档 选中行', C32:'表头 列宽 排序 sort', C33:'上一页 下一页 圆点',
+    C30:'离线 空态 失败 错误 权限 retry', C31:'文档 选中行', C32:'表头 列宽 排序 文件 筛选 搜索 多选 行距 sort', C33:'上一页 下一页 圆点',
     C34:'分栏 比例 分隔条 resize', C35:'移动 章节 拖放 drag', C36:'加粗 斜体 下划线 格式 工具栏',
     C73:'字色 文字颜色 背景色 WCAG AA 配色 对比度 contrast', C74:'重复日程 工作日 周末 RRULE 日历 预约 recurrence', C37: '胶囊 融合 分离 更多 玻璃 toolbar liquid glass menu',
     C23: '底部面板 弹出选择器 sheet popover', C13:'侧边栏 drawer sidebar 抽屉',

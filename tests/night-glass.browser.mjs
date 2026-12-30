@@ -78,6 +78,28 @@ async function controlTint(page) {
   assert(blur[0]===0 && blur.slice(1).every((b,i)=>b>blur[i]),'Glass diffusion must increase with strength: '+blur)
 }
 
+// No pointer interaction. Both the rail and the resting cap must use the
+// current image, then release all reflected colours on a plain background.
+async function switchReflection(page) {
+  await page.evaluate(()=>{location.hash='C03'})
+  const selector='#lab-example #C03 .vq-adjust-switch'
+  await page.locator(selector).first().waitFor()
+  let previous=''
+  for (const paper of ['coast','lake','plain']) {
+    await page.locator('#lab-backgrounds [data-paper='+paper+']').evaluate(n=>n.click())
+    const sample=await page.waitForFunction(([selector,paper,previous])=>{
+      const el=document.querySelector(selector)
+      const tone=['paper','north','south'].map(k=>el.style.getPropertyValue('--vq-switch-'+k))
+      const image=getComputedStyle(el.querySelector('.vq-adjust-path'),'::before').backgroundImage
+      if (paper==='plain') return !tone.some(Boolean) && !image.includes('data:image/png')
+      const shadow=getComputedStyle(el.querySelector('.vq-adjust-thumb'),'::after').boxShadow
+      if (!tone.every(Boolean) || !image.includes('data:image/png') || shadow==='none') return false
+      return tone[0]!==previous && tone[0]
+    },[selector,paper,previous])
+    previous=await sample.jsonValue()
+  }
+}
+
 export async function check(page) {
   await page.locator('#lab-scenery').evaluate(el=>{if (!el.checked) el.click()})
   await page.locator('[data-grade=L2]').evaluate(el=>el.click())
@@ -113,4 +135,5 @@ export async function check(page) {
   await toggle()
   await ready(page,'light')
   assert((await exposure(page)).every(({peak})=>peak>175))
+  await switchReflection(page)
 }

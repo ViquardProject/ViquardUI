@@ -6,6 +6,7 @@ import { adaptInk, clearInk, readingList } from './reading.js'
 import { tablePaper } from './table-paper.js'
 import { facet } from './facet.js'
 import { glassAllowed } from '../../dom/preferences.js'
+import { switchBounds, switchPaper, clearSwitchPaper } from './switch-paper.js'
 import { paintedBounds, trackMaterial, segmentSeam } from './live-rim.js'
 
 export interface GlassPlane {
@@ -32,7 +33,7 @@ export interface GlassSource {
 const shells = /* @__PURE__ */ [
   '[data-vq-rim]','.vq-crystal','.vq-btn','.vq-chip','.vq-step','.vq-format','.vq-choice',
   '.vq-pages','.vq-notice','.vq-nav-search form > div','.vq-drop','.vq-toolgroup','.vq-tools:not([data-style=plain],[data-style=inset])>button',
-  '.vq-adjust-segments','.vq-field','.vq-color','.vq-select','.vq-search-field','.vq-nav-rail',
+  '.vq-adjust-switch','.vq-adjust-segments','.vq-field','.vq-color','.vq-select','.vq-search-field','.vq-nav-rail',
   '.vq-calendar-open','.vq-local-time','.vq-nav-file [aria-haspopup]','.vq-nav-file button[aria-controls=vq-sidebar]','.vq-split > div','.vq-meter-track','.vq-data-strip',
   '.vq-nav-split [data-dock]','.vq-nav-folders .vq-nav-list','.vq-nav-route','.vq-nav-table','.vq-playing',
   '.vq-week input:enabled:not(:checked) + span','.vq-week [data-weekdays]',
@@ -46,7 +47,7 @@ const excluded = /* @__PURE__ */ [
   '[aria-disabled=true]',':disabled'
 ].join(',')
 
-function render(field:GlassScene,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number) {
+function render(field:GlassScene,b:DOMRect,radius:number,scale:number,dark:boolean,opacity:number,toggle?:HTMLElement) {
   const {source,card,crop,zoom} = field
   const {width:w,height:h} = b
   const canvas = document.createElement('canvas')
@@ -86,6 +87,7 @@ function render(field:GlassScene,b:DOMRect,radius:number,scale:number,dark:boole
       out[i+3]=Math.max(0,Math.min(1,d+.55))*mask*opacity
     }
   }
+  if (toggle) switchPaper(toggle,image)
   ctx.putImageData(image,0,0)
   return 'url("'+canvas.toDataURL()+'")'
 }
@@ -121,6 +123,7 @@ function releaseRay(el:HTMLElement,ray:Ray|undefined) {
   ray?.pinned?.release()
   ray?.releaseList?.()
   clearInk(el,ray?.labels)
+  if (el.matches('.vq-adjust-switch')) clearSwitchPaper(el)
   releaseLens(el)
 }
 
@@ -129,7 +132,8 @@ function surfaces(card: HTMLElement,bounds: DOMRect,crop: number) {
   const density = document.documentElement.dataset.tier==='L2' ? Math.min(2,Math.max(1.25,devicePixelRatio)) : 1
   for (const el of card.querySelectorAll<HTMLElement>(shells)) {
     if (el.closest(excluded) || el.parentElement?.closest(shells)) continue
-    let b = paintedBounds(el,el.getBoundingClientRect())
+    const toggle = el.matches('.vq-adjust-switch') ? el : undefined
+    let b = toggle ? switchBounds(toggle) : paintedBounds(el,el.getBoundingClientRect())
     // Tab and page hit areas are taller than their painted capsules.
     const faceLayer=el.matches('.vq-nav-rail[role=tablist]') ? '::after' :
       el.matches('.vq-page-control,.vq-adjust-segments') ? '::before' : undefined
@@ -142,12 +146,12 @@ function surfaces(card: HTMLElement,bounds: DOMRect,crop: number) {
         b.top>=bounds.bottom || b.bottom<=bounds.top) continue
     const css = getComputedStyle(el)
     if (css.visibility!=='visible' || css.position==='fixed' || (el.matches('.vq-crystal') && detached(el,card))) continue
-    const radius = faceLayer || css.borderTopLeftRadius.endsWith('%') ? Math.min(b.width,b.height)/2 :
+    const radius = toggle || faceLayer || css.borderTopLeftRadius.endsWith('%') ? Math.min(b.width,b.height)/2 :
       parseFloat(css.borderTopLeftRadius)||Math.min(b.height*.5,16)
     const scale = Math.min(density,Math.sqrt(42000/(b.width*b.height)))
     const key = [b.left-bounds.left,b.top-bounds.top,b.width,b.height,bounds.width,bounds.height,
       radius,crop,scale].map(v=>v.toFixed(2)).join('/')
-    entries.push({el,b,radius,scale,key})
+    entries.push({el,b,radius,scale,key,toggle})
   }
   return entries
 }
@@ -171,7 +175,7 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
   const aspect = Number(card.style.getPropertyValue('--vq-paper-aspect'))
   const entries = area.width>0 && area.height>0 ? surfaces(card,area,field?.crop ?? 0) : []
   for (const entry of entries) {
-    const {el,b,radius,scale}=entry
+    const {el,b,radius,scale,toggle}=entry
     const local=art.local?.(el)
     const data=local && read(local.canvas)
     const plane=local && data ? { source:data,card:local.bounds,crop:0,zoom:1 } : field
@@ -181,7 +185,7 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
     const join=next && neighbor && {src:neighbor,art:next.bounds,start:next.start-b.left}
     // Keep the accent dye dominant. The untinted shoulder can transmit
     // the actual image even when the reading area is heavily diffused.
-    const opacity = !local && el.matches('[data-glass=accent],.vq-primary') ? 58 : 250
+    const opacity = toggle ? 136 : !local && el.matches('[data-glass=accent],.vq-primary') ? 58 : 250
     const key=entry.key+'/'+[dark,opacity,document.documentElement.dataset.tier,plane.zoom,box.width,box.height,box.x-b.x,box.y-b.y,
       join && [join.start,join.art.width,join.art.height,join.art.x-b.x,join.art.y-b.y]].join('/')
     const previous=layers.get(el)
@@ -190,10 +194,10 @@ function project(card:HTMLElement,source:ImageData|undefined,layers:Layers,art:G
       stale.delete(el)
       continue
     }
-    const image = data ? pictureLens(el,b,radius,box,data,dark,join) : render(plane,b,radius,scale,dark,opacity)
+    const image = data ? pictureLens(el,b,radius,box,data,dark,join) : render(plane,b,radius,scale,dark,opacity,toggle)
     if (image) {
       stale.delete(el)
-      const labels=readable && !local ? adaptInk(el,plane,b) : undefined
+      const labels=readable && !local && !toggle ? adaptInk(el,plane,b) : undefined
       if(previous?.labels)for(const label of previous.labels)if(!labels?.includes(label))clearInk(label)
       previous?.releaseList?.()
       // The transport stays mounted when its tab row is hidden for seeking or desktop playback.

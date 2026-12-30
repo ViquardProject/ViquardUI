@@ -1,4 +1,5 @@
 @import './data-clock.css';
+@import './data-calendar-layer.css';
 
 .vq-calendar-line {
   display: grid;
@@ -84,8 +85,6 @@
   padding-block: 12px 9px;
   transform-origin: center;
 }
-/* Gecko follows the panel opacity even when it skips ::backdrop keyframes. */
-.vq-calendar::backdrop { background: #10101a0f; opacity: inherit; }
 [data-theme=dark] .vq-calendar {
   --vq-card: #242426;
   --vq-cal-edge: #ffffff26;
@@ -104,16 +103,6 @@
     --vq-cal-link: color-mix(in srgb,var(--vq-accent) 55%,var(--vq-ink));
   }
 }
-@media (prefers-reduced-motion:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
-    animation: vq-calendar-shade-in 180ms cubic-bezier(.169,0,.214,1);
-  }
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open][data-closing]::backdrop {
-    animation: vq-calendar-shade-out 230ms cubic-bezier(.264,0,.337,1) both;
-  }
-}
-@keyframes vq-calendar-shade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes vq-calendar-shade-out { from { opacity: 1; } to { opacity: 0; } }
 .vq-calendar-head, .vq-calendar-actions {
   display: flex;
   align-items: center;
