@@ -75,20 +75,38 @@ function attach(el:HTMLElement,p:PointerEvent): Target | undefined {
   return {el,rect,release,x:p.clientX,y:p.clientY,time:p.timeStamp,vx:0,vy:0}
 }
 
+function clearSurface(light:Target) {
+  light.glow?.cancel()
+  light.release?.()
+  light.el.removeAttribute('data-vq-shine')
+  for (const key of ['--vq-ray-x','--vq-ray-y','--vq-spec-strength']) light.el.style.removeProperty(key)
+}
+
+function releaseSurface(held:Target) {
+  if (held.release && held.el.matches('.vq-chip')) {
+    held.release()
+    held.release=undefined
+    held.el.dataset.vqShine='light'
+  }
+  return reflect(held,0)
+}
+
 export function radiance(root:HTMLElement,signal:AbortSignal) {
-  let light: Target | undefined, contact:HTMLElement | undefined, pending=0
+  let light: Target | undefined, contact:HTMLElement | undefined, pending=0, scrolled=false
   let point:PointerEvent | undefined, over:HTMLElement | undefined
   function clear() {
-    if (!light) return
-    light.glow?.cancel()
-    light.release?.()
-    light.el.removeAttribute('data-vq-shine')
-    for (const key of ['--vq-ray-x','--vq-ray-y','--vq-spec-strength']) light.el.style.removeProperty(key)
-    light = undefined
+    if (light) clearSurface(light)
+    light=undefined
   }
   function stop(event?: Event) {
-    // A queued scroll can arrive one frame after the next pointer sample.
-    if (event?.type === 'scroll' && point && event.timeStamp < point.timeStamp) return
+    // A scroll notification can follow a fresh hover, even with a newer
+    // timestamp. Check the actual hit once per frame after scrolling.
+    if (event?.type==='scroll' && point?.pointerType==='mouse' && !point.buttons) {
+      scrolled=true
+      pending ||= requestFrame(draw)
+      return
+    }
+    scrolled=false
     cancelFrame(pending)
     pending=0
     point=contact=over=undefined
@@ -97,10 +115,14 @@ export function radiance(root:HTMLElement,signal:AbortSignal) {
   function draw() {
     pending=0
     if (!over?.isConnected || !point || !glassAllowed()) return stop()
+    if (scrolled) {
+      scrolled=false
+      if (!over.contains(document.elementFromPoint(point.clientX,point.clientY))) return stop()
+      if (light?.el===over) light.rect=over.getBoundingClientRect()
+    }
     if (light?.el!==over) clear()
     light ??= attach(over,point)
-    // Keep the refraction map active in the dark. A moving pointer never
-    // becomes a light source on the reading surface.
+    // Dark surfaces keep their refraction map without a pointer light.
     if (light && document.documentElement.dataset.theme!=='dark') aim(light,point)
   }
   function sample(e:PointerEvent) {
@@ -108,8 +130,7 @@ export function radiance(root:HTMLElement,signal:AbortSignal) {
     const next = contact ?? e.target.closest<HTMLElement>(shellSelector)
     if (!next || !root.contains(next) || !glassAllowed() || next.closest(':disabled,[aria-disabled=true],[inert]')) return stop()
     if (e.type==='pointerdown') {
-      // Hover can cross a neighbouring chip as a row wraps. Only the
-      // captured chip owns the displacement map, for the duration of lift.
+      // Only the captured chip owns the displacement map during lift.
       if (light?.el===next && next.matches('.vq-chip')) clear()
       contact=next
     }
@@ -124,12 +145,7 @@ export function radiance(root:HTMLElement,signal:AbortSignal) {
     pending=0
     if (!light || light.el!==over || !glassAllowed() || document.documentElement.dataset.theme==='dark') return stop()
     const held=light
-    if (held.release && held.el.matches('.vq-chip')) {
-      held.release()
-      held.release=undefined
-      held.el.dataset.vqShine='light'
-    }
-    const fade=reflect(held,0)
+    const fade=releaseSurface(held)
     if(!fade) return stop()
     fade.onfinish=()=>{ if (held===light && held.strength===0) stop() }
   }
