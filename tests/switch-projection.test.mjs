@@ -193,6 +193,33 @@ test('an unpainted segment target adds no velocity, even across a long task', t 
   assert(!travel.busy())
 })
 
+test('a returning segment releases invisible optics before travel sleeps and can be grabbed again', t => {
+  const { node, signal, step } = rails(t)
+  let now = 20, left
+  t.mock.method(performance,'now',()=>now)
+  const shell = node(), thumb = node(shell), frames = []
+  thumb.addEventListener('vq-lens',e=>frames.push(e.detail))
+  const travel = selection(shell,x=>{ left=x })
+  const drag = lens(thumb,signal,'segments',undefined,travel)
+  drag.position(0,60,'direct')
+  drag(true,30,now,0)
+  step(now+=650)
+  assert.equal(frames.at(-1).lift,1)
+  drag(false,30,now,0)
+  drag.position(160,60,'settle')
+  step(now+=256)
+  assert(travel.busy())
+  assert.equal(frames.at(-1).active,false)
+  const count = frames.length
+  step(now+=32)
+  step(now+=32)
+  assert.equal(frames.length,count)
+  drag(true,left+30,now,0)
+  assert(frames.at(-1).active && frames.at(-1).claim)
+  step(now+=700)
+  assert.equal(left,160)
+})
+
 test('L2 can hand off the canvas to another thumb without losing CSS projection geometry', t => {
   const { node, signal, step } = rails(t)
   const path = node(), shell = node(path), thumb = node(shell)

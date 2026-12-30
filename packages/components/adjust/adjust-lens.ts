@@ -230,6 +230,8 @@ function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>, signal
 
 // Segment release is immediately followed by the final slot position.
 // Queue a free tick in case the selection has been removed during the gesture.
+// Travel and edge springs can outlast the visible lens. Return the shared
+// canvas at the switch cutoff while continuing to tick position and width.
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
   const lift = springChannel(), shape = dropMode(), edge = edgePull();
@@ -251,7 +253,7 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     const wave = full ? shape.tick(projected / (travel ? 780 : 980), now - last) : shape.reset();
     last = Math.max(now,last);
     const strain = wave * (travel ? .132 : .152) * geometry.margin + .105 * edge.strain();
-    const active = pressed || !!pending();
+    const active = pressed || !!settleAt || height > .02;
     const glow = shade(light, height, strain, projected, decorate, !active);
     if (!travel) {
       const focus = pressed || settleAt ? clamp((height - .22) / .72) : clamp(1 - (now - release) / 117);
