@@ -8,6 +8,9 @@
 #lab-workbench[data-paper=coast] { --paper: var(--coast); }
 #lab-workbench[data-paper=soft] { --paper: var(--lab-paper,var(--plain)); }
 #lab-workbench[data-paper=plain] .lab-viewport { --vq-control-art: none; }
+/* The isolated preview would otherwise paint the non-modal calendar
+   underneath the editor toolbar when the clock extends past the photo. */
+#lab-example:has(.vq-calendar[open]:not([data-touch])) { position: relative; z-index: 1; }
 #lab-example .lab-card {
   background: transparent;
   padding: 0;

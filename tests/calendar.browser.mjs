@@ -12,6 +12,29 @@ async function closed(page) {
   assert.equal(await page.locator('#C26 [aria-expanded=true][data-calendar]').count(), 0)
 }
 
+async function selectionMark(dialog) {
+  const mark = await dialog.locator('[aria-selected=true] button').evaluate(button => {
+    const style = getComputedStyle(button, '::before')
+    const box = button.parentElement
+    return {
+      width: parseFloat(style.width), height: parseFloat(style.height), radius: style.borderRadius,
+      hit: [button.offsetWidth, button.offsetHeight], cell: [box.clientWidth, box.clientHeight],
+      text: getComputedStyle(button).color, fill: style.backgroundColor
+    }
+  })
+  assert.deepEqual(mark.hit, mark.cell, 'The entire date must still be tappable')
+  assert.equal(mark.radius, '50%')
+  assert(Math.abs(mark.width - mark.height) < 1 && mark.width <= Math.min(...mark.cell) - 3,
+    'The selected date needs a circular mark with space around it')
+  assert.notEqual(mark.text, mark.fill)
+  const time = await dialog.locator('.vq-clock [data-active]').evaluate(input => {
+    const line = getComputedStyle(input.parentElement, '::after')
+    return [getComputedStyle(input).backgroundColor, parseFloat(line.height), parseFloat(line.width) / input.offsetWidth]
+  })
+  assert.equal(time[0], 'rgba(0, 0, 0, 0)')
+  assert(time[1] > 0 && time[1] <= 2 && time[2] > 0 && time[2] < 1, 'Use a short marker below the active time')
+}
+
 async function keyboard(page) {
   const start = page.locator('#C26 input').first()
   const original = await start.inputValue()
@@ -33,6 +56,7 @@ async function keyboard(page) {
   assert(await dialog.locator('.vq-calendar-head [data-earlier] + [data-today] + [data-later]').isVisible())
   assert.equal(await dialog.locator('[role=columnheader]').first().textContent(), '日')
   await regularText(dialog)
+  await selectionMark(dialog)
   assert.equal(await page.locator(date('2028-02-29')).evaluate(el => el === document.activeElement), true)
   // Deliver a pending page scroll between opening the calendar and crossing leap day.
   await page.evaluate(() => window.dispatchEvent(new Event('scroll')))
@@ -154,6 +178,7 @@ async function compact(page) {
   assert(await dialog.locator('.vq-calendar-actions [data-today]').isVisible())
   assert.equal(await dialog.locator('[role=columnheader]').first().textContent(), '周日')
   await regularText(dialog)
+  await selectionMark(dialog)
   assert.equal(await dialog.locator('[role=row]:visible').count(), 6) // 星期栏与闰年二月的五周
   const bounds = await dialog.boundingBox()
   assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 570)
@@ -167,10 +192,32 @@ async function compact(page) {
   await page.locator(startButton).click()
   await page.locator(date('2028-02-23')).click()
   await page.locator(date('2028-02-24')).click()
+  assert.equal(await dialog.locator('[aria-selected=true] button').getAttribute('data-date'), '2028-02-24')
+  assert.equal(await dialog.locator('button[data-endpoint]').getAttribute('data-date'), '2028-02-29')
+  assert.deepEqual(await dialog.locator('[data-between] button').allTextContents(), ['25', '26', '27', '28'])
   assert.deepEqual(await dialog.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.playState)), [])
   await dialog.locator('[data-accept]').click()
   await closed(page)
   assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-24T09:00')
+}
+
+async function workbench(page) {
+  await page.setViewportSize({ width: 1360, height: 900 })
+  await page.evaluate(() => { location.hash = 'C26' })
+  const trigger = page.locator('#lab-example ' + startButton)
+  await trigger.waitFor()
+  await trigger.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await trigger.click()
+  const dialog = page.locator(popup)
+  assert.equal(await dialog.getAttribute('data-touch'), null)
+  await selectionMark(dialog)
+  // A positioned editor toolbar below the preview used to intercept these clicks.
+  for (const part of await dialog.locator('.vq-clock input').all()) {
+    await part.click()
+    assert.equal(await part.getAttribute('data-active'), '')
+  }
+  await dialog.locator('[data-accept]').click()
+  await closed(page)
 }
 
 export async function check(page) {
@@ -179,4 +226,5 @@ export async function check(page) {
   await desktopDismissal(page)
   await desktop(page)
   await compact(page)
+  await workbench(page)
 }

@@ -151,6 +151,7 @@
     --lab-well: transparent;
     --vq-cal-wash: transparent;
     --vq-cal-link: color-mix(in srgb,var(--vq-ink) 85%,var(--vq-accent));
+    --vq-cal-digit: var(--edge);
     --vq-ink: #101116;
     --vq-muted: var(--vq-ink);
     --sf-sub: var(--vq-ink);
@@ -182,10 +183,6 @@
   #lab-main [data-vq-pane][data-glass-ink] .vq-clock > div {
     background: color-mix(in srgb,var(--edge) 12%,transparent);
     &:not(.vq-sf-search:focus-within) { box-shadow: inset 0 0 0 .7px color-mix(in srgb,currentColor 32%,transparent); }
-  }
-  #lab-main [data-vq-pane][data-glass-ink] .vq-clock input[data-active] {
-    background-color: var(--vq-accent);
-    color: var(--vq-on-accent);
   }
   #lab-main [data-vq-pane][data-glass-ink] [data-glass=control] { --vq-body-tint: var(--vq-control-mix); }
 }
