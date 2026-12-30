@@ -99,12 +99,22 @@ async function directDrag(page, { rail, read, move }) {
   await move(0)
   await page.mouse.down()
   await page.clock.runFor(450)
+  const rim = rail.locator('.vq-nav-rim')
+  const held = await rim.boundingBox()
   for (const target of [.12,.25,.5,.68,.33]) {
     await move(target)
     await page.clock.runFor(16)
     const { active, x } = await read()
     assert.equal(active,0)
     assert(Math.abs(x-target)<.016, 'pointer moved to '+target+' while the lens was at '+x)
+    if (target === .68) {
+      const fast = await rim.boundingBox()
+      assert(fast.width > held.width * 1.1 && fast.height < held.height, JSON.stringify({held,fast}))
+      if (await rail.evaluate(el=>el.matches('.vq-nav-dock'))) {
+        const print = await rail.locator('.vq-nav-face .vq-nav-print > span').first().boundingBox()
+        assert(print.height < fast.height * .96, 'the dock caption entered the refracted rim')
+      }
+    }
   }
   const pose = () => rail.evaluate(el => ['lifted','stretch'].map(k=>Number(el.style.getPropertyValue('--vq-'+k))))
   assert(Math.abs((await pose())[1])>.005)
