@@ -98,7 +98,7 @@ export async function check(page) {
     assert.deepEqual(states,['false','true'])
     await p.keyboard.press('Escape')
     await p.clock.runFor(700)
-    inspect(await p.evaluate(menuFrames, true))
+    inspect(await p.evaluate(menuFrames, { touch:true }))
     const source = p.locator('#C23 .vq-glass-source')
     await reveal(source)
     await tap(source)

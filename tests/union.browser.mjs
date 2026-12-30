@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { selectTier } from './motion-setup.mjs'
 
 const near = (value,expected) => assert(Math.abs(value - expected) < 1.2, value + ' vs ' + expected)
 const ready = async page => {
@@ -39,9 +40,8 @@ async function desktop(page, { pair, start, trigger, panel }) {
 }
 
 async function phone(page, { card, pair, trigger, panel }) {
-  await page.setViewportSize({width:393,height:854})
-  // A pending desktop scroll anchor can otherwise restore the old
-  // position after the phone scroll and force an upward menu.
+  await card.locator('[data-gap="0"]').tap()
+  await idle(page)
   await card.evaluate(async el=>{
     await new Promise(requestAnimationFrame)
     el.scrollIntoView({block:'start',behavior:'instant'})
@@ -146,15 +146,39 @@ async function constrained(page, { card, trigger, panel }) {
   assert(await panel.isHidden())
 }
 
-export async function check(page) {
-  await page.locator('[data-grade=L1]').click()
+function controls(page) {
   const card = page.locator('#C37')
   const pair = card.locator('.vq-union')
-  const group = { card,pair,start:pair.locator('[data-primary]'),trigger:pair.locator('[aria-haspopup=menu]'),
+  return { card,pair,start:pair.locator('[data-primary]'),trigger:pair.locator('[aria-haspopup=menu]'),
     panel:card.locator('.vq-union-menu') }
-  await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+}
+
+export async function check(page) {
+  await selectTier(page,'L1','desktop union')
+  const group = controls(page)
+  await group.card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   await desktop(page,group)
-  await phone(page,group)
-  await interrupt(page,group)
-  await constrained(page,group)
+  // Narrowing a mouse window must not turn its toolbar into a touch menu.
+  await page.setViewportSize({width:393,height:854})
+  await group.trigger.click()
+  await ready(page)
+  assert(await group.panel.evaluate(el=>el.hasAttribute('data-desktop')))
+  assert.equal(await group.pair.getAttribute('data-menu-origin'),null)
+  await page.keyboard.press('Escape')
+  await group.panel.waitFor({state:'hidden'})
+  const engine = page.context().browser()
+  if (engine.browserType().name() === 'firefox') return
+  const mobile = await engine.newPage({viewport:{width:393,height:854},hasTouch:true,isMobile:true})
+  try {
+    await mobile.goto(page.url())
+    await mobile.waitForSelector('html[data-ready=true]')
+    const touch = controls(mobile)
+    await selectTier(mobile,'L1','touch union')
+    await phone(mobile,touch)
+    await selectTier(mobile,'L1','touch reversal')
+    await interrupt(mobile,touch)
+    await constrained(mobile,touch)
+  } finally {
+    await mobile.close()
+  }
 }

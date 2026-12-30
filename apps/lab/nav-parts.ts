@@ -11,7 +11,7 @@ export function button(symbol: string, label: string, attrs = ''): string {
 }
 
 export function menuButton(id: string, label: string, text = ''): string {
-  return button('more', text, `aria-label="${label}" aria-haspopup="menu" aria-controls="${id}" aria-expanded="false"`)
+  return button('more', text, `data-vq-icon="more" aria-label="${label}" aria-haspopup="menu" aria-controls="${id}" aria-expanded="false"`)
 }
 
 export function popup(id: string, label: string, children: string): string {

@@ -108,3 +108,30 @@
 
 /* A narrow fine-pointer window changes levels on a shared outline. */
 .vq-nav-menu[data-fine][data-flow] > .vq-menu-outline { border-radius: inherit; }
+
+/* Keep the trigger's slot and focus target. A long press at a point
+   leaves the button intact, as do fine pointers and reduced motion. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    :is(.vq-menu-source,[data-vq-icon=more],[data-overflow])[aria-haspopup=menu][data-vq-open]:not([data-vq-context],[data-fine]) {
+    opacity: 0;
+  }
+  .vq-nav-menu[data-flow=bead] > button {
+    animation-duration: 210ms;
+    animation-delay: 126ms;
+    animation-fill-mode: backwards;
+  }
+  .vq-nav-menu[data-contract] > button {
+    animation-duration: 195ms;
+    animation-delay: 66ms;
+    animation-fill-mode: backwards;
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-nav-menu[data-contract] > button { animation-name: vq-menu-ink, vq-menu-bend; }
+  .vq-nav-menu[data-contract] > :nth-child(1 of button:not([hidden])) { --vq-fold:var(--vq-menu-start,none); }
+  .vq-nav-menu[data-contract] > :nth-last-child(1 of button:not([hidden])) { --vq-fold:var(--vq-menu-end,none); }
+}
+@keyframes vq-menu-bend {
+  0%, 51% { filter:var(--vq-fold,none); }
+  64% { filter:none; }
+}

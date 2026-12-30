@@ -36,10 +36,10 @@
 #lab-example .lab-card-actions button {
   width: 34px;
   height: 34px;
-  opacity: 1;
   color: var(--vq-ink);
   border: 1px solid var(--gallery-rule);
 }
+#lab-example .lab-card-actions button:not([data-vq-open]) { opacity: 1; }
 #lab-example .lab-card-actions svg { width: 18px; height: 18px; }
 @media (max-width:900px), (any-pointer:coarse) {
   #lab-example .lab-card-actions button { min-width: 44px; min-height: 44px; }

@@ -153,7 +153,7 @@ function card(demo: Demo, index:number) {
         <a class="lab-source" href="#${demo.id}" aria-label="编辑${demo.title}代码" data-vq-tip="编辑代码">${glyph('code',21)}</a>
         <button type="button" class="lab-write vq-action" data-vq-elastic="inline" aria-haspopup="dialog" aria-label="编辑${demo.title}文字" data-vq-tip="编辑文字">${icon('edit',16)}</button>
         <button class="lab-reset vq-action" data-vq-elastic="inline" aria-label="重置${demo.title}" data-vq-tip="重置">${icon('rotate', 16)}</button>
-        <button class="lab-more vq-action" data-vq-elastic="inline" aria-label="${demo.title}的操作" data-vq-tip="更多操作" aria-keyshortcuts="Shift+F10">${glyph('dots-three',20)}</button>
+        <button class="lab-more vq-action" data-vq-icon="more" data-vq-elastic="inline" aria-label="${demo.title}的操作" data-vq-tip="更多操作" aria-keyshortcuts="Shift+F10">${glyph('dots-three',20)}</button>
       </div>
     </div>
     <div class="lab-stage" tabindex="-1">${demo.html}</div>
