@@ -11,14 +11,9 @@ export interface MenuPoint {
 
 export type Box = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>
 
-function source(trigger: HTMLElement, at?: MenuPoint): Box {
-  if (at) return { left: at.x - 12, top: at.y - 12, width: 24, height: 24 }
-  return trigger.getBoundingClientRect()
-}
-
 // The small unstyled consumer uses the system fade. The enhanced
 // stylesheet and prepareOptics install the full deformation together.
-type Curve = (start:Box,end:Box,compact:boolean,panel:HTMLElement)=>Keyframe[]
+type Curve = (trigger:HTMLElement,at:MenuPoint|undefined,box:Box,compact:boolean,panel:HTMLElement,before?:Box)=>Keyframe[]
 export const menuCurves: {open:Curve, dismiss:Curve, read:(node:HTMLElement)=>DOMRect} = {
   read: node => node.getBoundingClientRect(),
   open: () => [{opacity:0},{opacity:1}],
@@ -30,11 +25,10 @@ function opening(panel: HTMLElement, trigger: HTMLElement, play: (box: Box, fram
   const end = panel.getBoundingClientRect()
   if (!end.width || !end.height) return
   if (!direction && panel.hasAttribute('data-fine')) return desktopMenu.enter(panel)
-  const start = before || source(trigger, at)
   const contract = !before && !at && trigger.classList.contains('vq-menu-source')
   panel.dataset.flow = !direction ? 'open' : direction > 0 ? 'forward' : 'back'
   panel.toggleAttribute('data-contract', contract)
-  play(end, menuCurves.open(start, end, contract, panel), contract ? motion.present.ms + motion.select.ms : motion.morph.ms)
+  play(end, menuCurves.open(trigger, at, end, contract, panel, before), contract ? motion.present.ms + motion.select.ms : motion.morph.ms)
 }
 
 function outline(panel: HTMLElement, box: Box) {
@@ -90,7 +84,7 @@ export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: Abo
     const start = current()
     if (start && start.width && enabled(true) && !signal.aborted) {
       const compact = enabled() && !point && !panel.hasAttribute('data-fine') && trigger.classList.contains('vq-menu-source')
-      const frames = menuCurves.dismiss(start, source(trigger, point), compact, panel)
+      const frames = menuCurves.dismiss(trigger, point, start, compact, panel)
       const ghost = trail.leave(panel, compact ? 'touch' : 'desktop', frames, compact ? msFor.touchExit : msFor.exit, start)
       columns.dismiss()
       stop()

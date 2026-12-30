@@ -17,25 +17,31 @@ export function visibleAnchor(node: Element, box: DOMRect) {
   return visibleBox(box, { left, top, width:right-left, height:bottom-top })
 }
 
-/** A callout follows its anchor until the trigger leaves the viewport. Dismiss a command menu on scroll. */
-export function followAnchor(trigger: HTMLElement, signal: AbortSignal, place: () => void, close: () => void, menu: boolean) {
-  const x = scrollX, y = scrollY
-  let frame = 0
+function scrollOwner(trigger: HTMLElement, signal: AbortSignal, change: (event: Event) => void) {
   window.addEventListener('scroll', event => {
-    if (event.target instanceof Element) {
-      if (!event.target.contains(trigger)) return
-    }
-    // Firefox can settle by one CSS pixel after bringing a keyboard trigger into view.
-    // Compare with the opening position so incremental scrolling still dismisses the menu.
-    else if (menu && Math.abs(x - scrollX) <= 1 && Math.abs(y - scrollY) <= 1) return
-    if (menu) return close()
+    if (!(event.target instanceof Element) || event.target.contains(trigger)) change(event)
+  }, { signal, capture: true, passive: true })
+}
+
+/** Dismiss a menu on scroll. Firefox can settle by one CSS pixel after keyboard focus. */
+export function closeOnScroll(trigger: HTMLElement, signal: AbortSignal, _place: () => void, close: () => void) {
+  const x = scrollX, y = scrollY
+  scrollOwner(trigger,signal,event=>{
+    if (event.target instanceof Element || Math.abs(x-scrollX)>1 || Math.abs(y-scrollY)>1) close()
+  })
+}
+
+/** Follow a callout until its anchor leaves the viewport. */
+export function followAnchor(trigger: HTMLElement, signal: AbortSignal, place: () => void, close: () => void, menu = false) {
+  if (menu) return closeOnScroll(trigger,signal,place,close)
+  let frame = 0
+  scrollOwner(trigger,signal,()=>{
     if (!frame) frame = requestFrame(() => {
       frame = 0
       const box = trigger.getBoundingClientRect()
       if (box.bottom <= 0 || box.top >= innerHeight || !box.width) close()
       else place()
     })
-  }, { signal, capture: true, passive: true })
+  })
   signal.addEventListener('abort', () => cancelFrame(frame), { once: true })
 }
-

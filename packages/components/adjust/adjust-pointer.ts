@@ -5,6 +5,7 @@ export interface Session {
   input: HTMLInputElement;
   move(x: number, timeMs: number): void;
   pause?(): void;
+  sample?(event: PointerEvent): void;
   rebase(x: number): void;
   finish(action: 'tap' | 'drag' | 'cancel'): void;
 }
@@ -104,6 +105,7 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     const decision = dragging ? 'drag' : intent(event.clientX - clientX, event.clientY - clientY, pointerType === 'touch');
     if (decision === 'cancel' || !host.isConnected || session.input.matches(':disabled')) return finish('cancel');
     dragging = decision === 'drag';
+    if (dragging) session.sample?.(event);
     pending = event.clientX;
     if (event.type === 'pointerup') {
       cancelFrame(frame);
@@ -156,6 +158,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
       session.finish('cancel');
       return;
     }
+    session.sample?.(event);
     active = gesture(host, event, session, () => { active = undefined; });
   }
 

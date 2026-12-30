@@ -4,7 +4,8 @@ import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { motionAllowed as animated, glassAllowed, watchPreferences } from '../../dom/preferences.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
-import { dropMode, filteredSpeed, controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
+import { swipeShape } from '../shared/swipe.js'
+import { controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
 import { switchProjection } from './adjust-optics.js';
 import { controlMotion as motion } from '../../tokens/index.js';
 
@@ -83,12 +84,14 @@ function emit(light: Light, active: boolean, lift: number) {
 function shade(light: Light, lift: number, strain: number, speed: number, decorate?: Decorate, settled = false) {
   const { element, contact, kind } = light;
   const segment = kind === 'segments', toggle = kind === 'switch', compact = toggle && !animated();
-  const progress = clamp(lift / (toggle ? .95 : 1));
+  // The first trough of the lift spring is .99156 at 267 ms. Finish the
+  // fade before that height so the backing stays clear throughout recoil.
+  const progress = clamp(lift / (toggle ? .95 : .99));
   const blend = progress * progress * (3 - 2 * progress);
   // Opacity is bounded. The physical shell is allowed to overshoot.
   const heightGain = clamp(lift, toggle ? -.035 : 0, 1.19);
   // Preserve area when the material stretches in the direction of travel.
-  const stretch = 1 + clamp(strain, -.164, .172) * blend;
+  const stretch = 1 + clamp(strain, -.18, .32) * blend;
   // A quality change can remove the optical plane mid-drag. Keep the
   // captured silhouette in place even when only the CSS light remains.
   const width = (1 + heightGain * (compact ? .1 : segment ? .32 : dimensions.width - 1)) * stretch;
@@ -234,9 +237,9 @@ function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>, signal
 // canvas at the switch cutoff while continuing to tick position and width.
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
-  const lift = springChannel(), shape = dropMode(), edge = edgePull();
+  const lift = springChannel(), shape = swipeShape(), edge = edgePull();
   const light = lighting(element, kind), geometry = railGeometry(light, edge, signal);
-  let velocity = 0, time = 0, last = 0, x = 0, pressed = false, settleAt = 0, release = -Infinity, selectAt = 0;
+  let pressed = false, settleAt = 0, release = -Infinity, selectAt = 0;
   const request = frames(signal, paint);
   const pending = () => settleAt || lift.busy() || (travel && travel.busy()) || edge.busy()
   watchPreferences(() => { if (pressed || light.active || pending()) paint(performance.now()) }, signal)
@@ -248,13 +251,12 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
       settleAt = 0;
     }
     const pull = edge.tick(now, !glassAllowed());
-    const speed = full ? filteredSpeed(velocity, 0, now - time) : 0;
-    const projected = speed + (travel ? travel.tick(now, pull, light) : 0), height = lift.tick(now, !full);
-    const wave = full ? shape.tick(projected / (travel ? 780 : 980), now - last) : shape.reset();
-    last = Math.max(now,last);
-    const strain = wave * (travel ? .132 : .152) * geometry.margin + .105 * edge.strain();
+    const moving = travel ? travel.tick(now, pull, light) : 0, height = lift.tick(now, !full);
+    const wave = full ? shape.tick(now, pressed ? 0 : moving/780) : shape.reset();
+    const speed = shape.speed();
+    const strain = wave * (travel ? .285 : .32) * geometry.margin + .105 * edge.strain();
     const active = pressed || !!settleAt || height > .02;
-    const glow = shade(light, height, strain, projected, decorate, !active);
+    const glow = shade(light, height, strain, moving + speed, decorate, !active);
     if (!travel) {
       const focus = pressed || settleAt ? clamp((height - .22) / .72) : clamp(1 - (now - release) / 117);
       geometry.paintTrack(now, glow, clamp(-speed * .0016, -1.8, 1.8), focus, full, pull);
@@ -262,16 +264,10 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     emit(light, active, glow);
     if (full && (pending() || speed || shape.busy() || geometry.busy())) request();
   }
-  function update(active: boolean, point: number, ms: number, value: number, reversed = false, crossing = false) {
+  function update(active: boolean, ms: number, value: number, reversed = false, crossing = false) {
     if (signal.aborted) return;
     const now = performance.now();
     if (active && !pressed) light.claim = true;
-    if (active) {
-      const dt = ms - time;
-      velocity = pressed ? filteredSpeed(dt > 70 ? 0 : velocity, point - x, Math.min(dt, 40)) : 0;
-      time = ms;
-      x = point;
-    }
     pressed = active;
     light.value = value;
     light.reversed = reversed;
@@ -290,5 +286,5 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     if (mode !== 'drag' && mode !== 'grab') paint(now);
     selectAt = mode === 'select' && travel.busy() ? now : 0;
   }
-  return Object.assign(update, { position, bounds: geometry.bounds, pickup: geometry.pickup, touch: contactPoint(light), pause: request.pause, catchUp: travel && travel.catchUp });
+  return Object.assign(update, { position, sample: shape.sample, bounds: geometry.bounds, pickup: geometry.pickup, touch: contactPoint(light), pause: request.pause, catchUp: travel && travel.catchUp });
 }

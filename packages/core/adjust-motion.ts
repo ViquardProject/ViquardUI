@@ -109,9 +109,11 @@ export function dropMode(toggle = false) {
     const u = toggle ? clamp(speed, -.84, .84) : Math.tanh(speed);
     quiet = Math.abs(u) < .001 ? quiet + dt : 0;
     if (quiet && (quiet > (toggle ? 650 : 490) || Math.hypot(strain, rate / 31) < .002)) return reset();
-    // The short switch follows the longer, single measured compression.
-    // A direct reversal can interrupt it before the first trough.
-    if (!toggle || previous*u < 0) rate += (u - previous) * previous * (toggle ? 5 : 24);
+    // A stretched drop can absorb a stronger reversal. Reduce the impulse
+    // as it compresses, so successive flicks cannot pin it at the trough.
+    const impulse = (u - previous) * previous;
+    if (!toggle) rate += Math.max(Math.min(0, -14 - 34 * strain), 24 * impulse);
+    else if (previous*u < 0) rate += 5 * impulse;
     previous = u;
     const { omega, damping } = controlMotion.switchDeform;
     const target = toggle ? Math.abs(u) : .72 * u*u;

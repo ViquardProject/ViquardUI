@@ -1,15 +1,22 @@
+import { preparePullLight } from '../shared/panel-pull.js'
 import { seatCurve, expandCurve, contactCurve, revealCurve } from '../../tokens/timing.js'
 import { desktopMenu } from './nav-menu-trail.js'
 import { desktopFlight } from './nav-menu-desktop.js'
-import { menuCurves, type Box } from './nav-menu.js'
+import { menuCurves, type Box, type MenuPoint } from './nav-menu.js'
+
+function source(trigger: HTMLElement, at?: MenuPoint): Box {
+  if (at) return { left: at.x - 12, top: at.y - 12, width: 24, height: 24 }
+  return trigger.getBoundingClientRect()
+}
 
 // Installed with the full material. A consumer of base.css only needs
 // ordinary transitions and the keyboard/pointer routing for nested commands.
 export function prepareMenuCurves() {
+  preparePullLight()
   desktopMenu.enter = desktopMenu.leave = desktopFlight
   desktopMenu.copySurface = copySurface
-  menuCurves.open = entry
-  menuCurves.dismiss = exitFrames
+  menuCurves.open = (trigger,at,end,compact,panel,before) => entry(before || source(trigger,at),end,compact,panel)
+  menuCurves.dismiss = (trigger,at,start,compact,panel) => exitFrames(start,source(trigger,at),compact)
   menuCurves.read = sample
 }
 

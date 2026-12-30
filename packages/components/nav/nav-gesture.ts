@@ -2,6 +2,7 @@ import { intent } from '../../core/adjust.js'
 export interface Lens {
   readonly commit: (slot: number) => void
   readonly press: (slot: number, point: number, event: PointerEvent, pitch: number, left: number) => number
+  readonly sample?: (event: PointerEvent) => void
   readonly track: (slot: number, width: number, beyond: number) => void
   readonly release: (tap?: boolean) => void
 }
@@ -34,6 +35,7 @@ function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: Pointe
   if (!width) return
   const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
   const point = slot + (event.clientX - left - width / 2) / pitch
+  lens.sample?.(event)
   const start = lens.press(slot, point, event, pitch, left)
   return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start, origin: point,
     offset: event.pointerType==='touch' && start!==slot ? 0 : point - start, owner, moved: false }
@@ -73,13 +75,14 @@ function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => vo
   document.addEventListener('keydown', cancel, { signal: options.signal, capture:true })
 }
 
-function track(input: Touch, x: number, count: number, lens?: Lens) {
-  const delta = (x - input.x) / input.width
+function track(input: Touch, event: PointerEvent, count: number, lens: Lens, release = false) {
+  lens.sample?.(event)
+  const delta = (event.clientX - input.x) / input.width
   // Carry the initial grab offset into motion, blending it out over one slot.
   // On release only the fixed hit cells decide, independently of lens inertia.
-  const point = lens ? input.start + delta + input.offset * Math.min(1, Math.abs(delta)) : input.origin + delta
+  const point = release ? input.origin + delta : input.start + delta + input.offset * Math.min(1, Math.abs(delta))
   const slot = Math.max(0, Math.min(count - 1, point))
-  if (lens) {
+  if (!release) {
     const width = Math.abs(input.width)
     lens.track(slot, width, (point - slot) * width)
   }
@@ -139,7 +142,7 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
       if (!touch.moved) return
       bar.setAttribute('data-vq-track', '')
     }
-    track(touch, event.clientX, items.length, lens)
+    track(touch, event, items.length, lens)
   }
   function up(event: PointerEvent) {
     if (!touch || event.pointerId !== touch.id) return
@@ -151,7 +154,7 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
       if (direction==='cancel') return cancel()
       if (direction==='wait') { end(); blockClick = false; lens.release(true); return }
     }
-    activate(bar, items[track(touch, event.clientX, items.length)]!, gesture)
+    activate(bar, items[track(touch, event, items.length, lens, true)]!, gesture)
     cancel()
   }
   signal.addEventListener('abort', cancel, { once: true })

@@ -1,3 +1,4 @@
+import { followAnchor } from '../../dom/anchor.js'
 import { clamp } from '../../core/geometry.js'
 import { anchor } from './nav-popup.js'
 import { menuMotion } from './nav-menu.js'
@@ -49,9 +50,14 @@ export function unionMenu(pair: HTMLElement, panel: HTMLElement, signal: AbortSi
   if (!trigger || !menu) throw new Error('Missing union trigger or menu')
   const movement = pairMotion(pair,trigger,panel,menu,signal)
   const position = () => align(pair,trigger,panel)
-  const layer = anchor(trigger,panel,signal,undefined,(_panel,_kind,enter,done) => {
-    movement.run(enter,done)
-  },position)
+  const layer = anchor(trigger,panel,signal,undefined,{
+    watch: followAnchor,
+    place: position,
+    draw(enter,done) {
+      if (!enter) panel.inert = true
+      movement.run(enter,done)
+    }
+  })
   const shared = menuMotion(trigger,menu,signal)
   const controls = { ...shared, reveal: () => {}, stop:movement.finish }
   bindMenu(trigger,menu,signal,action,controls,layer)

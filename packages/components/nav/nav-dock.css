@@ -25,7 +25,10 @@
   --sx: calc(var(--vq-dock-width) + var(--vq-lifted) * var(--vq-dock-growth) + var(--vq-stretch) * var(--vq-dock-stretch));
   --sy: calc(1 + var(--vq-lifted) * var(--vq-dock-rise) - var(--vq-stretch) * var(--vq-dock-squeeze));
   --vq-magnify: calc((1 + var(--spread)) / var(--sx));
-  --tall: calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / var(--sy));
+  /* The held artwork occupies 92.5% of the lifted height. As the glass
+     flattens, limit both axes together so the caption clears the rim. */
+  --vq-dock-fit: clamp(1, var(--sy) * .925, 1 + var(--vq-lifted) * var(--vq-dock-zoom));
+  --tall: calc(var(--vq-dock-fit) / var(--sy));
 }
 [data-theme="dark"] .vq-nav-edge .vq-nav-dock[data-vq-liquid] {
   border-color: #ffffff18;
@@ -111,7 +114,7 @@
     inset 0 -2px 3px #fff8, 0 4px 9px #16162216;
 }
 .vq-nav-dock .vq-nav-face .vq-nav-print > span {
-  transform: scaleX(calc((1 + var(--vq-lifted) * var(--vq-dock-zoom)) / (1 + var(--spread))));
+  transform: scaleX(calc(var(--vq-dock-fit) / (1 + var(--spread))));
 }
 
 /* The substrate passes below the selected ink. Its central pixels have
