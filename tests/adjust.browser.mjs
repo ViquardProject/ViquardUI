@@ -140,7 +140,7 @@ async function pullSegments(page) {
   assert.deepEqual(await checked(page, 'C08'), ['周']);
   await page.mouse.up();
   assert.deepEqual(await checked(page, 'C08'), ['日']);
-  await page.locator('#C08 canvas').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('#C08 canvas'));
   await waitAt(false);
   await page.mouse.move(left, y);
   await page.mouse.down();
@@ -195,6 +195,27 @@ async function moveTo(page, x, y) {
   assert.equal(await page.locator('html').getAttribute('data-tier'),'L1','Segment drag lost its active tier');
 }
 
+async function liftedRail(page) {
+  const sample = await page.locator('#C08 .vq-segment-seam').evaluate(canvas => {
+    const host = canvas.closest('.vq-adjust-segments');
+    const box = canvas.getBoundingClientRect();
+    const track = getComputedStyle(host,'::before');
+    const rail = host.offsetHeight-parseFloat(track.top)-parseFloat(track.bottom);
+    const slot = host.querySelector('label').getBoundingClientRect().width;
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d').getImageData(0,0,width,height);
+    let split = 0, centre = 0;
+    for (let y=0,k=0;y<height;y++) for (let x=0;x<width;x++,k+=4) {
+      if (!data[k+3]) continue;
+      if (Math.abs(y/height-.5)<.2 && Math.abs(x/width-.5)<.25) centre++;
+      if (data[k+3]>18 && Math.abs(data[k]-data[k+2])>25) split++;
+    }
+    return { split, centre, h:box.height/rail, w:box.width/slot };
+  });
+  assert(sample.h>1.14 && sample.h<1.36 && sample.w>1.12 && sample.w<1.37, JSON.stringify(sample));
+  assert(sample.split>4 && sample.centre===0, JSON.stringify(sample));
+}
+
 async function segments(page) {
   const slots = page.locator('#C08 .vq-adjust-slot');
   const [x, y] = await center(slots.nth(1));
@@ -214,6 +235,7 @@ async function segments(page) {
   await page.waitForFunction(() => Number(document.querySelector('#C08 .vq-adjust-thumb')
     .style.getPropertyValue('--vq-lens-glow')) > 0.99);
   const held = await ink(page);
+  await liftedRail(page);
   await moveTo(page, x + (end - x) * .55, y);
   const crossing = await ink(page);
   if (process.argv.includes('--visual')) {
@@ -231,7 +253,7 @@ async function segments(page) {
   await page.mouse.up();
   assert.deepEqual(await checked(page, 'C08'), ['月']);
   assert.equal(await page.evaluate(() => document.activeElement.value), '月');
-  await page.locator('#C08 canvas').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('#C08 canvas'));
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(await checked(page, 'C08'), ['周']);
   assert.equal(await page.evaluate(() => document.activeElement.value), '周');
@@ -302,9 +324,9 @@ async function releaseInk(page) {
   await tier('L1');
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await control.locator('canvas').waitFor({ state: 'attached' });
+  await control.locator('canvas.vq-adjust-glyphs').waitFor({ state: 'attached' });
   await tier('L0');
-  await control.locator('canvas').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => !document.querySelector('#C08 canvas'));
   assert.equal(await control.getAttribute('data-glyphs'), null);
   await page.mouse.move(target, y);
   await page.keyboard.press('Escape');

@@ -7,6 +7,8 @@ async function localLight(page, selector) {
   const {x,y,width,height}=await node.boundingBox()
   const sample=async pos=>{
     await page.mouse.move(x+pos*width,y+height*.5)
+    // A native scroll notification need not arrive before the first hover.
+    if (pos===.28) await page.evaluate(()=>document.dispatchEvent(new Event('scroll')))
     await page.clock.runFor(42)
     return node.evaluate(el=>{
       const s=getComputedStyle(el),surface=el.matches('.vq-btn,.vq-chip')?'::before':null
@@ -16,6 +18,14 @@ async function localLight(page, selector) {
   }
   const a=await sample(.28),b=await sample(.72)
   assert(a.active && a.light && b.light && b.x-a.x>20,selector+' '+JSON.stringify([a,b]))
+  if (selector.startsWith('#C24 ')) {
+    await page.evaluate(()=>new Promise(resolve=>{
+      document.addEventListener('scroll',()=>resolve(),{once:true})
+      window.scrollBy({top:160,behavior:'instant'})
+    }))
+    await page.clock.runFor(42)
+    assert.equal(await node.getAttribute('data-vq-shine'),null)
+  }
   await page.mouse.move(2,2)
   await page.clock.runFor(50)
   assert.equal(await node.getAttribute('data-vq-shine'),null)

@@ -95,7 +95,7 @@ async function keyboard(page) {
   assert.equal(await page.locator(date('2027-02-29')).count(), 0)
   await page.keyboard.press('Enter')
   await closed(page)
-  assert.equal(await start.inputValue(), '2027-02-28T09:00')
+  assert.equal(await start.inputValue(), '2027-02-28 09:00')
   await page.locator('#C26 [type=reset]').click()
   assert.equal(await start.inputValue(), original)
 }
@@ -134,7 +134,7 @@ async function desktop(page) {
   await page.locator(popup + ' [data-earlier]').click()
   await page.locator(date('2028-02-28')).click()
   await closed(page)
-  assert.equal(await end.inputValue(), '2028-02-28T10:00')
+  assert.equal(await end.inputValue(), '2028-02-28 10:00')
   await page.locator('#C26 [type=submit]').click()
   assert.equal(await end.getAttribute('aria-invalid'), 'true')
   await end.fill('2028-02-29T15:20')
@@ -143,9 +143,9 @@ async function desktop(page) {
   await page.locator(endButton).click()
   await page.locator(date('2028-03-02')).click()
   await closed(page)
-  assert.equal(await end.inputValue(), '2028-03-02T15:20')
+  assert.equal(await end.inputValue(), '2028-03-02 15:20')
   await page.locator('#C26 [type=reset]').click()
-  assert.equal(await end.inputValue(), '2028-02-29T15:20')
+  assert.equal(await end.inputValue(), '2028-02-29 15:20')
 }
 
 async function swipe(page) {
@@ -185,7 +185,7 @@ async function compact(page) {
   if (page.context().browser().browserType().name() === 'chromium') await swipe(page)
   else await dialog.locator('[data-later]').click()
   await page.locator(date('2028-03-02')).click()
-  assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-29T09:00')
+  assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-29 09:00')
   await dialog.locator('[data-dismiss]').click()
   await closed(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -198,7 +198,7 @@ async function compact(page) {
   assert.deepEqual(await dialog.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.playState)), [])
   await dialog.locator('[data-accept]').click()
   await closed(page)
-  assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-24T09:00')
+  assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-24 09:00')
 }
 
 async function workbench(page) {
@@ -220,6 +220,59 @@ async function workbench(page) {
   await closed(page)
 }
 
+async function variants(page) {
+  const root = page.locator('#lab-example #C26')
+  const mode = root.locator('[data-date-kind]')
+  const range = root.locator('[data-date-range]')
+  const form = root.locator('form')
+  const start = form.locator('[name=start]')
+  const end = form.locator('[name=end]')
+  const dialog = root.locator('dialog')
+  const values = () => form.evaluate(el => Object.fromEntries(new FormData(el)))
+  for (const [kind, initial, selected, later] of [
+    ['datetime', '2028-02-22T09:30', '2028-02-23 09:31', '2028-02-23T10:00'],
+    ['date', '2028-02-22', '2028-02-23', '2028-02-24'],
+    ['time', '09:30', '09:31', '10:00'],
+  ]) {
+    await mode.selectOption(kind)
+    await range.click()
+    assert.equal(await end.count(), 0)
+    await start.fill(initial)
+    assert.equal(await start.inputValue(), initial.replace('T', ' '))
+    await start.press('Alt+ArrowDown')
+    assert.equal(await dialog.locator('[role=grid]').count(), kind === 'time' ? 0 : 1)
+    assert.equal(await dialog.locator('.vq-clock').count(), kind === 'date' ? 0 : 1)
+    if (kind !== 'time') await page.locator(date('2028-02-23')).click()
+    if (kind !== 'date') {
+      await dialog.getByRole('spinbutton', { name: '分钟' }).press('ArrowUp')
+      assert.equal(await start.inputValue(), initial.replace('T', ' '))
+      await dialog.locator('[data-accept]').click()
+    }
+    await closed(page)
+    const saved = selected.replace(' ', 'T')
+    assert.equal(await start.inputValue(), selected)
+    assert.deepEqual(await values(), { start: saved })
+    await range.click()
+    assert.equal(await start.inputValue(), selected)
+    await end.fill(initial)
+    await form.locator('[type=submit]').click()
+    assert.equal(await end.getAttribute('aria-invalid'), 'true')
+    await end.fill(later)
+    await form.locator('[type=submit]').click()
+    assert.deepEqual(await values(), { start: saved, end: later })
+    await start.fill(initial)
+    await form.locator('[type=reset]').click()
+    assert.equal(await start.inputValue(), selected)
+  }
+  await page.locator(endButton).click()
+  await dialog.getByRole('spinbutton', { name: '小时' }).press('ArrowDown')
+  await dialog.locator('[data-dismiss]').click()
+  await closed(page)
+  assert.equal(await end.inputValue(), '10:00')
+  await mode.selectOption('datetime')
+  assert.deepEqual(await values(), { start: '2028-02-23T09:31', end: '2028-02-23T10:00' })
+}
+
 export async function check(page) {
   await page.locator('#C26').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await keyboard(page)
@@ -227,4 +280,5 @@ export async function check(page) {
   await desktop(page)
   await compact(page)
   await workbench(page)
+  await variants(page)
 }

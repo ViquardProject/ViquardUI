@@ -127,7 +127,7 @@
 #lab-example #C37 .lab-stage::before { inset-inline: -10px; max-width: 1180px; margin-inline: auto; }
 #lab-example :is(.lab-example,.lab-write,.lab-caption) { display: none; }
 #lab-example .lab-heading { padding-inline: 0; }
-#lab-main[data-editing] > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
+body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
 #lab-stage-tools { display: contents; }
 #lab-zoom, #lab-backgrounds {
   position: absolute;
@@ -190,7 +190,7 @@
   justify-self: end;
   margin-inline-end: var(--inset);
 }
-body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
+body[data-preview-zoom] { overflow: hidden; }
 @media (min-width: 901px) and (max-height: 820px) {
   #lab-workbench { padding-top: 22px; }
   #lab-intro { margin: 7px 0 18px; }

@@ -2,7 +2,7 @@ import { word } from '../shared/copy.js'
 import { listen } from './data-events.js'
 import { monthMotion, trackCalendar } from './data-calendar-motion.js'
 import { bindClock } from './data-clock.js'
-import { localValue } from './data-local.js'
+import { localKind, localValue } from './data-local.js'
 
 /** 只对年月日做历法运算。datetime-local 的时分从不进入时区转换。 */
 function dayOf(year: number, month: number, day: number): Date {
@@ -79,7 +79,7 @@ function makeCells(grid: HTMLElement, months: boolean, touch: boolean) {
 interface CalendarModel {
   panel: HTMLDialogElement
   field: HTMLInputElement
-  other: HTMLInputElement
+  other: HTMLInputElement | undefined
   isStart: boolean
   touch: boolean
   apply: () => void
@@ -116,17 +116,17 @@ export class CalendarGrid {
     const today = this.today = keyOf(dayOf(now.getFullYear(), now.getMonth() + 1, now.getDate()))
     this.min = (field.dataset.min || field.min).slice(0, 10) || '0001-01-01'
     this.max = (field.dataset.max || field.max).slice(0, 10) || '9999-12-31'
-    this.peer = localValue(other).slice(0, 10)
+    this.peer = other ? localValue(other).slice(0, 10) : ''
     this.role = word(panel,model.isStart ? 'peerEnd' : 'peerStart')
     const value = localValue(field)
-    this.time = value.slice(11) || field.defaultValue.match(/T([01]\d|2[0-3]):[0-5]\d/)?.[0].slice(1) || '00:00'
+    this.time = localKind(field) === 'date' ? '' : value.slice(11) || localValue(field, field.defaultValue).slice(11) || '00:00'
     this.rtl = getComputedStyle(panel).direction === 'rtl' ? -1 : 1
     this.animate = monthMotion(grid, signal)
     this.cursor = this.selected = this.limit(value.slice(0, 10) || today)
     const label = word(panel,model.isStart ? 'startTime' : 'endTime')
-    bindClock(panel, this.time, label, signal, next => {
+    if (this.time) bindClock(panel, this.time, label, signal, next => {
       this.time = next
-      this.preview.textContent = this.selected + '  ' + this.time
+      this.readout()
     }, model.apply)
     todayButton.disabled = this.limit(today) !== today
     listen(signal, todayButton, 'click', () => {
@@ -141,7 +141,7 @@ export class CalendarGrid {
     trackCalendar(grid, signal, key => this.pick(key), step => this.turn(step * this.rtl))
     this.render()
   }
-  value() { return this.selected + 'T' + this.time }
+  value() { return this.time ? this.selected + 'T' + this.time : this.selected }
   focus() { this.active?.focus({ preventScroll: true }) }
   private limit(value: string) { return value < this.min ? this.min : value > this.max ? this.max : value }
   private fill(button: HTMLButtonElement, index: number, first: Date) {
@@ -173,13 +173,20 @@ export class CalendarGrid {
     if (!this.months && key === this.today) button.setAttribute('aria-current', 'date')
     else button.removeAttribute('aria-current')
     button.toggleAttribute('data-endpoint', endpoint)
-    cell.toggleAttribute('data-between', !this.months && !!this.peer &&
-      ((this.peer < key && key < this.selected) || (this.selected < key && key < this.peer)))
-    cell.setAttribute('aria-selected', String(matches(this.selected)))
+    this.mark(cell, key, matches(this.selected))
     if (matches(this.cursor)) {
       button.tabIndex = 0
       this.active = button
     }
+  }
+  private mark(cell: HTMLElement, key: string, selected: boolean) {
+    cell.toggleAttribute('data-between', !this.months && !!this.peer &&
+      ((this.peer < key && key < this.selected) || (this.selected < key && key < this.peer)))
+    if (cell.getAttribute('aria-selected') !== String(selected)) cell.setAttribute('aria-selected', String(selected))
+  }
+  private readout() {
+    const text = this.value().replace('T', ' ')
+    if (this.preview.textContent !== text) this.preview.textContent = text
   }
   private render() {
     const date = dateOf(this.cursor)
@@ -200,8 +207,7 @@ export class CalendarGrid {
     }
     const first = dayOf(year, month, 1)
     this.cells.forEach((button, index) => this.fill(button, index, first))
-    const readout = this.selected + '  ' + this.time
-    if (this.preview.textContent !== readout) this.preview.textContent = readout
+    this.readout()
   }
   private move(target: string, restore: boolean) {
     const old = this.cursor
@@ -231,9 +237,20 @@ export class CalendarGrid {
       this.toggle()
       this.active?.focus({ preventScroll: true })
     } else {
-      this.selected = this.cursor = this.limit(key)
-      this.render()
-      if (!this.model.touch) this.model.apply()
+      this.selected = this.limit(key)
+      if (this.grid.hasAttribute('data-months') || this.selected.slice(0,7) !== this.cursor.slice(0,7)) {
+        this.cursor = this.selected
+        this.render()
+      } else if (this.selected !== this.cursor || this.active?.parentElement?.getAttribute('aria-selected') !== 'true') {
+        // Keep the date labels and focused node intact within the same month.
+        this.move(this.selected, false)
+        for (const button of this.cells) {
+          const day = button.dataset.date
+          if (day) this.mark(button.parentElement!, day, day === this.selected)
+        }
+        this.readout()
+      }
+      if (!this.model.touch && (!this.time || this.model.other)) this.model.apply()
     }
   }
   private keydown(event: KeyboardEvent) {

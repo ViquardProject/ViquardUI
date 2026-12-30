@@ -117,6 +117,7 @@ function preview(signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   paper(chosen)
   const expand = (state: boolean) => {
     bench.toggleAttribute('data-zoom', state)
+    document.body.toggleAttribute('data-preview-zoom', state)
     zoom.setAttribute('aria-expanded', String(state))
     zoom.dataset.vqTip = state ? '退出放大预览' : '放大预览'
     zoom.setAttribute('aria-label', zoom.dataset.vqTip)
@@ -249,8 +250,9 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     putBack?.()
     putBack = undefined
     bench.hidden = get('path').hidden = !id
+    // Root :has() rules also invalidate unrelated controls on every press.
     if (!id) {
-      get('main').removeAttribute('data-editing')
+      document.body.removeAttribute('data-editing')
       return scroll.restore(get('main'))
     }
     const card = document.getElementById(id)!
@@ -259,7 +261,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     const heading = card.querySelector<HTMLElement>('h3 span')!
     const marker = document.createComment(id)
     scroll.save(card)
-    get('main').setAttribute('data-editing', '')
+    document.body.setAttribute('data-editing', '')
     card.before(marker)
     example.append(card)
     const frame = document.createElement('div')

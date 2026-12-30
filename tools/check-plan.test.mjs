@@ -51,6 +51,7 @@ reject('missing trial data', source, '"activeSeconds": 60', '"activeSeconds": 0'
 reject('unknown application scene', gallery, '?theme=dark#music', '?theme=dark#absent', /anchor absent/)
 reject('invalid application display option', gallery, '?theme=dark#music', '?theme=dim#music', /query theme=dim/)
 reject('invalid menu backdrop', gallery, 'glass=1#C19', 'glass=2#C19', /glass=2/)
+reject('unknown C26 date mode', 'docs/design/component-variants.md', '?picker=date#C26', '?picker=month#C26', /query picker=month/)
 reject('unknown lens mode', gallery, 'specimen=pull', 'specimen=snap', /specimen=snap/)
 reject('unknown component accent', gallery, 'accent=rose', 'accent=absent', /accent=absent/)
 reject('unknown gallery article', gallery, '?theme=dark#C13', '?theme=dark#C99', /anchor C99/)

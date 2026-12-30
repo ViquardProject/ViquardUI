@@ -39,6 +39,7 @@ const paths: Record<string, string> = {
   info: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 8v.1M12 12v4',
   trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   volume: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2',
   calendar: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h.2m4 0h.2',
   eye: 'M2 12Q12-3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   'eye-off': 'M3 3l18 18M5 7l-3 5q6 9 14 6M10 5q7-2 12 7l-3 4',

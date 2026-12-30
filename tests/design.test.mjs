@@ -19,6 +19,14 @@ test('design catalog, mobile and desktop cover exactly the same components',()=>
   assert.deepEqual(parseDesign(read('viquard.config.json'),catalog),read('viquard.config.json'))
 })
 
+test('gallery presses cannot invalidate every control through a root :has() selector', () => {
+  // Blink groups descendant invalidations for :has(), even for unrelated
+  // state changes such as a button pulse inside a different card.
+  const css = readFileSync('index.html','utf8').match(/<style[^>]*>([\s\S]*?)<\/style>/g)
+  assert.ok(css?.length)
+  for (const sheet of css) assert.doesNotMatch(sheet, /(?:\bhtml|\bbody|:root):has\(/)
+})
+
 test('settings are bounded, isolated and reject unknown or unsafe overrides',()=>{
   for (const bad of [{version:0},{tier:'L3'},{theme:'dim'},{palette:'other'},{holdOptics:1},{navigation:'slim'},
     {tint:101},{tint:NaN},{tint:5.5},{script:'abc'}, {tokens:{body:10}},{light:{accent:'red'}},

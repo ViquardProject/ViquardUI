@@ -119,7 +119,7 @@ async function calendar(page) {
   await minute.fill('25')
   await minute.press('Enter')
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(await start.inputValue(), '2028-02-29T09:25')
+  assert.equal(await start.inputValue(), '2028-02-29 09:25')
   await form.locator('[type=submit]').click()
   await dateReset(form)
   await page.setViewportSize({ width: 320, height: 570 })
@@ -137,7 +137,7 @@ async function calendar(page) {
   await page.setViewportSize({ width: 320, height: 570 })
   await dialog.locator('[data-dismiss]').click()
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(await start.inputValue(), '2028-02-29T09:25')
+  assert.equal(await start.inputValue(), '2028-02-29 09:25')
 }
 
 async function largeCalendar(dialog) {
@@ -165,12 +165,12 @@ async function dateReset(form) {
   await invalidWithoutPopup(end)
   await cancelReset(form)
   await reset.click()
-  assert.equal(await end.inputValue(), '2028-02-28T13:00')
+  assert.equal(await end.inputValue(), '2028-02-28 13:00')
   assert.equal(await form.evaluate(el => el.checkValidity()), false)
   await reset.click()
   await form.locator('[role=status]').filter({hasText:'已还原时间'}).waitFor()
-  assert.equal(await start.inputValue(), '2028-02-29T09:25')
-  assert.equal(await end.inputValue(), '2028-03-01T10:00')
+  assert.equal(await start.inputValue(), '2028-02-29 09:25')
+  assert.equal(await end.inputValue(), '2028-03-01 10:00')
   assert(await form.evaluate(el => el.checkValidity()))
 }
 

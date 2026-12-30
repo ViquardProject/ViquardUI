@@ -96,3 +96,21 @@ export function bindClock(
   listen(signal, minus, 'click', () => steps[active]!(-1))
   listen(signal, plus, 'click', () => steps[active]!(1))
 }
+
+/** The time-only editor owns a draft without allocating a date grid. */
+export function timePicker(panel: HTMLDialogElement, initial: string, isStart: boolean, signal: AbortSignal, apply: () => void) {
+  let value = initial || '00:00'
+  const preview = panel.querySelector<HTMLElement>('[data-preview]')!
+  const label = word(panel, isStart ? 'startTime' : 'endTime')
+  preview.textContent = value
+  bindClock(panel, value, label, signal, next => {
+    value = next
+    preview.textContent = value
+  }, apply)
+  return {
+    value: () => value,
+    focus() {
+      if (!panel.hasAttribute('data-touch')) panel.querySelector('input')?.focus({ preventScroll: true })
+    },
+  }
+}

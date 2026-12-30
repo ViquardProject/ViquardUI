@@ -195,54 +195,59 @@ vec3 lens(vec2 local, vec2 axis, float rho, float radius) {
 
 // Top and bottom of the trough are distinct from the outer lens.
 // Refract the registered swatch and that rounded trough as a single plane.
-vec3 underSelector(vec2 q) {
-  vec3 paper = substrate(q);
+float trough(vec2 q) {
   float radius = 2.+.5*size.y/strain.z;
   float x = clamp(q.x,extent.x+radius,extent.y-radius);
-  float depth = radius - length(q-vec2(x,0.));
-  // A control over registered art returns just the rim of its trough.
-  // Keep the flat centre and outer scene at exactly their own exposure.
-  if (paperRegion.z > 0.) {
-    float rim = 1.-smoothstep(.12,1.24,abs(depth-.6));
-    float dark = 1.-smoothstep(.0,1.25,abs(depth-1.74));
-    return mix(paper*(1.-.11*dark),vec3(1.),(.16+.18*daylight)*rim);
-  }
-  return mix(paper,neutral,.11*smoothstep(-.6,.6,depth));
+  return radius - length(q-vec2(x,0.));
+}
+
+vec3 underSelector(vec2 q, vec2 image) {
+  vec3 paper = substrate(image);
+  float depth = trough(q);
+  // Mirror the CSS track's contrast(.77) in the same sRGB space. The
+  // inner seam is a narrow source for refraction, not a tint on the lens.
+  float coverage = smoothstep(-.45,.45,depth);
+  float rim = 1.-smoothstep(.05,1.28,abs(depth-.38));
+  vec3 rail = mix(paper,vec3(.5),.23*coverage);
+  return mix(rail,vec3(1.),(.47+.05*daylight)*rim);
 }
 
 vec3 selectorGlass(vec2 p, vec2 n, float d, float r) {
   float u = 1.-clamp(d / (.53*r),0.,1.);
   float slope = 1.26*u*u / sqrt(1.-.92*u*u);
   vec3 N = normalize(vec3(n*slope,1.));
-  float h = r * (.89-.23*u*u*u)*control.y;
+  // Thin out at the tangent. A constant thickness overshoots the track
+  // seam completely, leaving a flat centre and an artificial white outline.
+  float lift = clamp(control.y,0.,1.);
+  float h = r * (.61-.44*u*u)*lift;
   vec2 t = trace(N,h,1./1.49);
-  // A shallow crown in the middle. Do not shift the registered label plane.
-  vec2 q = p*(1.-.032*control.y) + t;
-  float delta = .009 * control.y;
-  vec2 red = trace(N,h,1./(1.49-delta));
-  vec2 blue = trace(N,h,1./(1.49+delta));
-  vec3 pass = vec3(underSelector(q+red-t).r,underSelector(q).g,underSelector(q+blue-t).b);
+  // The seam is straight but its image turns up the capsule. Only the
+  // normal component across the trough shortens its apparent height.
+  vec2 q = p+t*mix(.06,1.,smoothstep(.81,1.,abs(n.y)));
+  // The curved shoulders magnify the separation of the reflected seam.
+  // Artwork follows the original rays, without that magnification.
+  float path = 1.+(1.5+17.*abs(n.x*n.y))*dot(N.xy,N.xy);
+  vec2 red = trace(N,h,1./1.469);
+  vec2 blue = trace(N,h,1./1.516);
+  vec3 pass = vec3(underSelector(q+path*(red-t),p+red).r,underSelector(q,p+t).g,
+                   underSelector(q+path*(blue-t),p+blue).b);
   vec3 R = reflect(incident,N);
   vec2 hit = p + R.xy * h/max(.29,-R.z);
   float f = fresnel(N.z)*smoothstep(.28,.72,-R.z);
-  vec3 c = mix(pass,underSelector(hit),f);
+  vec3 c = mix(pass,underSelector(hit,hit),f);
   vec2 key = normalize(vec2(light,-.85+.23*contact.y));
   float side = dot(key,n);
-  float lip = 1.-smoothstep(.06,1.32,d);
+  float lip = 1.-smoothstep(.18,1.36,d);
   float rim = pow(max(0.,side),3.) + .8*pow(max(0.,-side),4.);
-  float windowLight = pow(max(0.,dot(R,normalize(vec3(key,.35)))),15.);
-  float lowerLight = pow(max(0.,dot(R,normalize(vec3(-key,.51)))),19.);
-  float shade = smoothstep(.16,.8,u)*(.038+.11*max(0.,-n.y));
-  // A grazing key follows the contact. The opposite shoulder catches a
-  // second, weaker light. Keep the dark boundary just under the highlight.
   float along = p.x / (.5*size.x);
   float ray = along + (n.y > 0. ? light : -light)*.54;
   float strip = exp(-4.3*ray*ray)*abs(n.y);
-  float caustic = exp(-pow(abs(d-1.55),2.)*1.8)*(.12+.33*strip);
-  c *= 1.-shade-.11*caustic;
-  float sheen = min(.99,(.38+.51*rim+.39*strip)*lip + (.43*windowLight + .27*lowerLight)*u);
-  c = mix(c,vec3(1.),mix((.14+.21*rim)*lip,sheen,daylight));
-  return c;
+  float shade = smoothstep(.14,.9,u)*(.14+.25*max(0.,-n.y));
+  // The grazing reflection darkens the silhouette in low ambient light.
+  // The narrow return from the bevel is strongest at opposite shoulders.
+  c *= 1.-shade*(1.-.71*daylight)-.34*(1.-daylight)*lip;
+  float glint = (.036*rim+.055*strip)*u + daylight*lip*(.21+.4*rim);
+  return mix(c,vec3(1.),glint);
 }
 
 void main() {

@@ -27,9 +27,14 @@ export function facet(w: number,h: number,radius: number,x: number,y: number,lif
   return {nx,ny,bend,split,outside,reflection,mask:1-t*t*t*(4-3*t),d}
 }
 
+// Only cache the two geometry maps, never the sampled scene or a DOM node.
+const directions = new Map<string,string[]>()
 function maps(width: number,height: number,radius: number,compact: boolean) {
-  const canvas = document.createElement('canvas')
   const density = compact ? Math.min(3,Math.max(2,devicePixelRatio)) : 1
+  const key = [width,height,radius,density].join()
+  const cached = directions.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
   const w = canvas.width = Math.ceil(width*density), h = canvas.height = Math.ceil(height*density)
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -53,7 +58,12 @@ function maps(width: number,height: number,radius: number,compact: boolean) {
   ctx.putImageData(tx,0,0)
   const front = canvas.toDataURL()
   ctx.putImageData(rx,0,0)
-  return [front,canvas.toDataURL()]
+  const pair = [front,canvas.toDataURL()]
+  if (pair[0]!.length + pair[1]!.length <= 32000 && !pair.includes('data:,')) {
+    if (directions.size === 8) directions.delete(directions.keys().next().value!)
+    directions.set(key,pair)
+  }
+  return pair
 }
 
 // Local SVG fallback for small unregistered controls. Derivative of the

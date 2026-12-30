@@ -18,7 +18,7 @@
   #lab-explore { display:flex; width:100%; margin-bottom:12px; height:40px; }
 }
 #lab-main[data-scene] #lab-showcase { display:none; }
-html:has(#lab-viewer[open]) { overflow: hidden; }
+html[data-viewer-open] { overflow: hidden; }
 #lab-viewer {
   --inset: clamp(16px,3vw,56px);
   --pad-y: clamp(16px,4.7vh,56px);

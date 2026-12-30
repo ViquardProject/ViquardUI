@@ -258,11 +258,11 @@ export function bindSpecular(root: HTMLElement, signal: AbortSignal): void {
 function attachLights(root: HTMLElement, signal: AbortSignal, queue: (event: PointerEvent) => void,
   reset: () => void, current: () => HTMLElement | null) {
   root.classList.add('vq-liquid')
-  bindPulse(root, signal)
   window.addEventListener('blur', reset, { signal })
   for (const type of ['pointermove', 'pointerdown', 'pointerenter'] as const) {
     root.addEventListener(type, queue, { signal, passive: true })
   }
+  bindPulse(root, signal)
   for (const type of ['pointerleave', 'pointercancel'] as const) {
     root.addEventListener(type, reset, { signal, passive: true })
   }

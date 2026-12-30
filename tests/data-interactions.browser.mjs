@@ -71,7 +71,7 @@ async function calendar(page) {
   await trigger.click()
   await panel.locator('[data-date="2028-02-28"]').click()
   await panel.waitFor({ state: 'hidden' })
-  assert.equal(await field.inputValue(), '2028-02-28T09:30:42')
+  assert.equal(await field.inputValue(), '2028-02-28 09:30:42')
 }
 
 async function notification(page) {

@@ -3,6 +3,8 @@ import { word } from '../shared/copy.js'
 import { afterFormReset } from '../shared/field-reset.js'
 import { calendar as msFor } from '../../tokens/timing.js'
 import { CalendarGrid } from './data-calendar-grid.js'
+import { timePicker } from './data-clock.js'
+import { displayValue, localKind, localValue } from './data-local.js'
 import { calendarMotion, watchMotion } from './data-calendar-motion.js'
 import { listen } from './data-events.js'
 import { followAnchor } from '../../dom/anchor.js'
@@ -10,7 +12,7 @@ import { surface } from '../../dom/surface.js'
 
 interface Options {
   start: HTMLInputElement
-  end: HTMLInputElement
+  end?: HTMLInputElement
   form: HTMLFormElement
   panel: HTMLDialogElement
 }
@@ -81,10 +83,18 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
 
 function openPanel(panel: HTMLDialogElement, touch: boolean) {
   panel.toggleAttribute('data-touch', touch)
-  const today = panel.querySelector<HTMLButtonElement>('[data-today]')!
-  today.setAttribute('aria-label', word(panel,'today',{},today.textContent || ''))
-  if (touch) panel.querySelector('.vq-calendar-actions')!.prepend(today)
-  else panel.querySelector('[data-later]')!.before(today)
+  const today = panel.querySelector<HTMLButtonElement>('[data-today]')
+  if (today) {
+    today.setAttribute('aria-label', word(panel,'today',{},today.textContent || ''))
+    if (touch) panel.querySelector('.vq-calendar-actions')!.prepend(today)
+    else panel.querySelector('[data-later]')!.before(today)
+  }
+  // Let a tap on the digits, rather than opening the time panel, invoke the keyboard.
+  if (touch && panel.dataset.kind === 'time') {
+    const label = panel.querySelector<HTMLElement>('[data-time-label]')!
+    label.tabIndex = -1
+    label.autofocus = true
+  }
   if (touch && typeof panel.showModal === 'function') panel.showModal()
   else if (typeof panel.show === 'function') panel.show()
   else panel.setAttribute('open', '')
@@ -148,10 +158,22 @@ function wirePanel(
 }
 
 function commitDate(field: HTMLInputElement, value: string) {
-  if (field.value === value) return
-  field.value = value
+  const displayed = displayValue(field, value)
+  if (field.value === displayed) return
+  field.value = displayed
   field.dispatchEvent(new Event('input', { bubbles: true }))
   field.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+function createPicker(
+  { panel, start, end }: Options, field: HTMLInputElement, touch: boolean, signal: AbortSignal, apply: () => void,
+) {
+  const isStart = field === start
+  panel.dataset.kind = localKind(field)
+  if (panel.dataset.kind === 'time') {
+    return timePicker(panel, localValue(field) || localValue(field, field.defaultValue), isStart, signal, apply)
+  }
+  return new CalendarGrid({ panel, field, other: isStart ? end : start, isStart, touch, apply }, signal)
 }
 
 export function bindCalendar(options: Options, signal: AbortSignal): void {
@@ -182,8 +204,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     scope.signal.addEventListener('abort', () => trigger.parentElement?.removeAttribute('data-calendar-side'), { once: true })
     trigger.setAttribute('aria-expanded', 'true')
     panel.querySelector('strong')!.textContent = word(panel,field === start ? 'start' : 'end',{},trigger.getAttribute('aria-label') || '')
-    const isStart = field === start, other = isStart ? end : start
-    const grid = new CalendarGrid({ panel, field, other, isStart, touch, apply: () => close(true) }, scope.signal)
+    const picker = createPicker(options, field, touch, scope.signal, () => close(true))
     function close(apply: boolean, restore = true) {
       if (scope.signal.aborted) return
       const invalid = panel.querySelector<HTMLInputElement>('.vq-clock [aria-invalid=true]')
@@ -191,7 +212,7 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
       scope.abort()
       trigger.setAttribute('aria-expanded', 'false')
       dismiss = undefined
-      if (apply && !field.matches(':disabled') && !field.readOnly) commitDate(field, grid.value())
+      if (apply && !field.matches(':disabled') && !field.readOnly) commitDate(field, picker.value())
       if (scope !== session || opened !== trigger) return
       panel.setAttribute('data-closing', '')
       transition = reveal(panel, false, transition, () => {
@@ -203,13 +224,13 @@ export function bindCalendar(options: Options, signal: AbortSignal): void {
     dismiss = () => close(false)
     openPanel(panel, touch)
     place(panel, trigger, touch)
-    grid.focus()
+    picker.focus()
     transition = reveal(panel, true, transition)
     wirePanel(panel, trigger, touch, scope.signal, close)
   }
   for (const button of form.querySelectorAll<HTMLButtonElement>('[data-calendar]')) {
     const field = button.dataset.calendar === 'start' ? start : end
-    watchTrigger(button, field, signal, touch => open(button, field, touch))
+    if (field) watchTrigger(button, field, signal, touch => open(button, field, touch))
   }
   afterFormReset(form, signal, clear)
   signal.addEventListener('abort', clear, { once: true })
