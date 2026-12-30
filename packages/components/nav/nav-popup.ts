@@ -1,5 +1,5 @@
 import { anchorMorph } from '../../dom/morph.js'
-import { followAnchor } from '../../dom/anchor.js'
+import { closeOnScroll, followAnchor } from '../../dom/anchor.js'
 import { dismissModal, travel, stopSurface } from '../../dom/presence.js'
 import { bindMenu, type Anchor } from './nav-menu-directory.js'
 import { menuBounds } from './nav-menu-columns.js'
@@ -11,15 +11,20 @@ export { surface } from '../../dom/surface.js'
 
 /** Menus, popovers and the wide-screen picker all anchor to the visible viewport. */
 export function placement(trigger: HTMLElement, panel: HTMLElement, point?: MenuPoint): void {
+  locate(trigger,panel,point,panel.classList.contains('vq-callout') ? 14 : 0, (above,below)=>{
+    if (panel.classList.contains('vq-nav-sheet')) panel.style.setProperty('--vq-room',Math.max(136,above,below)+'px')
+  })
+}
+
+function locate(trigger: HTMLElement, panel: HTMLElement, point?: MenuPoint, gapPx=0, room?:(above:number,below:number)=>void) {
   const box = trigger.getBoundingClientRect()
   const {left:start, right:end, top:min, bottom:max} = menuBounds()
   const desk = panel.hasAttribute('data-fine')
   const source = !desk && trigger.classList.contains('vq-menu-source')
-  const gap = panel.classList.contains('vq-callout') ? 14 : desk ? 4 : 8
+  const gap = gapPx || (desk ? 4 : 8)
   const lower = point ? point.y : source ? box.top : box.bottom + gap
   const upper = point ? point.y : source ? box.bottom : box.top - gap
-  const picker = panel.classList.contains('vq-nav-sheet')
-  if (picker) panel.style.setProperty('--vq-room', Math.max(136, upper - min, max - lower) + 'px')
+  if (room) room(upper-min,max-lower)
   const width = panel.offsetWidth
   const height = panel.offsetHeight
   if (panel.classList.contains('vq-nav-menu')) {
@@ -57,12 +62,21 @@ function hidePanel(panel: HTMLElement) {
   panel.inert = false
 }
 
+// Command menus close when their trigger scrolls. Other surfaces may
+// instead follow their trigger and supply a reversible presentation.
+interface Surface {
+  draw(open: boolean, done?: () => void): void
+  watch: typeof followAnchor
+  place(): void
+  hint?: boolean
+}
+
 export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
-  motion?: ReturnType<typeof menuMotion>, animate?: typeof travel, align?: () => void): Anchor {
-  const hint = panel.getAttribute('role') === 'tooltip'
+  motion?: ReturnType<typeof menuMotion>, surface?: Surface): Anchor {
+  const hint = surface && surface.hint
   let scope: AbortController | undefined, point: MenuPoint | undefined
   const contains = (e: Event) => e.target instanceof Node && (trigger.contains(e.target) || panel.contains(e.target))
-  const place = align || (() => placement(trigger, panel, point))
+  const place = surface ? surface.place : () => locate(trigger, panel, point)
   const hide = () => hidePanel(panel)
   const close = (restore = false) => {
     if (!scope) return
@@ -74,10 +88,7 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     panel.removeAttribute('data-hover')
     if (restore && trigger.isConnected && !signal.aborted) trigger.focus({ preventScroll: true })
     if (motion || signal.aborted) hide()
-    else if (animate) {
-      panel.inert = true
-      animate(panel, hint ? 'hint' : 'panel', false, hide)
-    }
+    else if (surface) surface.draw(false, hide)
     if (!hint) trigger.setAttribute('aria-expanded', 'false')
   }
   const open = (at?: MenuPoint) => {
@@ -92,14 +103,15 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
     panel.inert = false
     if (!hint) trigger.setAttribute('aria-expanded', 'true')
     place()
-    if (animate) animate(panel, hint ? 'hint' : 'panel', true)
+    if (surface) surface.draw(true)
     document.addEventListener('pointerdown', event => { if (!contains(event)) close() }, options)
     document.addEventListener('focusin', event => {
       if (event.target instanceof Element && event.target.contains(panel)) return
       if (!contains(event)) close()
     }, options)
     escapeKey(scope.signal, () => close(!hint))
-    followAnchor(trigger, scope.signal, place, () => close(panel.contains(document.activeElement)), !!motion)
+    const watch = surface ? surface.watch : closeOnScroll
+    watch(trigger, scope.signal, place, () => close(panel.contains(document.activeElement)))
     const resize = () => {
       if (motion) { motion.stop(); motion.columns.adapt() }
       place()
@@ -122,10 +134,18 @@ export function anchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSi
 export function surfaceAnchor(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   align?: () => void, animate?: typeof travel): Anchor {
   signal.addEventListener('abort', () => stopSurface(panel), { once:true })
-  return anchor(trigger, panel, signal, undefined, animate ?? ((panel,kind,opening,done) => {
-    if (opening) anchorMorph(panel,trigger)
-    travel(panel,kind,opening,done)
-  }), align)
+  const kind = panel.getAttribute('role') === 'tooltip' ? 'hint' : 'panel'
+  const draw = animate || travel
+  return anchor(trigger, panel, signal, undefined, {
+    watch: followAnchor,
+    place: align || (() => placement(trigger,panel)),
+    hint: kind === 'hint',
+    draw(open,done) {
+      if (!open) panel.inert = true
+      else if (!animate) anchorMorph(panel,trigger)
+      draw(panel,kind,open,done)
+    }
+  })
 }
 
 export function popover(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal): Anchor {

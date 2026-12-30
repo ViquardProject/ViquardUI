@@ -3,6 +3,11 @@ import { bindPull } from '../../dom/point.js'
 import { glassAllowed, interruption } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 
+// The optional material is the only menu style with a graze layer.
+// Base menus share the complete drag, recoil and cancellation path.
+let light: typeof contact | undefined
+export function preparePullLight() { light = contact }
+
 // Paint the contact once on the glass. Only transforms change while pulling.
 function contact(pane: HTMLElement, event: PointerEvent) {
   const {left,top} = pane.getBoundingClientRect()
@@ -67,7 +72,7 @@ export function menuFlex(panel: HTMLElement, signal: AbortSignal) {
     return {
       move(dx,dy) {
         if (panel.hasAttribute('data-flow')) return
-        fade ??= contact(panel,event)
+        if (light && !fade) fade = light(panel,event)
         const next = strain(dx,dy,0)
         velocity.track(next,performance.now())
         draw(next)
