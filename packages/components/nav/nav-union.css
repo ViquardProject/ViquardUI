@@ -139,7 +139,9 @@
   .vq-union > button[data-primary]::before { inset-inline: var(--far) var(--near); }
 }
 .vq-union > button:is(:disabled,[aria-disabled=true]) { opacity: .38; cursor: default; }
-.vq-union > button > svg { display: block; }
+/* The pressed glyph scales under the finger. Keep the native button as
+   the target from touch-down through WebKit's synthesized click. */
+.vq-union > button > svg { display: block; pointer-events: none; }
 /* The two native targets share a single surface. Fade the contact light
    before it reaches the invisible boundary between them. */
 @media (hover:hover) and (pointer:fine) {
