@@ -8,6 +8,9 @@
 #lab-workbench[data-paper=coast] { --paper: var(--coast); }
 #lab-workbench[data-paper=soft] { --paper: var(--lab-paper,var(--plain)); }
 #lab-workbench[data-paper=plain] .lab-viewport { --vq-control-art: none; }
+/* The isolated preview would otherwise paint the non-modal calendar
+   underneath the editor toolbar when the clock extends past the photo. */
+#lab-example:has(.vq-calendar[open]:not([data-touch])) { position: relative; z-index: 1; }
 #lab-example .lab-card {
   background: transparent;
   padding: 0;
@@ -20,14 +23,12 @@
 #lab-example .lab-heading { padding: 0; gap: 10px; }
 #lab-example h3[id^=title-] {
   font-size: clamp(1.5rem, 1.9vw, 1.875rem);
-  font-weight: 700;
   letter-spacing: -.035em;
   gap: 6px 16px;
 }
 #lab-example h3[id^=title-] span {
   font-size: 1.125rem;
   color: var(--gallery-dim);
-  font-weight: 450;
   letter-spacing: -.025em;
 }
 #lab-example .lab-source { display: none; }
@@ -113,13 +114,11 @@
 /* Results belong to the foreground. Keep the gap between controls clear. */
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] :is(.lab-buttons,.lab-filter) output {
   color: var(--vq-ink);
-  text-shadow: 0 .6px 1px var(--edge),0 0 1.3px var(--edge);
   background: transparent;
   padding: 4px 10px;
 }
 /* Opaque fields use the theme foreground, even when the photo needs white ink. */
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
-  .vq-week :checked + span, .vq-color-channels label { text-shadow: none; }
   .vq-week :disabled:not(:checked) + span { color: var(--theme-ink,var(--vq-ink)); }
   .vq-color-channels label input { color: var(--theme-ink,var(--vq-ink)); }
   .vq-color-channels label { color: var(--theme-muted,var(--vq-muted)); }
@@ -147,8 +146,6 @@
   border-color:transparent;
   box-shadow:var(--vq-rim-shadow),0 0 0 .6px #08112636,0 3px 12px #10122724;
 }
-.lab-viewport[data-ink] #lab-zoom svg { filter:drop-shadow(0 .8px 1px #ffffffa6); }
-.lab-viewport[data-ink=white] #lab-zoom svg { filter:drop-shadow(0 .8px 1px #071022ba); }
 .lab-viewport[data-ink] #lab-zoom:hover { box-shadow:var(--vq-rim-shadow),0 0 0 1px currentColor; }
 #lab-zoom { top: 16px; display: grid; place-items: center; width: 40px; height: 40px; }
 #lab-workbench[data-paper=plain] :is(#lab-zoom,#lab-backgrounds), #lab-zoom:hover { background: #1b273b80; }
@@ -228,14 +225,9 @@ body:has(#lab-workbench[data-zoom]) { overflow: hidden; }
 }
 #lab-main .vq-sf [data-vq-lens]:not([data-glass=accent]) {
   color: #101116;
-  text-shadow: 0 1px 2px #fff9;
 }
 #lab-main .vq-sf [data-vq-lens=white]:not([data-glass=accent]) {
   color: #fff;
-  text-shadow: 0 1px 3px #000b;
-}
-#lab-main .vq-sf [data-vq-lens] svg {
-  filter: drop-shadow(0 1px 1px #18253555);
 }
 #lab-main .vq-sf [data-vq-lens]::before {
   background-image: var(--vq-spark,none), var(--vq-ray-image);

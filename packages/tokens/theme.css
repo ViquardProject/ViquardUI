@@ -6,7 +6,8 @@
   --vq-title: 1rem;
   --vq-subhead: .8125rem;
   --vq-caption: .75rem;
-  --vq-semibold: 600;
+  /* Keep the emphasis token available to hosts. Default UI text stays regular. */
+  --vq-semibold: 400;
   --vq-leading: 1.43;
   --vq-tight: 1.25;
   --vq-tracking: -.01em;

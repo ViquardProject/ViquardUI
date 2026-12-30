@@ -14,7 +14,7 @@
   padding-block: 4px;
   padding-inline: 13px 10px;
   border-radius: var(--vq-field-radius);
-  font: 500 var(--vq-body,.875rem)/var(--vq-tight,1.25) var(--vq-font,system-ui);
+  font: var(--vq-body,.875rem)/var(--vq-tight,1.25) var(--vq-font,system-ui);
   text-align: start;
   cursor: pointer;
 }
@@ -40,7 +40,7 @@
   padding: 4px;
   list-style: none;
   text-align: start;
-  font: 500 .8125rem/var(--vq-tight,1.25) var(--vq-font,system-ui);
+  font: .8125rem/var(--vq-tight,1.25) var(--vq-font,system-ui);
   letter-spacing: var(--vq-tracking,-.01em);
   font-variant-numeric: tabular-nums;
   overflow: auto;
@@ -108,7 +108,7 @@
   }
   .vq-choices > :is(li,button) { border-radius: 20px; padding-inline: 14px; }
   .vq-choices > button { padding-inline-start: 35px; }
-  .vq-choices > [aria-checked=true] { font-weight: var(--vq-semibold,600); }
+  .vq-choices > [aria-checked=true] { font-weight: var(--vq-semibold,400); }
   .vq-choices > [aria-checked=true]::before { inset-inline-start: 14px; color: var(--vq-accent); }
 }
 :root[data-contrast=true] .vq-choices {

@@ -51,7 +51,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.vq-variant .vq-primary { font-weight: 600; }
 .vq-variant .vq-btn svg, .vq-variant .vq-step svg {
   width: var(--vq-control-icon);
   height: var(--vq-control-icon);
@@ -103,7 +102,6 @@
 }
 .vq-variant .vq-adjust-segments .vq-adjust-slide { top: 2px; height: calc(100% - 4px); }
 .vq-variant .vq-adjust-segments .vq-adjust-thumb { border-radius: calc(var(--vq-control-radius) - 2px); }
-.vq-variant .vq-adjust-slot input:checked + span { font-weight: 600; }
 .vq-variant[data-style=glass] :is(.vq-select,.vq-step,.vq-btn) {
   --vq-glass-shadow: var(--vq-raised);
 }

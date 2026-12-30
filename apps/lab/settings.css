@@ -54,7 +54,7 @@
   padding: 17px 17px 5px;
   scrollbar-width: thin;
 }
-#lab-settings strong { display: block; font-size: var(--vq-title); font-weight: var(--vq-semibold); line-height: var(--vq-tight); margin: 0 2px 13px; }
+#lab-settings strong { display: block; font-size: var(--vq-title); line-height: var(--vq-tight); margin: 0 2px 13px; }
 #lab-settings label { justify-content: space-between; gap: 12px; cursor: pointer; }
 #lab-settings label[for=lab-tint] { margin-inline: 2px; min-height: 23px; }
 #lab-settings .vq-adjust { width: 100%; min-width: 0; }
@@ -151,13 +151,13 @@
     --lab-well: transparent;
     --vq-cal-wash: transparent;
     --vq-cal-link: color-mix(in srgb,var(--vq-ink) 85%,var(--vq-accent));
+    --vq-cal-digit: var(--edge);
     --vq-ink: #101116;
     --vq-muted: var(--vq-ink);
     --sf-sub: var(--vq-ink);
     --edge: #fffd;
     color: var(--vq-ink);
     background-color: color-mix(in srgb,var(--vq-surface) var(--vq-control-mix),transparent);
-    text-shadow: 0 .7px 1.3px var(--edge),0 0 2px var(--edge);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -178,20 +178,11 @@
   }
   #lab-settings[data-glass-ink] :is(#lab-explore,.lab-setting-links a,.lab-setting-links button) {
     color: var(--vq-ink);
-    text-shadow: inherit;
-  }
-  #lab-main [data-vq-pane][data-glass-ink] :is(button,input,textarea):not([data-glass=accent],.vq-primary) {
-    text-shadow: inherit;
   }
   #lab-main .vq-sf [data-vq-pane][data-glass-ink] :is(input[type=text],textarea,.vq-sf-search),
   #lab-main [data-vq-pane][data-glass-ink] .vq-clock > div {
     background: color-mix(in srgb,var(--edge) 12%,transparent);
     &:not(.vq-sf-search:focus-within) { box-shadow: inset 0 0 0 .7px color-mix(in srgb,currentColor 32%,transparent); }
-  }
-  #lab-main [data-vq-pane][data-glass-ink] .vq-clock input[data-active] {
-    background-color: var(--vq-accent);
-    color: var(--vq-on-accent);
-    text-shadow: none;
   }
   #lab-main [data-vq-pane][data-glass-ink] [data-glass=control] { --vq-body-tint: var(--vq-control-mix); }
 }

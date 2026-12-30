@@ -39,23 +39,33 @@ async function carousel(page) {
   // Use the real last/first join as a colour boundary. At x=6 the flat
   // image changes as soon as the join passes x=6. A refracted ray still
   // sees the image to the right when the join is 18px inside the panel.
-  const rim = []
+  const rim = [], center = []
+  async function sampleAt(offset) {
+    await page.mouse.move(x+panel.x-slides.x+offset,y)
+    await page.waitForFunction(target => {
+      const current = document.querySelector('#C56 [data-slides]').firstElementChild
+      return Math.abs(current.getBoundingClientRect().left-target)<1.5
+    },panel.x+offset)
+    return read(page,selector)
+  }
   await page.mouse.move(x,y)
   await page.mouse.down()
   try {
-    for (const offset of [1,18,31]) {
-      await page.mouse.move(x+panel.x-slides.x+offset,y)
-      await page.waitForFunction(target => {
-        const current = document.querySelector('#C56 [data-slides]').firstElementChild
-        return Math.abs(current.getBoundingClientRect().left-target)<1.5
-      },panel.x+offset)
-      rim.push((await read(page,selector)).rim)
+    for (const offset of [1,18,31]) rim.push((await sampleAt(offset)).rim)
+    // Move the join across a fixed ray, double back, then continue.
+    // The material must follow position even when the pointer stops.
+    for (const offset of [-.12,-.06,0,.06,.12,0,.12]) {
+      center.push((await sampleAt(panel.width*(.5+offset))).center)
     }
-    await page.mouse.move(x+slides.width*.55,y)
   } finally {
     await page.mouse.up()
   }
   const distance = (a,b) => Math.hypot(...a.slice(0,3).map((v,i)=>v-b[i]))
+  const span=distance(center[0],center[4])
+  assert(span>6 && center.slice(1,5).every((v,i)=>distance(v,center[i])<span*.55),
+    'C56 should gather both slides across the reading area '+JSON.stringify(center))
+  assert(distance(center[2],center[5])<2 && distance(center[4],center[6])<2,
+    'C56 should not leave a trail after a reversal')
   const [firstSide,bent,lastSide] = rim
   assert(distance(firstSide,lastSide)>15 && distance(bent,firstSide)<distance(bent,lastSide)/2,
     'C56 should bend the slide boundary '+JSON.stringify(rim))

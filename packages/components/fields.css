@@ -49,6 +49,7 @@
   overflow-wrap:anywhere;
 }
 .vq-vf button { display:flex; justify-content:center; align-items:center; gap:4px; }
+.vq-vf strong { font-weight:inherit; }
 .vq-vf svg { display:block; flex:none; }
 .vq-vf button:disabled { cursor:default; opacity:.5; }
 .vq-vf input::placeholder { color:color-mix(in srgb,var(--vq-ink) 72%,transparent); opacity:1; }
@@ -69,7 +70,7 @@
 }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-vf button:not(:disabled,[role=radio]):active { transform:scale(1.035); }
 .vq-vf :where([role=radio][aria-checked=true],button[aria-pressed=true]) {
-  font-weight:var(--vq-semibold,600);
+  font-weight:var(--vq-semibold,400);
 }
 .vq-vf .vf-code {
   display:flex;
@@ -85,7 +86,6 @@
   box-shadow:var(--vf-edge),var(--vf-depth);
   background:var(--vf-fill);
   font-size:1.3rem;
-  font-weight:550;
 }
 .vf-code span:empty::before {
   content:"";

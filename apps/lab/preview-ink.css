@@ -32,13 +32,10 @@
     --vq-muted: #1d2129;
     --vq-wash: color-mix(in srgb,var(--vq-accent) 20%,transparent);
     --vq-tint: var(--vq-wash);
-    --edge: #fff8;
     color: var(--vq-ink);
-    text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
   }
   :is(.lab-grid > .lab-card,.lab-viewport)[data-ink=white] .lab-stage {
     --vq-muted: #f4f6ff;
-    --edge: #04101f94;
   }
   :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
     /* Keep glyphs in the DOM, above every ray and backdrop filter. */
@@ -47,27 +44,23 @@
       --paper-mark: #bcefff;
       --vq-dock-ink: #b8eeff;
       --vq-muted: #f2f6fe;
-      --edge: #04101f94;
     }
     [data-vq-tone=black] {
       --paper-ink: #0c1018;
       --paper-mark: #003b80;
       --vq-dock-ink: #003b80;
       --vq-muted: #1d2129;
-      --edge: #fff8;
     }
     [data-vq-tone] {
       --vq-ink: var(--paper-ink);
       --sf-sub: var(--vq-muted);
       color: var(--vq-ink);
-      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
     }
     /* Untinted labels need the local ink even if the active theme is light. */
     :is(.lab-find .vq-action,.lab-pair-gap button[aria-pressed=true],.vf-column [data-vf-side],
         .vq-sf [data-choice][aria-pressed=true],.vq-collection [aria-pressed=true]:not(.vq-crystal),
         .vc-years [data-active],.vc-explain small,.vq-nav > output a) {
       color: var(--paper-mark);
-      text-shadow: 0 .6px 1px var(--edge);
     }
     :is(.vq-collection,.vq-vf,.vq-field,.vq-nav-search) :is(input,textarea)::placeholder,
     .vq-field::placeholder {
@@ -112,7 +105,6 @@
       }
       &:not([data-vq-tone]) {
         color: var(--vq-ink);
-        text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
       }
       --frost: blur(calc(var(--focus-depth) * var(--vq-glass-tint,.5) * 2)) saturate(1.06) var(--response,);
       -webkit-backdrop-filter: var(--frost);
@@ -121,7 +113,6 @@
     :is(.vq-sf > [data-glass=panel],.vq-notice,.vq-collection > [data-glass=panel])[data-vq-tone] {
       --sf-sub: color-mix(in srgb,var(--vq-ink) 91%,transparent);
       --vq-muted: color-mix(in srgb,var(--vq-ink) 91%,transparent);
-      text-shadow: 0 .5px .7px color-mix(in srgb,var(--edge) 48%,transparent);
     }
     /* Buttons put their optical face on the pseudo-element so a
        transformed face cannot filter its own label or capture a popup. */
@@ -139,7 +130,6 @@
       --action-ink: color-mix(in srgb,var(--paper-mark) 84%,var(--vq-accent));
       color: var(--action-ink);
       background-color: transparent;
-      text-shadow: 0 .6px .85px var(--edge);
     }
     .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
     button.vq-crystal[data-glass=accent]:not(:disabled,[aria-disabled=true]) {
@@ -149,12 +139,7 @@
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--vq-active-map,) var(--frost);
     }
-    /* Increase glyph separation for text directly over a photograph. */
-    :is(.lab-find .vq-action,.vq-checks label,.vc-work section,.vq-nav > output) {
-      text-shadow: 0 .7px 1px var(--edge),0 0 1.6px var(--edge);
-    }
     .vq-sf[data-vq-surface=notifications] output {
-      font-weight: 550;
       color: color-mix(in srgb,var(--vq-ink) 95%,transparent);
       background-color: transparent;
     }
@@ -162,35 +147,23 @@
       --vq-muted: color-mix(in srgb,var(--vq-ink) 96%,transparent);
       --sf-sub: var(--vq-muted);
     }
-    .vq-sf[data-vq-surface=notifications] button[data-read] { font-weight: 550; }
-    .vq-sf summary { text-shadow: inherit; }
     .vq-nav-dock .vq-nav-face [data-vq-tone], .vq-nav-scroll [data-track][aria-current][data-vq-tone] {
       color: var(--vq-dock-ink);
     }
-    .vq-nav-dock [data-vq-tone] { font-weight: 600; }
-    :is(.vq-btn,.vq-nav-rail)[data-vq-detail] {
-      text-shadow: 0 .6px 1.2px var(--edge),0 0 .85px var(--edge);
-    }
-    .vq-nav-dock [data-vq-tone] svg { filter: drop-shadow(0 .6px .7px var(--edge)); }
     .vq-sf details[data-read] summary span, .vq-sf details p { color: var(--vq-muted); }
     .vq-sf :is(summary,.vq-sf-bar) > svg:first-child, .vq-data-file > svg {
       color: var(--paper-mark);
-      filter: drop-shadow(0 .6px .7px var(--edge));
     }
     .vq-sf[data-vq-surface=notifications] details i { background: var(--paper-mark); }
-    .vq-sf details p, .vq-notice { font-weight: 500; }
-    .vq-sf details summary { font-weight: 600; }
     .lab-contrast-result button, .lab-contrast-pair > button { color: var(--paper-mark); }
     .lab-contrast .vq-color > span > span { color: var(--vq-muted); }
     .vq-week :checked + span { color: var(--vq-on-accent); }
     .vq-week [data-weekdays][aria-pressed=true] {
-      font-weight: 650;
       color: var(--paper-mark);
     }
     .vq-vf { --vf-fill: transparent; }
     .vq-adjust-segments {
       --vq-adjust-select: transparent;
-      text-shadow: 0 .5px 1px var(--edge);
     }
     .vq-adjust-segments .vq-adjust-thumb { box-shadow: var(--vq-rim-shadow),0 1px 4px #0003; }
     .vq-field:focus:not([aria-invalid=true]) { caret-color: currentColor; }
@@ -198,24 +171,15 @@
       --vq-ink: var(--paper-ink);
       --vq-muted: var(--paper-ink);
       color: var(--paper-ink);
-      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
     }
     :is(.vq-sf-postcard,.vq-float,dialog,[data-vq-pane],.vq-primary,[data-glass=accent],.vq-adjust-slot,
         .vq-union):not([data-glass-ink]) {
       --vq-ink: var(--theme-ink);
       --vq-muted: var(--theme-muted);
-      text-shadow: none;
-    }
-    :is(.vq-btn:not(.vq-primary),.vq-field,.vq-toolgroup,.vq-toolgroup button,.vq-adjust-number input,.vq-step input,
-        .vq-nav-list .vq-btn,.vq-data output,.vf-total button,.vq-sf > [data-report]) {
-      text-shadow: 0 .55px 1px var(--edge),0 0 .6px var(--edge);
     }
     :is(.vq-checks label:has(input:checked),.vq-chip button[aria-pressed=true],.vq-data output,
       .vq-nav-list .vq-btn[aria-pressed=true],.vf-total button,.vq-sf button[data-read],.vq-adjust-number,.vq-sf > [data-report]) {
       color: var(--vq-ink);
-    }
-    :is(.vq-toolgroup,.vq-adjust-header,.vq-nav-icon,.vq-step,.vf-stars) svg {
-      filter: drop-shadow(0 1px 1px var(--edge));
     }
   }
 }

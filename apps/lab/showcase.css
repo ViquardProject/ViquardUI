@@ -9,7 +9,6 @@
   height: 36px;
   color: var(--vq-accent);
   font-size: .875rem;
-  font-weight: 540;
   background: var(--lab-toolbar-fill,var(--lab-float));
   box-shadow: var(--lab-shadow), var(--lab-toolbar-shine,0 0 transparent), 0 0 0 .65px var(--lab-toolbar-rim,var(--lab-line));
 }
@@ -54,7 +53,6 @@ html[data-theme=dark] #lab-viewer { background:#171820; }
 #lab-viewer .lab-type {
   font-family: -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
   letter-spacing: -.048em;
-  font-weight: 650;
 }
 #lab-viewer #lab-lens { touch-action: none; }
 #lab-viewer #lab-art, #lab-viewer .lab-field img { object-fit: cover; }
@@ -70,7 +68,7 @@ html[data-theme=dark] #lab-viewer { background:#171820; }
   color: #fff;
   filter: drop-shadow(0 5px 13px #0003);
 }
-#lab-duo button svg { width: 48%; height: 48%; filter:drop-shadow(0 1px 3px #03132b66); }
+#lab-duo button svg { width: 48%; height: 48%; }
 #lab-viewer:not([data-mode="2"]) #lab-duo { display:none; }
 #lab-viewer[data-mode="2"] #lab-lens { visibility:hidden; pointer-events:none; }
 #lab-viewer[data-mode="1"] .lab-zoom[data-warp] { filter:url(#lab-curve) blur(10px); }
@@ -96,11 +94,9 @@ html[data-theme=dark] #lab-viewer { background:#171820; }
               inset 0 3px 6px #cbd6ff17, 0 0 0 .65px #0a163435, 0 4px 17px #04042524;
   color: white;
   pointer-events: auto;
-  font-weight: 500;
 }
 :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .ex-pane {
   background: color-mix(in srgb,#172951 var(--vq-control-mix),transparent);
-  text-shadow: 0 1px 2px #081632ad,0 0 5px #081632b3;
   -webkit-backdrop-filter: saturate(1.05);
   backdrop-filter: saturate(1.05) var(--vq-bend,);
 }
@@ -134,7 +130,7 @@ html[data-theme=dark] #lab-viewer { background:#171820; }
   flex-direction:column;
   gap: clamp(10px,2.1vh,20px);
 }
-#lab-hint { font-size: .92em; font-weight:450; color:white; text-shadow:0 1px 5px #02072799; }
+#lab-hint { font-size: .92em; color:white; }
 .ex-controls { gap: clamp(10px,1.6vw,21px); }
 .ex-controls > button {
   width: max(44px,calc(var(--disc) + 12px));

@@ -53,7 +53,7 @@ export interface Format {
 export function format(title: boolean, type: number): Format {
   return {
     face: type === 5 || (type === 0 && title) ? 1 : 0, size: title ? 32 : 12,
-    weight: title ? 700 : 400, align: 'left', line: title ? 1.32 : 1.8,
+    weight: 400, align: 'left', line: title ? 1.32 : 1.8,
     indent: 0, tracking: 0, color: title ? '#182330' : '#282d33',
     italic: false, underline: false, strike: false, drop: false,
   }

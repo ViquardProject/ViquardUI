@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { switchProjection } from '../dist/packages/components/adjust/adjust-optics.js'
-import { lens, switchLens } from '../dist/packages/components/adjust/adjust-lens.js'
+import { lens, selection, switchLens } from '../dist/packages/components/adjust/adjust-lens.js'
 
 test('a cold switch publishes complete frames only and can redirect a pending raster', t => {
   let clock = 0, cost = 3, requested = false, projected = false
@@ -150,7 +150,7 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   assert.equal(canvas.parentNode,null)
 })
 
-test('L2 can hand off the canvas to another thumb without losing CSS projection geometry', t => {
+function rails(t) {
   const controller = new AbortController()
   const signal = controller.signal
   let step
@@ -171,6 +171,30 @@ test('L2 can hand off the canvas to another thumb without losing CSS projection 
     }
     return Object.assign(new EventTarget(), {parentElement, style, dataset:{}, childElementCount:2, querySelector:()=>({})})
   }
+  return { node, signal, step: now => step(now) }
+}
+
+test('an unpainted segment target adds no velocity, even across a long task', t => {
+  const { node, signal, step } = rails(t)
+  let now = 20, x
+  t.mock.method(performance, 'now', () => now)
+  const shell = node()
+  const travel = selection(shell, left => { x = left })
+  const segments = lens(node(shell), signal, 'segments', undefined, travel)
+  segments.position(0, 50, 'direct')
+  segments.position(150, 50, 'select')
+  now += 128
+  segments.position(100, 50, 'select')
+  assert.equal(x, 0)
+  step(now + 16)
+  assert(x > 0 && x < 100)
+  step(now + 700)
+  assert.equal(x, 100)
+  assert(!travel.busy())
+})
+
+test('L2 can hand off the canvas to another thumb without losing CSS projection geometry', t => {
+  const { node, signal, step } = rails(t)
   const path = node(), shell = node(path), thumb = node(shell)
   const slider = node(node(node()))
   const toggle = switchLens(path,shell,thumb,signal)

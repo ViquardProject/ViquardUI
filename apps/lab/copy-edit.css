@@ -23,10 +23,10 @@ dialog.lab-copy:not([open]) { display:none; }
 .lab-copy form { display:flex; flex-direction:column; max-height:min(75dvh,40rem); }
 .lab-copy header,.lab-copy footer { display:flex; align-items:center; justify-content:space-between; padding:9px 13px; }
 .lab-copy header { gap:8px; }
-.lab-copy h2 { font-size:1rem; font-weight:640; }
+.lab-copy h2 { font-size:1rem; }
 .lab-copy button { min-height:44px; min-width:44px; padding:5px 10px; border-radius:99px; }
 .lab-copy button:hover { background:var(--vq-hover-fill); }
-.lab-copy button[type=submit] { color:var(--vq-accent); font-weight:620; }
+.lab-copy button[type=submit] { color:var(--vq-accent); }
 .lab-copy footer { padding-block:4px 10px; color:var(--vq-muted); font-size:.875rem; }
 .lab-copy-items { overflow:auto; overscroll-behavior:contain; padding:2px 20px 6px; }
 .lab-copy-items label { display:grid; grid-template-columns:minmax(82px,34%) 1fr; gap:12px; align-items:center; padding:5px 0; }

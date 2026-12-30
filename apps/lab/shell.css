@@ -37,7 +37,7 @@ html[data-theme="dark"] {
 html[data-contrast="true"] { --lab-outline: var(--vq-ink); }
 body, h1, h2, h3, p { margin: 0; }
 body { font-size: var(--vq-body); }
-h1, h2, h3, h4, strong { font-weight: var(--vq-semibold); }
+h1, h2, h3, h4, strong, th { font-weight: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
@@ -82,7 +82,6 @@ svg { flex-shrink: 0; }
 .lab-section > h2 small {
   color: var(--vq-muted);
   font-size: var(--vq-caption);
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
   line-height: var(--vq-leading);
@@ -122,7 +121,6 @@ svg { flex-shrink: 0; }
   line-height: var(--vq-leading);
   letter-spacing: var(--vq-tracking);
   color: var(--vq-muted);
-  font-weight: 400;
 }
 .lab-reset { opacity: .76; width: 33px; height: 33px; flex-shrink: 0; border-radius: 50%; color: var(--vq-muted); justify-content: center; }
 .lab-reset:active { --reset-angle: rotate(-40deg); }

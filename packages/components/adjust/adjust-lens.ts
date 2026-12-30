@@ -2,7 +2,7 @@ import { lensEvent, type Thumb } from '../../dom/rail.js'
 import { rail as dimensions } from '../../tokens/geometry.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { motionAllowed as animated, glassAllowed, watchPreferences } from '../../dom/preferences.js'
-import { strainFor } from '../../core/geometry.js'
+import { segmentStrain } from '../../core/geometry.js'
 import { edgePull } from '../../core/elastic.js'
 import { clamp } from '../../core/adjust.js';
 import { filteredSpeed, controlChannel as springChannel, switchMotion, type SwitchPhase } from '../../core/adjust-motion.js';
@@ -146,8 +146,9 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     const now = performance.now();
     light.reversed = rtl;
     if (phase === 'press' || phase === 'tap') light.claim = true;
-    shell.dataset.direct = String(phase === 'drag' || phase === 'sync');
-    const full = animated(false, phase !== 'drag' && phase !== 'sync');
+    const direct = phase === 'drag' || phase === 'sync';
+    shell.dataset.direct = String(direct);
+    const full = animated(false, !direct);
     state.update(phase, x, checked, now, !full);
     if (phase === 'drag' && full) request();
     else paint(now);
@@ -184,14 +185,13 @@ function projectRail(light: Light, start: number, end: number) {
 
 function contact() {
   let x = 0, time = 0, speed = 0;
-  function move(point: number, ms: number, pressed: boolean) {
+  return function move(point: number, ms: number, pressed: boolean) {
     const dt = ms - time;
     speed = pressed ? filteredSpeed(dt > 70 ? 0 : speed, point - x, Math.min(dt, 40)) : 0;
     time = ms;
     x = point;
     return speed;
   }
-  return { move, offset: (v: number) => clamp(-v * .0016, -1.8, 1.8) };
 }
 
 function railGeometry(light: Light, stretch: ReturnType<typeof edgePull>) {
@@ -241,7 +241,7 @@ function clearLens(light: Light, geometry: ReturnType<typeof railGeometry>, segm
 }
 
 function stretchTarget(speed: number, segment: boolean, touch: boolean) {
-  if (segment) return strainFor(speed, true);
+  if (segment) return segmentStrain(speed);
   return touch ? .088 * Math.tanh((speed / 735) ** 2) : .18 * Math.tanh((speed / 810) ** 5);
 }
 
@@ -250,9 +250,10 @@ function stretchTarget(speed: number, segment: boolean, touch: boolean) {
 export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Kind, 'switch'>,
   decorate?: Decorate, travel?: ReturnType<typeof selection>) {
   const lift = springChannel(), shape = springChannel(), edge = edgePull();
-  const light = lighting(element, kind), pointer = contact(), geometry = railGeometry(light, edge);
-  let speed = 0, time = 0, pressed = false, settleAt = 0, release = -Infinity;
+  const light = lighting(element, kind), move = contact(), geometry = railGeometry(light, edge);
+  let speed = 0, time = 0, pressed = false, settleAt = 0, release = -Infinity, selectAt = 0;
   const request = frames(signal, now => {
+    selectAt = 0; // Only selections in the same frame share the spring timestamp.
     speed = filteredSpeed(speed, 0, now - time)
     time = Math.max(time, now)
     paint(now)
@@ -268,14 +269,13 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     const pull = edge.tick(now, !glassAllowed());
     const projected = speed + (travel ? travel.tick(now, pull, light) : 0), height = lift.tick(now, !full);
     if (!full) speed = 0;
-    const target = full ? stretchTarget(projected, !!travel, geometry.touch) : 0;
-    shape.set(target, !full ? 'direct' : travel ? 'deform' : 'railDeform', now);
+    shape.set(full ? stretchTarget(projected, !!travel, geometry.touch) : 0, !full ? 'direct' : travel ? 'deform' : 'railDeform', now);
     const strain = shape.tick(now, !full) * geometry.margin + .105 * edge.strain();
     const active = pressed || !!pending();
     const glow = shade(light, height, strain, projected, decorate, !active);
     if (!travel) {
       const focus = pressed || settleAt ? clamp((height - .22) / .72) : clamp(1 - (now - release) / 117);
-      geometry.paintTrack(now, glow, pointer.offset(speed), focus, full, pull);
+      geometry.paintTrack(now, glow, clamp(-speed * .0016, -1.8, 1.8), focus, full, pull);
     }
     emit(light, active, glow);
     if (full && (pending() || speed || shape.busy() || geometry.busy())) request();
@@ -284,25 +284,25 @@ export function lens(element: HTMLElement, signal: AbortSignal, kind: Exclude<Ki
     if (signal.aborted) return;
     const now = performance.now();
     if (active && !pressed) light.claim = true;
-    if (active) speed = pointer.move(point, ms, pressed);
-    else release = now;
+    if (active) speed = move(point, ms, pressed);
     time = now;
     pressed = active;
     light.value = value;
     light.reversed = reversed;
     const end = travel ? now + motion.select.ms : ms + motion.tapLift.ms;
     settleAt = crossing && !active && end > now && animated() ? end : 0;
-    if (settleAt) release = settleAt;
+    if (!active) release = settleAt || now;
     lift.set(active || settleAt ? 1 : 0, active || settleAt ? 'lift' : 'sliderLower', now);
     travel && !active ? request() : paint(now);
   }
   function position(x: number, size: number, mode: Aim, beyond?: number) {
-    if (signal.aborted) return;
-    const now = performance.now(), limit = Math.min(16, size * .22);
+    if (signal.aborted || !travel) return;
+    const now = (mode === 'select' && selectAt) || performance.now(), limit = Math.min(16, size * .22);
     if (mode === 'grab') edge.hold(beyond || 0,limit);
     else edge.set(beyond, limit, now);
-    if (travel) travel.set(x, size, mode, now);
+    travel.set(x, size, mode, now);
     if (mode !== 'drag' && mode !== 'grab') paint(now);
+    selectAt = mode === 'select' && travel.busy() ? now : 0;
   }
   signal.addEventListener('abort', () => clearLens(light, geometry, !!travel), { once:true })
   return Object.assign(update, { position, bounds: geometry.bounds, pickup: geometry.pickup, touch: contactPoint(light), pause: request.pause, catchUp: travel && travel.catchUp });

@@ -124,8 +124,18 @@ async function releasedTap(page) {
   const pair = page.locator('#C37 .vq-union')
   const primary = pair.locator('button[data-primary]')
   assert.equal(await pair.getAttribute('data-split'),'')
+  // After clearing search, bring the actual touch target into the viewport.
+  // The first tap must reach the button even as its waveform scales down.
+  const hit = await primary.evaluateHandle(el=>{
+    el.scrollIntoView({block:'center',behavior:'instant'})
+    const result = {direct:false}
+    el.addEventListener('click',event=>{ result.direct=event.target===el },{once:true})
+    return result
+  })
   await primary.tap()
   await page.locator('#C37 .vq-union:not([data-split],[data-union-moving])').waitFor()
+  assert.equal(await hit.evaluate(result=>result.direct),true)
+  await hit.dispose()
   await primary.tap()
   await page.locator('#C37 .vq-union[data-split]').waitFor()
   await pair.locator('[data-vq-lit],[data-vq-pulse]').waitFor({ state: 'detached' })

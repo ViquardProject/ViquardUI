@@ -21,7 +21,7 @@ export const pathMap=scene(`
   <circle fill="#127aff" opacity=".23" cx="508" cy="83" r="45"/><circle fill="#1477fa" stroke="white" stroke-width="6" cx="508" cy="83" r="17"/>`)
 
 export const coast=scene(`
-  <defs><linearGradient id="sea" x1="0" x2="1" y2=".3"><stop stop-color="#146782"/><stop offset=".72" stop-color="#33c9c8"/><stop offset="1" stop-color="#b9ece5"/></linearGradient></defs>
+  <defs><linearGradient id="sea" x1="0" x2="1" y2=".3"><stop stop-color="#19899b"/><stop offset=".72" stop-color="#33c9c8"/><stop offset="1" stop-color="#b9ece5"/></linearGradient></defs>
   <path fill="#f4d4a8" d="M0 0h640v358H0z"/>
   <path fill="url(#sea)" stroke="#fff5d3" stroke-width="13" d="M-12-14H531Q495 70 395 79C231 101 327 258 158 276Q85 290 54 390H-12z"/>
   <path stroke="white" opacity=".64" fill="none" stroke-width="4" d="M483 -10Q469 54 381 62C232 77 270 241 151 250Q65 267 36 339"/>

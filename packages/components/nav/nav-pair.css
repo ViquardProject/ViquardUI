@@ -48,7 +48,6 @@
   --inset: 5px;
   width: max(203px,12.6875rem);
   font-size: .8125rem;
-  font-weight: 500;
   letter-spacing: -.007em;
 }
 .vq-union-menu[data-desktop] [role=separator] { margin-block: 5px; }
@@ -106,7 +105,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  font-weight: 500;
 }
 .vq-union-menu[data-desktop] [data-thread-context] {
   line-height: 2.1;

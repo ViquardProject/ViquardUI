@@ -19,7 +19,7 @@
   --tool-selected: #0000000e;
   --tool-tint: #f8f8fa;
   --tool-shadow: inset 0 .8px 1px #fffe, inset 0 -.65px .65px #ffffffad, 0 0 0 .55px #14182e1a, 0 2px 6px #1a264310;
-  font: 500 var(--tool-size)/1.25 var(--vq-font);
+  font: var(--tool-size)/1.25 var(--vq-font);
   width: 100%;
   min-width: 0;
   gap: 9px;

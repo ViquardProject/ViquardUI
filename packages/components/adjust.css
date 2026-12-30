@@ -32,7 +32,6 @@
 }
 .vq-adjust-switch, .vq-adjust-header { justify-content: space-between; }
 .vq-adjust-header { flex-wrap: wrap; }
-.vq-adjust-header > span:first-child { font-weight: 500; }
 .vq-adjust-header svg { color: var(--vq-muted); }
 .vq-adjust .vq-adjust-edit { display: none; }
 .vq-adjust[data-bound] .vq-adjust-edit { display: flex; max-width: 100%; min-width: 0; gap: 6px; }
@@ -40,7 +39,6 @@
   min-width: 0;
   gap: 2px;
   color: var(--vq-adjust-ink);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-size: .9375rem;
 }
@@ -225,7 +223,6 @@
 [data-theme='dark'] .vq-adjust-switch .vq-adjust-bend { box-shadow: inset 0 1px 1px #0004; }
 [data-theme='dark'] .vq-adjust[data-equal='true'] .vq-adjust-slide[data-top]::after {
   color: #242425;
-  text-shadow: 0 0 2px #fff;
 }
 .vq-adjust-switch .vq-adjust-axis { flex: none; width: 63px; }
 .vq-adjust-switch .vq-adjust-path {
@@ -271,7 +268,6 @@
   padding: 4px 8px;
   overflow-wrap: anywhere;
 }
-.vq-adjust-slot input:checked + span { font-weight: 650; }
 .vq-adjust-segments .vq-adjust-slide { top: 6px; height: calc(100% - 12px); }
 .vq-adjust-segments .vq-adjust-thumb {
   inset: 0 2px; width: calc(100% - 4px); height: 100%; box-shadow: none;

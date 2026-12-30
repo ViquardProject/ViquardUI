@@ -74,7 +74,6 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: .17em;
   font-size: calc(8.8 * var(--doc-pt));
-  font-weight: 650;
   line-height: 1.25;
   gap: 8px;
   overflow-wrap: anywhere;
@@ -116,7 +115,6 @@
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
   color: white;
-  font-weight: 500;
   background: #38383b;
   border-radius: 6px;
   pointer-events: none;

@@ -31,7 +31,6 @@
   margin-inline: 8px;
   border-bottom: .5px solid var(--doc-stroke);
 }
-#doc-inspector header strong { font-weight: 500; }
 .doc-inside {
   padding: 10px 16px max(32px,env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -43,7 +42,6 @@
 #doc-block .vq-select {
   min-height: max(45px,var(--doc-target));
   font-size: 1.08em;
-  font-weight: 500;
   padding-inline: 11px;
   --vq-field-fill: var(--vq-surface);
 }
@@ -78,12 +76,11 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-weight: 500;
   gap: 9px;
   overflow-wrap: anywhere;
   min-width: 0;
 }
-#doc-inspector .doc-pair .vq-select-field:last-child { width: 56%; font-weight: 400; }
+#doc-inspector .doc-pair .vq-select-field:last-child { width: 56%; }
 #doc-inspector .doc-pair .vq-color-field { width: 36%; }
 #doc-inspector .vq-checks label.doc-pair {
   display: flex;
@@ -96,7 +93,6 @@
 #doc-inspector .vq-step {
   --vq-fill: var(--doc-rail);
   flex: none;
-  font-weight: 400;
 }
 #doc-inspector .vq-step button {
   min-width: 30px;

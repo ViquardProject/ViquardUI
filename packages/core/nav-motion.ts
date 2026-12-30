@@ -132,11 +132,13 @@ export function step(state: State, dt: number): boolean {
 // Preserve its first visible turn on sparse frames. Dragging, the dock and
 // time spent in a suspended page always use the actual elapsed interval.
 export function presentStep(state: State, dt: number) {
-  const tap = !state.dock && !state.down && !state.dragWidth
-  const travelling = Math.abs(state.goal - state.x) > .01 || Math.abs(state.v) > .45
-  // The first tab overshoot peaks at 233 ms. Sample at least four times
-  // along that path, then let the tail settle in real time.
-  // Use the integrator's suspension boundary. A missed second frame
-  // must not skip from the first few pixels straight to the resting tab.
-  return step(state, tap && travelling && dt < suspendMs ? Math.min(dt, 58) : dt)
+  // The first tab overshoot peaks at 233 ms. Keep four samples on that path.
+  const maxTapStep = 58
+  const missedFrame = dt > maxTapStep && dt < suspendMs
+  if (!missedFrame || state.dock || state.down || state.dragWidth) return step(state, dt)
+  // Spring energy expressed in slots decreases even as we cross the goal.
+  // Testing distance and speed independently can release the cap for one
+  // frame just before the crest, while the lens is still moving outward.
+  const amplitude = Math.hypot(state.goal - state.x, state.v / wideRail.tabTravel.omega)
+  return step(state, amplitude > .01 ? maxTapStep : dt)
 }

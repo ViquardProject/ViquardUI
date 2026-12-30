@@ -54,7 +54,6 @@
 .vq-sf > [data-glass=panel] { width: 100%; padding: 16px; border-radius: 24px; }
 .vq-sf button[data-glass=accent] { color: var(--vq-on-accent); }
 .vq-sf button[data-glass=accent], .vq-sf button[data-glass=control] {
-  font-weight: 550;
   border-radius: 100px;
   padding-inline: 14px;
 }

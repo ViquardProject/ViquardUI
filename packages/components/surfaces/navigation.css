@@ -16,7 +16,6 @@
 .vq-sf summary::-webkit-details-marker { display: none; }
 .vq-sf summary > span { flex: 1; }
 .vq-sf summary svg:first-child, .vq-sf[data-vq-surface=notifications] .vq-sf-bar svg { color: var(--vq-accent); }
-.vq-sf details summary { font-weight: 550; }
 .vq-sf details[open] summary svg:last-child { rotate: 180deg; }
 .vq-sf[data-vq-surface=accordion] > [data-glass=panel] { padding-block: 7px; }
 .vq-sf[data-vq-surface=notifications] > [data-glass=panel] { padding: 9px 14px 7px; }
@@ -33,7 +32,7 @@
 .vq-sf .vq-sf-track i { flex: 1; height: 4px; border-radius: 8px; background: var(--vq-press-fill); }
 .vq-sf .vq-sf-track i[data-done] { background: var(--vq-accent); }
 .vq-sf [data-steps] { display: flow-root; margin-bottom: 16px; overflow: clip; overflow-clip-margin: 6px; position:relative; isolation:isolate; }
-.vq-sf[data-vq-surface=wizard] section strong { font-size: var(--vq-subhead); color: var(--sf-sub); margin-bottom: 9px; font-weight: 500; }
+.vq-sf[data-vq-surface=wizard] section strong { font-size: var(--vq-subhead); color: var(--sf-sub); margin-bottom: 9px; }
 .vq-sf[data-vq-surface=wizard] section p { margin-block: 10px; }
 .vq-sf[data-vq-surface=wizard] section .vq-sf-options { justify-content: start; }
 .vq-sf[data-vq-surface=wizard] [data-choice] {
@@ -47,7 +46,6 @@
 }
 .vq-sf[data-vq-surface=wizard] [data-choice][aria-pressed=true] {
   color: var(--vq-accent);
-  font-weight: 600;
   border-color: transparent;
 }
 .vq-sf[data-vq-surface=wizard] button[data-next] { padding-inline: 18px; }
@@ -61,9 +59,12 @@
   justify-content: space-between;
   border-radius: 30px;
 }
-.vq-sf[data-vq-surface=carousel] output span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 9px; font-weight: 550; }
-.vq-sf[data-vq-surface=carousel] output small { font-weight: 400; }
+.vq-sf[data-vq-surface=carousel] output span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 9px; }
 .vq-sf[data-vq-surface=carousel] .vq-sf-postcard button { min-width: 40px; border-radius: 50%; }
+.vq-sf [data-vq-lens] > [data-back] { --vq-ink: var(--vq-left-ink); }
+.vq-sf [data-vq-lens] > [data-ahead] { --vq-ink: var(--vq-right-ink); }
+.vq-sf [data-vq-lens]:dir(rtl) > [data-back] { --vq-ink: var(--vq-right-ink); }
+.vq-sf [data-vq-lens]:dir(rtl) > [data-ahead] { --vq-ink: var(--vq-left-ink); }
 [dir=rtl] .vq-sf[data-vq-surface=carousel] button svg { transform: scaleX(-1); }
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard { justify-content: end; padding: 13px; gap: 6px; }
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard button {
@@ -215,15 +216,11 @@
 }
 .vq-sf .vq-sf-results { overflow:clip; overflow-clip-margin:4px; }
 
-/* A picture is already the only layer behind these controls. Keep the
-   original hue and add contrast around the actual glyphs. */
+/* In picture controls the illustration is the sole backdrop. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
   .vq-sf .vq-sf-postcard .vq-crystal:not([data-glass=accent]) {
   --vq-film-color: var(--vq-surface);
   --vq-body-tint: var(--vq-control-mix);
   --vq-haze: var(--vq-diffusion,0px);
   color: var(--vq-ink);
-  text-shadow: 0 .55px 1px var(--vq-surface),0 0 .6px var(--vq-surface);
 }
-:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-  .vq-sf[data-vq-surface=dial] .vq-sf-postcard output { text-shadow: 0 .55px 1px #081426,0 0 .6px #081426; }

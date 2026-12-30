@@ -14,7 +14,7 @@
   font-variant-numeric:tabular-nums;
   text-align:center;
 }
-.vf-wheel b { font-weight:600; z-index:1; }
+.vf-wheel b { font-weight:inherit; z-index:1; }
 .vf-wheel i {
   position:absolute;
   inset:var(--vf-row) 0;
@@ -45,7 +45,6 @@
   place-items:center;
   height:var(--vf-row);
   font-size:1.15em;
-  font-weight:550;
 }
 .vf-unit { display:flex; align-items:center; gap:10px; }
 .vq-vf .vf-unit input {
@@ -54,7 +53,6 @@
   min-height:46px;
   padding:3px 5px;
   font-size:1.45rem;
-  font-weight:550;
 }
 .vf-unit input::-webkit-inner-spin-button,
 .vf-unit input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }

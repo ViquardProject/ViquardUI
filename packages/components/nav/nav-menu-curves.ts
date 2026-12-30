@@ -14,12 +14,11 @@ export function prepareMenuCurves() {
 }
 
 // The body has a different foreground from a menu over a photograph.
-// Keep that ink and its shadow until the entire column has faded out.
+// Keep that ink until the entire column has faded out.
 function copySurface(panel: HTMLElement, ghost: HTMLElement, fine: boolean) {
   ghost.style.setProperty('--vq-environment', panel.style.getPropertyValue('--vq-environment'))
   const css = getComputedStyle(panel)
   ghost.style.color = css.color
-  ghost.style.textShadow = css.textShadow
   if (!fine) {
     const live = panel.querySelector(':scope > .vq-menu-outline')
     const face = live ? getComputedStyle(live) : css

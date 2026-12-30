@@ -26,7 +26,7 @@
   color:var(--vq-on-accent);
   box-shadow:inset 0 1.5px 2px #ffffff60,0 4px 10px -5px var(--vq-accent);
 }
-.vq-vf .vf-total button { color:var(--vq-accent); font-weight:550; padding-inline:9px; }
+.vq-vf .vf-total button { color:var(--vq-accent); padding-inline:9px; }
 .vq-vf[data-vq-field=filters] { gap:5px; padding-bottom:8px; }
 .vf-days { border-radius:30px; background:var(--vf-wash); padding:3px; flex-wrap:wrap; }
 .vf-days button { flex:1; border-radius:30px; }
@@ -91,7 +91,6 @@
   height:45px;
   width:45px;
   line-height:1;
-  font-weight:550;
   position:relative;
   color:white;
 }
