@@ -12,7 +12,7 @@ const defaults = {
   pages: [8,12,3,6,15,7,8,5],
   modified: ['03/18','03/14','03/10','03/09','03/08','03/02','02/28','02/24'],
   types: ['文档','图集','演示','文档','图集','文档','演示','文档'],
-  sortBy: '修改', descending: true, nameWidth: 48, compact: false,
+  sortBy: '修改', descending: true, nameWidth: 44, compact: false,
 }
 
 function compareRows(a: HTMLTableRowElement, b: HTMLTableRowElement, column: number) {

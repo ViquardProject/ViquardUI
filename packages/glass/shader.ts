@@ -67,7 +67,10 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   float back = edge*edge * smoothstep(0.,1.,-facing) * focus;
   vec2 outside = p + vec2(offset,0.) + n * 5.;
   float onRail = (1.-smoothstep(19.,27.,abs(outside.x))) * (1.-smoothstep(11.,15.,abs(outside.y)));
-  vec3 spec = smoothstep(vec3(0.),vec3(1.08),1.34-depth+vec3(-1.,0.,1.)*(.32*n.x-.26*n.y))*glint;
+  // Resolve the reflected bands along the local normal after sampling
+  // the rounded shoulder. The shift reverses across the light axis.
+  float shift = dot(n,vec2(.38,-.31));
+  vec3 spec = smoothstep(vec3(0.),vec3(1.08),1.34-depth+vec3(-shift,0.,shift))*glint;
   float ambient = max(0.,.46-dot(surface,vec3(.25,.5,.25)))*(1.-fill);
   vec3 reflected = surface*(.1+ambient) + rail*(.57*fill);
   // The outer shoulder of a switch also sees the registered artwork.
