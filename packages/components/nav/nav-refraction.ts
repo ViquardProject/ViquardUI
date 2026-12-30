@@ -264,6 +264,8 @@ function observe(list: HTMLElement, bar: HTMLElement, signal: AbortSignal, updat
     if (entries.some(entry => entry.attributeName === 'data-private' || entry.attributeName === 'contenteditable')) stop()
     update()
   })
+  // A sort can finish after the child-list mutation was sampled.
+  if (bar.tagName==='THEAD') list.addEventListener('vq-surface-settled',update,{signal})
   source.observe(list, { childList: true, subtree: true, characterData: true,
     attributeFilter:['hidden','data-vq-reflect','data-vq-pin','data-private','contenteditable','dir','class','aria-current','style'] })
   source.observe(bar, { attributeFilter: ['data-compact','data-seeking'] })

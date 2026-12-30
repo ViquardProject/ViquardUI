@@ -1,0 +1,30 @@
+/* The visible touch picker has its own hit area in the top layer.
+   Its transparent surround consumes outside taps without dimming the page. */
+.vq-calendar-layer:not([popover]) { display: contents; }
+.vq-calendar-layer[popover] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+  overscroll-behavior: contain;
+}
+/* Gecko follows the panel opacity even when it skips ::backdrop keyframes. */
+.vq-calendar::backdrop { background: #10101a0f; opacity: inherit; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open]::backdrop {
+    animation: vq-calendar-shade-in 180ms cubic-bezier(.169,0,.214,1);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-calendar[data-touch][open][data-closing]::backdrop {
+    animation: vq-calendar-shade-out 230ms cubic-bezier(.264,0,.337,1) both;
+  }
+}
+@keyframes vq-calendar-shade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vq-calendar-shade-out { from { opacity: 1; } to { opacity: 0; } }

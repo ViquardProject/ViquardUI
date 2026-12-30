@@ -1,0 +1,178 @@
+/* The two control rows share the reading surface, outside the sticky header crop. */
+.vq-files {
+  --file-row: 40px;
+  --file-body: 200px;
+  --file-action: var(--vq-accent);
+  position: relative;
+  isolation: isolate;
+  border-radius: 19px;
+  box-shadow: inset 0 0 0 1px var(--file-rule), 0 3px 10px #1016280d;
+  --file-head: 36px;
+  --file-tool: 34px;
+  --file-pad: clamp(9px, 3.5%, 14px);
+  --file-rule: color-mix(in srgb, currentColor 13%, transparent);
+  width: min(100%, 27rem);
+  min-width: 0;
+  font-size: .875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  container: files / inline-size;
+}
+.vq-files[data-compact] { --file-row: 33.3333px; }
+.vq-files [hidden] { display: none; }
+.vq-file-tools, .vq-file-tools label, .vq-file-summary, .vq-file-tools button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vq-file-tools { padding: 9px 9px 7px; }
+.vq-file-tools label {
+  position: relative;
+  min-width: 0;
+  height: var(--file-tool);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--file-rule);
+  background: color-mix(in srgb,currentColor 5%,transparent);
+}
+.vq-file-tools label:first-child { padding-inline: 11px 7px; flex: 1; gap: 6px; }
+.vq-file-tools input, .vq-file-tools select {
+  appearance: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  min-width: 0;
+  height: 100%;
+  width: 100%;
+  outline: none;
+  padding: 0;
+}
+.vq-file-tools label:focus-within { outline: 2px solid var(--vq-accent); outline-offset: 1px; }
+.vq-file-tools input::placeholder { color: inherit; opacity: .8; }
+.vq-file-tools select { padding-inline: 12px 28px; cursor: pointer; }
+.vq-file-tools option { background: var(--vq-surface); color: var(--vq-ink); }
+.vq-file-tools select + svg { position: absolute; inset-inline-end: 9px; pointer-events: none; }
+.vq-file-tools button {
+  height: var(--file-tool);
+  width: var(--file-tool);
+  justify-content: center;
+  border-radius: 50%;
+}
+.vq-file-tools button[aria-pressed=true] { color: var(--file-action); box-shadow: inset 0 0 0 1px currentColor; }
+.vq-files .vq-table-frame, .vq-files .vq-data-scroll { width: 100%; }
+.vq-files .vq-data-scroll {
+  height: calc(var(--file-head) + var(--file-body) + 2px);
+  max-height: none;
+  scroll-padding-block-start: var(--file-head);
+  border-radius: 0;
+  --vq-coat-inlay: none;
+  --vq-coat-gradient: none;
+  border-inline: 0;
+  box-shadow: none;
+  border-block-color: var(--file-rule);
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.vq-files .vq-table {
+  --vq-line: var(--file-rule);
+  min-width: 16rem;
+  font-size: .875rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: end;
+}
+.vq-files .vq-table :is(th,td) {
+  height: var(--file-row);
+  padding: 0;
+  padding-inline: 0 var(--file-pad);
+  border: 0;
+  border-block-end: 1px solid var(--file-rule);
+  font-weight: 400;
+  text-align: end;
+}
+.vq-files .vq-table th:first-child { border-inline-end: 0; text-align: start; padding-inline: var(--file-pad) 1px; }
+.vq-files .vq-table thead th { height: var(--file-head); font-size: .8125rem; }
+.vq-files .vq-table button {
+  min-height: calc(var(--file-head) - 1px);
+  width: 100%;
+  justify-content: flex-end;
+  gap: 3px;
+  font-weight: inherit;
+  border-radius: 8px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.vq-files .vq-table thead th:first-child button { width: calc(100% - 14px); justify-content: flex-start; }
+.vq-files .vq-table thead th:not(:first-child) svg { order: -1; }
+.vq-files .vq-table thead button svg { stroke-width: 2.3; }
+.vq-files .vq-table th:not([aria-sort]) button:not(:hover) { color: inherit; }
+.vq-files .vq-table thead th:not([aria-sort]) button { opacity: .82; }
+.vq-files .vq-table button:focus-visible { outline-offset: -2px; }
+.vq-files .vq-table .vq-divider::after {
+  left: calc(50% - 1px);
+  width: 2px;
+  top: 29%;
+  height: 42%;
+  opacity: .38;
+}
+.vq-files .vq-table .vq-divider:is(:hover,:focus-visible,[data-dragging])::after { opacity: 1; }
+.vq-files .vq-table tbody tr {
+  background-color: color-mix(in srgb, currentColor 2%, transparent);
+  cursor: pointer;
+}
+.vq-files .vq-table tbody th button {
+  justify-content: flex-start;
+  min-height: calc(var(--file-row) - 1px);
+  gap: 8px;
+  background: none;
+}
+.vq-files .vq-table tbody button span { overflow: hidden; text-overflow: ellipsis; }
+.vq-files .vq-table tbody th svg { color: var(--file-action); flex-shrink: 0; }
+.vq-files .vq-table tbody [aria-pressed=false] svg + svg,
+.vq-files .vq-table tbody [aria-pressed=true] svg:first-child { display: none; }
+.vq-files .vq-table tbody tr[data-kind="1"] [aria-pressed=false] svg { color: color-mix(in srgb, var(--vq-ink) 50%,#00bd83); }
+.vq-files .vq-table tbody tr[data-kind="2"] [aria-pressed=false] svg { color: color-mix(in srgb,var(--vq-ink) 50%,#b573ff); }
+.vq-files .vq-table tbody tr[data-picked] td,
+.vq-files .vq-table tbody tr[data-picked] th button[aria-pressed=true] { color: var(--file-action); }
+.vq-files .vq-table tbody tr:last-child > * { border-block-end-color: transparent; }
+.vq-file-summary {
+  min-height: var(--file-tool);
+  margin-inline: var(--file-pad);
+  font-size: .8125rem;
+  flex-wrap: wrap;
+}
+.vq-file-summary output { margin-inline-end: auto; }
+.vq-file-summary button, .vq-file-empty button { color: var(--file-action); min-height: var(--file-tool); padding-inline: 4px; }
+.vq-file-summary button:disabled { color: inherit; opacity: .55; cursor: default; }
+.vq-file-empty {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  height: var(--file-body);
+  gap: 4px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .vq-files :is(.vq-file-summary,.vq-file-empty) button:enabled:hover { text-decoration: underline; }
+  .vq-files .vq-table tbody tr:hover th button { color: var(--file-action); }
+  .vq-file-tools button:hover { background: var(--vq-hover-fill); }
+}
+@media (pointer:coarse) {
+  .vq-files { --file-head: 44px; --file-row: 55px; --file-body: 220px; --file-tool: 44px; }
+  .vq-files[data-compact] { --file-row: 44px; }
+  .vq-file-summary button { min-width: 44px; }
+  .vq-file-tools input, .vq-file-tools select { font-size: 1rem; }
+}
+@container files (max-width: 19rem) {
+  .vq-files .vq-table { font-size: .8125rem; --file-pad: 9px; }
+  .vq-files .vq-table tbody th button { gap: 5px; }
+  .vq-file-tools, .vq-file-summary { gap: 4px; }
+  .vq-file-tools { padding-inline: 6px 1px; }
+  .vq-file-summary { font-size: .75rem; }
+  .vq-file-tools select { padding-inline: 9px 21px; }
+  .vq-file-tools select + svg { inset-inline-end: 6px; }
+}
+@media (forced-colors:active) {
+  .vq-file-tools label { border: 1px solid; }
+  .vq-files .vq-table :is(th,td) { border-block-end-color: CanvasText; }
+}

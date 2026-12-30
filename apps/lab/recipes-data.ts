@@ -1,5 +1,6 @@
 import { dateRecipe } from './data-dates.js'
-import { compareRows, pageLabel, pageTitles } from './data.js'
+import { tableRecipe } from './data-table.js'
+import { pageLabel, pageTitles } from './data.js'
 import { checkIndex, recipe, type Recipe } from './recipe.js'
 
 function integer(name: string, value: number, min: number, max: number) {
@@ -146,26 +147,7 @@ export const data: Record<string, Recipe> = {
     })
   }),
 
-  C32: recipe('点表头给文件排序，拖动名称旁的分隔线调整列宽。', {
-    sortBy: '修改', descending: true, nameWidth: 40,
-  }, {
-    sortBy: '初始排序列，可选「名称」「页数」或「修改」。',
-    descending: '设为 false 改用升序。',
-    nameWidth: '名称列占表格宽度的百分比，可填 34 到 50。',
-  }, (root, { sortBy, descending, nameWidth }) => {
-    integer('名称列宽', nameWidth, 34, 50)
-    const table = root.querySelector('table')!
-    const headers = Array.from(table.tHead!.rows[0]!.cells)
-    const column = headers.findIndex(item => item.textContent?.trim() === sortBy)
-    if (column < 0) throw new Error('排序列可选名称、页数或修改')
-    table.dataset.nameWidth = String(nameWidth)
-    table.querySelector('[aria-sort]')!.removeAttribute('aria-sort')
-    headers[column]!.setAttribute('aria-sort', descending ? 'descending' : 'ascending')
-    const body = table.tBodies[0]!
-    const rows = Array.from(body.rows)
-    rows.sort((a, b) => (descending ? -1 : 1) * compareRows(a, b, column))
-    body.replaceChildren(...rows)
-  }),
+  C32: tableRecipe,
 
   C33: recipe('左右滑动翻页，也可以拖动下方的圆点快速浏览。', {
     pages: pageTitles, numbered: true,

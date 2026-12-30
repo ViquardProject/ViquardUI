@@ -75,7 +75,8 @@
     [data-vq-detail] { --response: brightness(var(--vq-exposure,1)); }
     /* Keep scrolling and animated pages separate from WebKit's
        backdrop layer. Sticky cells own their crop inside the scroller. */
-    :is(.vq-nav-album,.vq-table-frame)::before {
+    .vq-files { --file-action: var(--paper-mark); }
+    :is(.vq-nav-album,.vq-files,.vq-table-frame:not(.vq-files *))::before {
       content: '';
       position: absolute;
       inset: 0;
@@ -83,7 +84,7 @@
       pointer-events: none;
       border-radius: inherit;
     }
-    :is(.vq-nav-route,.vq-nav-album,.vq-table-frame)::before {
+    :is(.vq-nav-route,.vq-nav-album,.vq-files,.vq-table-frame:not(.vq-files *))::before {
       --frost: blur(calc(20px * var(--vq-glass-tint,.5))) saturate(1.06) var(--response,);
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--frost);

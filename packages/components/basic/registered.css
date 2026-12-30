@@ -1,3 +1,4 @@
+@import "./switch-paper.css";
 /* Registered rays belong to the material surface, never the type, focus ring
    or scroll contents. Dedicated moving lenses stay in their own compositor. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
@@ -19,7 +20,6 @@
     --vq-dye-sheen: none;
     --vq-coat-weight: #0007;
   }
-
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-glass-host {
     /* The coloured lens keeps the accent dominant even at the returned edge. */
     .vq-btn.vq-primary:not(:disabled,[aria-disabled=true])::before,
@@ -234,7 +234,7 @@
       box-shadow: none;
     }
     .vq-table-frame .vq-data-scroll { border-color: transparent; }
-    .vq-table tbody td { background-color: transparent; }
+    .vq-table tbody :is(td,th:not([data-vq-pin])) { background-color: transparent; }
     @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
       :is(.vq-nav-table,.vq-data-scroll)[data-vq-reflect] tbody {
         position: relative;
@@ -249,7 +249,7 @@
         backdrop-filter: blur(7px);
       }
       .vq-nav-table th:not([data-vq-pin]) { background: transparent; color: var(--vq-ink); }
-      .vq-table th:not([data-vq-pin]) {
+      .vq-table thead th:not([data-vq-pin]) {
         color: var(--vq-ink);
         background: transparent;
         -webkit-backdrop-filter: blur(10px) saturate(1.1);

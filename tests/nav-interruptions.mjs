@@ -108,7 +108,21 @@ async function directDrag(page, { rail, read, move }) {
   }
   const pose = () => rail.evaluate(el => ['lifted','stretch'].map(k=>Number(el.style.getPropertyValue('--vq-'+k))))
   assert(Math.abs((await pose())[1])>.005)
-  await page.clock.runFor(600)
+  // Sample the rendered rim after a reversal. Its width and height must
+  // move in opposite directions while the finger stays on the same point.
+  const frame = async ms => {
+    await page.clock.runFor(ms)
+    return rail.evaluate(el => {
+      const { x,width,height } = el.querySelector('.vq-nav-rim').getBoundingClientRect()
+      return { center:x+width/2, width,height }
+    })
+  }
+  const narrow = await frame(48), wide = await frame(96), echo = await frame(112), still = await frame(344)
+  const trace = JSON.stringify([narrow,wide,echo,still])
+  assert(wide.width > narrow.width+.5 && wide.height < narrow.height,trace)
+  assert(wide.width > still.width && echo.width < still.width,trace)
+  assert(still.width - echo.width < wide.width - still.width,trace)
+  assert([narrow,wide,echo].every(s=>Math.abs(s.center-still.center)<.25),trace)
   assert.deepEqual(await pose(),[1,0])
   await page.keyboard.press('Escape')
   await page.mouse.up()

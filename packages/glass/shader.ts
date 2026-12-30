@@ -68,16 +68,18 @@ vec3 switchSample(vec2 p, vec2 n, float depth) {
   vec2 outside = p + vec2(offset,0.) + n * 5.;
   float onRail = (1.-smoothstep(19.,27.,abs(outside.x))) * (1.-smoothstep(11.,15.,abs(outside.y)));
   vec3 spec = smoothstep(vec3(0.),vec3(1.08),1.34-depth+vec3(-1.,0.,1.)*(.32*n.x-.26*n.y))*glint;
-  vec3 reflected = surface.r > .5 ? mix(surface*.024,rail*.68,fill) : mix(vec3(.255),rail*.88,fill);
+  float ambient = max(0.,.46-dot(surface,vec3(.25,.5,.25)))*(1.-fill);
+  vec3 reflected = surface*(.1+ambient) + rail*(.57*fill);
   // The outer shoulder of a switch also sees the registered artwork.
   // Keep the state-bearing rail opaque where it covers that artwork.
+  vec3 returning = vec3(1.);
   if (paperRegion.z > 0.) {
-    vec2 outward = p + n*(5.+6.*edge);
-    reflected = mix(reflected,substrate(outward),.74*edge);
+    vec3 sky = substrate(p + n*(5.+6.*edge));
+    reflected = mix(reflected,sky,.74*edge);
+    returning = mix(returning,sky,.68);
   }
-  float ambient = surface.r > .5 ? 0. : .353*(1.-fill);
   vec3 c = mix(rgb,mix(reflected,ink,onRail),spec);
-  return c + (1.-c)*back*mix(.26,.69,daylight) + (ink+ambient-c)*edge*edge*.24*focus;
+  return c + (returning-c)*back*mix(.26,.69,daylight) + (ink+ambient-c)*edge*edge*.24*focus;
 }
 
 vec3 sampleSource(vec2 p) {

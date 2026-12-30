@@ -93,6 +93,21 @@ export async function measureData() {
   sort('thead th:first-child button').click()
   gap('C32 sort arrow',heading,pose(arrow()))
   for(const [row,prior] of before)gap('C32 '+row.cells[0].textContent,prior,pose(row))
+  const transfers=table.getAnimations({subtree:true}).filter(a=>a.id==='vq-sort')
+  require(transfers.length>0,'Missing row transfer')
+  require(transfers.every(a=>a.effect.getKeyframes().every(frame=>!('backgroundColor' in frame))),'Row material flashed')
+  const centerOf=box=>box[0]+box[2]/2
+  seek(table,.9999)
+  const destination=centerOf(pose(arrow()))
+  for(const phase of [.07,.16,.24,.315,.40,.54,.65,.76,.89]){
+    seek(table,phase)
+    const indicator=pose(arrow()),x=centerOf(indicator)
+    require(indicator[4]<.01||Math.min(Math.abs(x-centerOf(heading)),Math.abs(x-destination))<1,'Arrow swept through header text')
+    const ink=[...before.keys()].map(pose).filter(p=>p[3]&&p[4]>.01).sort((a,b)=>a[1]-b[1])
+    for(let i=1;i<ink.length;i++){
+      require(ink[i][1]-ink[i-1][1]>.65*ink[i-1][3],'C32 overlapping rows at '+phase)
+    }
+  }
   await finish(table)
 
   const editor=stage(36),bar=editor('.vq-format'),button=editor('[data-vq-reopen]')

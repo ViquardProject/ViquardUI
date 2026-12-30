@@ -3,6 +3,7 @@ import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { glassAllowed, watchPreferences } from '../../dom/preferences.js'
 import { position, presentStep, lensPose, catchPose, releaseSpeed, type State, type Pose } from '../../core/nav-motion.js'
 import { edgePull } from '../../core/elastic.js'
+import { dropMode } from '../../core/adjust-motion.js'
 import { compactDock, compactTab, dock, tab } from '../../tokens/geometry.js'
 import { wideRail } from '../../tokens/index.js'
 import { labelProjection } from './nav-dock.js'
@@ -105,9 +106,11 @@ function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
   }
 }
 
-function settle(state:State) {
+function settle(bar:HTMLElement, state:State) {
   state.x = state.destination = state.goal
   state.sweep = state.v = state.lift = state.rise = state.dragWidth = state.stretch = state.rate = 0
+  bar.removeAttribute('data-vq-moving')
+  for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch', '--vq-gleam-pos','--vq-gleam-shift']) bar.style.removeProperty(key)
 }
 
 // Fingers stay in viewport coordinates. A mouse or pen catches the
@@ -142,9 +145,37 @@ function railGrip(state: State) {
   return { begin, offset }
 }
 
+// One signed velocity per displayed frame. A still finger lets the drop
+// ring down without moving its centre. Taps retain the measured travel.
+function liquidShape(state:State) {
+  const mode = dropMode()
+  let last = 0, base = 0
+  function update(pose:Pose, from:number, now:number) {
+    // The first frame timestamp can precede its pointer event.
+    const dt = Math.max(4,now - last)
+    last = now
+    base = pose.stretch
+    const speed = (pose.x - from) * state.dragWidth / Math.max(8,dt)
+    if (!speed && !mode.busy()) return false
+    const wave = mode.tick(speed,dt)
+    if (!mode.busy() || !pose.lift) {
+      mode.reset()
+      return false
+    }
+    // Dock geometry has a larger width gain per unit of stretch.
+    // The same profile drives the contour, optical sampling and ink masks.
+    pose.stretch += wave * pose.lift * (state.dock ? .6 : 2.2)
+    return true
+  }
+  // A re-grab transfers the underlying spring once. The wave keeps
+  // its own momentum instead of being added to the spring a second time.
+  const spring = (pose:Pose) => ({...pose,stretch:base})
+  return { update, spring, reset:mode.reset, start(now:number) { last=now } }
+}
+
 /** 位置单位为等宽槽位，独立于字号和方向。CSS 负责转为真实位置。 */
 function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
-  const paint=projector(bar,state,signal), rail=railGrip(state)
+  const paint=projector(bar,state,signal), rail=railGrip(state), shape=liquidShape(state)
   const wide=()=>!!bar.closest('[data-vq-navigation=wide]'), edge=edgePull()
   let pitch = 1, last = 0, frame = 0
   let pinned: Grip = false
@@ -157,24 +188,23 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     return again
   }
   function draw(now: number) {
-    frame = 0
-    const again = advance(now)
+    const again = advance(now), from = painted.x
     painted = lensPose(state,edge,pitch,now)
     if (pinned) painted.x = anchor(painted.lift, state.goal + (painted.x - position(state)))
-    paint(now,painted,again)
-    if (again || edge.busy()) frame = requestFrame(draw)
-    else bar.removeAttribute('data-vq-moving')
+    const moving = shape.update(painted,from,now) || again || edge.busy()
+    paint(now,painted,moving)
+    frame = moving ? requestFrame(draw) : 0
+    if (!moving) bar.removeAttribute('data-vq-moving')
   }
   const stop = () => {
     cancelFrame(frame)
     edge.tick(0, true)
-    bar.removeAttribute('data-vq-moving')
+    shape.reset()
     pinned = state.down = false
     frame = 0
-    settle(state)
+    settle(bar,state)
     painted = lensPose(state,edge,pitch,0)
     paint(0,painted)
-    for (const key of ['--vq-position', '--vq-lifted', '--vq-stretch', '--vq-gleam-pos','--vq-gleam-shift']) bar.style.removeProperty(key)
   }
   signal.addEventListener('abort', stop, { once: true })
   function run(active: boolean, goal: number, down = false, width = 0, beyond?: number, pin:Grip = false) {
@@ -184,6 +214,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     if (frame) advance(now)
     else {
       last = now
+      shape.start(now)
       painted = lensPose(state,edge,pitch,now)
       bar.style.setProperty('--vq-position', String(painted.x))
       frame = requestFrame(draw)
@@ -199,7 +230,7 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     state.dragWidth = width
     state.down = down
   }
-  return {run,hit:(point:number)=>passing(painted,state,point,wide()),hold:()=>catchPose(state,painted,edge,pitch)}
+  return {run,hit:(point:number)=>passing(painted,state,point,wide()),hold:()=>catchPose(state,shape.spring(painted),edge,pitch)}
 }
 
 function catchLens(bar:HTMLElement, left:number, event:PointerEvent, pitch:number) {

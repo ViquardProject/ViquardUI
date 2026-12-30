@@ -169,6 +169,30 @@ async function swipe(page) {
   }
 }
 
+async function touchLayer(page, dialog) {
+  const state = await dialog.evaluate(el => [
+    el.parentElement.matches(':popover-open'), el.matches(':modal'),
+    el.getAttribute('aria-modal'), document.elementFromPoint(4,4) === el.parentElement,
+  ])
+  assert.deepEqual(state, [true,false,'true',true], 'Isolate touches without invalidating the whole document')
+  const first = dialog.locator('[data-period]'), last = dialog.locator('[data-accept]')
+  await last.focus()
+  await page.keyboard.press('Tab')
+  assert(await first.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Shift+Tab')
+  assert(await last.evaluate(el => el === document.activeElement))
+  await page.locator(date('2028-02-24')).click()
+  await page.mouse.click(4,4)
+  await closed(page)
+  assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-29 09:00')
+  assert(await page.locator(startButton).evaluate(el => el === document.activeElement))
+  assert(await dialog.evaluate(el => !el.parentElement.hasAttribute('popover') && !el.hasAttribute('aria-modal')))
+  await page.locator(startButton).click()
+  await page.keyboard.press('Escape')
+  await closed(page)
+  await page.locator(startButton).click()
+}
+
 async function compact(page) {
   await page.setViewportSize({ width: 320, height: 570 })
   await page.locator('#lab-theme').click()
@@ -182,6 +206,7 @@ async function compact(page) {
   assert.equal(await dialog.locator('[role=row]:visible').count(), 6) // 星期栏与闰年二月的五周
   const bounds = await dialog.boundingBox()
   assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 570)
+  await touchLayer(page,dialog)
   if (page.context().browser().browserType().name() === 'chromium') await swipe(page)
   else await dialog.locator('[data-later]').click()
   await page.locator(date('2028-03-02')).click()

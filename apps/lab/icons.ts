@@ -1,4 +1,7 @@
 const paths: Record<string, string> = {
+  selected: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3.5 3.5L17 9',
+  spacing: 'M3 9h18M3 15h18M9 2l3 3 3-3M9 22l3-3 3 3',
+  slides: 'M3 4h18v13H3zM12 17v4M8 21h8M10 8l4 2.5-4 2.5z',
   drop: 'M12 2C10 6 4.5 10 4.5 15a7.5 7.5 0 0 0 15 0C19.5 10 14 6 12 2ZM8 15q0 3 3 3.5',
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   layers: 'm12 3 10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5',
