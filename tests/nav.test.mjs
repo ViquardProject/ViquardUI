@@ -377,6 +377,20 @@ test('sparse tab presentation retains expansion, turning point and final alignme
   assert.equal(presentStep(journey(tab,1),1000),false)
 })
 
+test('a gap just beyond the target still shows the first tab crest in both directions', () => {
+  // WebKit presented the last approach frame at 201 ms, then missed 90 ms.
+  for (const direction of [-1, 1]) for (const gap of [90, 180, 480, 999]) {
+    const state = { ...journey(tab, 1), x: 1 - direction, lastSlot: 2 }
+    for (const dt of [13, 58, 36, 12, 15, 17, 16, 16, 18]) assert(presentStep(state, dt))
+    const past = () => direction * (state.x - state.goal)
+    assert(past() > 0 && past() < .01)
+    assert(presentStep(state, gap))
+    assert(past() > .01 && past() < .04)
+    for (let i = 0; i < 65 && presentStep(state, 16); i++) {}
+    assert.deepEqual([state.x, state.lift, state.stretch], [1, 0, 0])
+  }
+})
+
 test('a late second foreground frame cannot skip the tab crest or slow a grip', () => {
   for (const gap of [480,720,920,999]) {
     const state = {...journey(tab,1),lastSlot:2}
