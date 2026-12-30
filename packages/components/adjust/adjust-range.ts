@@ -154,7 +154,7 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
   const updateBend = (at?: number) => bendLimits(state, handle, bounds, reversed, physical, at);
   updateBend();
   light.pickup(touch, caught ? at - center() : 0);
-  light(true, center(), ms, physical, reversed);
+  light(true, ms, physical, reversed);
   function move(point: number, time: number) {
     const next = locate(point, grab);
     if (next === null || input.valueAsNumber !== preview) return;
@@ -164,10 +164,10 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
     physical = preview > +input.min && preview < +input.max &&
       domain.step * bounds.width <= 5 * (domain.max - domain.min) ? next : ratio();
     updateBend(point - grab);
-    light(true, center(), time, physical, reversed);
+    light(true, time, physical, reversed);
   }
   return {
-    input, move, pause: light.pause,
+    input, move, pause: light.pause, sample: light.sample,
     rebase() {
       const before = center();
       bounds = state.path.getBoundingClientRect();
@@ -184,7 +184,7 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
       }
       physical = ratio();
       updateBend();
-      light(false, 0, ms, physical, reversed, action === 'tap');
+      light(false, ms, physical, reversed, action === 'tap');
     },
   };
 }

@@ -106,10 +106,10 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
   }
   // A key can commit a new label before the shell arrives. Holding that
   // destination must lift the incoming lens even with no pointermove.
-  if (!transfer || pressed.input === input) light(true, x, ms, 0.5);
+  if (!transfer || pressed.input === input) light(true, ms, 0.5);
 
   return {
-    input, pause: light.pause,
+    input, pause: light.pause, sample: light.sample,
     move(point, time) {
       const value = clamp(point - grab, layout.left + 7, layout.left + layout.width - 7);
       const next = layout.slots.find(slot => value > slot.left + 3 && value < slot.right - 3);
@@ -123,7 +123,7 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
         transfer = false;
       }
       light.position(offset, width, 'drag', raw - offset);
-      light(true, point, time, (offset + width / 2) / layout.width);
+      light(true, time, (offset + width / 2) / layout.width);
     },
     rebase(point) {
       layout = measure(host);
@@ -133,7 +133,7 @@ function begin({ host, shell, light, glyphs }: Selector, x: number, ms: number, 
     },
     finish(action) {
       const changed = action !== 'cancel' && candidate.input !== initial;
-      light(false, 0, 0, 0.5, false, action === 'tap' && changed);
+      light(false, 0, 0.5, false, action === 'tap' && changed);
       if (action !== 'cancel' && candidate.input.isConnected && !candidate.input.matches(':disabled')) {
         if (host.contains(document.activeElement)) focus(candidate.input);
         // change remeasures after the label weights swap. Avoid retargeting to stale slots.
