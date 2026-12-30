@@ -124,11 +124,12 @@ async function tabs(page) {
   assert.equal(dark, 'rgb(32, 167, 255)')
   await tabs.first().hover()
   await page.mouse.down()
-  await rail.locator('canvas').waitFor()
+  await rail.locator('.vq-nav-rim canvas').waitFor()
+  await rail.locator('canvas.vq-segment-seam').waitFor()
   await page.locator('#lab-theme').evaluate(n => n.click())
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light')
   await page.mouse.up()
-  await rail.locator('canvas').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => !document.querySelector('#C09 canvas'))
 }
 
 export async function check(page) {

@@ -234,8 +234,9 @@ async function run(page) {
   assert(await page.locator('#C08 input').nth(1).isChecked())
   await page.mouse.up()
   assert(await page.locator('#C08 input').nth(2).isChecked())
-  await page.locator('#C08 canvas').waitFor({ state: 'attached' })
-  await page.locator('#C08 canvas').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.querySelector('#C08 canvas.vq-adjust-glyphs') &&
+    document.querySelector('#C08 .vq-adjust-thumb canvas.vq-segment-seam'))
+  await page.waitForFunction(() => !document.querySelector('#C08 canvas'))
   assert.equal(await page.locator('html').getAttribute('data-tier'), 'L1', 'The first pass must finish in L1')
   await page.locator('[data-grade=L2]').click()
   assert(await page.locator('#lab-hero').isHidden())
