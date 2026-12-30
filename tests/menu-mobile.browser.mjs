@@ -129,13 +129,18 @@ async function rename(page) {
       a.currentTime = 180
     }
     const box = group.getBoundingClientRect(), done = button.getBoundingClientRect()
-    const result = [button.innerText, +getComputedStyle(button).opacity, done.right <= box.right + 1,
-      document.activeElement === document.querySelector('#C12 input')]
+    // WebKit appends a layout newline to the inline-flex button's innerText.
+    const result = {
+      label: button.innerText.trim(), name: button.getAttribute('aria-label'),
+      opacity: +getComputedStyle(button).opacity, inside: done.right <= box.right + 1,
+      focused: document.activeElement === document.querySelector('#C12 input')
+    }
     for (const a of group.getAnimations({subtree:true})) a.finish()
     return result
   })
-  assert.equal(state[0],'完成')
-  assert(state[1] > .9 && state[2] && state[3], JSON.stringify(state))
+  assert.equal(state.label,'完成')
+  assert.equal(state.name,'完成')
+  assert(state.opacity > .9 && state.inside && state.focused, JSON.stringify(state))
   await page.keyboard.press('Escape')
   await page.locator('.vq-menu-after').waitFor({state:'detached'})
 }
