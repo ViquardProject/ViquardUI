@@ -42,7 +42,7 @@ function fileRows(data: typeof defaults) {
 }
 
 const filters = `<div class="vq-file-tools">
-    <label>${icon('search',16)}<input type="search" placeholder="搜索文件" aria-label="搜索文件" autocomplete="off"></label>
+    <label>${icon('search',16)}<input type="search" placeholder="搜索" aria-label="搜索文件" autocomplete="off"></label>
     <label><select aria-label="筛选文件">
       <option value="all">全部类型</option>
       ${types.map((type,i) => `<option value="${i}">${type}</option>`).join('')}

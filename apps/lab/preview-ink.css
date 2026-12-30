@@ -76,6 +76,15 @@
     /* Keep scrolling and animated pages separate from WebKit's
        backdrop layer. Sticky cells own their crop inside the scroller. */
     .vq-files { --file-action: var(--paper-mark); }
+    /* The scroll controller clips body text at the heading. Use the same
+       diffusion across all three columns until the pinned corner overlaps. */
+    @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+      .vq-files [data-vq-reflect] table:not(:has(tbody th[data-vq-pin])) thead th[data-vq-pin] {
+        background: transparent;
+        box-shadow: none;
+        &::before { content: none; }
+      }
+    }
     :is(.vq-nav-album,.vq-files,.vq-table-frame:not(.vq-files *))::before {
       content: '';
       position: absolute;
