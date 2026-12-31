@@ -110,7 +110,9 @@ async function drag(page,id) {
   const b=await input.boundingBox(), start=await input.inputValue()
   const x=u=>b.x+b.width*u,y=v=>b.y+b.height*v
   const keys=await input.evaluate(el=>{
-    el.addEventListener('pointerdown',e=>el.dataset.pointer=String(e.pointerId),{once:true})
+    // Physical gestures belong to the bound frame. Observe its actual
+    // pointer ID, including engines where zero is a valid mouse ID.
+    el.parentElement.addEventListener('pointerdown',e=>el.dataset.pointer=String(e.pointerId),{once:true})
     el.parentElement.closest('.vq-collection').addEventListener('vq-collection',()=>{
       el.dataset.events=String(Number(el.dataset.events||0)+1)
     })
@@ -132,9 +134,11 @@ async function drag(page,id) {
       const dot=await group.locator('i').boundingBox()
       assert(Math.abs(dot.x+dot.width/2-x(t))<2,'Off-axis handle in C'+id)
     }
-    if(id===68)await input.evaluate(el=>el.dispatchEvent(new PointerEvent('pointercancel',{
-      pointerId:Number(el.dataset.pointer),bubbles:true
-    })))
+    if(id===68)await input.evaluate(el=>{
+      const pointerId=Number(el.dataset.pointer),frame=el.parentElement
+      if(!Number.isInteger(pointerId)||!frame.hasPointerCapture(pointerId))throw Error('C68 pointer was not captured')
+      frame.dispatchEvent(new PointerEvent('pointercancel',{pointerId,bubbles:true}))
+    })
     else await input.evaluate(el=>el.blur())
   }
   await page.mouse.up()
