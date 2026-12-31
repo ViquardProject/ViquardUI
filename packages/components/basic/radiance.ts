@@ -91,6 +91,13 @@ function releaseSurface(held:Target) {
   return reflect(held,0)
 }
 
+function surfaceAt(root: HTMLElement, target: Element, contact?: HTMLElement) {
+  if (document.documentElement.dataset.tier === 'L0') return
+  const next = contact ?? target.closest<HTMLElement>(shellSelector)
+  if (!next || !root.contains(next) || !glassAllowed() || next.closest(':disabled,[aria-disabled=true],[inert]')) return
+  return next
+}
+
 export function radiance(root:HTMLElement,signal:AbortSignal) {
   let light: Target | undefined, contact:HTMLElement | undefined, pending=0, scrolled=false
   let point:PointerEvent | undefined, over:HTMLElement | undefined
@@ -127,8 +134,8 @@ export function radiance(root:HTMLElement,signal:AbortSignal) {
   }
   function sample(e:PointerEvent) {
     if (!e.isPrimary || !(e.target instanceof Element)) return
-    const next = contact ?? e.target.closest<HTMLElement>(shellSelector)
-    if (!next || !root.contains(next) || !glassAllowed() || next.closest(':disabled,[aria-disabled=true],[inert]')) return stop()
+    const next = surfaceAt(root, e.target, contact)
+    if (!next) return stop()
     if (e.type==='pointerdown') {
       // Only the captured chip owns the displacement map during lift.
       if (light?.el===next && next.matches('.vq-chip')) clear()

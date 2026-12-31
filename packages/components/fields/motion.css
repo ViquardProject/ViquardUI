@@ -133,6 +133,12 @@
 .vq-vf:dir(rtl) .vf-meter i::before { transform-origin:right; }
 .vq-vf .vf-meter i[data-filled]::before { transform:scaleX(1); }
 @media (prefers-reduced-motion:no-preference) {
+  :root[data-tier=L0]:not([data-motion=reduce]) .vq-vf .vf-password button svg {
+    transition: opacity var(--vq-fade) linear, scale var(--vq-lift) cubic-bezier(.2,0,.2,1);
+  }
+  :root[data-tier=L0]:not([data-motion=reduce]) .vq-vf .vf-meter i::before {
+    transition: transform var(--vq-lift) cubic-bezier(.2,0,.2,1);
+  }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-vf {
     --vf-contact-ease:cubic-bezier(.183,0,.316,1);
     --vf-reveal:cubic-bezier(.169,0,.214,1);

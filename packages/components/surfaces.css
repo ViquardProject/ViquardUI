@@ -140,6 +140,10 @@
     transition: scale var(--sf-press), background-color var(--sf-press), color var(--sf-press);
   }
   .vq-sf :is(summary,[data-trigger]) > svg { transition: rotate var(--vq-disclosure-motion); }
+  /* Animate the chevron alone, keeping disclosure height and hits immediate. */
+  :root[data-tier=L0]:not([data-motion=reduce]) .vq-sf :is(summary,[data-trigger]) > svg {
+    transition: rotate var(--vq-select) cubic-bezier(.2,0,.2,1);
+  }
   .vq-sf .vq-sf-track i { transition: background-color var(--sf-morph); }
   .vq-sf details i { transition: opacity var(--sf-morph),scale var(--sf-return),visibility var(--sf-morph); }
   @supports selector(details::details-content) {

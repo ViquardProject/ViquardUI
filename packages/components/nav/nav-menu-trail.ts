@@ -130,12 +130,17 @@ export function menuTrail(signal: AbortSignal) {
   function leave(panel: HTMLElement, type: 'side' | 'inline' | 'desktop' | 'touch', frames: Keyframe[], ms: number,
     current?: DOMRect, inkMs?: number) {
     if (!motionAllowed(true) || !panel.animate || signal.aborted || panel.hidden) return
-    if (!motionAllowed()) { frames = [{ opacity: 1 }, { opacity: 0 }]; ms = motion.fade.ms }
+    const style = getComputedStyle(panel)
+    if (!motionAllowed()) {
+      const opacity = type === 'inline' ? 1 : Number(style.opacity)
+      frames = [{ opacity }, { opacity: 0 }]
+      ms = motion.fade.ms * opacity
+    }
     const box = current || panel.getBoundingClientRect()
     const ghost = layer('vq-nav-menu vq-menu-after' + (type === 'inline' ? '' : ' vq-menu-outline'))
     ghost.setAttribute('aria-hidden', 'true')
     ghost.inert = true
-    ghost.dir = getComputedStyle(panel).direction
+    ghost.dir = style.direction
     copyAttributes(panel, ghost, ['data-fine', 'data-vq-spread'])
     ghost.classList.toggle('vq-commands', panel.classList.contains('vq-commands'))
     ghost.dataset.depart = type

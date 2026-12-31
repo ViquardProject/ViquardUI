@@ -222,6 +222,18 @@
     background: var(--vq-hover-fill);
   }
 }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none)
+  and (not (prefers-contrast:more)) and (not (prefers-reduced-transparency:reduce)) {
+  /* A minimal host can use the native press without binding glass. */
+  :root[data-tier=L0]:not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+    .vq-btn:enabled:not(.vq-liquid *,[aria-disabled=true],[aria-busy=true]) {
+    transition: opacity var(--vq-lift) linear;
+    &:active {
+      opacity: .82;
+      transition-duration: var(--vq-press);
+    }
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   /* Native boxes stay put during a press. A new press redirects the current
      CSS transition. During pulls the gesture owns the glass and ink. */

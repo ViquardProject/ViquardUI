@@ -11,8 +11,8 @@ export function swipeShape() {
     if (dx) distance = Math.sign(dx) * (Math.abs(distance) + Math.abs(dx))
     x = clientX
   }
-  function sample(event: PointerEvent) {
-    if (event.type === 'pointerdown') {
+  function sample(event: PointerEvent, tracking = true) {
+    if (!tracking || event.type === 'pointerdown') {
       x = event.clientX
       distance = 0
     } else {

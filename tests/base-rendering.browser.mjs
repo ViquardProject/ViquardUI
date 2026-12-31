@@ -111,6 +111,70 @@ async function reflow(page) {
   }
 }
 
+// Inspect the same style change as the interaction. A 100 ms transition
+// can finish between the click and a second automation request.
+async function feedback(page) {
+  const button = page.locator('#C01 [data-clear]')
+  await button.scrollIntoViewIfNeeded()
+  const pulse = await button.evaluate(async el => {
+    const root = document.documentElement
+    const press = () => el.dispatchEvent(new KeyboardEvent('keydown', { key:'Enter', bubbles:true }))
+    press()
+    const held = el.hasAttribute('data-vq-pulse')
+    const lights = el.matches('[data-vq-lit],[data-vq-shine],[data-vq-flex]')
+    root.dataset.motion = 'reduce'
+    await Promise.resolve()
+    const cancelled = !el.hasAttribute('data-vq-pulse')
+    press()
+    const reduced = el.hasAttribute('data-vq-pulse')
+    root.dataset.motion = 'full'
+    return { held, lights, cancelled, reduced }
+  })
+  assert.deepEqual(pulse,{ held:true, lights:false, cancelled:true, reduced:false })
+
+  for (const [id,trigger,icon,property] of [
+    ['C49','.vf-password button','.vf-password button svg','opacity'],
+    ['C60','details:nth-child(2) summary','details:nth-child(2) summary svg:last-child','rotate'],
+    ['C64','[data-item="2"]','[data-item="2"] i','scale'],
+    ['C65','details:nth-child(2) summary','details:nth-child(2) summary svg','transform']
+  ]) {
+    const card = page.locator('#'+id)
+    await card.scrollIntoViewIfNeeded()
+    const properties = await card.evaluate((el,[trigger,icon]) => {
+      const target = el.querySelector(icon)
+      target.getBoundingClientRect()
+      el.querySelector(trigger).click()
+      return target.getAnimations().map(a=>a.transitionProperty)
+    },[trigger,icon])
+    assert(properties.includes(property),id+' expected '+property+' in '+properties)
+  }
+}
+
+async function menuFade(page) {
+  const card = page.locator('#C19')
+  await card.evaluate(el => el.scrollIntoView({ block:'center', behavior:'instant' }))
+  const sample = await card.evaluate(el => {
+    const button = el.querySelector('.vq-menu-source'), menu = el.querySelector('#vq-file')
+    button.click()
+    const fade = menu.getAnimations().find(a=>a.transitionProperty==='opacity')
+    if (!fade) throw Error('Missing L0 menu fade')
+    fade.pause()
+    fade.currentTime = fade.effect.getTiming().duration / 2
+    const opacity = Number(getComputedStyle(menu).opacity)
+    const focused = menu.contains(document.activeElement)
+    const glass = menu.querySelector('.vq-menu-outline,canvas,[data-vq-shine]')
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }))
+    const trail = document.querySelector('.vq-menu-after')
+    const first = trail?.getAnimations()[0]?.effect.getKeyframes()[0].opacity
+    return { opacity, focused, glass:!!glass, hidden:menu.hidden, restored:document.activeElement===button,
+      inert:trail?.inert, first:Number(first) }
+  })
+  assert(sample.opacity > .72 && sample.opacity < 1,JSON.stringify(sample))
+  assert(Math.abs(sample.first - sample.opacity) < .01,JSON.stringify(sample))
+  assert(sample.focused && sample.restored && sample.hidden && sample.inert && !sample.glass,JSON.stringify(sample))
+  await page.locator('.vq-menu-after').waitFor({state:'detached'})
+}
+
 export async function check(page) {
   const bar = page.locator('#C10 nav')
   await changeDuringDrag(page,bar)
@@ -133,6 +197,8 @@ export async function check(page) {
       assert(levels.every((n,i)=>i===index || Math.abs(n-levels[index])>=14),'Selection lost its surface')
     }
   }
+  await feedback(page)
+  await menuFade(page)
   await scrollFocus(page)
   await reflow(page)
 }

@@ -156,6 +156,39 @@ async function touch(page) {
   }
 }
 
+// Interrupt a CSS page turn before horizontal intent. The new contact
+// pins the displayed fraction, while cancellation keeps the committed URL.
+async function basicTurn(page) {
+  await page.locator('[data-grade=L0]').click()
+  const content = page.locator('#C33 .vq-page-content')
+  await content.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  const result = await content.evaluate(el => {
+    const strip = el.querySelector('.vq-page-strip')
+    const dots = document.querySelectorAll('#C33 .vq-page-dot')
+    dots[0].click()
+    strip.getAnimations().forEach(a=>a.finish())
+    const rect = el.getBoundingClientRect()
+    const position = () => (rect.x-strip.getBoundingClientRect().x)/rect.width
+    position()
+    dots[1].click()
+    const move = strip.getAnimations().find(a=>a.transitionProperty==='transform')
+    if (!move) throw Error('L0 tap did not move the reading strip')
+    move.pause()
+    move.currentTime = move.effect.getTiming().duration * .35
+    const before = position()
+    const pointer = {pointerId:9, isPrimary:true, pointerType:'touch', clientX:rect.x+rect.width/2, bubbles:true}
+    el.dispatchEvent(new PointerEvent('pointerdown',pointer))
+    const held = position()
+    const pinned = strip.hasAttribute('data-tracking') && strip.getAnimations().length === 0
+    el.dispatchEvent(new PointerEvent('pointercancel',pointer))
+    const released = !strip.hasAttribute('data-tracking')
+    return { before, held, pinned, released }
+  })
+  assert(result.before > 0 && result.before < 1 && Math.abs(result.held-result.before) < .01,JSON.stringify(result))
+  assert(result.pinned && result.released,JSON.stringify(result))
+  await committed(page,2)
+}
+
 async function reduced(page) {
   await page.locator('[data-grade=L0]').click()
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -178,5 +211,6 @@ export async function check(page) {
   await edge(page)
   await swipe(page)
   if (page.context().browser().browserType().name() === 'chromium') await touch(page)
+  await basicTurn(page)
   await reduced(page)
 }

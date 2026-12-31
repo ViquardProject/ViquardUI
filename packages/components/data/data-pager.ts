@@ -245,7 +245,7 @@ function projection(config: Pages, view: Controller, down: PointerEvent, area: H
   }
   const velocity = releaseSpeed(down)
   // Pin the painted offset before pointer slop. A tap resumes the return.
-  const caught = !points && Math.abs(origin-current) > .001 && motionAllowed()
+  const caught = !points && Math.abs(origin-current) > .001 && motionAllowed(true)
   function start() {
     view.track(true,!points)
     if (!points) view.paint(origin)

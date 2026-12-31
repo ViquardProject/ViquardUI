@@ -54,7 +54,7 @@ const carried = new WeakMap<Box, { x:number, y:number, opacity:number, ink:strin
 // both axes against the live shell before it loses its transform.
 function sample(node:HTMLElement,trigger?:HTMLElement) {
   const box=node.getBoundingClientRect()
-  if (!box.width || !box.height || node.hasAttribute('data-fine')) return box
+  if (!box.width || !box.height || node.hasAttribute('data-fine') || !motionAllowed()) return box
   const css=getComputedStyle(node)
   const [a,b=a] = css.borderTopLeftRadius.match(/calc\([^)]+\)|[\d.]+(?:%|px)/g) ?? []
   function radius(value:string|undefined,size:number,layout:number) {
@@ -128,13 +128,15 @@ function entry(start: Box, end: Box, contract: boolean, panel: HTMLElement): Key
 }
 
 function dismiss(trigger: HTMLElement, point: MenuPoint | undefined, start: Box, panel: HTMLElement) {
+  // The base tier only needs the panel bounds. The trail owns its fade.
+  if (!motionAllowed()) return { frames: [], ms: 0 }
   const end = source(trigger, point)
   const previous = carried.get(start)
   const alpha = previous?.opacity ?? 1
   const borderRadius = previous ? `${previous.x}px / ${previous.y}px` : '34px'
   const visible = end.width && end.height && end.top + end.height > 0 && end.top < innerHeight &&
     end.left + end.width > 0 && end.left < innerWidth
-  if (visible && !point && !panel.hasAttribute('data-fine') && motionAllowed()) {
+  if (visible && !point && !panel.hasAttribute('data-fine')) {
     const up = panel.dataset.side === 'above'
     const opacity = Number(getComputedStyle(trigger).opacity)
     if (trigger.matches(ellipsis)) {

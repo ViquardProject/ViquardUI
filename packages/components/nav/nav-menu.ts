@@ -72,8 +72,8 @@ export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: Abo
     observe()
   }
   function dismiss(point?: MenuPoint) {
-    const start = current()
-    if (start && start.width && start.height && enabled(true) && !signal.aborted) {
+    const start = !signal.aborted && enabled(true) && current()
+    if (start && start.width && start.height) {
       const { frames, ms, inkMs, handoff } = menuCurves.dismiss(trigger, point, start, panel)
       const ghost = trail.leave(panel, inkMs ? 'touch' : 'desktop', frames, ms, start, inkMs)
       columns.dismiss()
