@@ -133,20 +133,30 @@ async function feedback(page) {
   assert.deepEqual(pulse,{ held:true, lights:false, cancelled:true, reduced:false })
 
   for (const [id,trigger,icon,property] of [
+    ['C33','.vq-page-dot[href="#C33-2"]','.vq-page-strip','transform'],
     ['C49','.vf-password button','.vf-password button svg','opacity'],
+    ['C50','[data-open]','dialog','opacity'],
     ['C60','details:nth-child(2) summary','details:nth-child(2) summary svg:last-child','rotate'],
     ['C64','[data-item="2"]','[data-item="2"] i','scale'],
     ['C65','details:nth-child(2) summary','details:nth-child(2) summary svg','transform']
   ]) {
     const card = page.locator('#'+id)
     await card.scrollIntoViewIfNeeded()
-    const properties = await card.evaluate((el,[trigger,icon]) => {
+    const [running,remaining] = await card.evaluate((el,[trigger,icon]) => {
       const target = el.querySelector(icon)
+      const root = document.documentElement
+      const properties = () => target.getAnimations().map(a=>a.transitionProperty)
       target.getBoundingClientRect()
       el.querySelector(trigger).click()
-      return target.getAnimations().map(a=>a.transitionProperty)
+      const running = properties()
+      root.dataset.motion = 'reduce'
+      const remaining = properties()
+      if (target.matches('dialog')) target.close()
+      root.dataset.motion = 'full'
+      return [running,remaining]
     },[trigger,icon])
-    assert(properties.includes(property),id+' expected '+property+' in '+properties)
+    assert(running.includes(property),id+' expected '+property+' in '+running)
+    assert.deepEqual(remaining,[],id+' transition continued after reducing motion')
   }
 }
 

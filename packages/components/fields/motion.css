@@ -119,6 +119,7 @@
   margin-inline-end:-4px;
 }
 .vq-vf .vf-options [aria-pressed=true] svg { width:15px; opacity:1; margin-inline-end:0; }
+.vq-vf .vf-password button svg, .vq-vf .vf-meter i::before { transition:none; }
 .vq-vf .vf-meter i { position:relative; overflow:hidden; }
 .vq-vf .vf-meter [data-filled] { background:var(--vf-wash); box-shadow:none; }
 .vq-vf .vf-meter i::before {

@@ -86,6 +86,7 @@
 }
 
 @keyframes vq-panel-enter { from { opacity: .72; } }
+:where(.vq-float,.vq-nav-modal,.vq-sf dialog) { transition: none; }
 /* Only a newly visible surface fades in. Switching tiers on an open
    menu must not restart it or move the controls underneath the pointer. */
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none)

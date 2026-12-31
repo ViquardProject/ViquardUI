@@ -26,6 +26,7 @@
   color: var(--vq-ink);
 }
 .vq-btn {
+  transition: none;
   cursor: pointer;
   min-width: 42px;
   min-height: 42px;
