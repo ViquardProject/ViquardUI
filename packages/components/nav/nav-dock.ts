@@ -3,6 +3,9 @@ import { glassAllowed } from '../../dom/preferences.js'
 import { limitDetail } from '../../dom/pressure.js'
 
 const ns = 'http://www.w3.org/2000/svg'
+// Match the taller filter surface in nav-tabs.css. Its inverse vertical
+// scale keeps the physical displacement and blur in the original units.
+const tabRasterY = 1.5
 let serial = 0
 
 // The field holds directions only. Its centre is neutral, and the slopes
@@ -19,6 +22,7 @@ function normals(width: number, height: number, tab: boolean) {
   // Approximate the projected aspect between a held and a travelling
   // lens. Compensate the outward scale of the cap normal separately.
   const aspect = tab ? .82 : 1.17
+  const horizontal = aspect * (tab ? tabRasterY : 1)
   width *= aspect
   const radius = Math.min(width, height) / 2
   const flat = width / 2 - radius
@@ -33,7 +37,7 @@ function normals(width: number, height: number, tab: boolean) {
       const length = Math.sqrt(dx * dx + y * y)
       const t = Math.min(1, Math.max(0, 1 - (radius - length) / band))
       const amount = 127 * t * t * (1.5 - .5 * t) / (length || 1)
-      image.data[i] = 127.5 - dx * amount / aspect
+      image.data[i] = 127.5 - dx * amount / horizontal
       image.data[i + 1] = 127.5 - y * amount
       image.data[i + 2] = 255 * t * t
       image.data[i + 3] = 255
@@ -56,7 +60,7 @@ function normals(width: number, height: number, tab: boolean) {
 // silhouette cannot double the opacity of a half-covered stroke.
 function soften(filter: SVGFilterElement, tab: boolean) {
   const blur = document.createElementNS(ns,'feGaussianBlur')
-  blur.setAttribute('stdDeviation',tab ? '.55' : '.9')
+  blur.setAttribute('stdDeviation',tab ? '.55 ' + .55 * tabRasterY : '.9')
   blur.setAttribute('result','soft')
   const mask = document.createElementNS(ns,'feColorMatrix')
   mask.setAttribute('in','normal')
@@ -105,7 +109,7 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean, 
   image.setAttribute('x','0')
   image.setAttribute('y','0')
   image.setAttribute('width',String(width))
-  image.setAttribute('height',String(height))
+  image.setAttribute('height',String(tab ? height * tabRasterY : height))
   image.setAttribute('href',data)
   image.setAttribute('preserveAspectRatio','none')
   image.setAttribute('result','normal')
@@ -136,7 +140,7 @@ function field(shell: HTMLElement, width: number, height: number, tab: boolean, 
     const next = lift*(2-lift)
     if (strength === next) return
     strength = next
-    warp.setAttribute('scale',String((tab ? 5.5 : 10.5) * strength))
+    warp.setAttribute('scale',String((tab ? 5.5 * tabRasterY : 10.5) * strength))
   }
   return { svg, scale, detail, texture:{width,height,data}, url:'url(#' + id + ')' }
 }

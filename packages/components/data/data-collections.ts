@@ -92,6 +92,9 @@ function update(view:HTMLElement, row: HTMLLIElement, item: CollectionItem, inde
   const name = item.title + ' ' + item.detail
   const disabled = !!item.disabled
   const label=word(view,'selectItem',{name},name)
+  // The same accessible name can come from different title/detail pairs.
+  write(row.querySelector('span')!,item.title)
+  write(row.querySelector('small')!,item.detail)
   if (same && input.disabled === disabled && input.getAttribute('aria-label') === label) return
   const main = row.querySelector<HTMLButtonElement>('[data-open]')!
   const more = row.querySelector<HTMLButtonElement>('[data-more]')!
@@ -102,8 +105,6 @@ function update(view:HTMLElement, row: HTMLLIElement, item: CollectionItem, inde
   input.setAttribute('aria-label',label)
   main.setAttribute('aria-label',word(view,'openItem',{name},name))
   more.setAttribute('aria-label',word(view,'moreItem',{name},name))
-  write(row.querySelector('span')!,item.title)
-  write(row.querySelector('small')!,item.detail)
 }
 
 function reconcile(view: HTMLElement, list: HTMLOListElement, model: Collection, first: number, count: number) {
@@ -223,7 +224,9 @@ function selectionEvents(view: HTMLElement, list: ReturnType<typeof windowedList
     if (event.key === ' ' && event.shiftKey && event.target instanceof HTMLInputElement) next = from
     if (typeof next !== 'number') return
     event.preventDefault()
-    const dir = next < from ? -1 : 1
+    // At a boundary, search inward. Preserve the travel direction for
+    // interior targets and the anchor for Shift+Home / Shift+End.
+    const dir = next <= 0 ? 1 : next >= last ? -1 : next < from ? -1 : 1
     next = Math.min(last,Math.max(0,next))
     while (model.visible[next]?.disabled) next += dir
     if (!model.visible[next]) return

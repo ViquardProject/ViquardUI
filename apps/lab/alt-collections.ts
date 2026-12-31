@@ -93,6 +93,7 @@ const files: Demo = {
   mount:library
 }
 
+export const notesPrefix = 'C33-notes-'
 const pages: Demo = {
   id:'C33', title:'长分页与跳页', name:'Page Window', wide:true,
   html:`<div class="vq-data vq-stack vq-reader">
@@ -111,7 +112,7 @@ const pages: Demo = {
   mount(root,signal) {
     const fail = root.querySelector<HTMLInputElement>('[data-offline]')!
     bindPageWindow(root,signal,{
-      total:96, initial:24, prefix:'C33-notes-',
+      total:96, initial:24, prefix:notesPrefix,
       load(page,task) {
         const offline = fail.checked
         fail.checked = false

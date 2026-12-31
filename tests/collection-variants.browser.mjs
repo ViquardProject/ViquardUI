@@ -300,7 +300,12 @@ export async function reorder(page) {
     document.addEventListener('pointermove',sample)
   })
   await page.mouse.move(x,box.y+5)
-  await page.waitForFunction(start=>document.querySelector('#C35 [data-scroll]').scrollTop < start,end)
+  // The scroll update and our first-frame sample use separate callbacks.
+  // WebKit can report the new offset before the sample is available.
+  await page.waitForFunction(start=>{
+    const el = document.querySelector('#C35 [data-scroll]')
+    return el.reversal && el.scrollTop < start
+  },end)
   const turn = await view.evaluate(el=>el.reversal)
   assert.ok(turn.after < turn.before && Math.abs(turn.error)<2, 'first frame of reversal '+JSON.stringify(turn))
   await page.mouse.move(x,box.y+box.height*0.67)

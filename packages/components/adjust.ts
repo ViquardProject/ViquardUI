@@ -38,36 +38,55 @@ export function switchMarkup({ label, checked, disabled, name }: Field & { check
       <span class="vq-adjust-path" aria-hidden="true">${thumb(true)}</span></span></label>`;
 }
 
-function markup(options: Track, initial: number[], labels: string[], thumbOnly = false, compact = false) {
-  const { min = 0, max = 100, step = 1, label, name, disabled, unit = '' } = options;
-  const domain = scale({ min, max, step });
-  if (!initial.every(Number.isFinite)) throw new RangeError('Invalid value');
-  const values = initial.map(domain.snap);
-  const pair = values.length === 2;
-  if (pair && values[0]! > values[1]!) throw new RangeError('Inverted range');
-  const names = values.map((_,i)=>escape(labels[i] ?? label));
-  const limits = values.map((value, i) =>
-    `min="${i ? values[0] : min}" max="${pair && !i ? values[1] : domain.max}" step="${step}" value="${value}"`);
-  const inputs = names.map((text, i) =>
-    `<input type="range" ${limits[i]} aria-label="${text}"${attr(name, disabled)}>`);
-  const editors = names.map((text, i) => `<span class="vq-adjust-number"><input type="number" ${limits[i]} ` +
-    `aria-label="${text}${escape(options.entryLabel || '')}"${attr(undefined, disabled)}>${escape(unit)}</span>`);
+function trackScale({ min = 0, max = 100, step = 1 }: Track) {
+  return scale({ min, max, step });
+}
+
+function trackField(options: Track, limits: Limits, label: string, value: number, min = limits.min, max = limits.max) {
+  const bounds = `min="${min}" max="${max}" step="${limits.step}" value="${value}"`;
+  const text = escape(label);
+  return {
+    input: `<input type="range" ${bounds} aria-label="${text}"${attr(options.name, options.disabled)}>`,
+    editor: `<span class="vq-adjust-number"><input type="number" ${bounds} ` +
+      `aria-label="${text}${escape(options.entryLabel || '')}"${attr(undefined, options.disabled)}>${escape(options.unit || '')}</span>`,
+  };
+}
+
+interface Slider extends Track {
+  value: number;
+  compact?: boolean;
+  trackAction?: 'thumb' | 'seek';
+}
+
+function markup({ label, unit = '', compact, trackAction }: Omit<Slider, 'value'>,
+  { input, editor }: ReturnType<typeof trackField>, pair = false) {
   return `<div class="vq-adjust vq-adjust-range" data-adjust="${pair ? 'range' : 'slider'}" ` +
-    `${thumbOnly ? 'data-track-action="thumb"' : ''} data-unit="${escape(unit)}" role="group" aria-label="${escape(label)}">
+    `${trackAction === 'thumb' ? 'data-track-action="thumb"' : ''} data-unit="${escape(unit)}" role="group" aria-label="${escape(label)}">
     ${compact ? '' : `<div class="vq-adjust-header"><span>${escape(label)}</span>
-      <span class="vq-adjust-edit">${editors.join('<span aria-hidden="true">–</span>')}</span></div>`}
-    <div class="vq-adjust-axis">${inputs.join('')}
-      <div class="vq-adjust-path" aria-hidden="true"><span class="vq-adjust-fill"></span>${thumb().repeat(values.length)}</div></div></div>`;
+      <span class="vq-adjust-edit">${editor}</span></div>`}
+    <div class="vq-adjust-axis">${input}
+      <div class="vq-adjust-path" aria-hidden="true"><span class="vq-adjust-fill"></span>${thumb().repeat(pair ? 2 : 1)}</div></div></div>`;
 }
 
 /** A volume slider accepts direct manipulation of the thumb. A seek bar also accepts a track tap. */
-export function sliderMarkup(options: Track & { value: number; compact?: boolean; trackAction?: 'thumb' | 'seek' }) {
-  return markup(options, [options.value], [options.label], options.trackAction === 'thumb', options.compact);
+export function sliderMarkup(options: Slider) {
+  if (!Number.isFinite(options.value)) throw new RangeError('Invalid value');
+  const limits = trackScale(options);
+  return markup(options, trackField(options, limits, options.label, limits.snap(options.value)));
 }
 
 export function rangeMarkup(options: Track & { low: number; high: number; labels?: [string, string] }) {
-  return markup(options, [options.low, options.high],
-    options.labels ?? [options.label + ' 1', options.label + ' 2']);
+  if (![options.low, options.high].every(Number.isFinite)) throw new RangeError('Invalid value');
+  const limits = trackScale(options);
+  const low = limits.snap(options.low), high = limits.snap(options.high);
+  if (low > high) throw new RangeError('Inverted range');
+  const [a,b] = options.labels ?? [options.label + ' 1', options.label + ' 2'];
+  const first = trackField(options, limits, a, low, limits.min, high);
+  const last = trackField(options, limits, b, high, low);
+  return markup(options, {
+    input: first.input + last.input,
+    editor: first.editor + '<span aria-hidden="true">–</span>' + last.editor,
+  }, true);
 }
 
 // 同一表单内组名需唯一，未提供 name 时以组标签命名。

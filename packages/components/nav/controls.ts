@@ -88,7 +88,7 @@ export function bindColor(field: HTMLInputElement, id: string, signal: AbortSign
   const layer = colorPanel(button,panel,signal)
   const editor = colorEditor(panel,signal,field.value,field,next=>choose(next),()=>layer.close(true))
   function display() {
-    if (button.disabled) layer.close()
+    if (button.matches(':disabled')) layer.close()
     const name = field.getAttribute('aria-label') || field.name || label || 'HEX'
     panel.setAttribute('aria-label',name)
     button.setAttribute('aria-label',name + '，' + field.value.toUpperCase())

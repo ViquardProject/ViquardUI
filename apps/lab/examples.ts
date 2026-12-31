@@ -1,7 +1,7 @@
 import type { Design, Words } from '../../packages/tokens/config.js'
 import { copyEdit } from './copy-edit.js'
 import { tabMotion } from '../../packages/dom/transitions.js'
-import { collections } from './alt-collections.js'
+import { collections, notesPrefix } from './alt-collections.js'
 import { controls } from './alt-controls.js'
 import { feedback } from './alt-feedback.js'
 import { layers } from './alt-layers.js'
@@ -32,7 +32,26 @@ function translateLabels(labels:Words,words:Words={}) {
   return JSON.stringify(Object.fromEntries(Object.entries(labels).map(([key,value])=>[key,words[value] ?? value])))
 }
 
-type ChangeReason = 'initial' | 'batch' | 'edit' | 'manual'
+type ChangeReason = 'initial' | 'batch' | 'edit' | 'manual' | 'route'
+
+// Both pagers share a card. Resolve its hash before binding either pager,
+// and only remount when navigation crosses from one variant to the other.
+function initialDemo(base: Demo, extra: Demo | undefined, initial: string | null, signal: AbortSignal,
+  navigate: (next: Demo) => void) {
+  const preferred = extra && (initial === 'all' || initial === base.id) ? extra : base
+  if (base.id !== 'C33' || !extra) return preferred
+  const route = () => {
+    const hash = location.hash
+    if (hash.startsWith('#' + notesPrefix) && /^\d+$/.test(hash.slice(notesPrefix.length + 1))) return extra
+    if (/^#C33-\d+$/.test(hash)) return base
+    return undefined
+  }
+  window.addEventListener('hashchange', () => {
+    const next = route()
+    if (next) navigate(next)
+  }, {signal})
+  return route() ?? preferred
+}
 
 function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, design:Design) {
   const card = document.getElementById(base.id)!
@@ -50,7 +69,7 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
     const other = next !== base
     if (!first) {
       session.abort()
-      if (location.hash.startsWith('#' + base.id + '-')) history.replaceState(null, '', '#' + base.id)
+      if (reason !== 'route' && location.hash.startsWith('#' + base.id + '-')) history.replaceState(null, '', '#' + base.id)
       session = new AbortController()
     }
     active = next
@@ -89,7 +108,8 @@ function mountDemo(base: Demo, initial: string | null, signal: AbortSignal, desi
       if (delta) window.scrollBy({ top: delta, behavior: 'instant' })
     }, { signal })
   }
-  change(extra && (initial === 'all' || initial === base.id) ? extra : base, 'initial')
+  const start = initialDemo(base, extra, initial, signal, next => { if (next !== active) change(next, 'route') })
+  change(start, 'initial')
   signal.addEventListener('abort', () => session.abort(), { once: true })
   return bindPreview(base, card, reset, signal, () => active, change)
 }

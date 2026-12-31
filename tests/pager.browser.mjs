@@ -72,19 +72,32 @@ async function edge(page) {
   }, nav)
   assert.deepEqual(await link.boundingBox(), original, 'Moving the glass must not move the link')
   assert.equal(await page.locator(strip).evaluate(el => el.style.getPropertyValue('--vq-page')), '0')
-  const release = page.locator(nav).evaluate(root => new Promise(resolve => {
-    let over = 0
-    const start = performance.now()
-    function frame() {
-      const value = root.style.getPropertyValue('--vq-page-pull')
-      if (!value || performance.now() - start > 1800) return resolve(!value && over > .25)
-      over = Math.max(over, parseFloat(value))
-      requestAnimationFrame(frame)
-    }
-    frame()
-  }))
+  // Install the sampler before sending mouseup. Start the clock at
+  // dispatch, so transport delays cannot hide the first return frames.
+  const release = await page.locator(nav).evaluateHandle(root => {
+    const state = { over: 0, done: false, stopped: false }
+    window.addEventListener('pointerup', () => {
+      const start = performance.now()
+      function frame() {
+        const value = root.style.getPropertyValue('--vq-page-pull')
+        if (!value || performance.now() - start > 1800) {
+          state.stopped = !value
+          state.done = true
+          return
+        }
+        state.over = Math.max(state.over, parseFloat(value))
+        requestAnimationFrame(frame)
+      }
+      frame()
+    }, { capture: true, once: true })
+    return state
+  })
   await page.mouse.up()
-  assert(await release, 'A resisted endpoint should return through home, then stop')
+  await page.waitForFunction(state => state.done, release)
+  const result = await release.jsonValue()
+  await release.dispose()
+  assert(result.stopped && result.over > .25,
+    'A resisted endpoint should return through home, then stop ' + JSON.stringify(result))
   assert.equal(page.url(), hash)
   await committed(page, 1)
 }

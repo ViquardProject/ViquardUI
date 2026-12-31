@@ -2,6 +2,7 @@ export { bindWeekdays, weeklySchedule, weekCodes, type Weekday, type WeeklySched
 import { symbolTransfer } from './data/data-transfer.js'
 import { listen } from './data/data-events.js'
 import { layoutMotion } from '../dom/transitions.js'
+import { afterFormReset } from './shared/field-reset.js'
 
 export { listen } from './data/data-events.js'
 export { bindAutoSize, bindFileSelection, bindLocalRange, bindPassword } from './data/data-fields.js'
@@ -93,6 +94,7 @@ export function bindRowMarker(list: HTMLElement, marker: HTMLElement, signal: Ab
     previous = next
   }
   listen(signal, list, 'change', update)
+  afterFormReset(radios[0]?.form ?? null, signal, update)
   update()
 }
 

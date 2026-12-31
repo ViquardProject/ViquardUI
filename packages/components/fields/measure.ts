@@ -26,6 +26,7 @@ export function measureMarkup(o: FieldOptions,copy:Copy) {
 
 export function time(root: HTMLElement,signal:AbortSignal,initial:string,step:number) {
   const current=initial.split(':').map(Number)
+  const field=root.querySelector<HTMLInputElement>('[data-vf-value]')!
   const band=lightBand(root.querySelector<HTMLElement>('.vf-wheel')!,signal)
   function save(notify=true) {
     const value=current.map(two).join(':')
@@ -41,7 +42,7 @@ export function time(root: HTMLElement,signal:AbortSignal,initial:string,step:nu
       el.setAttribute('aria-valuetext',word(root,index?'minute':'hour',{value:two(n)},'{value}'))
     }
     update(current[index]!)
-    wheel(el,signal,index,band,total,inc,current[index]!,n=>{update(n);save()})
+    wheel(el,signal,index,band,total,inc,current[index]!,field,n=>{update(n);save()})
   })
   save(false)
 }

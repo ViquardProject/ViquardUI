@@ -4,7 +4,9 @@ const rose = [207, 32, 83], orange = [255, 153, 0], violet = [123, 51, 204]
 const center = box => [box.x + box.width / 2, box.y + box.height / 2]
 const css = (node, values) => node.evaluate(async (el, values) => {
   for (const [key, value] of Object.entries(values)) el.style.setProperty('--vq-' + key, value)
-  await new Promise(requestAnimationFrame)
+  // The palette observer schedules its draw after this task. Let that
+  // frame reach the compositor before taking a screenshot of the lens.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 }, values)
 
 // Sample the composited image. Three adjacent pixels well

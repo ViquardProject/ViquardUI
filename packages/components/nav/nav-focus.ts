@@ -55,6 +55,7 @@ function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navi
   const focus=roving(bar, signal)
   const choices = Array.from(bar.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
   const panels = root.querySelectorAll<HTMLElement>('[role="tabpanel"]')
+  const owned = choices.map(item => item.getAttribute('aria-controls'))
   const move = indicator(bar, choices, signal)
   let selected: number | undefined
   const activate = (button: HTMLButtonElement, index: number) => {
@@ -63,7 +64,8 @@ function bindTabs(root: HTMLElement, signal: AbortSignal, indicator: typeof navi
     const previous = selected
     selected = index
     panels.forEach(panel => {
-      panel.hidden = panel.id !== button.getAttribute('aria-controls')
+      if (!owned.includes(panel.id)) return
+      panel.hidden = panel.id !== owned[index]
       if (!panel.hidden && previous !== undefined && previous !== index) enter(panel)
     })
     move(index)
