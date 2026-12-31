@@ -135,7 +135,7 @@ async function feedback(page) {
   for (const [id,trigger,icon,property] of [
     ['C33','.vq-page-dot[href="#C33-2"]','.vq-page-strip','transform'],
     ['C49','.vf-password button','.vf-password button svg','opacity'],
-    ['C50','[data-open]','dialog','opacity'],
+    ['C50','[data-open]','dialog','vq-panel-enter'],
     ['C60','details:nth-child(2) summary','details:nth-child(2) summary svg:last-child','rotate'],
     ['C64','[data-item="2"]','[data-item="2"] i','scale'],
     ['C65','details:nth-child(2) summary','details:nth-child(2) summary svg','transform']
@@ -145,7 +145,7 @@ async function feedback(page) {
     const [running,remaining] = await card.evaluate((el,[trigger,icon]) => {
       const target = el.querySelector(icon)
       const root = document.documentElement
-      const properties = () => target.getAnimations().map(a=>a.transitionProperty)
+      const properties = () => target.getAnimations().map(a=>a.transitionProperty || a.animationName)
       target.getBoundingClientRect()
       el.querySelector(trigger).click()
       const running = properties()
@@ -166,8 +166,8 @@ async function menuFade(page) {
   const sample = await card.evaluate(el => {
     const button = el.querySelector('.vq-menu-source'), menu = el.querySelector('#vq-file')
     button.click()
-    const fade = menu.getAnimations().find(a=>a.transitionProperty==='opacity')
-    if (!fade) throw Error('Missing L0 menu fade')
+    const fade = menu.getAnimations().find(a=>a.animationName==='vq-panel-enter')
+    if (!fade || fade.effect.getTiming().duration !== 100) throw Error('Expected a 100 ms L0 menu fade')
     fade.pause()
     fade.currentTime = fade.effect.getTiming().duration / 2
     const opacity = Number(getComputedStyle(menu).opacity)

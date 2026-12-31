@@ -223,14 +223,16 @@
     background: var(--vq-hover-fill);
   }
 }
-@media (prefers-reduced-motion:no-preference) and (forced-colors:none)
-  and (not (prefers-contrast:more)) and (not (prefers-reduced-transparency:reduce)) {
+@media (prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  :root { --vq-press-opacity: 1; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   /* A minimal host can use the native press without binding glass. */
   :root[data-tier=L0]:not([data-motion=reduce],[data-contrast=true],[data-solid=true])
     .vq-btn:enabled:not(.vq-liquid *,[aria-disabled=true],[aria-busy=true]) {
     transition: opacity var(--vq-lift) linear;
     &:active {
-      opacity: .82;
+      opacity: var(--vq-press-opacity,.82);
       transition-duration: var(--vq-press);
     }
   }

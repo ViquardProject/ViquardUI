@@ -5,7 +5,7 @@ async function controls(page, name) {
   const feedback = await page.evaluate(() => {
     const panel = document.querySelector('#p2')
     document.querySelector('#second').click()
-    const fade = panel.getAnimations().find(a=>a.transitionProperty === 'opacity')
+    const fade = panel.getAnimations().find(a=>a.animationName === 'vq-panel-enter')
     const visible = !panel.hidden && document.querySelector('#p1').hidden
     const duration = fade?.effect.getTiming().duration
     document.documentElement.dataset.motion = 'reduce'
