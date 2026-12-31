@@ -9,8 +9,7 @@ import { contactFlex } from './basic/flex.js'
 import { registerChips } from './basic/chips.js'
 import { localPixels } from '../tokens/budget.js'
 import { requestFrame, cancelFrame } from '../dom/scheduler.js'
-import { interruption } from '../dom/preferences.js'
-import { glassAllowed as allowLight } from '../dom/preferences.js'
+import { interruption, glassAllowed as allowLight } from '../dom/preferences.js'
 import { motion } from '../tokens/index.js'
 
 function button(root: HTMLElement, action: string) {
@@ -239,6 +238,7 @@ export function bindSpecular(root: HTMLElement, signal: AbortSignal): void {
   function queue(event: PointerEvent) {
     if (!event.isPrimary) return
     if (flex.active()) return
+    if (document.documentElement.dataset.tier === 'L0') return reset()
     // Sliders, list grips and dividers own their drag feedback. Never
     // queue a second animation frame or read their geometry here.
     target = hit(event, root)
@@ -313,7 +313,7 @@ function bindPulse(root: HTMLElement, signal: AbortSignal): void {
     target = null
   }
   function pulse(event: PointerEvent | KeyboardEvent) {
-    if (!allowLight() || !(event.target instanceof Element)) return
+    if (!allowLight(true) || !(event.target instanceof Element)) return
     if (event.target.closest(':disabled,[aria-disabled=true],[aria-busy=true]')) return
     const node = event.target.closest<HTMLElement>(
       compact + ',.vq-btn, .vq-chip, .vq-checks label, .vq-step button, .vq-pages a[href], .vq-format button, ' +

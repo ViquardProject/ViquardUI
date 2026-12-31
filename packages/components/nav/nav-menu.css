@@ -85,7 +85,6 @@
     transform: scale(1.115);
     transition: transform var(--vq-lift,120ms) cubic-bezier(.183,0,.316,1);
   }
-  [data-tier="L0"] .vq-float.vq-nav-menu { animation: vq-nav-fade var(--vq-fade,100ms) linear; }
   .vq-nav-menu[data-flow] > button { animation: vq-menu-ink var(--vq-select,160ms) cubic-bezier(.169,0,.214,1); }
   .vq-nav-menu[data-flow="open"] button { animation-duration: var(--vq-present,220ms); }
 }

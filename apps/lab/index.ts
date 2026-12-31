@@ -190,16 +190,27 @@ function applyFilter(items: HTMLElement[], labels: string[], query: string, acti
   let count = 0
   items.forEach((el, i) => {
     const matches = together ? !!exampleKeywords(el.id) : labels[i]!.includes(query)
-    el.hidden = !matches || (!!group && !group.ids.includes(Number(el.id.slice(1))))
+    const hidden = !matches || (!!group && !group.ids.includes(Number(el.id.slice(1))))
+    el.toggleAttribute('hidden', hidden)
     if (together && matches) el.dispatchEvent(new Event('lab-example'))
-    if (!el.hidden) count++
+    if (!hidden) count++
   })
   sections.forEach(el => {
     const visible = el.querySelectorAll('.lab-card:not([hidden])').length
-    el.hidden = !visible
-    el.querySelector('h2 small')!.textContent = String(visible)
+    el.toggleAttribute('hidden', !visible)
+    const total = el.querySelector('h2 small')!
+    if (total.textContent !== String(visible)) total.textContent = String(visible)
   })
   return count
+}
+
+function syncCategory(categories: NodeListOf<HTMLElement>, active: number) {
+  categories.forEach(b => {
+    const pressed = String(Number(b.dataset.group) === active)
+    if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed)
+  })
+  const title = active === -2 ? '变体与联动' : groups[active]?.title ?? '组件画廊'
+  if (get('title').textContent !== title) get('title').textContent = title
 }
 
 function filter() {
@@ -210,7 +221,7 @@ function filter() {
   const specimen = get('specimen') as HTMLInputElement
   let active = -1
   function showSpecimen() {
-    get('hero').hidden = !specimen.checked || active !== -1 || !!search.value.trim()
+    get('hero').toggleAttribute('hidden', !specimen.checked || active !== -1 || !!search.value.trim())
   }
   specimen.addEventListener('change', () => {
     if (specimen.checked && (!get('workbench').hidden || get('main').dataset.scene || active !== -1 || search.value.trim())) {
@@ -230,15 +241,13 @@ function filter() {
     leaveEditor()
     leaveScene()
     const query = search.value.trim().toLowerCase()
-    const group = groups[active]
     const count = applyFilter(items, labels, query, active)
-    categories.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.group) === active)))
-    get('title').textContent = active === -2 ? '变体与联动' : group?.title ?? '组件画廊'
+    syncCategory(categories, active)
     showSpecimen()
     search.parentElement!.classList.toggle('has-query', !!query)
-    get('erase').hidden = !search.value
-    get('results').hidden = !query
-    get('empty').hidden = suggestions(get('results'),query,count) + count > 0
+    get('erase').toggleAttribute('hidden', !search.value)
+    get('results').toggleAttribute('hidden', !query)
+    get('empty').toggleAttribute('hidden', suggestions(get('results'),query,count) + count > 0)
     window.scrollTo(0, 0)
   }
   const close = drawer()

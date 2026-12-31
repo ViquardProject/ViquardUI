@@ -29,6 +29,11 @@ function frames(signal: AbortSignal, paint: (now: number) => void) {
 
 type Aim = 'direct' | 'drag' | 'grab' | 'select' | 'settle';
 
+function setDirect(shell: HTMLElement, direct: boolean) {
+  const value = String(direct);
+  if (shell.dataset.direct !== value) shell.dataset.direct = value;
+}
+
 // The captured centre is a constraint, not a spring target. Width can
 // still ease between unequal slots without moving the centre off the finger.
 export function selection(shell: HTMLElement, update: Position) {
@@ -37,7 +42,7 @@ export function selection(shell: HTMLElement, update: Position) {
     const curve = mode === 'drag' || mode === 'grab' ? 'direct' : mode === 'select' ? 'segmentTravel' : mode;
     center.set(x + size / 2, curve, now);
     width.set(size, mode === 'drag' ? 'segmentTrack' : curve, now);
-    shell.dataset.direct = String(curve === 'direct');
+    setDirect(shell, curve === 'direct');
   }
   function tick(now: number, pull: number, light: Light) {
     const skip = !animated();
@@ -114,7 +119,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
   const state = switchMotion(), light = lighting(thumb, 'switch');
   const request = frames(signal, paint);
   const projection = switchProjection(thumb, signal, request);
-  let previous = -1;
+  let previous: number | undefined;
   watchPreferences(() => { if (light.active || previous !== -1) paint(performance.now()) }, signal);
   function paint(now: number) {
     const full = animated();
@@ -124,7 +129,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.fill = fill;
     shell.style.transform = 'translateX(' + x * 100 + '%)';
     if (full && fill !== previous) path.style.setProperty('--vq-switch-fill', String(fill));
-    if (!full) path.style.removeProperty('--vq-switch-fill');
+    if (!full && previous !== -1) path.style.removeProperty('--vq-switch-fill');
     previous = full ? fill : -1;
     light.focus = focus;
     const blend = shade(light, height, stretch, speed * dimensions.travel);
@@ -149,7 +154,7 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
     light.reversed = rtl;
     if (phase === 'press' || phase === 'tap') light.claim = true;
     const direct = phase === 'drag' || phase === 'sync';
-    shell.dataset.direct = String(direct);
+    setDirect(shell, direct);
     const full = animated(false, !direct);
     state.update(phase, x, checked, now, !full);
     if (phase === 'drag' && full) request();

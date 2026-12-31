@@ -119,9 +119,9 @@
 .vq-collection [data-vc-bound] {cursor:ew-resize;touch-action:pan-y pinch-zoom;user-select:none}
 .vq-collection .vc-wheel[data-vc-bound] {cursor:grab;touch-action:none}
 .vq-collection .vc-wheel[data-vc-bound]:active {cursor:grabbing}
-@media (any-pointer:coarse) {
-  .vq-collection [data-vc-bound] input[type=range] {pointer-events:none}
-}
+/* The bound frame owns the drag even when a hybrid device reports only
+   a fine pointer. The range keeps focus, keyboard and form semantics. */
+.vq-collection [data-vc-bound] input[type=range] {pointer-events:none}
 :is(.vc-wheel,.vc-compare,.vc-plot):has(input:focus-visible) {outline:3px solid var(--vq-accent);outline-offset:4px}
 .vc-plot {position:relative;height:102px;color:var(--vq-accent);margin:8px 6px 0;background:repeating-linear-gradient(transparent 0 24px,var(--vq-contour) 24px 25px)}
 .vc-plot svg {width:100%;height:100%;overflow:visible}
@@ -222,6 +222,14 @@
   .vq-collection * {transition:none}
 }
 :root[data-tier=L0] .vq-collection *, :root[data-motion=reduce] .vq-collection * {transition:none}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-tier=L0]:not([data-motion=reduce]) .vc-directory:not([data-filter]) summary svg {
+    transition:transform var(--vq-select) cubic-bezier(.2,0,.2,1);
+  }
+  :root[data-tier=L0]:not([data-motion=reduce]) .vc-steps i {
+    transition:scale var(--vq-lift) cubic-bezier(.2,0,.2,1);
+  }
+}
 @media(forced-colors:active) {
   .vq-collection [aria-pressed=true] {outline:1px solid Highlight}
   .vq-collection .vc-meter i,.vc-wheel i::after {background:Highlight}

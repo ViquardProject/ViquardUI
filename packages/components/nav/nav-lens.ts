@@ -221,7 +221,10 @@ function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
     state.dragWidth = width
     state.down = down
   }
-  return {run,sample:shape.sample,hit:(point:number)=>passing(painted,state,point,wide()),hold:()=>catchPose(state,shape.spring(painted),edge,pitch)}
+  function align(goal: number) {
+    painted.x = state.x = state.destination = state.goal = goal
+  }
+  return {run,align,sample:shape.sample,hit:(point:number)=>passing(painted,state,point,wide()),hold:()=>catchPose(state,shape.spring(painted),edge,pitch)}
 }
 
 function catchLens(bar:HTMLElement, left:number, event:PointerEvent, pitch:number) {
@@ -233,15 +236,19 @@ function catchLens(bar:HTMLElement, left:number, event:PointerEvent, pitch:numbe
   return Math.abs(offset) < .01 ? 0 : offset/pitch
 }
 
-function monitor(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal, refresh:()=>void, sample:()=>void) {
+function monitor(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal,
+  sync: false | (() => boolean), update: (active: boolean) => void) {
+  let approved = sync && sync()
+  const refresh = () => update(approved && glassAllowed() && !bar.matches('[data-compact],[data-collapsed]'))
   const observer = new MutationObserver(refresh)
   watchPreferences(refresh, signal)
-  const labels = new MutationObserver(() => { sample(); refresh() })
+  const labels = new MutationObserver(() => { approved = sync && sync(); refresh() })
   for (const item of items) labels.observe(item, {
     childList: true, characterData: true, subtree: true,
     attributeFilter: ['data-vq-sample','data-vq-filled','d','viewBox','stroke-width','width','height']
   })
   observer.observe(bar, { attributes: true, attributeFilter: ['data-compact', 'data-collapsed'] })
+  refresh()
   signal.addEventListener('abort', () => {
     labels.disconnect()
     observer.disconnect()
@@ -258,39 +265,39 @@ function initialState(bar: HTMLElement, lastSlot: number): State {
 
 function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): Lens {
   const lastSlot = items.length - 1
-  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect,intersect,add') && mountLens(bar, items, signal)
-  let approved = sync && sync()
   let selected: number | undefined, tracking: number | undefined
   let active = false, caught = false, pending = 0
+  const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect,intersect,add') && mountLens(bar, items, signal)
   const state = initialState(bar,lastSlot)
-  const { run, hold, hit, sample } = travel(bar, state, signal)
+  const { run, align, hold, hit, sample } = travel(bar, state, signal)
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
-  const refresh = () => {
-    active = approved && glassAllowed() && !bar.matches('[data-compact],[data-collapsed]')
+  monitor(bar, items, signal, sync, enabled => {
+    active = enabled
     bar.toggleAttribute('data-vq-liquid', active)
     if (!active || document.hidden) {
       const current = tracking ?? selected ?? 0
       run(false, current)
       bar.style.setProperty('--vq-index', String(current))
     }
-  }
-  monitor(bar,items,signal,refresh,()=>{ approved = sync && sync() })
-  refresh()
+  })
   const move = (goal: number, down = false, width = 0, beyond?: number) => {
     if (pending) { cancelFrame(pending); pending = 0 }
     tracking = width > 0 ? goal : undefined
-    run(active, goal, down, width, beyond, down && gripMode(bar, caught))
+    // The observer already retired the lens. Keep its next pickup
+    // aligned without tearing down the projection on every basic move.
+    if (active) run(true, goal, down, width, beyond, down && gripMode(bar, caught))
+    else align(goal)
     if (!down || (!active && width > 0)) bar.style.setProperty('--vq-index', String(goal))
   }
   return {
-    sample, track: (slot, width, beyond) => move(slot, true, width, beyond),
+    sample: event => sample(event, active),
+    track: (slot, width, beyond) => move(slot, true, width, beyond),
     commit(slot) {
-      if (selected===undefined && !state.down) {
-        state.x=state.goal=state.destination=selected=slot
-        return bar.style.setProperty('--vq-index',String(slot))
-      }
+      const initial = selected === undefined && !state.down
       selected = slot
-      move(slot)
+      if (!initial) return move(slot)
+      align(slot)
+      bar.style.setProperty('--vq-index', String(slot))
     },
     press(slot, point, event, pitch, left) {
       const delta=active && event.pointerType==='touch' ? catchLens(bar,left,event,pitch) : undefined

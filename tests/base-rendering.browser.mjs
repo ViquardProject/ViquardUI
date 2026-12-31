@@ -111,6 +111,80 @@ async function reflow(page) {
   }
 }
 
+// Inspect the same style change as the interaction. A 100 ms transition
+// can finish between the click and a second automation request.
+async function feedback(page) {
+  const button = page.locator('#C01 [data-clear]')
+  await button.scrollIntoViewIfNeeded()
+  const pulse = await button.evaluate(async el => {
+    const root = document.documentElement
+    const press = () => el.dispatchEvent(new KeyboardEvent('keydown', { key:'Enter', bubbles:true }))
+    press()
+    const held = el.hasAttribute('data-vq-pulse')
+    const lights = el.matches('[data-vq-lit],[data-vq-shine],[data-vq-flex]')
+    root.dataset.motion = 'reduce'
+    await Promise.resolve()
+    const cancelled = !el.hasAttribute('data-vq-pulse')
+    press()
+    const reduced = el.hasAttribute('data-vq-pulse')
+    root.dataset.motion = 'full'
+    return { held, lights, cancelled, reduced }
+  })
+  assert.deepEqual(pulse,{ held:true, lights:false, cancelled:true, reduced:false })
+
+  for (const [id,trigger,icon,property] of [
+    ['C33','.vq-page-dot[href="#C33-2"]','.vq-page-strip','transform'],
+    ['C49','.vf-password button','.vf-password button svg','opacity'],
+    ['C50','[data-open]','dialog','vq-panel-enter'],
+    ['C60','details:nth-child(2) summary','details:nth-child(2) summary svg:last-child','rotate'],
+    ['C64','[data-item="2"]','[data-item="2"] i','scale'],
+    ['C65','details:nth-child(2) summary','details:nth-child(2) summary svg','transform']
+  ]) {
+    const card = page.locator('#'+id)
+    await card.scrollIntoViewIfNeeded()
+    const [running,remaining] = await card.evaluate((el,[trigger,icon]) => {
+      const target = el.querySelector(icon)
+      const root = document.documentElement
+      const properties = () => target.getAnimations().map(a=>a.transitionProperty || a.animationName)
+      target.getBoundingClientRect()
+      el.querySelector(trigger).click()
+      const running = properties()
+      root.dataset.motion = 'reduce'
+      const remaining = properties()
+      if (target.matches('dialog')) target.close()
+      root.dataset.motion = 'full'
+      return [running,remaining]
+    },[trigger,icon])
+    assert(running.includes(property),id+' expected '+property+' in '+running)
+    assert.deepEqual(remaining,[],id+' transition continued after reducing motion')
+  }
+}
+
+async function menuFade(page) {
+  const card = page.locator('#C19')
+  await card.evaluate(el => el.scrollIntoView({ block:'center', behavior:'instant' }))
+  const sample = await card.evaluate(el => {
+    const button = el.querySelector('.vq-menu-source'), menu = el.querySelector('#vq-file')
+    button.click()
+    const fade = menu.getAnimations().find(a=>a.animationName==='vq-panel-enter')
+    if (!fade || fade.effect.getTiming().duration !== 100) throw Error('Expected a 100 ms L0 menu fade')
+    fade.pause()
+    fade.currentTime = fade.effect.getTiming().duration / 2
+    const opacity = Number(getComputedStyle(menu).opacity)
+    const focused = menu.contains(document.activeElement)
+    const glass = menu.querySelector('.vq-menu-outline,canvas,[data-vq-shine]')
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true }))
+    const trail = document.querySelector('.vq-menu-after')
+    const first = trail?.getAnimations()[0]?.effect.getKeyframes()[0].opacity
+    return { opacity, focused, glass:!!glass, hidden:menu.hidden, restored:document.activeElement===button,
+      inert:trail?.inert, first:Number(first) }
+  })
+  assert(sample.opacity > .72 && sample.opacity < 1,JSON.stringify(sample))
+  assert(Math.abs(sample.first - sample.opacity) < .01,JSON.stringify(sample))
+  assert(sample.focused && sample.restored && sample.hidden && sample.inert && !sample.glass,JSON.stringify(sample))
+  await page.locator('.vq-menu-after').waitFor({state:'detached'})
+}
+
 export async function check(page) {
   const bar = page.locator('#C10 nav')
   await changeDuringDrag(page,bar)
@@ -133,6 +207,8 @@ export async function check(page) {
       assert(levels.every((n,i)=>i===index || Math.abs(n-levels[index])>=14),'Selection lost its surface')
     }
   }
+  await feedback(page)
+  await menuFade(page)
   await scrollFocus(page)
   await reflow(page)
 }

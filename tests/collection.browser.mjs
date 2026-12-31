@@ -30,6 +30,11 @@ export async function check(page) {
   await dial.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   const b=await dial.boundingBox()
   const x=b.x+b.width/2,y=b.y+b.height/2
+  assert(await dial.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+    return hit!==el && el.parentElement.contains(hit)
+  }),'The bound dial owns pointer gestures even before a touch device is reported')
   await page.mouse.move(x,y-35)
   await page.mouse.down()
   await page.mouse.move(x+35,y,{steps:5})

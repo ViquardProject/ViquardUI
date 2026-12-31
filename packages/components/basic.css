@@ -26,6 +26,7 @@
   color: var(--vq-ink);
 }
 .vq-btn {
+  transition: none;
   cursor: pointer;
   min-width: 42px;
   min-height: 42px;
@@ -220,6 +221,20 @@
   .vq-liquid .vq-step button:hover:not(:active,[data-vq-pulse],[aria-disabled=true])::before {
     opacity: 1;
     background: var(--vq-hover-fill);
+  }
+}
+@media (prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  :root { --vq-press-opacity: 1; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  /* A minimal host can use the native press without binding glass. */
+  :root[data-tier=L0]:not([data-motion=reduce],[data-contrast=true],[data-solid=true])
+    .vq-btn:enabled:not(.vq-liquid *,[aria-disabled=true],[aria-busy=true]) {
+    transition: opacity var(--vq-lift) linear;
+    &:active {
+      opacity: var(--vq-press-opacity,.82);
+      transition-duration: var(--vq-press);
+    }
   }
 }
 @media (prefers-reduced-motion: no-preference) {

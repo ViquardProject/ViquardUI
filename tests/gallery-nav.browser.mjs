@@ -15,6 +15,27 @@ async function palette(page) {
   assert.deepEqual(changes,['data-theme','data-theme'],'A palette change must not reselect the optical tier')
 }
 
+async function stableFilter(page) {
+  const changes = await page.locator('#lab-search').evaluate(field => {
+    const enter = value => {
+      field.value = value
+      field.dispatchEvent(new Event('input',{ bubbles:true }))
+    }
+    enter('vqzzzz')
+    const empty = !document.querySelector('.lab-card:not([hidden])')
+    const observer = new MutationObserver(() => {})
+    for (const el of document.querySelectorAll('.lab-card,.lab-section,.lab-nav[data-group]')) {
+      observer.observe(el,{attributeFilter:['hidden','aria-pressed']})
+    }
+    enter('vqzzzzx')
+    const count = observer.takeRecords().length
+    observer.disconnect()
+    enter('')
+    return { empty, count }
+  })
+  assert.deepEqual(changes,{empty:true,count:0},'Unchanged search results should not rewrite cards or navigation')
+}
+
 async function tint(page) {
   const materials = () => page.evaluate(() =>
     ['.lab-side-panel', '.lab-display', '#C13 [data-dock]'].map(selector => {
@@ -196,6 +217,7 @@ async function distantSection(page) {
 export async function check(page) {
   await distantSection(page)
   await palette(page)
+  await stableFilter(page)
   await tint(page)
   await directory(page)
   await compact(page)

@@ -83,7 +83,7 @@ function glass(signal: AbortSignal, initial=50) {
   return (tier: Tier) => {
     tint.disabled = tier === 'L0'
     get('material').textContent = {
-      L0: '基础材质，关闭动态折射和实时模糊',
+      L0: '基础材质，保留轻量反馈，关闭折射和实时模糊',
       L1: '背景柔化，停下时保留边缘折射',
       L2: '背景柔化，拖动时增强局部折射',
     }[tier]
@@ -148,7 +148,7 @@ function appearance(signal: AbortSignal, apply: () => void, design:Design) {
 }
 
 // A late input can trigger a quality warning while a control owns the
-// pointer. L0 cancels motion, so cross that boundary at a resting pose.
+// pointer. L0 stops the springs, so cross that boundary at a resting pose.
 // There is no frame loop here. An explicit choice invalidates the request.
 function afterInteraction(signal: AbortSignal, lower: () => void) {
   let pointer: number | undefined, timer = 0, pending = false, revision = 0

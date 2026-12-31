@@ -68,10 +68,13 @@ function render(field:GlassScene,b:DOMRect,radius:number,scale:number,dark:boole
     const y = (row+.5)*h/sh
     const depth = Math.min(y,h-y)
     const side = depth<band ? sw : Math.ceil(sw*(depth<r ? r : band)/w)
+    // Along a straight top or bottom edge only the source and light vary.
+    // With tighter corners the nearest wall can change inside the band.
+    const flat = depth < band && r >= band && w > 2*r ? facet(w,h,radius,w/2,y) : undefined
     for (let col=0;col<sw;col++) {
       if (col===side && col<sw-side) col=sw-side
       const x = (col+.5)*w/sw
-      const ray = facet(w,h,radius,x,y)
+      const ray = flat && x > r && x < w-r ? flat : facet(w,h,radius,x,y)
       if (!ray) continue
       const {nx,ny,bend,split,outside,reflection,mask,d} = ray
       const tx=ox+x-nx*bend, ty=oy+y-ny*bend

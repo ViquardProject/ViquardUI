@@ -2,7 +2,20 @@ import assert from 'node:assert/strict'
 
 async function controls(page, name) {
   await page.goto(new URL('../dist/'+name+'.html',import.meta.url).href)
-  await page.evaluate(() => { document.documentElement.dataset.tier = 'L1' })
+  const feedback = await page.evaluate(() => {
+    const panel = document.querySelector('#p2')
+    document.querySelector('#second').click()
+    const fade = panel.getAnimations().find(a=>a.animationName === 'vq-panel-enter')
+    const visible = !panel.hidden && document.querySelector('#p1').hidden
+    const duration = fade?.effect.getTiming().duration
+    document.documentElement.dataset.motion = 'reduce'
+    const stopped = !panel.getAnimations().length && getComputedStyle(panel).opacity === '1'
+    document.querySelector('#first').click()
+    document.documentElement.dataset.motion = 'full'
+    document.documentElement.dataset.tier = 'L1'
+    return { visible, duration, stopped }
+  })
+  assert.deepEqual(feedback,{visible:true,duration:100,stopped:true})
   const first = page.locator('#first')
   await first.press('ArrowRight')
   await page.keyboard.press('Enter')

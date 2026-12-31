@@ -86,6 +86,17 @@
 }
 
 @keyframes vq-panel-enter { from { opacity: .72; } }
+/* Keyframes also start when a hidden panel enters the top layer. Keep
+   the hit area and focus synchronous and never animate the layout box. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root[data-tier=L0]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  :is(.vq-nav [role=tabpanel],.vq-float,.vq-nav-modal,.vq-sf dialog) {
+    animation: var(--vq-panel-fade,vq-panel-enter var(--vq-fade) linear);
+  }
+}
+@media (prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  :root { --vq-panel-fade: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   :is([data-tier=L1],[data-tier=L2]) .vq-nav[data-vq-enter] [role=tabpanel] {
     animation: vq-panel-enter 210ms cubic-bezier(.2,.76,.27,1);

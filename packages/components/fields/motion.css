@@ -119,6 +119,7 @@
   margin-inline-end:-4px;
 }
 .vq-vf .vf-options [aria-pressed=true] svg { width:15px; opacity:1; margin-inline-end:0; }
+.vq-vf .vf-password button svg, .vq-vf .vf-meter i::before { transition:none; }
 .vq-vf .vf-meter i { position:relative; overflow:hidden; }
 .vq-vf .vf-meter [data-filled] { background:var(--vf-wash); box-shadow:none; }
 .vq-vf .vf-meter i::before {
@@ -133,6 +134,12 @@
 .vq-vf:dir(rtl) .vf-meter i::before { transform-origin:right; }
 .vq-vf .vf-meter i[data-filled]::before { transform:scaleX(1); }
 @media (prefers-reduced-motion:no-preference) {
+  :root[data-tier=L0]:not([data-motion=reduce]) .vq-vf .vf-password button svg {
+    transition: opacity var(--vq-fade) linear, scale var(--vq-lift) cubic-bezier(.2,0,.2,1);
+  }
+  :root[data-tier=L0]:not([data-motion=reduce]) .vq-vf .vf-meter i::before {
+    transition: transform var(--vq-lift) cubic-bezier(.2,0,.2,1);
+  }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .vq-vf {
     --vf-contact-ease:cubic-bezier(.183,0,.316,1);
     --vf-reveal:cubic-bezier(.169,0,.214,1);
