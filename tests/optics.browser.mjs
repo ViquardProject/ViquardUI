@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { paintedFrame } from './nav-optics.mjs'
 
 async function drag(page) {
   const node = page.locator('#lab-lens')
@@ -52,25 +53,25 @@ async function sample(page) {
   for (let i = 0; i < 3; i++) await page.locator('#lab-change').click()
   await page.waitForFunction(() => document.querySelector('#lab-hero[data-grid] #lab-lens canvas'))
   const clip = await lens.boundingBox()
-  const idle = await page.screenshot({ clip })
+  const idle = await paintedFrame(page, { clip })
   await page.mouse.move(clip.x + clip.width / 2, clip.y + clip.height / 2)
   await page.mouse.down()
   await page.waitForFunction(() => document.querySelector('#lab-lens:not([data-lifting])')?.style.getPropertyValue('--lab-lift') === '1')
-  const image = await page.screenshot({ clip })
+  const image = await paintedFrame(page, { clip })
   await page.mouse.up()
   await page.waitForFunction(() => document.querySelector('#lab-lens:not([data-lifting])')?.style.getPropertyValue('--lab-lift') === '0')
-  const released = await page.screenshot({ clip })
+  const released = await paintedFrame(page, { clip })
   // Physically move the entire lens out of the reference patch. Opacity-only
   // changes may stay in a cached compositor surface during capture.
   for (let i = 0; i < 8; i++) await lens.press('Shift+ArrowLeft')
   const moved = await lens.boundingBox()
   assert(moved.x + moved.width < clip.x)
-  const plain = await page.screenshot({ clip })
+  const plain = await paintedFrame(page, { clip })
   assert(!image.equals(plain))
   const result = await measure(page, image, plain)
   const quiet = await measure(page, idle, plain)
   const settled = await measure(page, released, plain)
-  console.log('Optical grid annulus', result)
+  console.log('Optical grid annulus', result, { idle: quiet.colored, released: settled.colored })
   assert(result.colored > quiet.colored && result.colored > settled.colored)
   assert(result.colored > 30 && result.gray > 1000)
   assert(result.displaced > 100 && result.baselineColor === 0)

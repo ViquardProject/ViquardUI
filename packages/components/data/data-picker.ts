@@ -268,7 +268,7 @@ export function bindSelect(
   listen(signal, menu, 'keydown', event => menuKeys(event, rows, leave))
   listen(signal, menu, 'click', event => {
     const row = rows.find(item => item === event.target)
-    if (!row || !panel.visible()) return
+    if (!row || !panel.visible() || select.matches(':disabled')) return
     leave()
     choose(select, rows, row)
   })

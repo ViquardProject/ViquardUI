@@ -93,7 +93,16 @@ function pageHistory(root: HTMLElement, prefix: string, initial: number) {
     if (location.hash.startsWith('#'+prefix) || history.state?.vqPage?.prefix === prefix) return current()
     return 0
   }
-  return {current, origin, append, restore, target}
+  // A failed traversal has already moved the browser. Keep its focus
+  // metadata and forward entries, and reuse this same slot on retry.
+  function align(page: number) {
+    const route = target()
+    if (!page || !route || route === page) return
+    const hash = '#' + prefix + page
+    try { history.replaceState(history.state, '', hash) }
+    catch { location.replace(hash) }
+  }
+  return {current, origin, append, restore, target, align}
 }
 
 function pageEvents(root: HTMLElement, input: HTMLInputElement, go: (value: number, back?: boolean, key?: string) => void,
@@ -124,16 +133,22 @@ function validWindow<T>(config: PageWindow<T>) {
   return config
 }
 
+function pageElements(root: HTMLElement) {
+  return {
+    input: root.querySelector<HTMLInputElement>('input[data-jump]')!,
+    status: root.querySelector<HTMLElement>('[role=status]')!,
+    retry: root.querySelector<HTMLButtonElement>('[data-retry]')!,
+    content: root.querySelector<HTMLElement>('[data-results]')!,
+  }
+}
+
 /** Only a successful, current response changes the visible page and browser
  * history. The host owns data. No business content goes into history.state. */
 export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config: PageWindow<T>) {
   const {total,initial,prefix,load,show} = validWindow(config)
   const pages = pageView(root,signal,prefix,total)
   const history = pageHistory(root,prefix,initial)
-  const input = root.querySelector('input[data-jump]') as HTMLInputElement
-  const status = root.querySelector<HTMLElement>('[role=status]')!
-  const retry = root.querySelector<HTMLButtonElement>('[data-retry]')!
-  const content = root.querySelector<HTMLElement>('[data-results]')!
+  const {input,status,retry,content} = pageElements(root)
   let current = 0, edits = 0, restoring = false
   let retryRequest: (() => void) | undefined
   let active: AbortController | undefined
@@ -142,7 +157,8 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     active = undefined
     content.removeAttribute('aria-busy')
   }
-  const error = (message:string) => {
+  const error = (message:string, repair = true) => {
+    if (repair && active && restoring) history.align(current)
     cancel()
     status.textContent = message
     retryRequest = undefined
@@ -154,7 +170,7 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
   async function go(page: number, back = false, key = history.origin()) {
     if (signal.aborted || !Number.isSafeInteger(page) || page < 1 || page > total) return
     input.removeAttribute('aria-invalid')
-    error('')
+    error('', !back)
     if (page === current) return
     restoring = back
     const draft = edits
@@ -172,7 +188,8 @@ export function bindPageWindow<T>(root: HTMLElement, signal: AbortSignal, config
     }
     if (task.signal.aborted || signal.aborted) return
     active = undefined
-    if (!back) history.append(page,key)
+    if (back) history.align(page)
+    else history.append(page,key)
     show(page,data)
     pages(page,current ? page-current : 0)
     current = page

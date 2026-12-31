@@ -50,6 +50,38 @@ test('C03 short tap stays transparent in flight, with no large positional bounce
   assert(phases.at(-1).h < .03)
 })
 
+test('C03 a tap spanning a slow frame shows the missed lift once without delaying travel or tint', () => {
+  for (const checked of [true, false]) {
+    const tap = () => {
+      const knob = switchMotion()
+      knob.update('sync', +checked, checked, 0)
+      knob.update('press', +checked, checked, 100)
+      knob.sample(100)
+      knob.update('tap', +!checked, !checked, 128)
+      knob.sample(128)
+      return knob
+    }
+    const regular = tap(), sparse = tap()
+    for (let now = 144; now < 290; now += 16) regular.sample(now)
+    const raised = regular.sample(290)
+    const expected = regular.sample(410)
+    const first = sparse.sample(410)
+    assert(first.h >= .95 && first.focus === 1)
+    assert(Math.abs(first.h - raised.h) < 1e-10)
+    assert(Math.abs(first.x - expected.x) < 1e-10)
+    assert(Math.abs(first.fill - expected.fill) < 1e-10)
+    const next = sparse.sample(426)
+    assert(Math.abs(next.h - regular.sample(426).h) < 1e-10)
+    assert(next.focus < 1)
+    assert.equal(sparse.sample(1500).busy, false)
+    assert.equal(tap().sample(1500).h, 0)
+    assert.equal(tap().sample(410, true).h, 0)
+    const cancelled = tap()
+    cancelled.update('cancel', +checked, checked, 146)
+    assert(cancelled.sample(410).h < .1)
+  }
+})
+
 test('C03 the shell continues to stretch after a drag, compresses once and defocuses before settling', () => {
   const path = data.dragOffToOn.dragDeltaPt
   for (const hz of [30, 60, 120]) {
@@ -114,6 +146,7 @@ test('M08 a moving selection carries its velocity into a soft landing', () => {
 test('C03/C04 a sparse lift submits one physical crest and still runs on the input clock', () => {
   for (const [token, before, late, bounce] of [
     ['lift', 83, 184, 1], ['switchLiftOn', 114, 235, 2], ['switchLift', 92, 210, 2],
+    ['lift', 89, 280, 1], ['lift', 46, 362, 1], ['switchLiftOn', 90, 359, 2],
   ]) {
     const { omega, damping } = motion[token]
     const expected = ms => spring(0, 0, 1, ms, omega, damping)
@@ -129,6 +162,12 @@ test('C03/C04 a sparse lift submits one physical crest and still runs on the inp
     assert(Math.abs(lift.tick(1000 + late + 16) - expected(late + 16).x) < 1e-10)
     assert.equal(lift.tick(1600), 1)
     assert.equal(lift.busy(), false)
+    // After the next crest there is no first-cycle feedback left to show.
+    const paused = springChannel()
+    paused.set(1, token, 0)
+    paused.tick(before)
+    const resumed = 3 * at + 1
+    assert(Math.abs(paused.tick(resumed) - expected(resumed).x) < 1e-10)
   }
 })
 

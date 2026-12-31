@@ -126,3 +126,24 @@ test('static controls reject unsafe fields and have real named inputs before hyd
   assert.match(radio, /value="b" name="P" checked/);
   assert.equal(radio.match(/ checked/g)?.length, 1);
 });
+
+test('paired editors share the snapped bounds and only the native tracks submit', () => {
+  const markup = rangeMarkup({
+    label: 'Gain', labels: ['Start', 'End'], entryLabel: ' value', name: 'gain',
+    min: -0.3, max: 0.71, step: 0.1, low: -0.14, high: 0.24, disabled: true,
+  });
+  const controls = markup.match(/<input [^>]+>/g);
+  assert.equal(controls.length, 4);
+  for (const control of controls) {
+    const editor = control.includes('type="number"');
+    const start = control.includes('aria-label="Start');
+    assert.match(control, start ? /min="-0.3" max="0.2" step="0.1" value="-0.1"/ :
+      /min="-0.1" max="0.7" step="0.1" value="0.2"/);
+    assert.equal(control.includes('name="gain"'), !editor);
+    assert.equal(control.includes(' value"'), editor);
+    assert.match(control, / disabled>/);
+  }
+  const compact = sliderMarkup({ label: 'Volume', value: 35, compact: true, trackAction: 'thumb' });
+  assert.match(compact, /data-track-action="thumb"/);
+  assert.doesNotMatch(compact, /type="number"/);
+});

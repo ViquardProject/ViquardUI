@@ -1,6 +1,7 @@
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { motionAllowed, watchPreferences } from '../../dom/preferences.js'
 import { word } from '../shared/copy.js'
+import { watchDisabled } from '../shared/disabled.js'
 import { lift, progress } from './lift.js'
 import { photoLens } from './photo.js'
 import { axisLabels, comparisonLabels } from './labels.js'
@@ -99,14 +100,17 @@ function location(kind:string,n:number,max:number,b:DOMRect,chartY:(v:number)=>n
   return {x:(n/max-.5)*b.width,y:(chartY(n)/100-.5)*b.height}
 }
 
-function guard(input:HTMLInputElement,signal:AbortSignal,active:()=>boolean,cancel:()=>void) {
+function guard(input:HTMLInputElement,signal:AbortSignal,pointer:()=>number,cancel:()=>void) {
+  for(const name of ['lostpointercapture','pointercancel'] as const)
+    input.parentElement!.addEventListener(name,e=>{if(e.pointerId===pointer())cancel()},{signal})
   input.addEventListener('keydown',e=>{
-    if(!active())return
+    if(pointer()===-1)return
     if(e.key==='Escape')cancel()
     if(e.key!=='Tab')e.preventDefault()
   },{signal})
   for(const name of ['blur','pagehide','resize'])window.addEventListener(name,cancel,{signal})
   input.addEventListener('blur',cancel,{signal})
+  watchDisabled(input,signal,()=>{if(input.matches(':disabled'))cancel()})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal})
   signal.addEventListener('abort',cancel,{once:true})
 }
@@ -121,13 +125,39 @@ function track(input:HTMLInputElement,signal:AbortSignal) {
   return surface
 }
 
+function capture(input:HTMLInputElement,signal:AbortSignal,e:PointerEvent) {
+  if(!e.isPrimary||e.button!==0||input.matches(':disabled'))return
+  e.preventDefault()
+  const bounds=input.getBoundingClientRect()
+  if(!bounds.width||!bounds.height)return
+  input.focus({preventScroll:true})
+  if(signal.aborted||input.matches(':disabled'))return
+  try{input.parentElement!.setPointerCapture(e.pointerId)}catch{return}
+  return bounds
+}
+
+// Match the event object, so a host update inside a preview listener also
+// supersedes this gesture, even if it commits the current preview value.
+function previewEvents(input:HTMLInputElement,signal:AbortSignal,replace:()=>void) {
+  let own: Event | undefined
+  input.addEventListener('input',event=>{if(event!==own)replace()},{signal})
+  input.addEventListener('change',replace,{signal})
+  return ()=>{
+    own=new Event('input',{bubbles:true})
+    input.dispatchEvent(own)
+    own=undefined
+  }
+}
+
 function gestures(input:HTMLInputElement,kind:string,signal:AbortSignal,read:()=>number,
   fluid:ReturnType<typeof lift>,view:ReturnType<typeof display>,render:(n:number,animate?:boolean)=>void) {
   const max=Number(input.max),surface=track(input,signal)
   let touch=false,restoring=false
-  let pointer=-1, original='',bounds:DOMRect,path:ReturnType<typeof trajectory>,position=0
+  let pointer=-1, original='',preview='',bounds:DOMRect,path:ReturnType<typeof trajectory>,position=0
+  const publish=previewEvents(input,signal,()=>finish('replace'))
   function move(e:PointerEvent) {
     if(e.pointerId!==pointer)return
+    if(input.matches(':disabled')||input.value!==preview)return finish('cancel')
     const n=path(e)
     const from=location(kind,position,max,bounds,view.chartY),to=location(kind,n,max,bounds,view.chartY)
     const y=kind==='compare'?2*clamp((e.clientY-bounds.top)/bounds.height)-1:to.y*2/bounds.height
@@ -135,31 +165,35 @@ function gestures(input:HTMLInputElement,kind:string,signal:AbortSignal,read:()=
     position=n
     render(n)
     if(input.valueAsNumber===Math.round(n))return
-    input.value=String(Math.round(n))
-    input.dispatchEvent(new Event('input',{bubbles:true}))
+    input.value=preview=String(Math.round(n))
+    publish()
   }
   surface.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0||input.disabled||pointer!==-1)return
-    e.preventDefault()
-    bounds=input.getBoundingClientRect()
-    if(!bounds.width||!bounds.height)return
-    original=input.value
+    if(pointer!==-1)return
+    const box=capture(input,signal,e)
+    if(!box)return
+    bounds=box
+    original=preview=input.value
     touch=e.pointerType==='touch'
     position=read()
     path=trajectory(kind,bounds,position,e,max,view.chartY)
-    input.focus({preventScroll:true})
-    try{surface.setPointerCapture(e.pointerId)}catch{return}
     pointer=e.pointerId
     fluid.engage(true)
     move(e)
   },{signal})
-  function finish(commit=false) {
+  function finish(action:'commit'|'cancel'|'replace') {
     if(pointer===-1)return
     const id=pointer
     pointer=-1
     if(surface.hasPointerCapture(id))surface.releasePointerCapture(id)
+    const commit=action==='commit'&&!input.matches(':disabled')
     if(commit||touch)fluid.engage(false)
     else fluid.clear()
+    if(action==='replace'||input.value!==preview){
+      render(input.valueAsNumber)
+      view.announce()
+      return
+    }
     const changed=input.value!==original
     if(!commit)input.value=original
     render(input.valueAsNumber,touch||commit&&kind==='chart')
@@ -168,12 +202,9 @@ function gestures(input:HTMLInputElement,kind:string,signal:AbortSignal,read:()=
     if(changed)input.dispatchEvent(new Event(commit?'change':'input',{bubbles:true}))
     restoring=false
   }
-  const cancel=()=>finish()
   surface.addEventListener('pointermove',move,{signal})
-  surface.addEventListener('pointerup',e=>{if(e.pointerId===pointer){move(e);finish(true)}},{signal})
-  for(const name of ['lostpointercapture','pointercancel'] as const)
-    surface.addEventListener(name,e=>{if(e.pointerId===pointer)cancel()},{signal})
-  guard(input,signal,()=>pointer!==-1,cancel)
+  surface.addEventListener('pointerup',e=>{if(e.pointerId===pointer){move(e);finish('commit')}},{signal})
+  guard(input,signal,()=>pointer,()=>finish('cancel'))
   return ()=>pointer!==-1||restoring
 }
 

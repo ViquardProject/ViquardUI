@@ -1,4 +1,5 @@
 import { afterFormReset } from './field-reset.js'
+import { observeFieldsets } from './disabled.js'
 
 /** Restore the original field on teardown. The browser owns its form value,
  * disabled state and reset. The custom trigger only renders that state. */
@@ -12,7 +13,8 @@ export function bindValue(
   field.setAttribute('aria-hidden', 'true')
   function display() {
     if (signal.aborted) return
-    button.disabled = field.matches(':disabled')
+    // Siblings inherit the same fieldsets without setting an own disabled flag.
+    button.disabled = field.parentElement === button.parentElement ? field.disabled : field.matches(':disabled')
     render()
   }
   for (const type of ['input', 'change', 'vq-sync']) field.addEventListener(type, display, { signal })
@@ -21,6 +23,7 @@ export function bindValue(
   const observer = new MutationObserver(display)
   observer.observe(field, { subtree: true, childList: true, characterData: true,
     attributeFilter: ['disabled', 'selected', 'label', 'aria-label'] })
+  observeFieldsets(field, observer)
   signal.addEventListener('abort', () => {
     observer.disconnect()
     if (tab === null) field.removeAttribute('tabindex')

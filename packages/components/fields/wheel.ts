@@ -1,5 +1,6 @@
 import { interruption, motionAllowed } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
+import { watchDisabled } from '../shared/disabled.js'
 import { two } from './model.js'
 import type { lightBand } from './motion.js'
 
@@ -121,10 +122,10 @@ function movement(el:HTMLElement,signal:AbortSignal,index:number,band:Band,
   }
 }
 
-function keys(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
+function keys(el:HTMLElement,signal:AbortSignal,wheel:Wheel,disabled:()=>boolean) {
   const steps:Record<string,number>={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1,PageUp:-5,PageDown:5}
   el.addEventListener('keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey||el.hasAttribute('data-moving')) return
+    if(e.altKey||e.ctrlKey||e.metaKey||el.hasAttribute('data-moving')||disabled()) return
     if(Object.hasOwn(steps,e.key)) wheel.nudge(steps[e.key]!)
     else if(e.key==='Home'||e.key==='End') wheel.nudge(0,e.key==='End')
     else return
@@ -132,7 +133,7 @@ function keys(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
   },{signal})
   let delta=0,stamp=0
   el.addEventListener('wheel',e=>{
-    if(!el.matches(':focus')||e.ctrlKey||!e.deltaY||e.shiftKey||el.hasAttribute('data-moving')) return
+    if(!el.matches(':focus')||e.ctrlKey||!e.deltaY||e.shiftKey||el.hasAttribute('data-moving')||disabled()) return
     e.preventDefault()
     if(e.timeStamp-stamp>200 || delta*e.deltaY<0) delta=0
     stamp=e.timeStamp
@@ -141,7 +142,7 @@ function keys(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
   },{passive:false,signal})
 }
 
-function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
+function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel,disabled:()=>boolean) {
   let id=-1,y=0,height=1,tap=0,when=0,last=0,v=0,moved=false
   const release=()=>{
     const pointer=id
@@ -155,8 +156,9 @@ function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
     wheel.cancel()
   }
   el.addEventListener('pointerdown',e=>{
-    if(id!==-1 || !e.isPrimary || e.button!==0) return
+    if(id!==-1 || !e.isPrimary || e.button!==0 || disabled()) return
     el.focus({preventScroll:true})
+    if(signal.aborted||disabled())return
     const rect=el.getBoundingClientRect()
     height=rect.height/3
     y=last=e.clientY
@@ -171,6 +173,7 @@ function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
   },{signal})
   el.addEventListener('pointermove',e=>{
     if(e.pointerId!==id) return
+    if(disabled())return cancel()
     const dt=Math.max(1,e.timeStamp-when)
     const speed=(last-e.clientY)*1000/(height*dt)
     if(v*speed<0) v=0
@@ -182,6 +185,7 @@ function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
   },{signal})
   el.addEventListener('pointerup',e=>{
     if(e.pointerId!==id) return
+    if(disabled())return cancel()
     const dy=(y-e.clientY)/height
     release()
     if(!moved && Math.abs(y-e.clientY)<=4) return e.pointerType==='touch'?wheel.release(tap,0):wheel.nudge(tap)
@@ -195,15 +199,28 @@ function pointer(el:HTMLElement,signal:AbortSignal,wheel:Wheel) {
     el.addEventListener(type,e=>{if(e.pointerId===id) cancel()},{signal})
   }
   el.addEventListener('keydown',e=>{if(e.key==='Escape'&&id!==-1){e.preventDefault();cancel()}},{signal})
+  return cancel
+}
+
+export function wheel(el:HTMLElement,signal:AbortSignal,index:number,band:Band,
+  total:number,inc:number,initial:number,field:HTMLInputElement,save:(n:number)=>void) {
+  const flow=movement(el,signal,index,band,total,inc,initial/inc,save)
+  const disabled=()=>field.matches(':disabled')
+  keys(el,signal,flow,disabled)
+  const cancel=pointer(el,signal,flow,disabled)
+  const sync=()=>{
+    const off=disabled()
+    el.tabIndex=off?-1:0
+    el.setAttribute('aria-disabled',String(off))
+    if(off){
+      cancel()
+      if(document.activeElement===el)el.blur()
+    }
+  }
+  watchDisabled(field,signal,sync)
+  sync()
   el.addEventListener('blur',cancel,{signal})
   window.addEventListener('blur',cancel,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden) cancel()},{signal})
   signal.addEventListener('abort',cancel,{once:true})
-}
-
-export function wheel(el:HTMLElement,signal:AbortSignal,index:number,band:Band,
-  total:number,inc:number,initial:number,save:(n:number)=>void) {
-  const flow=movement(el,signal,index,band,total,inc,initial/inc,save)
-  keys(el,signal,flow)
-  pointer(el,signal,flow)
 }

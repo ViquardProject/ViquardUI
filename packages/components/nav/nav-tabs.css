@@ -7,7 +7,7 @@
   --sx: calc(var(--vq-tab-width) + var(--vq-lifted) * var(--vq-tab-growth) + var(--vq-stretch) * var(--vq-tab-stretch));
   --sy: calc(1 + var(--vq-lifted) * var(--vq-tab-rise) - var(--vq-stretch) * var(--vq-tab-squeeze));
   --vq-magnify: calc((1 + var(--vq-lifted) * var(--vq-tab-zoom)) / var(--sx));
-  --tall: calc((1 + var(--vq-lifted) * var(--vq-tab-zoom)) / var(--sy));
+  --tall: calc(1.5 * (1 + var(--vq-lifted) * var(--vq-tab-zoom)) / var(--sy));
   border: 0;
   background: none;
   padding: 0;
@@ -50,6 +50,13 @@
   overflow: clip;
   border-radius: calc(var(--cap) * var(--sy) / var(--sx)) / 50%;
   transform: scale(var(--sx), var(--sy));
+}
+/* Rasterize the filtered lettering at the map's full height. Scaling a
+   30px intermediate up to 44px softens small strokes in WebKit. The two
+   scales cancel on the text and the outer capsule keeps its dimensions. */
+[role="tablist"] .vq-nav-glass > .vq-nav-face {
+  inset-block: -25%;
+  transform: scale(var(--sx), calc(var(--sy) / 1.5));
 }
 [role="tablist"] .vq-nav-glass::before,
 [role="tablist"] .vq-nav-glass::after {

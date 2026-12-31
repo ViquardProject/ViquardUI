@@ -18,12 +18,17 @@ async function desktop(page, { pair, start, trigger, panel }) {
   assert.equal(await pair.getAttribute('data-split'),null)
   await start.click()
   await idle(page)
+  // The gallery can shift as the surrounding cards finish layout. Leave
+  // room for the full 248px menu below the button before testing that side.
+  await trigger.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
   const a = await start.boundingBox(), b = await trigger.boundingBox()
+  assert(b.y + b.height + 248 <= page.viewportSize().height - 8)
   near(b.x - a.x - a.width,8)
   near(b.x + b.width,box.x + box.width)
   await trigger.click()
   await ready(page)
   const rect = await panel.boundingBox()
+  assert.equal(await panel.getAttribute('data-side'),'below')
   near(rect.x,b.x - 5)
   near(rect.y,b.y + b.height - 2)
   near(rect.height,248)

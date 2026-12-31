@@ -52,10 +52,11 @@ function channel<K extends Curve>(unit: number, curves: Record<K | 'select',{ome
     // If an entire rise and the start of its return fall between two
     // frames, show the analytical turning point once. Continue resolving
     // position and velocity at wall time, including during reversals.
-    // A regular cadence (at least three samples before the peak) and
-    // a stall spanning the entire first oscillation use the live sample.
+    // Keep a regular cadence on the live curve. A sparse hold can miss
+    // both the crest and the trough, but never replay the first crest
+    // once its successor (one full period later) is due.
     const span = crest - started;
-    const peak = present && !skip && time < crest && now >= crest && now - time > span / 3 && now - crest < span
+    const peak = present && !skip && time < crest && now >= crest && now - time > span / 3 && now - crest < 2 * span
       ? spring(x, v, target, crest - time, omega, damping).x : 0;
     const sample = spring(x, v, target, now - time, omega, damping);
     x = sample.x;
@@ -129,13 +130,14 @@ export function dropMode(toggle = false) {
 
 // The position follows the visible knob in screen coordinates. Tint follows
 // the committed checkbox only. Lifting and lowering have their own timing.
+// If no frame caught a short tap at full lift, show its turnaround once
+// during the lowering interval. Travel and tint still follow wall time.
 export function switchMotion() {
   const position = controlChannel(), lift = controlChannel(), tint = controlChannel();
   const strain = dropMode(true);
-  let at = 0, prior = 0;
-  let lowering = -Infinity, lastX = 0, lastTime = 0;
-  let tintedAt = -Infinity;
-  let lowerAt = 0, downAt: number | undefined, held = false;
+  let at = 0, prior = 0, lastX = 0, lastTime = 0;
+  let lowering = -Infinity, tintedAt = -Infinity;
+  let lowerAt = 0, downAt: number | undefined, held = false, pendingTap = false;
   function update(phase: SwitchPhase, point: number, checked: boolean, now: number, instant = false) {
     const direct = instant || phase === 'sync';
     // Re-grabbing a tinted rail must not restart its delayed lift.
@@ -144,7 +146,8 @@ export function switchMotion() {
     held = phase === 'press' || phase === 'drag';
     if (phase === 'press') downAt = now;
     const start = downAt ?? now;
-    lowerAt = phase === 'tap' && !direct ? Math.max(start + 190, now + 135) : 0;
+    pendingTap = phase === 'tap' && !direct;
+    lowerAt = pendingTap ? Math.max(start + 190, now + 135) : 0;
     const glide = !direct && phase === 'release' && Math.abs(point - position.tick(now)) > .4;
     // Let a flick clear the midpoint without delaying its committed value.
     if (glide) lowerAt = now + clamp(start + 268 - now, 18, 66);
@@ -159,32 +162,32 @@ export function switchMotion() {
     // A regrab takes ownership of the displayed position immediately. Keep
     // the independent lift and tint springs running through the reversal.
     position.set(point, direct || phase === 'press' ? 'direct' : held ? tracking : landing, now);
-    lastX = point;
-    lastTime = now;
+    lastX = point; lastTime = now;
     const rising = tintedAt > -Infinity ? 'switchLiftOn' : 'switchLift';
     lift.set(Number(raised), direct ? 'direct' : raised ? rising : 'switchLower', now);
     tint.set(Number(checked), direct ? 'direct' : checked ? 'switchTint' : 'switchFade', now);
   }
   function sample(now: number, instant = false) {
+    let poseAt = now;
     if (lowerAt && (instant || now >= lowerAt)) {
       lowering = Math.min(now, lowerAt);
+      if (pendingTap && !instant && now - lowering < controlMotion.switchLower.ms) poseAt = lowering;
       lift.set(0, 'switchLower', lowering);
       lowerAt = 0;
     }
     const x = clamp(position.tick(now, instant), -.065, 1.065);
-    const height = clamp(lift.tick(now, instant), -.035, 1.19);
+    const height = clamp(lift.tick(poseAt, instant), -.035, 1.19);
     const onset = clamp((now - tintedAt) / 106);
     const h = height * onset * (2 - onset);
+    if (h >= .95) pendingTap = false;
     const dt = now - at;
     const stretch = instant || h <= 0 ? strain.reset() : .038 * strain.tick(97 * (x - prior) / (dt || 1), dt);
-    at = now;
-    prior = x;
-    const remaining = clamp(1 - (now - lowering) / 126);
+    at = now; prior = x;
+    const remaining = clamp(1 - (poseAt - lowering) / 126);
     const focus = lowering === Infinity ? clamp((h - .36) / .64) : remaining * remaining * (3 - 2 * remaining);
     const fill = clamp(tint.tick(now, instant));
-    const speed = position.speed();
     const busy = strain.busy() || position.busy() || tint.busy() || lift.busy() || lowerAt > 0;
-    return { x, h, fill, speed, busy, held, stretch, focus };
+    return { x, h, fill, speed: position.speed(), busy, held, stretch, focus };
   }
   return { update, sample };
 }

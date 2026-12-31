@@ -80,6 +80,9 @@ export async function check(page) {
   assert(count>=3,'Album pictures should move into the matching rows')
   await page.setViewportSize({width:408,height:824})
   await page.locator('#lab-open').waitFor()
+  // The CSS breakpoint can show the button before the media query's
+  // change handler has switched the desktop sidebar to a closed drawer.
+  await page.locator('#lab-sidebar[inert]').waitFor({state:'attached'})
   await roundTrip(page,'#lab-open','.lab-side-panel','#lab-close')
   await page.locator('.lab-side-panel').waitFor({state:'hidden'})
   assert.equal(await page.locator('#lab-main').evaluate(el=>el.inert),false)

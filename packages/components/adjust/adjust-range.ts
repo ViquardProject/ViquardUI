@@ -29,13 +29,23 @@ type State = ReturnType<typeof read>;
 
 // The player can replace a track in place. Keep the same scale object
 // captured by the handles and avoid rebuilding it on every playback tick.
-function limits({ pair, handles, domain }: State) {
-  if (pair) return;
-  const { input, entry } = handles[0]!;
-  const { min, max, step } = input;
-  if (+min === domain.min && +max === domain.max && +step === domain.step) return;
-  Object.assign(domain, scale({ min: +min, max: +max, step: +step }));
-  if (entry !== input) Object.assign(entry, { min, max, step });
+function limits({ handles, domain, pair }: State, reset = false) {
+  const first = handles[0]!.input, last = (handles[1] || handles[0]!).input;
+  const min = +first.min, max = +last.max;
+  const step = +first.step === domain.step ? +last.step : +first.step;
+  if (min !== domain.min || max !== domain.max || step !== domain.step) {
+    Object.assign(domain, scale({ min, max, step }));
+  } else if (!reset) return;
+  // Temporarily lift the peer constraints. Changing min or step can otherwise
+  // snap one endpoint against the other endpoint's previous value.
+  const bounds = { min, max, step };
+  for (const { input, entry } of handles) {
+    if (entry !== input) Object.assign(entry, bounds);
+    if (!pair) continue;
+    const value = reset ? +input.defaultValue : input.valueAsNumber;
+    Object.assign(input, bounds);
+    input.valueAsNumber = domain.snap(value);
+  }
 }
 
 // Decouple subpixel travel from the native step. Values, keyboard input
@@ -59,32 +69,21 @@ function draw(state: State, active?: State['handles'][number], at?: number, cap 
 }
 
 function sync(state: State, moving = false) {
-  const { handles, pair, host } = state;
-  const first = handles[0]!, last = handles[handles.length - 1]!;
-  if (pair) {
+  const { handles, host } = state;
+  const first = handles[0]!, last = handles[1];
+  if (last) {
     if (first.input.max !== last.input.value) first.input.max = first.entry.max = last.input.value;
     if (last.input.min !== first.input.value) last.input.min = last.entry.min = first.input.value;
+    const equal = String(first.input.value === last.input.value);
+    if (host.dataset.equal !== equal) host.dataset.equal = equal;
   }
   for (const { input, entry } of handles) {
+    if (entry.disabled !== input.disabled) entry.disabled = input.disabled;
     if (entry.value !== input.value) entry.value = input.value;
     const label = input.value + host.dataset.unit;
     if (input.getAttribute('aria-valuetext') !== label) input.setAttribute('aria-valuetext', label);
   }
-  const equal = String(first.input.value === last.input.value);
-  if (pair && host.dataset.equal !== equal) host.dataset.equal = equal;
   if (!moving) draw(state);
-}
-
-function restore(state: State) {
-  // 动态上下界可能排除另一端的初始值，先重开整个区间，再由默认值恢复互相约束。
-  if (state.pair) {
-    for (const { input, entry } of state.handles) {
-      input.min = entry.min = String(state.domain.min);
-      input.max = entry.max = String(state.domain.max);
-      input.value = input.defaultValue;
-    }
-  }
-  sync(state);
 }
 
 function write(state: State, input: HTMLInputElement, value: number, moving = false) {
@@ -192,7 +191,10 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
 export function bindRange(host: HTMLElement, signal: AbortSignal) {
   const state = read(host, signal);
   const cancel = pointer(state.axis, signal, start.bind(null, state));
-  onReset(state.handles[0]!.input, signal, cancel, () => restore(state));
+  onReset(state.handles[0]!.input, signal, cancel, () => {
+    if (state.pair) limits(state, true);
+    sync(state);
+  });
   const native = (event: Event) => {
     if (!state.writes) {
       cancel();
@@ -204,7 +206,7 @@ export function bindRange(host: HTMLElement, signal: AbortSignal) {
     const edit = (event: Event) => {
       event.stopPropagation();
       if (event.type !== 'change') return;
-      if (Number.isFinite(entry.valueAsNumber)) {
+      if (!input.matches(':disabled') && Number.isFinite(entry.valueAsNumber)) {
         const next = clamp(state.domain.snap(entry.valueAsNumber), +input.min, +input.max);
         if (next !== input.valueAsNumber) {
           write(state, input, next);

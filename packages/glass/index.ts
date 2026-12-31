@@ -157,8 +157,12 @@ export function openLens(limits: Limits, onLoss: () => void) {
 export function createRenderer(canvas: HTMLCanvasElement, limits: Limits, onLoss: () => void) {
   canvas.setAttribute('aria-hidden', 'true')
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none'
+  // With a discardable buffer, WebKitGTK and WPE can present the previous
+  // frame until the next draw. A stationary lens has no next draw. Keep
+  // its final pixels on those ports without a second draw or an idle loop.
+  const preserveDrawingBuffer = navigator.platform.startsWith('Linux') && navigator.vendor.startsWith('Apple')
   const gl = canvas.getContext('webgl2', {
-    alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power'
+    alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', preserveDrawingBuffer
   })
   if (!gl) throw new Error('WebGL2 unavailable')
   const loss = gl.getExtension('WEBGL_lose_context')

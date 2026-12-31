@@ -190,6 +190,8 @@ async function distantSection(page) {
   assert.equal(await distant.count(),0)
   const slot = page.locator('#C08 .vq-adjust-slot').nth(1)
   await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  const target = page.locator('#C08 .vq-adjust-slot').first()
+  const destination = await target.boundingBox()
   const box = await slot.boundingBox()
   const x = box.x + box.width / 2, y = box.y + box.height / 2
   await page.mouse.move(x,y)
@@ -202,7 +204,15 @@ async function distantSection(page) {
       'Dragging changed the scroll range ' + JSON.stringify({before,held}))
     held.sections.forEach((height,i)=>assert.ok(Math.abs(height-before.sections[i])<=1,
       'Dragging resized section ' + i + ' from ' + before.sections[i] + ' to ' + height))
+    // Moving focus to the new radio can synchronously unlock every skipped
+    // section. Check the layout at focus dispatch, before pointerup bubbles.
+    await target.evaluate(el=>el.querySelector('input').addEventListener('focus',()=>{
+      el.distantAtFocus = document.querySelectorAll('.lab-section[data-distant]').length
+    },{once:true}))
+    await page.mouse.move(destination.x+destination.width/2,y,{steps:3})
   } finally { await page.mouse.up() }
+  assert.equal(await target.evaluate(el=>el.distantAtFocus),0)
+  assert(await target.locator('input').isChecked())
   assert.equal(await distant.count(),0)
   assert.equal(await page.locator('.lab-section[style*="--lab-distant-size"]').count(),0)
   assert.equal((await page.locator('#C32 [aria-sort]').innerText()).trim(),'修改')

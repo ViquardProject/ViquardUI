@@ -19,7 +19,9 @@ async function capture(page, id, name) {
 // A fully transparent thumb can still be expanding. Measure the peak and
 // the settled hold separately, including the exposed rail in both states.
 async function press(page, thumb, id) {
-  await thumb.evaluate(node => {
+  await thumb.evaluate(async node => {
+    await document.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const axis = node.closest('.vq-adjust-axis')
     axis.addEventListener('pointerdown', () => {
       const start = performance.now(), samples = []
@@ -31,7 +33,9 @@ async function press(page, thumb, id) {
           if (now - start < 510) requestAnimationFrame(step)
           else resolve(samples)
         }
-        requestAnimationFrame(step)
+        // Start timing in capture, but read each pose after the control's
+        // own callback. Sampling first pairs the previous width with now.
+        axis.addEventListener('pointerdown', () => requestAnimationFrame(step), { once: true })
       })
     }, { capture: true, once: true })
   })
@@ -127,6 +131,31 @@ async function slider(page, expectedTier) {
   assert.equal(await thumb.evaluate(n => getComputedStyle(n, '::before').opacity), '1')
 }
 
+// A round trip to check the input can outlast a tap's entire glass phase.
+// Look for it on actual frames from pointerup, independently of the commit.
+async function watchRelease(page, id) {
+  const trace = await page.evaluateHandle(id => {
+    const state = { seen: false }
+    const root = document.getElementById(id)
+    window.addEventListener('pointerup', () => {
+      const start = performance.now()
+      function sample() {
+        const thumb = root.querySelector('.vq-adjust-thumb')
+        state.seen = id === 'C03'
+          ? parseFloat(thumb.style.getPropertyValue('--vq-lens-glow')) > .995
+          : !!root.querySelector('canvas.vq-adjust-glyphs') && !!thumb.querySelector('canvas.vq-segment-seam')
+        if (!state.seen && performance.now() - start < 5000) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    }, { capture: true, once: true })
+    return state
+  }, id)
+  return async () => {
+    try { await page.waitForFunction(state => state.seen, trace) }
+    finally { await trace.dispose() }
+  }
+}
+
 async function toggle(page) {
   const axis = page.locator('#C03 .vq-adjust-axis').first()
   const input = axis.locator('input')
@@ -149,9 +178,10 @@ async function toggle(page) {
   await until(page, 'C03', false)
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#C03 .vq-adjust-path'), '::after').opacity === '0')
   // A short tap should commit immediately and still show a glass phase in transit.
+  const flash = await watchRelease(page, 'C03')
   await page.mouse.click(x - 25, y)
   assert(await input.isChecked())
-  await until(page, 'C03', true)
+  await flash()
   await until(page, 'C03', false)
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#C03 .vq-adjust-path'), '::after').opacity === '1')
   assert.equal(await ink(), '1')
@@ -232,10 +262,10 @@ async function run(page) {
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 90)))
   assert(Math.abs((await selection.boundingBox()).x - prior.x) < 1, 'A tap must wait for release')
   assert(await page.locator('#C08 input').nth(1).isChecked())
+  const crossing = await watchRelease(page, 'C08')
   await page.mouse.up()
   assert(await page.locator('#C08 input').nth(2).isChecked())
-  await page.waitForFunction(() => document.querySelector('#C08 canvas.vq-adjust-glyphs') &&
-    document.querySelector('#C08 .vq-adjust-thumb canvas.vq-segment-seam'))
+  await crossing()
   await page.waitForFunction(() => !document.querySelector('#C08 canvas'))
   assert.equal(await page.locator('html').getAttribute('data-tier'), 'L1', 'The first pass must finish in L1')
   await page.locator('[data-grade=L2]').click()

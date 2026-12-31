@@ -1,0 +1,370 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+// On macOS WebKit, Option+Tab includes buttons in keyboard navigation.
+function tabKey(page) {
+  const webkit=page.context().browser().browserType().name()==='webkit'
+  return webkit && process.platform==='darwin' ? 'Alt+Tab' : 'Tab'
+}
+
+// Mount public APIs without the gallery's reset buttons or example handlers.
+// Each test owns a real form and keeps the same document for the whole interaction.
+async function setup(page) {
+  const {outputFiles} = await build({
+    stdin: { resolveDir:process.cwd(), contents: `
+      export * as adjust from './dist/packages/components/adjust.js'
+      export * as nav from './dist/packages/components/nav.js'
+      export * as data from './dist/packages/components/data.js'
+      export * as fields from './dist/packages/components/fields.js'
+      export * as collection from './dist/packages/components/collection.js'
+    ` },
+    bundle:true, write:false, format:'iife', globalName:'ui'
+  })
+  // Load the isolated fixture in one navigation. Firefox can interrupt a
+  // transition from a file URL to about:blank with its own blank document.
+  const html='<!doctype html><html data-tier="L0"><body><main></main></body></html>'
+  await page.goto('data:text/html;charset=utf-8,'+encodeURIComponent(html))
+  await page.addStyleTag({path:'dist/viquard.css'})
+  await page.addScriptTag({content:outputFiles[0].text})
+  await page.evaluate(()=>{
+    const root=document.querySelector('main')
+    let lifetime
+    window.mount = html => {
+      lifetime?.abort()
+      lifetime = new AbortController()
+      root.innerHTML=html
+      const events=[]
+      const {signal}=lifetime
+      for (const type of ['input','change']) root.addEventListener(type,e=>events.push([type,e.target.value]),{signal})
+      return {root,signal,events,dispose:()=>lifetime.abort()}
+    }
+    window.frame = ()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+}
+
+async function range(page) {
+  const result = await page.evaluate(async()=>{
+    const {root,signal,events}=mount('<form>'+ui.adjust.rangeMarkup({label:'Range',name:'x',low:20,high:80})+'</form>')
+    ui.adjust.bindAdjust(root,signal)
+    const [lo,hi]=root.querySelectorAll('[type=range]')
+    const form=root.querySelector('form'), submissions=[]
+    form.onsubmit=e=>{e.preventDefault(); submissions.push(new FormData(form).getAll('x'))}
+    const read=()=>({
+      positions:[...root.querySelectorAll('.vq-adjust-slide')].map(n=>n.style.insetInlineStart),
+      editors:[...root.querySelectorAll('[type=number]')].map(n=>[n.min,n.value,n.max,n.step])
+    })
+    hi.max='200'
+    hi.value='160'
+    hi.dispatchEvent(new Event('vq-sync'))
+    const expanded=read()
+    form.requestSubmit()
+    lo.min='10'
+    hi.max='60'
+    hi.step='5'
+    lo.dispatchEvent(new Event('vq-sync'))
+    const narrowed=read()
+    form.requestSubmit()
+    lo.value='40'
+    lo.dispatchEvent(new Event('vq-sync'))
+    form.reset()
+    await frame()
+    form.requestSubmit()
+    return {expanded,narrowed,reset:read(),submissions,events}
+  })
+  assert.deepEqual(result.expanded,{positions:['10%','80%'],editors:[['0','20','160','1'],['20','160','200','1']]})
+  assert.deepEqual(result.narrowed,{positions:['20%','100%'],editors:[['10','20','60','5'],['20','60','60','5']]})
+  assert.deepEqual(result.reset,result.narrowed)
+  assert.deepEqual(result.submissions,[['20','160'],['20','60'],['20','60']])
+  assert.deepEqual(result.events,[])
+}
+
+async function instruments(page) {
+  for (const action of ['cancel','commit','host-cancel','host-release','host-change','host-blur','host-dispose',
+    'host-same','disable','disabled']) {
+    await page.evaluate(disabled=>{
+      const chart=ui.collection.collectionMarkup({kind:'chart',label:'Chart',values:[1,4,9,16,25],labels:['A','B','C','D','E']})
+      const {root,signal,events,dispose}=mount('<fieldset style="width:400px">'+chart+'</fieldset>')
+      window.dispose=dispose
+      root.querySelector('fieldset').disabled=disabled
+      ui.collection.bindCollection(root,signal)
+      window.changes=()=>events.filter(([type])=>type==='change').map(([,value])=>value)
+    },action==='disabled')
+    const input=page.locator('input[type=range]')
+    const box=await input.boundingBox()
+    await page.mouse.move(box.x+box.width*.25,box.y+box.height*.5)
+    await page.mouse.down()
+    assert.equal(await input.inputValue(),action==='disabled'?'4':'1',action)
+    const external=action.startsWith('host-')
+    if (external) await input.evaluate((node,action)=>{
+      if (action!=='host-same') node.value='2'
+      if (action!=='host-change') node.dispatchEvent(new Event('input',{bubbles:true}))
+      node.dispatchEvent(new Event('change',{bubbles:true}))
+      if (action==='host-blur') node.blur()
+      if (action==='host-dispose') window.dispose()
+    },action)
+    if (action==='disable') await page.locator('fieldset').evaluate(el=>{el.disabled=true})
+    if (action.endsWith('cancel')||action==='host-same') await page.keyboard.press('Escape')
+    await page.mouse.up()
+    const index=action==='commit'||action==='host-same'?1:external?2:4
+    assert.equal(await input.inputValue(),String(index),action)
+    assert.equal(await page.locator('output').textContent(),String((index+1)**2),action)
+    assert.deepEqual(await page.evaluate(()=>changes()),index===4?[]:[String(index)],action)
+  }
+}
+
+async function sharedGesture(page) {
+  for (const options of [{kind:'dial',label:'Dial',value:65},{kind:'compare',before:'A',after:'B',position:52}]) {
+    await page.evaluate(options=>{
+      const {root,signal,events}=mount(ui.collection.collectionMarkup(options))
+      ui.collection.bindCollection(root,signal)
+      window.changes=()=>events.filter(([type])=>type==='change')
+      // A host listener may commit synchronously inside the preview dispatch.
+      const input=root.querySelector('input')
+      input.addEventListener('input',()=>{
+        input.value='39'
+        input.dispatchEvent(new Event('input',{bubbles:true}))
+        input.dispatchEvent(new Event('change',{bubbles:true}))
+      },{signal,once:true})
+    },options)
+    const input=page.locator('input[type=range]')
+    const box=await input.boundingBox()
+    await page.mouse.click(box.x+box.width*.25,box.y+box.height*.5)
+    assert.equal(await input.inputValue(),'39',options.kind)
+    assert.deepEqual(await page.evaluate(()=>changes()),[['change','39']],options.kind)
+  }
+}
+
+async function slider(page) {
+  const results=await page.evaluate(()=>{
+    const {root,signal,events}=mount(ui.adjust.sliderMarkup({name:'volume',label:'Volume',value:25}))
+    ui.adjust.bindAdjust(root,signal)
+    const input=root.querySelector('[type=range]'), editor=root.querySelector('[type=number]')
+    input.disabled=true
+    input.dispatchEvent(new Event('vq-sync'))
+    const disabled=editor.disabled
+    // Also exercise a pending change delivered after the field was disabled.
+    editor.value='80'
+    editor.dispatchEvent(new Event('change',{bubbles:true}))
+    const blocked=[input.value,editor.value,...events]
+    input.disabled=false
+    input.dispatchEvent(new Event('vq-sync'))
+    editor.value='75'
+    editor.dispatchEvent(new Event('change',{bubbles:true}))
+    return {disabled,blocked,enabled:!editor.disabled,value:input.value,events}
+  })
+  assert.deepEqual(results,{disabled:true,blocked:['25','25'],enabled:true,value:'75',events:[['input','75'],['change','75']]})
+}
+
+async function wheel(page) {
+  await page.evaluate(()=>{
+    const html=ui.fields.fieldMarkup({kind:'time',label:'Time',name:'time',time:'09:30',step:5})
+    const {root,signal,events}=mount('<form><button id="before">Start</button><fieldset disabled>'+html+
+      '</fieldset><button id="after">End</button></form>')
+    ui.fields.bindFields(root,signal)
+    window.changes=()=>events.filter(([type])=>type==='change')
+    root.querySelector('#before').focus()
+  })
+  const clock=page.locator('[role=spinbutton]').last()
+  const disable=off=>page.locator('fieldset').evaluate((el,disabled)=>{el.disabled=disabled},off)
+  const read=()=>page.evaluate(()=>[new FormData(document.querySelector('form')).get('time'),changes()])
+  await page.keyboard.press(tabKey(page))
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'after')
+  assert.equal(await clock.getAttribute('aria-disabled'),'true')
+  await clock.evaluate(el=>{
+    el.focus()
+    el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}))
+    el.dispatchEvent(new WheelEvent('wheel',{deltaY:40,cancelable:true}))
+  })
+  await disable(false)
+  assert.deepEqual(await read(),['09:30',[]])
+  assert.equal(await clock.getAttribute('tabindex'),'0')
+  const box=await clock.boundingBox()
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  await page.mouse.down()
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/6)
+  await disable(true)
+  await page.mouse.up()
+  await disable(false)
+  assert.deepEqual(await read(),['09:30',[]])
+  await clock.press('ArrowDown')
+  assert.deepEqual(await read(),['09:35',[['change','09:35']]])
+}
+
+async function selectAndDrop(page) {
+  const actual=await page.evaluate(async()=>{
+    const {root,signal}=mount('<fieldset disabled><fieldset><select name="country"><option>A</option><option>B</option></select>'+
+      '<div id="zone"><input type="file"></div></fieldset></fieldset>')
+    const [outer,inner]=root.querySelectorAll('fieldset')
+    const select=root.querySelector('select'), input=root.querySelector('input'), zone=input.parentElement
+    ui.data.bindSelectField(select,'country',signal)
+    const button=root.querySelector('button')
+    let accepted=0, rejected=0
+    ui.data.bindFileSelection({input,zone,accept:()=>undefined,accepted:()=>accepted++,rejected:()=>rejected++,multiple:'one'},signal)
+    const dataTransfer=new DataTransfer()
+    dataTransfer.items.add(new File(['test'],'test.txt',{type:'text/plain'}))
+    const drag=type=>zone.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer}))
+    const state=()=>[button.matches(':disabled'),button.getAttribute('aria-expanded'),zone.hasAttribute('data-over'),accepted,rejected]
+    drag('dragover')
+    const blocked=state()
+    drag('drop')
+    outer.disabled=false
+    await frame()
+    button.click()
+    drag('dragover')
+    const opened=state()
+    inner.disabled=true
+    await frame()
+    drag('drop')
+    const closed=state()
+    inner.disabled=false
+    await frame()
+    drag('drop')
+    select.disabled=true
+    await frame()
+    return {blocked,opened,closed,own:state()}
+  })
+  assert.deepEqual(actual,{
+    blocked:[true,'false',false,0,0],opened:[false,'true',true,0,0],
+    closed:[true,'false',false,0,0],own:[true,'false',false,1,0]
+  })
+}
+
+async function rowReset(page) {
+  const rows=await page.evaluate(async()=>{
+    const {root,signal,dispose}=mount('<form><i></i><ul><li><label><input type="radio" name="doc" value="a" checked>A</label></li>'+
+      '<li><label><input type="radio" name="doc" value="b">B</label></li></ul></form>')
+    const form=root.querySelector('form'), marker=root.querySelector('i')
+    ui.data.bindRowMarker(root.querySelector('ul'),marker,signal)
+    const read=()=>[new FormData(form).get('doc'),marker.style.transform]
+    root.querySelector('[value=b]').click()
+    form.addEventListener('reset',e=>e.preventDefault(),{once:true})
+    form.reset()
+    await frame()
+    const cancelled=read()
+    form.reset()
+    await frame()
+    const reset=read()
+    root.querySelector('[value=b]').click()
+    form.reset()
+    dispose()
+    await frame()
+    return {cancelled,reset,disposed:read()}
+  })
+  assert.deepEqual(rows,{cancelled:['b','translateY(100%)'],reset:['a','translateY(0%)'],disposed:['a','translateY(100%)']})
+}
+
+async function nestedTabs(page) {
+  for (const bind of ['baseTabs','tabs']) {
+    const actual=await page.evaluate(bind=>{
+      const bar=id=>'<div role="tablist"><button role="tab" aria-selected="true" aria-controls="'+id+'a">A</button>'+
+        '<button role="tab" aria-selected="false" aria-controls="'+id+'b">B</button></div>'
+      const {root,signal}=mount(bar('outer')+'<section role="tabpanel" id="outera"><div id="nested">'+bar('inner')+
+        '<div role="tabpanel" id="innera">a</div><div role="tabpanel" id="innerb">b</div></div></section>'+
+        '<section role="tabpanel" id="outerb">other</section>')
+      const nested=root.querySelector('#nested')
+      ui.nav[bind](root,signal)
+      ui.nav[bind](nested,signal)
+      for(const id of ['innerb','outerb','outera'])root.querySelector('[aria-controls='+id+']').click()
+      return [nested.querySelector('[aria-selected=true]').getAttribute('aria-controls'),
+        ...[...nested.querySelectorAll('[role=tabpanel]:not([hidden])')].map(node=>node.id)]
+    },bind)
+    assert.deepEqual(actual,['innerb','innerb'],bind)
+  }
+}
+
+async function toolbar(page) {
+  await page.evaluate(()=>{
+    const {root,signal}=mount('<button id="before">Start</button><div role="toolbar">'+
+      '<button disabled>A</button><button id="b" data-command="bold">B</button><button disabled>C</button>'+
+      '<button id="d" data-command="italic">D</button><button disabled>E</button></div><button id="after">End</button>')
+    ui.data.bindToolbar(root.querySelector('[role=toolbar]'),{active:()=>false,run:()=>{},close:()=>{}},signal)
+    root.querySelector('#before').focus()
+  })
+  const key=async (name,expected)=>{
+    await page.keyboard.press(name)
+    assert.equal(await page.evaluate(()=>document.activeElement.id),expected,name)
+  }
+  await key(tabKey(page),'b')
+  await key('ArrowRight','d')
+  await key('Home','b')
+  await key('End','d')
+  await page.locator('[role=toolbar]').evaluate(bar=>bar.dir='rtl')
+  await key('ArrowRight','b')
+  await page.locator('#b').evaluate(b=>b.disabled=true)
+  await page.locator('#before').focus()
+  await key(tabKey(page),'d')
+  await page.locator('#d').evaluate(b=>b.disabled=true)
+  await page.locator('#before').focus()
+  await key(tabKey(page),'after')
+}
+
+async function collection(page) {
+  await page.evaluate(()=>{
+    const {root,signal}=mount('<div id="view" tabindex="0" style="height:400px;overflow:auto"><i data-height></i><ol></ol></div>')
+    const items=Array.from({length:5},(_,i)=>({key:String(i),title:'Row '+i,detail:'Info',disabled:i===0||i===4}))
+    window.rows=ui.data.bindCollection(root.querySelector('#view'),signal,{
+      items,open:item=>{window.opened=item.title},more:()=>{},changed:keys=>{window.selected=[...keys]}
+    })
+  })
+  for (const [key,target] of [['Home','1'],['End','3'],['PageUp','1'],['PageDown','3']]) {
+    await page.evaluate(()=>rows.focus(2))
+    await page.keyboard.press(key)
+    assert.equal(await page.evaluate(()=>document.activeElement.closest('li')?.dataset.key),target,key)
+  }
+  await page.evaluate(()=>rows.focus(2))
+  await page.keyboard.press('Shift+End')
+  assert.deepEqual(await page.evaluate(()=>window.selected),['2','3'])
+  const actual=await page.evaluate(()=>{
+    rows.replace([{key:'1',title:'Row',detail:'1 Info'}])
+    document.querySelector('[data-open]').click()
+    return [document.querySelector('li span').textContent,document.querySelector('li small').textContent,window.opened]
+  })
+  assert.deepEqual(actual,['Row','1 Info','Row'])
+  await page.evaluate(()=>{
+    rows.replace([{key:'1',title:'Row',detail:'All disabled',disabled:true}])
+    rows.focus(0)
+  })
+  await page.keyboard.press('Home')
+  await page.keyboard.press('End')
+  assert.deepEqual(await page.evaluate(()=>[document.activeElement.id,window.selected]),['view',[]])
+}
+
+async function popover(page) {
+  const states=await page.evaluate(async()=>{
+    const {root,signal}=mount('<div style="margin-top:200px;width:120px;height:70px;overflow:auto;border:8px solid">'+
+      '<button style="display:block;height:40px;width:100px" aria-expanded="false">Open</button><div style="height:400px;width:500px"></div></div>'+
+      '<section hidden><button>Action</button></section>')
+    const port=root.firstElementChild, button=port.firstElementChild, panel=root.querySelector('section')
+    ui.nav.popover(button,panel,signal)
+    const read=()=>[button.getAttribute('aria-expanded'),panel.hidden]
+    button.click()
+    port.scrollTop=36
+    await frame()
+    const partial=read()
+    port.scrollTop=40
+    await frame()
+    const vertical=read()
+    port.scrollTop=0
+    await frame()
+    button.click()
+    port.scrollLeft=100
+    await frame()
+    return [partial,vertical,read()]
+  })
+  assert.deepEqual(states,[['true',false],['false',true],['false',true]])
+}
+
+export async function check(page) {
+  await setup(page)
+  await range(page)
+  await instruments(page)
+  await sharedGesture(page)
+  await slider(page)
+  await wheel(page)
+  await selectAndDrop(page)
+  await rowReset(page)
+  await nestedTabs(page)
+  await toolbar(page)
+  await collection(page)
+  await popover(page)
+}

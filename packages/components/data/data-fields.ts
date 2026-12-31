@@ -3,6 +3,7 @@ import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
 import { seatCurve } from '../../tokens/timing.js'
 import { afterFormReset } from '../shared/field-reset.js'
+import { watchDisabled } from '../shared/disabled.js'
 import { listen } from './data-events.js'
 import { bindLocalEditor, displayValue, localValue, orderedValues, withinBounds } from './data-local.js'
 
@@ -148,7 +149,7 @@ interface FileSelection {
 export function bindFileSelection(config: FileSelection, signal: AbortSignal): void {
   const { input, zone } = config
   function choose(files: FileList | null): void {
-    if (input.disabled || !files || !files.length) return
+    if (input.matches(':disabled') || !files || !files.length) return
     const file = files.item(0)
     if (!file || files.length !== 1) return config.rejected(config.multiple)
     const error = config.accept(file)
@@ -164,7 +165,7 @@ export function bindFileSelection(config: FileSelection, signal: AbortSignal): v
   })
   listen(signal, zone, 'dragover', event => {
     event.preventDefault()
-    if (!input.disabled && !zone.hasAttribute('data-over')) zone.setAttribute('data-over', '')
+    zone.toggleAttribute('data-over', !input.matches(':disabled'))
   })
   listen(signal, zone, 'dragleave', event => {
     if (!(event.relatedTarget instanceof Node && zone.contains(event.relatedTarget))) leave()
@@ -174,5 +175,6 @@ export function bindFileSelection(config: FileSelection, signal: AbortSignal): v
     leave()
     choose(event.dataTransfer?.files || null)
   })
+  watchDisabled(input, signal, () => { if (input.matches(':disabled')) leave() })
   signal.addEventListener('abort', leave, { once: true })
 }
