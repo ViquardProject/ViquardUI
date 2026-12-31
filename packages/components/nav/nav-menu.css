@@ -20,7 +20,6 @@
   background: rgb(var(--vq-pane-rgb) / var(--vq-pane-alpha,1));
   box-shadow: var(--vq-pane-shadow);
 }
-.vq-nav .vq-menu-source[aria-expanded="true"]:not([data-vq-context],[data-fine]) { opacity: 0; }
 .vq-float.vq-nav-menu {
   width: max(251px, 14.9rem);
   max-width: var(--vq-menu-width,calc(100vw - 16px));
@@ -89,30 +88,13 @@
   [data-tier="L0"] .vq-float.vq-nav-menu { animation: vq-nav-fade var(--vq-fade,100ms) linear; }
   .vq-nav-menu[data-flow] > button { animation: vq-menu-ink var(--vq-select,160ms) cubic-bezier(.169,0,.214,1); }
   .vq-nav-menu[data-flow="open"] button { animation-duration: var(--vq-present,220ms); }
-  .vq-nav-menu[data-contract] button { animation-duration: 195ms; animation-delay: 30ms; animation-fill-mode: backwards; }
-  /* Keep one projection under the ink as the bead turns into a menu.
-     Two translucent outlines would produce a double rim mid-transition. */
-  .vq-nav-menu[data-contract] > .vq-menu-outline {
-    animation: vq-menu-round 140ms 55ms cubic-bezier(.264,0,.337,1) both;
-  }
 }
-@keyframes vq-menu-round { from { border-radius: 48%; } to { border-radius: 34px; } }
+/* The panel itself absorbs early touches. Keep its buttons focusable for
+   immediate keyboard navigation while the glass is still approaching. */
 @keyframes vq-menu-ink {
-  0%, 30% { opacity: var(--vq-menu-start-ink,0); }
-}
-
-
-@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
-    .vq-nav-menu[data-contract] > button { animation-name: vq-menu-bend; }
-  .vq-nav-menu[data-contract] > :nth-child(1 of button:not([hidden])) { --vq-fold:var(--vq-menu-start,none); }
-  .vq-nav-menu[data-contract] > :nth-last-child(1 of button:not([hidden])) { --vq-fold:var(--vq-menu-end,none); }
-}
-@keyframes vq-menu-bend {
-  0%, 30% { opacity:0; filter:var(--vq-fold,none); }
-  51% { filter:var(--vq-fold,none); }
-  64% { filter:none; }
-  100% { opacity:1; }
+  0%, 30% { opacity: var(--vq-menu-start-ink,0); pointer-events: none; }
+  45% { pointer-events: none; }
+  46% { pointer-events: auto; }
 }
 
 /* Adjacent menus use one checkmark gutter only on pages with a current selection. */

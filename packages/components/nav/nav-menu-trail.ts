@@ -128,7 +128,7 @@ export function menuTrail(signal: AbortSignal) {
   }
   signal.addEventListener('abort', clear, { once: true })
   function leave(panel: HTMLElement, type: 'side' | 'inline' | 'desktop' | 'touch', frames: Keyframe[], ms: number,
-    current?: DOMRect) {
+    current?: DOMRect, inkMs?: number) {
     if (!motionAllowed(true) || !panel.animate || signal.aborted || panel.hidden) return
     if (!motionAllowed()) { frames = [{ opacity: 1 }, { opacity: 0 }]; ms = motion.fade.ms }
     const box = current || panel.getBoundingClientRect()
@@ -151,10 +151,10 @@ export function menuTrail(signal: AbortSignal) {
     ghosts.add(ghost)
     watcher.start()
     const departure = fine && desktopMenu.leave && desktopMenu.leave(panel, ghost) || ghost.animate(frames, { duration: ms, fill: 'both' })
-    if (type === 'touch') {
+    if (inkMs) {
       const opacity = getComputedStyle(ink).opacity
       ink.animate([{ opacity }, { opacity, offset: .57 }, { opacity: 0 }],
-        { duration: ms * .61, easing: 'linear', fill: 'both' })
+        { duration: inkMs, easing: 'linear', fill: 'both' })
     }
     const end = () => { ghost.remove(); ghosts.delete(ghost); if (!ghosts.size) watcher.disconnect() }
     departure.onfinish = departure.oncancel = end

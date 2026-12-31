@@ -130,3 +130,22 @@
     outline: none;
   }
 }
+
+/* Exchange exactly one icon slot (including its gap) for an outer
+   margin. The toolbar's painted end stays round and its buttons stay put. */
+@media (pointer:coarse) and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-tools:not([data-preview],[data-style=inset]) .vq-toolgroup:has(> [data-vq-ellipsis][data-vq-open]:last-child:not(:only-child,[data-vq-context])) {
+    --vq-cap: calc(max(44px,var(--tool-icon) + var(--tool-h) * .46) + var(--tool-gap,1px));
+    --vq-cap-delay: 0ms;
+  }
+  .vq-tools:not([data-preview],[data-style=inset]) .vq-toolgroup:has(> [data-vq-ellipsis]:last-child:not(:only-child)) {
+    --vq-cap-motion: margin-inline-end 72ms var(--vq-cap-delay,245ms) cubic-bezier(.183,0,.316,1);
+    margin-inline-end: var(--vq-cap,0px);
+    transition: var(--vq-cap-motion);
+  }
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-tools:not([data-preview],[data-style=inset]) .vq-toolgroup > [data-vq-ellipsis]:last-child:not(:only-child) {
+    margin-inline-end: calc(-1 * var(--vq-cap,0px));
+    transition: var(--vq-cap-motion), background-color .13s cubic-bezier(.183,0,.316,1);
+  }
+}

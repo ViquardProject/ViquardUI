@@ -6,8 +6,6 @@ import { bindMenu } from './nav-menu-directory.js'
 import { pairMotion } from './nav-pair-motion.js'
 import { surface } from '../../dom/surface.js'
 
-
-
 /** Align the trailing glass edge in the visual viewport. A split leading
  * control keeps its own space. A mouse menu always leaves the toolbar visible. */
 function align(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement) {
@@ -18,7 +16,7 @@ function align(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement) {
   const width = (view?.width ?? innerWidth) - 16
   const right = left + width, bottom = top + available
   const box = pair.getBoundingClientRect()
-  const desk = matchMedia('(pointer:fine) and (min-width:701px)').matches
+  const desk = matchMedia('(pointer:fine)').matches
   const apart = desk || pair.hasAttribute('data-split')
   const rtl = getComputedStyle(pair).direction === 'rtl'
   const gap = desk ? -2 : 7
@@ -38,7 +36,7 @@ function align(pair: HTMLElement, trigger: HTMLElement, panel: HTMLElement) {
   panel.style.left = x + 'px'
   panel.style.top = clamp(up ? above - h : below,top,bottom - h) + 'px'
   const hotspot = clamp(button.left + button.width / 2 - x, 0, w)
-  panel.style.transformOrigin = desk ? hotspot + 'px ' + (up ? 'bottom' : 'top') : '0 0'
+  panel.style.transformOrigin = desk ? hotspot + 'px ' + (up ? 'bottom' : 'top') : 'center'
   surface(panel,w,h)
 }
 
@@ -66,7 +64,7 @@ export function unionMenu(pair: HTMLElement, panel: HTMLElement, signal: AbortSi
     movement.finish()
     if (!layer.isOpen()) return
     position()
-    pair.toggleAttribute('data-menu-origin', !panel.hasAttribute('data-desktop'))
+    movement.origin()
   }
   window.addEventListener('resize',relayout,{signal})
   window.visualViewport?.addEventListener('resize',relayout,{signal})

@@ -1,4 +1,4 @@
-import { revealCurve, menu as msFor } from '../../tokens/timing.js'
+import { menu as msFor } from '../../tokens/timing.js'
 import { interruption } from '../../dom/preferences.js'
 import { controlMotion as motion } from '../../tokens/index.js'
 import { menuColumns } from './nav-menu-columns.js'
@@ -13,22 +13,17 @@ export type Box = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>
 
 // The small unstyled consumer uses the system fade. The enhanced
 // stylesheet and prepareOptics install the full deformation together.
-type Curve = (trigger:HTMLElement,at:MenuPoint|undefined,box:Box,compact:boolean,panel:HTMLElement,before?:Box)=>Keyframe[]
-export const menuCurves: {open:Curve, dismiss:Curve, read:(node:HTMLElement)=>DOMRect} = {
-  read: node => node.getBoundingClientRect(),
-  open: () => [{opacity:0},{opacity:1}],
-  dismiss: () => [{opacity:1},{opacity:0}]
+interface Flight {
+  frames: Keyframe[]
+  ms: number
+  handoff?: Animation
+  inkMs?: number
 }
-
-function opening(panel: HTMLElement, trigger: HTMLElement, play: (box: Box, frames: Keyframe[], ms: number) => void,
-  before: Box | undefined, direction: number, at?: MenuPoint) {
-  const end = panel.getBoundingClientRect()
-  if (!end.width || !end.height) return
-  if (!direction && panel.hasAttribute('data-fine')) return desktopMenu.enter(panel)
-  const contract = !before && !at && trigger.classList.contains('vq-menu-source')
-  panel.dataset.flow = !direction ? 'open' : direction > 0 ? 'forward' : 'back'
-  panel.toggleAttribute('data-contract', contract)
-  play(end, menuCurves.open(trigger, at, end, contract, panel, before), contract ? motion.present.ms + motion.select.ms : motion.morph.ms)
+type Curve = (trigger: HTMLElement, at: MenuPoint | undefined, box: Box, panel: HTMLElement, before?: Box) => Flight
+export const menuCurves: { open: Curve, dismiss: Curve, read: (node: HTMLElement, trigger?: HTMLElement) => DOMRect } = {
+  read: node => node.getBoundingClientRect(),
+  open: () => ({ frames: [{opacity:0},{opacity:1}], ms: motion.fade.ms }),
+  dismiss: () => ({ frames: [{opacity:1},{opacity:0}], ms: msFor.exit })
 }
 
 function outline(panel: HTMLElement, box: Box) {
@@ -40,14 +35,6 @@ function outline(panel: HTMLElement, box: Box) {
   return shell
 }
 
-function recover(trigger: HTMLElement) {
-  return trigger.animate([
-    { opacity: 0 }, { opacity: 0, offset: .52 },
-    { opacity: .88, offset: .756, easing: revealCurve },
-    { opacity: 1 },
-  ], msFor.touchExit)
-}
-
 export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: AbortSignal) {
   const trail = menuTrail(signal)
   const columns = menuColumns(trigger, panel, signal, trail)
@@ -57,8 +44,9 @@ export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: Abo
   const prefs = interruption(() => stop(), enabled)
   function stop() {
     prefs.disconnect()
-    if (active) active.cancel()
-    if (release) release.cancel()
+    active?.cancel()
+    release?.cancel()
+    release = undefined
     active = undefined
     if (shell) shell.remove()
     shell = undefined
@@ -66,34 +54,36 @@ export function menuMotion(trigger: HTMLElement, panel: HTMLElement, signal: Abo
     delete panel.dataset.contract
   }
   signal.addEventListener('abort', stop, { once: true })
-  const current = () => shell && shell.isConnected ? menuCurves.read(shell) : panel.hidden ? undefined : menuCurves.read(panel)
+  const current = () => shell && shell.isConnected ? menuCurves.read(shell, trigger) : panel.hidden ? undefined : menuCurves.read(panel)
   const observe = () => prefs.start()
-  function play(box: Box, frames: Keyframe[], duration: number) {
-    shell = outline(panel, box)
-    const anim = shell.animate(frames, { duration })
+  function reveal(before: Box | undefined, direction: number, at?: MenuPoint) {
+    stop()
+    if (!panel.animate || signal.aborted || !enabled()) return
+    const end = panel.getBoundingClientRect()
+    if (!end.width || !end.height) return
+    if (!direction && panel.hasAttribute('data-fine')) return desktopMenu.enter(panel)
+    panel.dataset.flow = !direction ? 'open' : direction > 0 ? 'forward' : 'back'
+    const { frames, ms, handoff } = menuCurves.open(trigger, at, end, panel, before)
+    release = handoff
+    shell = outline(panel, end)
+    const anim = shell.animate(frames, { duration: ms })
     active = anim
     anim.onfinish = anim.oncancel = () => { if (active === anim) stop() }
     observe()
   }
-  function reveal(before: Box | undefined, direction: number, at?: MenuPoint) {
-    stop()
-    if (!panel.animate || signal.aborted || !enabled()) return
-    opening(panel, trigger, play, before, direction, at)
-  }
   function dismiss(point?: MenuPoint) {
     const start = current()
-    if (start && start.width && enabled(true) && !signal.aborted) {
-      const compact = enabled() && !point && !panel.hasAttribute('data-fine') && trigger.classList.contains('vq-menu-source')
-      const frames = menuCurves.dismiss(trigger, point, start, compact, panel)
-      const ghost = trail.leave(panel, compact ? 'touch' : 'desktop', frames, compact ? msFor.touchExit : msFor.exit, start)
+    if (start && start.width && start.height && enabled(true) && !signal.aborted) {
+      const { frames, ms, inkMs, handoff } = menuCurves.dismiss(trigger, point, start, panel)
+      const ghost = trail.leave(panel, inkMs ? 'touch' : 'desktop', frames, ms, start, inkMs)
       columns.dismiss()
       stop()
-      if (!ghost) return
+      if (!ghost) return handoff?.cancel()
       shell = ghost
       const finish = () => { if (shell === ghost) stop() }
       const leaving = ghost.getAnimations && ghost.getAnimations()[0]
       if (leaving) void leaving.finished.then(finish, finish)
-      if (compact) release = recover(trigger)
+      release = handoff
       observe()
     } else {
       columns.dismiss(false)
