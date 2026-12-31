@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
+// On macOS WebKit, Option+Tab includes buttons in keyboard navigation.
+function tabKey(page) {
+  const webkit=page.context().browser().browserType().name()==='webkit'
+  return webkit && process.platform==='darwin' ? 'Alt+Tab' : 'Tab'
+}
+
 // Mount public APIs without the gallery's reset buttons or example handlers.
 // Each test owns a real form and keeps the same document for the whole interaction.
 async function setup(page) {
@@ -161,7 +167,7 @@ async function wheel(page) {
   const clock=page.locator('[role=spinbutton]').last()
   const disable=off=>page.locator('fieldset').evaluate((el,disabled)=>{el.disabled=disabled},off)
   const read=()=>page.evaluate(()=>[new FormData(document.querySelector('form')).get('time'),changes()])
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tabKey(page))
   assert.equal(await page.evaluate(()=>document.activeElement.id),'after')
   assert.equal(await clock.getAttribute('aria-disabled'),'true')
   await clock.evaluate(el=>{
@@ -278,7 +284,7 @@ async function toolbar(page) {
     await page.keyboard.press(name)
     assert.equal(await page.evaluate(()=>document.activeElement.id),expected,name)
   }
-  await key('Tab','b')
+  await key(tabKey(page),'b')
   await key('ArrowRight','d')
   await key('Home','b')
   await key('End','d')
@@ -286,10 +292,10 @@ async function toolbar(page) {
   await key('ArrowRight','b')
   await page.locator('#b').evaluate(b=>b.disabled=true)
   await page.locator('#before').focus()
-  await key('Tab','d')
+  await key(tabKey(page),'d')
   await page.locator('#d').evaluate(b=>b.disabled=true)
   await page.locator('#before').focus()
-  await key('Tab','after')
+  await key(tabKey(page),'after')
 }
 
 async function collection(page) {

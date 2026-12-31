@@ -11,6 +11,7 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
   let captured: Element | undefined
   function restore() {
     window.removeEventListener('pointerup', restore)
+    window.removeEventListener('pointerup', restore, true)
     captured = undefined
     cancelFrame(frame)
     frame = 0
@@ -41,9 +42,11 @@ export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
         distant.add(section)
       })
     })
-    // Register after the dock's window listener, so focus handoff and
-    // final measurements run before the distant sections rejoin layout.
-    window.addEventListener('pointerup', restore, { signal, once:true, passive:true })
+    // A segment hands focus to another radio in its pointerup handler.
+    // Rejoin layout before focus forces each skipped section to unlock.
+    // The dock still needs its final measurements before we restore.
+    const segments = !!owner.closest('[data-adjust="segments"]')
+    window.addEventListener('pointerup', restore, { signal, once:true, passive:true, capture:segments })
   }
   main.addEventListener('gotpointercapture', capture, { signal, capture:true })
   for (const type of ['pointerdown','pointercancel','keydown','scroll','resize','pagehide']) {
