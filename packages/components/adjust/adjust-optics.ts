@@ -158,6 +158,22 @@ function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean) {
   canvas.style.display = ready ? '' : 'none';
 }
 
+// A 3x image can require many small slices. Nested timers are clamped,
+// so prefer a browser task boundary that doesn't add a delay per slice.
+// Only the latest pose may resume after a yield.
+function rasterTasks() {
+  let timer = 0, current: (() => void) | undefined;
+  return (next?: () => void) => {
+    clearTimeout(timer);
+    timer = 0;
+    current = next;
+    if (!next) return;
+    if (window.scheduler && 'yield' in window.scheduler) {
+      void window.scheduler.yield().then(() => { if (current === next) next(); });
+    } else timer = setTimeout(next);
+  };
+}
+
 // When the spring rests, finish the private raster in short tasks. Do not
 // wait a full display interval or repaint the shell for each slice. A new
 // pose, palette, context loss or release supersedes the remaining work.
@@ -166,11 +182,12 @@ function present(bend: HTMLElement, canvas: HTMLCanvasElement, ready: boolean) {
 export function switchProjection(thumb: HTMLElement, signal: AbortSignal, request: () => void) {
   const bend = thumb.querySelector<HTMLElement>('.vq-adjust-bend')!;
   let p: Projection | undefined;
-  let skipped = false, dirty = false, task = 0;
+  let skipped = false, dirty = false;
+  const schedule = rasterTasks();
   let lastX = -1, lastW: number, lastH: number, lastFill: number, lastFocus: number;
   function release() {
     if (!p && !skipped) return;
-    clearTimeout(task);
+    schedule();
     if (p) {
       present(bend, p.canvas, false);
       p.canvas.remove();
@@ -206,7 +223,7 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     return project;
   };
   function project(x: number, width: number, height: number, fill: number, focus: number, settled?: boolean): boolean | undefined {
-    clearTimeout(task);
+    schedule();
     if (!p) return;
     if (dirty || Math.abs(x - lastX) >= .001 || Math.abs(width - lastW) >= .002
       || Math.abs(height - lastH) >= .002 || Math.abs(fill - lastFill) >= .002
@@ -217,7 +234,7 @@ export function switchProjection(thumb: HTMLElement, signal: AbortSignal, reques
     } else if (!p.cursor && p.canvas.parentNode) return true;
     const ready = draw(p, lastX, lastW / rail.width, lastH / rail.height, lastFill, lastFocus);
     present(bend, p.canvas, ready);
-    if (!ready && settled) task = setTimeout(() => !dirty && project(lastX, lastW, lastH, lastFill, lastFocus, true));
+    if (!ready && settled) schedule(() => !dirty && project(lastX, lastW, lastH, lastFill, lastFocus, true));
     else if (!ready) request();
     return ready;
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { switchProjection } from '../dist/packages/components/adjust/adjust-optics.js'
 import { lens, selection, switchLens } from '../dist/packages/components/adjust/adjust-lens.js'
 
-test('a cold switch publishes complete frames only and can redirect a pending raster', t => {
+test('a cold switch publishes complete frames only and can redirect a pending raster', async t => {
   let clock = 0, cost = 3, requested = false, projected = false
   const images = []
   let attachments = 0
@@ -144,7 +144,30 @@ test('a cold switch publishes complete frames only and can redirect a pending ra
   assert.deepEqual(images[5],images[4], 'independent slices must be pixel identical')
   hold(1)
   assert.equal(tasks.size,1)
+  const resumes = []
+  window.scheduler = { yield: () => new Promise(resolve => resumes.push(resolve)) }
+  hold(0)
+  assert.equal(tasks.size,0, 'the new pose cancels the fallback timer')
+  hold(1)
+  assert.equal(resumes.length,2)
+  resumes.shift()()
+  await Promise.resolve()
+  assert.equal(resumes.length,1, 'the superseded continuation must stop')
+  hold(0)
+  for (let n=0; n<90 && resumes.length; n++) {
+    resumes.shift()()
+    await Promise.resolve()
+  }
+  assert.equal(resumes.length,0)
+  assert.equal(images.length,7)
+  assert.deepEqual(images[6],images[4], 'yielding cannot change the raster')
+  hold(1)
+  assert.equal(resumes.length,1)
   abort.abort()
+  resumes.shift()()
+  await Promise.resolve()
+  assert.equal(resumes.length,0)
+  assert.equal(images.length,7, 'unmount cancels pending work')
   assert.equal(tasks.size,0)
   assert(!projected)
   assert.equal(canvas.parentNode,null)
