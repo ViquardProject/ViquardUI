@@ -1,4 +1,5 @@
-import { afterFormReset } from '../shared/field-reset.js'
+import { observeFieldsets } from '../shared/disabled.js'
+import { afterControlReset } from '../shared/field-reset.js'
 
 /** ISO weekdays, starting with Monday. The rule covers the dates only.
  * A calendar host supplies DTSTART and time zone when saving an event. */
@@ -62,11 +63,12 @@ export function bindWeekdays(root: HTMLElement, signal: AbortSignal, update: (st
   }, {signal})
   for (const field of fields) field.addEventListener('change',() => { if (!applying) render() },{signal})
   root.addEventListener('vq-sync',render,{signal})
-  afterFormReset(fields[0]?.form ?? null, signal, render)
+  afterControlReset(fields, signal, render)
   const observer = new MutationObserver(records => {
     if (records.some(({ target }) => fields.some(field => target.contains(field)))) render()
   })
-  observer.observe(root,{attributes:true,subtree:true,attributeFilter:['disabled']})
+  observeFieldsets(root, observer)
+  observer.observe(root,{subtree:true,attributeFilter:['disabled']})
   signal.addEventListener('abort', () => observer.disconnect(), {once:true})
   render()
 }

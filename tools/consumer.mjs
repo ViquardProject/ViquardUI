@@ -55,9 +55,10 @@ async function installedVariants() {
     surfaces: ['surfaceMarkup','bindSurface'],
     collection: ['collectionMarkup','bindCollection'],
     adjust: ['bindAdjust','sliderMarkup','switchMarkup','segmentsMarkup'],
-    basic: ['bindStepper','stepperMarkup'],
-    nav: ['bindTree','searchBar','bindDetails','handoffMenu','bindConfirmation','bindEditSheet'],
-    data: ['bindRetryAction','bindSuggestions','bindFileSelection','bindProgress','bindNotices','bindRecovery',
+    basic: ['bindStepper','stepperMarkup','bindChecks'],
+    nav: ['bindTree','searchBar','bindDetails','handoffMenu','bindConfirmation','bindEditSheet','contrastRatio'],
+    data: ['bindSelectField','bindWeekdays','weeklySchedule',
+      'bindRetryAction','bindSuggestions','bindFileSelection','bindProgress','bindNotices','bindRecovery',
       'bindCollection','bindPageWindow','bindCollapsible','bindReorder','bindBoardTools']
   }
   for (const [name, api] of Object.entries(entries)) {
@@ -93,6 +94,7 @@ async function controls(name, tabs) {
     mount(${tabs})
   `)
   assert(size(css) <= limits.baseCss * 1024)
+  assert(!js.includes('.vq-order button'), 'Unused lighting selectors in the small control bundle')
   console.log('Six-control gzip (bytes)', name, { js: size(js), css: size(css) })
   writeFileSync('dist/'+name+'.html', shell + `<style>${css}</style><main></main><script>${js}</script></body></html>`)
   return size(js)

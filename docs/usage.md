@@ -4,13 +4,19 @@
 
 ## 安装
 
-从 [v1.0.0 下载组件包](https://github.com/ViquardProject/ViquardUI/releases/download/v1.0.0/viquard-ui-1.0.0.tgz)，把文件放到应用目录，在该目录执行以下命令。
+已发布的 v1.0.0 包含 72 组组件。从 [v1.0.0 下载组件包](https://github.com/ViquardProject/ViquardUI/releases/download/v1.0.0/viquard-ui-1.0.0.tgz)，把文件放到应用目录，在该目录执行以下命令。
 
 ```sh
 pnpm add ./viquard-ui-1.0.0.tgz
 ```
 
-包名为 `@viquard/ui`，按 MIT 许可使用。发行包通过 GitHub Releases 分发，`private: true` 用于防止误发到 npm。从源码构建时，先按[开发步骤](engineering/tools.md)安装依赖，再执行 `pnpm build` 和 `pnpm test:consumer`。生成的安装包位于 `dist/`。
+包名为 `@viquard/ui`，按 MIT 许可使用。发行包通过 GitHub Releases 分发，`private: true` 用于防止误发到 npm。
+
+使用 C73 文字配色对比度、C74 每周重复或本轮表单修复时，请构建当前源码的 74 组候选版。按[开发步骤](engineering/tools.md)安装依赖，依次执行 `pnpm build`、`pnpm test:consumer`，将生成的 `dist/viquard-ui-1.1.0-rc.1.tgz` 复制到应用目录，在该目录执行以下命令。
+
+```sh
+pnpm add ./viquard-ui-1.1.0-rc.1.tgz
+```
 
 ## 挂载滑块
 
@@ -36,7 +42,9 @@ function dispose() {
 }
 ```
 
-同一实例只挂一次，重新挂载前调用 `abort()`。原生 `input` 表示预览，`change` 表示提交。拖动时可能收到多个预览，取消时恢复原值，无净变化不产生提交。数值均为有限数，默认范围 0 到 100、步长 1。基础样式 `@viquard/ui/base.css` 面向 C01、C03、C04、C08、C09、C19 的轻量接入组合。通用单滑块默认允许点击跳转。只需进度轨道时可设 `compact: true`，保留可访问标签。程序更新进度值后对范围输入派发 `vq-sync` 以同步外观。完整样式入口为 `@viquard/ui/style.css`。主机可以覆盖 `--vq-*` 变量。L0 消费页不加载光学模块。画廊为了可以整份复制，将光学脚本以未执行的数据嵌入 HTML，点击后才解码并初始化，字节已计入整页。
+同一实例只挂一次，重新挂载前调用 `abort()`。同一文档或同一 ShadowRoot 内移动滑块、更改表单归属后，重置会按当前所属表单同步。将组件移到另一个文档、ShadowRoot，或从脱离文档的容器移入页面时，请先卸载，再在新位置挂载。
+
+原生 `input` 表示预览，`change` 表示提交。拖动时可能收到多个预览，取消时恢复原值，无净变化不产生提交。数值均为有限数，默认范围 0 到 100、步长 1。基础样式 `@viquard/ui/base.css` 面向 C01、C03、C04、C08、C09、C19 的轻量接入组合。通用单滑块默认允许点击跳转。只需进度轨道时可设 `compact: true`，保留可访问标签。程序更新进度值后对范围输入派发 `vq-sync` 以同步外观。完整样式入口为 `@viquard/ui/style.css`。主机可以覆盖 `--vq-*` 变量。L0 消费页不加载光学模块。画廊为了可以整份复制，将光学脚本以未执行的数据嵌入 HTML，点击后才解码并初始化，字节已计入整页。
 
 ## 变体与联动
 

@@ -184,12 +184,23 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
   return { open, close, visible: () => !!session }
 }
 
+type RegionRow = { button: HTMLButtonElement, option: HTMLOptionElement }
+
+function visible(option: HTMLOptionElement) {
+  return !option.hidden && !option.closest('optgroup[hidden]')
+}
+
+function available(select: HTMLSelectElement, { button, option }: RegionRow) {
+  // Mutations can precede delivery of the observer, even during focus return.
+  return select.options[Number(button.value)] === option && visible(option) && !option.matches(':disabled')
+}
+
 function regionRows(select: HTMLSelectElement, panel: HTMLElement) {
   // A touch menu may still be morphing back into its button. Keep the
   // rendered rows so the reverse transition can inherit their current pose.
   const previous = panel.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')
-  const rows = Array.from(select.options, option => {
-    const row = previous[option.index] ?? document.createElement('button')
+  const rows = Array.from(select.options).filter(visible).map((option, slot) => {
+    const row = previous[slot] ?? document.createElement('button')
     row.type = 'button'
     row.tabIndex = -1
     row.setAttribute('role', 'menuitemradio')
@@ -198,10 +209,10 @@ function regionRows(select: HTMLSelectElement, panel: HTMLElement) {
     row.disabled = option.matches(':disabled')
     row.value = String(option.index)
     row.dataset.value = option.value
-    return row
+    return { button: row, option }
   })
-  if (previous.length !== rows.length) panel.replaceChildren(...rows)
-  return rows.filter(row => !row.disabled)
+  if (previous.length !== rows.length) panel.replaceChildren(...rows.map(row => row.button))
+  return rows
 }
 
 function menuKeys(event: KeyboardEvent, rows: HTMLButtonElement[], leave: () => void) {
@@ -219,10 +230,10 @@ function menuKeys(event: KeyboardEvent, rows: HTMLButtonElement[], leave: () => 
   event.preventDefault()
 }
 
-function choose(select: HTMLSelectElement, rows: HTMLButtonElement[], row: HTMLButtonElement) {
-  if (select.selectedIndex === Number(row.value)) return
-  rows.forEach(item => item.setAttribute('aria-checked', String(item === row)))
-  select.selectedIndex = Number(row.value)
+function choose(select: HTMLSelectElement, rows: RegionRow[], row: RegionRow) {
+  if (select.matches(':disabled') || !available(select, row) || row.option.selected) return
+  rows.forEach(item => item.button.setAttribute('aria-checked', String(item === row)))
+  select.selectedIndex = row.option.index
   select.dispatchEvent(new Event('input', { bubbles: true }))
   select.dispatchEvent(new Event('change', { bubbles: true }))
 }
@@ -237,21 +248,25 @@ export function bindSelect(
   const target = label?.getAttribute('for')
   if (label && button.id) label.htmlFor = button.id
   button.hidden = false
-  let rows: HTMLButtonElement[] = []
+  let rows: RegionRow[] = []
+  const enabled = () => rows.filter(row => available(select, row)).map(row => row.button)
   function sync() {
     if (signal.aborted) return
     const value = select.selectedOptions[0]?.label ?? ''
     const name = select.getAttribute('aria-label')
     button.querySelector('span')!.textContent = value
     if (name) button.setAttribute('aria-label', name + '，' + value)
-    panel.close()
+    if (panel.visible() && menu.contains(document.activeElement)) leave()
+    else panel.close()
+    rows = []
   }
   function open() {
     if (select.matches(':disabled') || panel.visible()) return
     rows = regionRows(select, menu)
-    if (!rows.length) return
+    const active = enabled()
+    if (!active.length) return
     panel.open()
-    const target = rows.find(row => row.getAttribute('aria-checked') === 'true') ?? rows[0]
+    const target = active.find(row => row.getAttribute('aria-checked') === 'true') ?? active[0]
     target?.focus({ preventScroll: true })
   }
   function leave() {
@@ -265,12 +280,12 @@ export function bindSelect(
     event.preventDefault()
     open()
   })
-  listen(signal, menu, 'keydown', event => menuKeys(event, rows, leave))
+  listen(signal, menu, 'keydown', event => menuKeys(event, enabled(), leave))
   listen(signal, menu, 'click', event => {
-    const row = rows.find(item => item === event.target)
+    const row = rows.find(item => item.button === event.target)
     if (!row || !panel.visible() || select.matches(':disabled')) return
     leave()
-    choose(select, rows, row)
+    if (!signal.aborted && rows.includes(row)) choose(select, rows, row)
   })
   signal.addEventListener('abort', () => {
     if (label && button.id) {

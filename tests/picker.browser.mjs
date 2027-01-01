@@ -43,6 +43,72 @@ async function tail(page, menu) {
   await menu.waitFor({ state: 'hidden' })
 }
 
+async function hiddenOptions(page, trigger, menu) {
+  const field = page.locator('#vq-region')
+  const rows = menu.getByRole('menuitemradio')
+  const submitted = () => field.evaluate(el => [el.selectedIndex, new FormData(el.form).get(el.name)])
+  await field.evaluate(el => {
+    const form = document.createElement('form')
+    form.id = 'picker-owner'
+    el.parentElement.before(form)
+    el.setAttribute('form', form.id)
+    el.name = 'region'
+    el.innerHTML = '<option value="east" selected>华东</option><option value="south" hidden>华南</option>' +
+      '<optgroup hidden label="其他"><option value="north">华北</option></optgroup>' +
+      '<optgroup disabled label="不可选"><option>停用</option></optgroup><option value="southwest">西南</option>'
+  })
+  await trigger.press('ArrowDown')
+  assert.deepEqual(await rows.allTextContents(), ['华东','停用','西南'])
+  assert(await rows.nth(1).isDisabled())
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await submitted(), [4,'southwest'])
+  await field.evaluate(el => el.form.reset())
+  assert.deepEqual(await submitted(), [0,'east'])
+  assert.equal((await trigger.textContent()).trim(), '华东')
+
+  // Reuse the same number of menu slots with different native option indices.
+  await field.evaluate(el => {
+    el.options[1].hidden = false
+    el.options[4].hidden = true
+  })
+  await trigger.press('Enter')
+  assert.deepEqual(await rows.allTextContents(), ['华东','华南','停用'])
+  await rows.nth(1).click()
+  assert.deepEqual(await submitted(), [1,'south'])
+  await trigger.press('Enter')
+  await field.evaluate(el => { el.options[1].hidden = true })
+  await menu.waitFor({state:'hidden'})
+  assert(await trigger.evaluate(el => document.activeElement === el))
+  assert.deepEqual(await submitted(), [1,'south'], 'Hiding the current option must not synthesize a choice')
+  assert.equal((await trigger.textContent()).trim(), '华南')
+
+  await field.evaluate(el => { el.querySelector('optgroup').hidden = false })
+  await trigger.press('Enter')
+  // A focus handler can hide a group during the very click that would select it.
+  await trigger.evaluate(el => el.addEventListener('focus', () => {
+    document.querySelector('#vq-region optgroup').hidden = true
+  }, { once:true }))
+  await rows.nth(1).evaluate(el => el.click())
+  assert.deepEqual(await submitted(), [1,'south'])
+  await trigger.press('Enter')
+  await menu.evaluate(node => {
+    const field = document.querySelector('#vq-region')
+    field.options[0].replaceWith(new Option('替换项', 'north'))
+    node.querySelector('[role=menuitemradio]').click()
+  })
+  assert.deepEqual(await submitted(), [1,'south'], 'A stale row must never commit its replacement')
+
+  await field.evaluate(el => { el.innerHTML = '<option value="east" hidden selected>占位</option>' })
+  await trigger.press('Enter')
+  assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+  await field.evaluate(el => el.add(new Option('华东', 'east')))
+  await trigger.press('Enter')
+  assert.deepEqual(await rows.allTextContents(), ['华东'])
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await submitted(), [1,'east'], 'Duplicate values retain distinct option identities')
+}
+
 export async function check(page) {
   const region = page.locator('#vq-region-trigger')
   const menu = page.locator('#vq-regions')
@@ -83,4 +149,5 @@ export async function check(page) {
   assert(await page.locator('#C30 .vq-btn').isDisabled())
   assert.match(await page.locator('#C30 [role=status]').textContent(), /没有权限/)
   assert(await page.locator('#C30 .vq-data-file svg').isHidden())
+  await hiddenOptions(page, region, menu)
 }

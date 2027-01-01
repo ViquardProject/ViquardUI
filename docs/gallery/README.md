@@ -2,11 +2,13 @@
 
 [文档](../README.md)
 
-从[发行页](https://github.com/ViquardProject/ViquardUI/releases)下载 `Liquid-Glass-Components.html`，保存后用浏览器打开。已有源码时，直接打开根目录的 [index.html](../../index.html)。GitHub 的 HTML 文件页显示源代码。下方示例链接适用于本地文件或 [本地服务](../engineering/tools.md)。
+使用稳定版的 72 组组件时，从[发行页](https://github.com/ViquardProject/ViquardUI/releases)下载 `Liquid-Glass-Components.html`，保存后用浏览器打开。使用本页介绍的实时编辑器和全部 74 组组件时，请打开当前源码根目录的 [index.html](../../index.html)。GitHub 的 HTML 文件页显示源代码。下方示例链接适用于本地文件或 [本地服务](../engineering/tools.md)。
 
 ## 查找和编辑
 
-- 按 `/` 搜索编号、中文名或英文名，例如 `C04`、`滑块`、`Slider`。按回车打开第一项。窄屏可从左上角打开分类。右键、长按卡片标题或点省略号可添加到「常用」。
+- 用 Tab 选中「跳至主要内容」并按回车，可在当前场景内跳过导航。
+- 按 `/` 搜索编号、中文名或英文名，例如 `C04`、`滑块`、`Slider`。搜索结果分别统计组件和场景，按回车打开第一项。在文稿模板窗口内，`/` 不会触发搜索，按 Esc 关闭窗口。
+- 窄屏可从左上角打开分类。右键、长按卡片标题或点省略号可添加到「常用」。
 - 点铅笔编辑文字和附注。圆箭头重置交互状态。窄于 380 像素时，在卡片省略号菜单中选「重置示例」。要撤销文字更改，在编辑器中选「恢复原文」并点「完成」。刷新前可从「显示设置」[导出配置](../design/configuration.md)。
 - 源码画廊默认使用 L1，离线组件页请求 L2。侧栏底部显示实际档位。系统辅助偏好优先，WebGL2 不可用时自动回退。
 

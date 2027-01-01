@@ -68,7 +68,7 @@ bindSurface(host, scope.signal)
 <a id="release"></a>
 ## 打包与发布
 
-1. 使用 package.json 指定的 Node 与 pnpm 版本。运行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm release:pack`。后者依次运行边界检查、构建、契约测试、离线安装验证与打包。
+1. 候选期在 package.json 的 `version` 填写候选版本，`stableVersion` 指向可下载的正式版。正式发布时更新首页和下载链接，移除 `stableVersion`。使用 package.json 指定的 Node 与 pnpm 版本。运行 `pnpm install --frozen-lockfile --ignore-scripts` 和 `pnpm release:pack`。后者依次运行边界检查、构建、契约测试、离线安装验证与打包。
 2. 候选文件在 `artifacts/release/v<版本>/`，含离线组件页、玻璃体验页、目录、配置、本地安装包、[MIT 许可证](../../LICENSE) 和 SHA256SUMS。两个离线页面都内嵌项目许可和 Phosphor 图标的原始许可。在该目录执行 `sha256sum -c SHA256SUMS`。安装方法见[组件包用法](../usage.md)。
 3. 依照 [仓库合并流程](../engineering/github.md) 核对两个必需状态。在合并后的提交重建，核对版本、校验和及发行说明，再将该提交作为 GitHub Release 的标签目标。带 rc 的版本使用预发行标记。打包不会自动打标签或上传，包保留 `private: true` 以防误发到 npm。
 4. 自动化不能代替 iPhone、iPad 和 Mac 真机检查。发行说明应区分已跑的浏览器、模拟触控、真实硬件和仍待确认的表现。需要撤回时可切回已验证的安装包或上一版标签，配置回滚与包版本一起进行。

@@ -21,6 +21,8 @@
   --doc-snap: cubic-bezier(.21,.79,.25,1);
   position: absolute;
   inset: 0;
+  display: grid;
+  grid-template: minmax(0,1fr) auto / minmax(0,1fr);
   overflow: hidden;
   background-color: var(--doc-desk);
 }
@@ -31,13 +33,11 @@
   --doc-stroke: #ffffff26;
 }
 #doc-workspace {
-  position: absolute;
-  inset: 0;
-  padding: 12px 12px 56px;
+  padding: 12px 12px max(12px,env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scroll-padding-block: 15px 52px;
+  scroll-padding-block: 15px;
   -webkit-overflow-scrolling: touch;
 }
 #doc-paper {
@@ -104,10 +104,8 @@
 .doc-edit[data-drop]::first-letter { float: left; font-size: 2.65em; line-height: 1.28; padding-inline-end: .11em; }
 .doc-edit:empty::before { content: attr(data-prompt); opacity: .55; pointer-events: none; }
 .doc-count {
-  position: absolute;
-  bottom: max(12px,env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  justify-self: center;
+  margin-block: 6px max(8px,env(safe-area-inset-bottom));
   transition: transform var(--doc-leave) var(--doc-snap);
   padding: 4px 14px;
   min-width: 102px;
@@ -122,9 +120,9 @@
 }
 #doc-close, #doc-shade { display: none; }
 @media (min-width:901px) {
-  #doc-stage[data-inspect] #doc-workspace { inset-inline-end: var(--doc-panel-size); }
+  #doc-stage[data-inspect] #doc-workspace { margin-inline-end: var(--doc-panel-size); }
   #doc-stage[data-inspect] .doc-count {
-    transform: translateX(calc(-50% - var(--lab-sign,1) * var(--doc-panel-size) / 2));
+    transform: translateX(calc(var(--lab-sign,1) * var(--doc-panel-size) / -2));
     transition-duration: var(--doc-turn);
   }
 }
@@ -140,7 +138,7 @@
 }
 @media (max-width:900px) {
   #doc-stage { --doc-spacing: 8px; }
-  #doc-workspace { padding: 8px 8px 52px; }
+  #doc-workspace { padding: 8px 8px max(8px,env(safe-area-inset-bottom)); }
   #doc-stage[data-inspect] #doc-workspace::after { content: ''; display: block; height: min(88%,660px); }
   .doc-settings section { padding: 10px 0; }
   .doc-settings section:first-child { padding-top: 12px; }

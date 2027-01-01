@@ -57,8 +57,9 @@ function panel(signal: AbortSignal) {
 function glass(signal: AbortSignal, initial=50) {
   const tint = get('tint') as HTMLInputElement
   const compare = get('compare') as HTMLAnchorElement
-  if (root.hasAttribute('data-replay')) compare.href = 'Liquid-Glass-Drag-Frames.html'
-  else if (location.protocol === 'file:' || root.hasAttribute('data-components')) compare.hidden=true
+  const replay = root.hasAttribute('data-replay')
+  if (replay) compare.href = 'Liquid-Glass-Drag-Frames.html'
+  compare.hidden = !replay && !root.hasAttribute('data-comparison')
   let pending = 0
   function paint() {
     pending = 0

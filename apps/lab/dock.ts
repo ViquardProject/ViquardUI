@@ -7,9 +7,7 @@ const { signal } = lifetime
 const root = document.documentElement
 const theme = new URLSearchParams(location.search).get('theme')
 systemAppearance(signal, theme)
-if (location.protocol === 'file:') {
-  document.getElementById('replay')!.setAttribute('href', '../artifacts/controls-replay.html?component=dock')
-}
+document.getElementById('replay')!.hidden = !root.hasAttribute('data-comparison')
 bindSpecular(document.body, signal)
 mountBottomBar(document.getElementById('C10')!, signal)
 window.addEventListener('pagehide', event => { if (!event.persisted) lifetime.abort() }, { signal })

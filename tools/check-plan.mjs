@@ -206,16 +206,28 @@ function checkBudgets(b, body) {
 }
 
 export function checkPlan(files) {
-  const { version } = JSON.parse(files.get('package.json'))
+  const { version, stableVersion } = JSON.parse(files.get('package.json'))
   const readme = files.get('README.md')
-  const release = '[v' + version + '](' + project + '/releases/tag/v' + version + ')'
+  // Candidate packages must never replace a published tarball or point
+  // download links at a tag that does not yet exist.
+  const candidate = /^\d+\.\d+\.\d+-[a-z]+\.\d+$/.test(version)
+  if (candidate) {
+    assert.match(stableVersion ?? '', /^\d+\.\d+\.\d+$/, 'missing stable release')
+    assert(readme.includes('`v' + version + '`'), 'README candidate version')
+    assert(files.get('docs/usage.md').includes('viquard-ui-' + version + '.tgz'), 'candidate tarball')
+  } else {
+    assert.match(version, /^\d+\.\d+\.\d+$/)
+    assert.equal(stableVersion, undefined, 'stable build must use its own version')
+  }
+  const published = stableVersion ?? version
+  const release = '[v' + published + '](' + project + '/releases/tag/v' + published + ')'
   assert(readme.split('\n')[0].includes(release), 'README release version')
   assert.match(readme, /!\[[^\]]+\]\(docs\/images\/[^)]+\)/, 'README screenshot')
   const pages = new Map()
   const ids = new Set()
   for (const [path, body] of files) {
     if (!path.endsWith('.md')) continue
-    pages.set(path, checkMarkdown(path, body, files, version))
+    pages.set(path, checkMarkdown(path, body, files, published))
     for (const [, id] of body.matchAll(/^\| ([CMSV]\d\d|D\d) /gm)) {
       assert(!ids.has(id), 'duplicate ' + id)
       ids.add(id)

@@ -110,7 +110,7 @@ function header() {
       <label>文字折射测试<input class="vq-choice" type="checkbox" id="lab-specimen" aria-controls="lab-hero"></label>
       </div><div class="lab-setting-links"><button class="vq-action" type="button" id="lab-system">跟随系统</button>
         <button class="vq-action" type="button" id="lab-export">导出配置</button>
-        <a class="vq-action" href="compare.html" id="lab-compare">原生与网页逐帧对照</a></div></div>
+        <a class="vq-action" href="compare.html" id="lab-compare" hidden>原生与网页逐帧对照</a></div></div>
     </div>
   </header>`
 }
@@ -169,11 +169,11 @@ export function gallery(demos: Demo[]) {
     <h2>${g.title}<small>${g.ids.length}</small></h2>${index ? '' : palette('lab-color')}
     <div class="lab-grid">${g.ids.map((id,i) => card(lookup.get(id)!,i)).join('')}</div>
   </section>`)
-  return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至组件</a>
+  return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至主要内容</a>
     ${sidebar(lookup)}<main id="lab-main">
-      ${header()}<section id="lab-studio" aria-labelledby="lab-title" hidden></section>${hero()}${playground()}
+      ${header()}<section id="lab-studio" tabindex="-1" aria-labelledby="lab-title" hidden></section>${hero()}${playground()}
       <p id="lab-results" role="status" hidden></p>
       ${body.join('')}
-      <div id="lab-empty" hidden>没有匹配的组件<button id="lab-clear" class="vq-btn">清除搜索</button></div>
+      <div id="lab-empty" hidden>没有匹配的组件或场景<button id="lab-clear" class="vq-btn">清除搜索</button></div>
     </main>`
 }

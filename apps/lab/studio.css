@@ -68,6 +68,7 @@
   isolation: isolate;
 }
 #lab-studio { min-width: 0; }
+#lab-main:focus-visible, #lab-studio:focus-visible { outline-offset: -3px; }
 #lab-studio button { -webkit-tap-highlight-color: transparent; }
 :root[data-theme=dark] #lab-main:not([data-scene]) .lab-search {
   --lab-toolbar-fill: #ffffff10;

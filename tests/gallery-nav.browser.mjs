@@ -187,6 +187,8 @@ async function distantSection(page) {
   const before = await measure()
   // Offscreen text and hit targets must remain live outside a captured drag.
   const distant = page.locator('.lab-section[data-distant]')
+  const moving = page.locator('.lab-stage[data-lab-drag]')
+  assert.equal(await moving.count(),0)
   assert.equal(await distant.count(),0)
   const slot = page.locator('#C08 .vq-adjust-slot').nth(1)
   await slot.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
@@ -199,6 +201,8 @@ async function distantSection(page) {
   try {
     await page.mouse.move(x+14,y,{steps:4})
     assert.equal(await slot.evaluate(el=>el.closest('[data-distant]')===null),true)
+    await page.waitForSelector('#C08 .lab-stage[data-lab-drag]')
+    assert.equal(await moving.count(),1)
     const held = await measure()
     assert.ok(Math.abs(held.height-before.height)<=1,
       'Dragging changed the scroll range ' + JSON.stringify({before,held}))
@@ -212,6 +216,7 @@ async function distantSection(page) {
     await page.mouse.move(destination.x+destination.width/2,y,{steps:3})
   } finally { await page.mouse.up() }
   assert.equal(await target.evaluate(el=>el.distantAtFocus),0)
+  assert.equal(await moving.count(),0)
   assert(await target.locator('input').isChecked())
   assert.equal(await distant.count(),0)
   assert.equal(await page.locator('.lab-section[style*="--lab-distant-size"]').count(),0)

@@ -1,7 +1,9 @@
-import { afterReset, watchState } from './basic/form-state.js'
+import { watchState } from './basic/form-state.js'
+import { afterControlReset } from './shared/field-reset.js'
 import { repeatButton, restoreStep, stepCeiling } from './basic/stepper.js'
 import { flipGroup } from '../dom/morph.js'
-import { roll, pickRadio, shrinkChip } from './basic/swap.js'
+import { roll, shrinkChip } from './basic/swap.js'
+export { bindChecks } from './basic/checks.js'
 export { bindGlassBackdrop,type GlassSource,type GlassPlane } from './basic/registered.js'
 export { facet, backdropLens } from './basic/facet.js'
 export { radiance as bindRadiance } from './basic/radiance.js'
@@ -98,9 +100,7 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
   function stop() { for (const cancel of stops) cancel() }
   input.addEventListener('compositionstart', () => { composing = true; stop(); sync() }, { signal })
   input.addEventListener('compositionend', () => { composing = false; sync() }, { signal })
-  input.getRootNode().addEventListener('reset', event => {
-    if (event.target === input.form) stop()
-  }, { signal, capture: true })
+  afterControlReset([input], signal, commit, stop)
   down.addEventListener('click', () => step(-1), { signal })
   up.addEventListener('click', () => step(1), { signal })
   input.addEventListener('input', sync, { signal })
@@ -111,46 +111,12 @@ export function bindStepper(root: HTMLElement, signal: AbortSignal, options: { r
     if (!composing && input.valueAsNumber === last && !input.validity.valid) commit()
     else sync()
   })
-  afterReset([input], signal, commit)
-  sync()
-}
-
-export function bindChecks(root: HTMLElement, signal: AbortSignal) {
-  if (signal.aborted) return
-  const all = root.querySelector<HTMLInputElement>('input[data-all]')
-  if (!all) throw new Error('Missing group control')
-  const list = Array.from(root.querySelectorAll<HTMLInputElement>('input[data-choice]'))
-  let disabledByGroup = false
-  signal.addEventListener('abort', () => { if (disabledByGroup) all.disabled = false }, {once:true})
-  const sync = () => {
-    const enabled = list.filter(item => !item.matches(':disabled'))
-    // Restore only the state owned by this group, preserving an explicit host lock.
-    if (!enabled.length && !all.disabled) all.disabled = disabledByGroup = true
-    if (enabled.length && disabledByGroup) all.disabled = disabledByGroup = false
-    const count = enabled.filter(item => item.checked).length
-    all.checked = count === enabled.length && count > 0
-    all.indeterminate = count > 0 && count < enabled.length
-  }
-  pickRadio(root,signal)
-  all.addEventListener('change', () => {
-    if (all.matches(':disabled')) return sync()
-    const checked = all.checked
-    for (const item of list) {
-      if (item.matches(':disabled') || item.checked === checked) continue
-      item.checked = checked
-      item.dispatchEvent(new Event('input', { bubbles: true }))
-      item.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-    sync()
-  }, { signal })
-  for (const item of list) item.addEventListener('change', sync, { signal })
-  watchState(list, signal, sync)
-  afterReset([all, ...list], signal, sync)
   sync()
 }
 
 const compact = '.vq-action,.vq-swatch,.vq-color,.vq-select,.vq-search-field,[data-vq-elastic]'
-const surfaces = [
+// A host using bindToggle alone does not need the lighting hit-test list.
+const surfaces = /* @__PURE__ */ [
   compact,
   '.vq-btn', '.vq-step', '.vq-chip', '.vq-checks label', '.vq-format .vq-data-icon', '.vq-data-list label',
   '.vq-data-action', '.vq-password button', '.vq-order button', '.vq-table button',

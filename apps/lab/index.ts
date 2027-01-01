@@ -310,6 +310,7 @@ function searchControl(close: () => void, apply: () => void) {
     }
     if (e.key !== '/' || e.altKey || e.metaKey || e.ctrlKey) return
     if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
+    if (document.querySelector('dialog[open],[aria-modal=true]')) return
     e.preventDefault()
     close()
     if (get('main').dataset.scene) get('sidebar').querySelector<HTMLElement>('[data-group="-1"]')!.click()
