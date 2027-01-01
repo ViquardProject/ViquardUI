@@ -179,6 +179,14 @@
 @media (hover:hover) and (pointer:fine) {
   .vq-steps [data-step][aria-disabled=false]:hover:not(:active) { background-color: var(--vq-hover-fill); }
 }
+/* Removing a duration alone keeps a running transition alive. Include the
+   controls' moving glass faces when a motion preference changes mid-press. */
+@media (prefers-reduced-motion:reduce), (forced-colors:active), (prefers-contrast:more) {
+  .vq-steps *, .vq-steps .vq-btn::before, .vq-steps li::after { transition: none !important; }
+}
+:root:is([data-tier=L0],[data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-steps {
+  *, .vq-btn::before, li::after { transition: none !important; }
+}
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-steps {
     --steps-change: var(--vq-morph,220ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));

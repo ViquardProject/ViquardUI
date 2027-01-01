@@ -1,6 +1,6 @@
 import { releaseSurface, surface } from '../../dom/surface.js'
 import { fieldMotion } from '../../dom/transitions.js'
-import { cancelFrame, requestFrame } from '../../dom/scheduler.js'
+import { cancelFrame, observeLayout, requestFrame } from '../../dom/scheduler.js'
 
 export type SearchMode = 'auto' | 'bar' | 'field' | 'icon' | 'panel'
 
@@ -131,10 +131,8 @@ function presentation(p: Parts, signal: AbortSignal, initial?: SearchMode) {
     measure()
   }
   if (mode) setMode(mode)
-  const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-  observer?.observe(host)
+  observeLayout(signal, measure, host)
   window.addEventListener('resize',measure,{signal})
-  signal.addEventListener('abort',()=>observer?.disconnect(),{once:true})
   function toggle(open: boolean, notify: () => void) {
     active = open
     // Detached forms keep the trigger on screen. Never stretch a live
@@ -176,6 +174,9 @@ function connect(p: Parts, signal: AbortSignal, view: ReturnType<typeof presenta
   },{signal})
   input.addEventListener('focus',()=>{ if (view.field() && !view.open()) open() },{signal})
   input.addEventListener('click',()=>{ if (!view.open()) open() },{signal})
+  // Keep the live field focused until activation. A blur on mouse-down
+  // can dismiss suggestions and move the cancel target before mouse-up.
+  cancel.addEventListener('mousedown',event=>{ if (document.activeElement===input) event.preventDefault() },{signal})
   cancel.addEventListener('click',()=>close(),{signal})
   clear.addEventListener('click',()=>{
     input.value = ''

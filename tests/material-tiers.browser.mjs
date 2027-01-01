@@ -87,11 +87,22 @@ async function forcedColors(page) {
     delete row.dataset.drop
     const marker = getComputedStyle(document.querySelector('#C67 .vc-wheel i'),'::after')
     const bar = getComputedStyle(document.querySelector('#C69 .vc-meter i'))
-    return {edges,marker:marker.forcedColorAdjust,bar:bar.forcedColorAdjust}
+    // Some engines emulate the media query without exposing forced-color-adjust.
+    // Check the painted system colour on every engine as well as the opt-out
+    // wherever that property is implemented.
+    const swatch = document.createElement('span')
+    swatch.style.cssText = 'background:Highlight;forced-color-adjust:none'
+    document.body.append(swatch)
+    const highlight = getComputedStyle(swatch).backgroundColor
+    swatch.remove()
+    return {edges,highlight,colors:[marker.backgroundColor,bar.backgroundColor],
+      supported:CSS.supports('forced-color-adjust','none'),
+      adjust:[marker.forcedColorAdjust,bar.forcedColorAdjust]}
   })
   assert.deepEqual(state.edges,[['solid','2px','0px'],['solid','2px','0px']])
-  assert.equal(state.marker,'none')
-  assert.equal(state.bar,'none')
+  assert.notEqual(state.highlight,'rgba(0, 0, 0, 0)')
+  assert.deepEqual(state.colors,[state.highlight,state.highlight])
+  if (state.supported) assert.deepEqual(state.adjust,['none','none'])
 }
 
 export async function check(page) {

@@ -100,3 +100,18 @@ export function cancelFrame(id: number) {
     frame = undefined
   }
 }
+
+// A responsive layout may change the height of the box it just measured.
+// Coalesce those writes outside the observer delivery cycle.
+export function observeLayout(signal: AbortSignal, layout: () => void, ...targets: Element[]) {
+  if (signal.aborted || typeof ResizeObserver === 'undefined') return
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    if (!frame) frame = requestFrame(() => { frame = 0; layout() })
+  })
+  for (const target of targets) observer.observe(target)
+  signal.addEventListener('abort', () => {
+    observer.disconnect()
+    cancelFrame(frame)
+  }, { once:true })
+}

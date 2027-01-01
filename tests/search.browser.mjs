@@ -20,7 +20,9 @@ export async function check(page) {
   const mode = key => card.locator('[data-search-variant='+key+']')
   await resize(stage,320)
   await mode('panel').focus()
-  await page.keyboard.press('Tab')
+  // macOS WebKit uses Option+Tab to include native buttons in the tab order.
+  const webkit = page.context().browser().browserType().name() === 'webkit'
+  await page.keyboard.press(webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
   assert(await active())
   await field.fill('组件')
   await field.dispatchEvent('compositionstart')
@@ -67,7 +69,7 @@ export async function check(page) {
     assert.equal(await field.inputValue(),'材质研究')
     await card.locator('[data-cancel]').click()
     assert.equal(await field.isVisible(),name==='field')
-    assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false','cancel in '+name+' mode')
   }
   await resize(stage,160)
   await trigger.click()

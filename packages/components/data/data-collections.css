@@ -161,6 +161,14 @@
 @container data (width < 16rem) {
   .vq-data .vq-data-field { grid-template-columns: minmax(0, 1fr); }
 }
+/* Reserve the action outside the editor on narrow rows. Clearing the
+   field or revealing the password must not move the caret or the button. */
+@container data (width < 192px) {
+  .vq-data :is(.vq-password,.vq-completion) .vq-field {
+    width: calc(100% - 48px);
+    padding-inline: 7px;
+  }
+}
 /* Preserve the grip and both move buttons when a single row cannot
    hold all three alongside a readable title. */
 @container data (width < calc(138px + 3em)) {

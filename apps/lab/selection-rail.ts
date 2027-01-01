@@ -1,3 +1,5 @@
+import { observeLayout } from '../../packages/dom/scheduler.js'
+
 // Scroll the whole rail, not the moving lens. Its local coordinates and
 // glyph sheet stay aligned even when a keyboard selection reveals an end.
 export function selectionRail(root: HTMLElement, signal: AbortSignal) {
@@ -19,11 +21,7 @@ export function selectionRail(root: HTMLElement, signal: AbortSignal) {
       if (offset) rail.scrollLeft = scroll + offset
     }
   }
-  if (window.ResizeObserver) {
-    const observer = new ResizeObserver(reveal)
-    observer.observe(rail)
-    observer.observe(control)
-    signal.addEventListener('abort', () => observer.disconnect(), { once: true })
-  } else window.addEventListener('resize', reveal, { signal })
+  if (window.ResizeObserver) observeLayout(signal, reveal, rail, control)
+  else window.addEventListener('resize', reveal, { signal })
   return reveal
 }

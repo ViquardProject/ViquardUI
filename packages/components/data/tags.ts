@@ -1,4 +1,5 @@
 import { escape } from '../../core/markup.js'
+import { observeLayout } from '../../dom/scheduler.js'
 import { flipGroup } from '../../dom/morph.js'
 import { shrinkChip } from '../shared/value-motion.js'
 import { copyAttr, word, type Copy } from '../shared/copy.js'
@@ -111,18 +112,23 @@ function disclosure(root:HTMLElement, tags:()=>Tag[], signal:AbortSignal) {
     if (focus) (items.at(-1)?.querySelector<HTMLButtonElement>('button:enabled') ?? root).focus({preventScroll:true})
   }
   let width = -1, font = ''
-  const observer = cap && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(entries=>{
-    const size = entries[0]!.contentRect.width
-    const text = getComputedStyle(root).fontSize
-    if (size===width && text===font) return
-    width = size
-    font = text
+  if (cap) {
+    observeLayout(signal,()=>{
+      const size = root.clientWidth
+      const text = getComputedStyle(root).fontSize
+      if (size===width && text===font) return
+      width = size
+      font = text
+      layout()
+    },root)
+    document.fonts?.addEventListener('loadingdone',layout,{signal})
+  }
+  function toggle() {
+    if (expanded && root.contains(document.activeElement)) more?.focus({preventScroll:true})
+    expanded = !expanded
     layout()
-  }) : null
-  if (observer) document.fonts?.addEventListener('loadingdone',layout,{signal})
-  observer?.observe(root)
-  signal.addEventListener('abort',()=>observer?.disconnect(),{once:true})
-  return { layout, toggle(){ expanded = !expanded; layout() } }
+  }
+  return { layout, toggle }
 }
 
 function commands(root:HTMLElement, signal:AbortSignal, order:Tag[], remove:(tag:Tag)=>void,
@@ -146,6 +152,15 @@ function commands(root:HTMLElement, signal:AbortSignal, order:Tag[], remove:(tag
     event.preventDefault()
     remove(tag)
   },{signal})
+}
+
+// WebKit may defer rejection of finished until after the next paint.
+// Restore the chip and retire its outgoing rim in the same task.
+function retire(exit?: Animation) {
+  if (!exit) return
+  const rim = (exit.effect as KeyframeEffect | null)?.target
+  exit.cancel()
+  if (rim?.classList.contains('vq-chip-retreat')) rim.remove()
 }
 
 /** Each button owns a single action. Hidden overflow remains part of the
@@ -172,7 +187,7 @@ export function bindTags(root:HTMLElement, signal:AbortSignal, change?:(state:Ta
   function restore() {
     const tag = history.at(-1)
     if (!tag || !undo) return
-    departures.get(tag)?.cancel()
+    retire(departures.get(tag))
     move(visible,()=>{
       history.pop()
       const next = order.slice(order.indexOf(tag)+1).find(item=>item.parentNode === root)

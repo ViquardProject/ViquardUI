@@ -46,7 +46,9 @@ async function checkCopy(page, root) {
   await settled(root)
   assert.equal(await fold.getAttribute('aria-expanded'),'true')
   assert(await extra.evaluate(el => !el.inert && el.offsetHeight > 0))
-  await page.keyboard.press('Tab')
+  // macOS WebKit uses Option+Tab to include native buttons in the tab order.
+  const webkit = page.context().browser().browserType().name() === 'webkit'
+  await page.keyboard.press(webkit && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
   const second = extra.getByRole('button',{name:'复制展馆'})
   assert(await second.evaluate(el => el === document.activeElement))
   await second.press('Enter')

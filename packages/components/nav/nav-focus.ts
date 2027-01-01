@@ -1,3 +1,4 @@
+import { arrowFocus } from '../shared/arrow-focus.js'
 import { tabArrival } from './nav-match.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { reduced, watchPreferences } from '../../dom/preferences.js'
@@ -19,22 +20,7 @@ export function roving(group: HTMLElement, signal: AbortSignal, vertical = false
   group.addEventListener('focusin', event => {
     if (event.target instanceof HTMLButtonElement && !event.target.matches(unavailable)) set(event.target)
   }, { signal })
-  group.addEventListener('keydown', event => {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return
-    const list = items()
-    const index = list.indexOf(event.target as HTMLButtonElement)
-    if (index < 0) return
-    const step = !vertical && getComputedStyle(group).direction === 'rtl' ? -1 : 1
-    const key = event.key
-    let next: number
-    if (key === 'Home') next = 0
-    else if (key === 'End') next = list.length - 1
-    else if (key === (vertical ? 'ArrowDown' : 'ArrowRight')) next = index + step
-    else if (key === (vertical ? 'ArrowUp' : 'ArrowLeft')) next = index - step
-    else return
-    event.preventDefault()
-    list[(next + list.length) % list.length]!.focus()
-  }, { signal })
+  arrowFocus(group, signal, items, vertical)
   return set
 }
 

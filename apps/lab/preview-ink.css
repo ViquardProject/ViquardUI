@@ -5,7 +5,8 @@
   .lab-stage * { --vq-print-filter: none; --lab-sample: ; }
   .lab-stage [data-lab-blur] {
     --lab-radius: 1px;
-    --vq-print-filter: blur(min(var(--lab-radius),calc(12px * var(--vq-glass-tint,.5))));
+    /* Use the full slider range within this face's reserved radius. */
+    --vq-print-filter: blur(calc(var(--lab-radius) * clamp(0,var(--vq-glass-tint,.5),1)));
     --lab-sample: var(--vq-print-filter);
   }
   .lab-stage [data-lab-blur="3"] { --lab-radius: 3px; }

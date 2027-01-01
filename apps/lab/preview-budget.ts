@@ -85,6 +85,7 @@ export function previewBudget(signal:AbortSignal) {
   }
   const size = new ResizeObserver(schedule)
   function refresh() {
+    cancelFrame(frame)
     frame = 0
     const next = allocate(cards)
     for (const face of live.keys()) if (!next.has(face)) {
@@ -107,6 +108,9 @@ export function previewBudget(signal:AbortSignal) {
   })
   document.querySelectorAll('.lab-card').forEach(el=>visibility.observe(el))
   const panels = new MutationObserver(records=>{
+    // Registration can replace a shared header with pinned cells at idle,
+    // after this frame's allocation. Transfer its reservation before paint.
+    if (records.some(record=>record.attributeName==='data-vq-pin')) return refresh()
     if (records.some(record=>record.attributeName!=='hidden' ||
       (record.target as Element).matches('[data-vq-pane],.lab-card,.lab-section,.lab-viewport'))) schedule()
   })
