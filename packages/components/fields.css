@@ -172,7 +172,9 @@
   .vq-vf button { min-height:40px; }
   .vq-vf .vf-stars button svg { width:74%; }
 }
-@media (pointer:coarse) {
+/* A mouse or trackpad can become the primary pointer on a touch device.
+   Keep target geometry stable when switching inputs on a narrow screen. */
+@media (max-width:700px), (any-pointer:coarse) {
   /* 五颗星先借用左右内边距，仍放不下时按行换行。 */
   .vq-vf[data-vq-field=rating] { padding-inline:clamp(0px,50% - 110px,14px); }
   .vq-vf .vf-stars { flex-wrap:wrap; }

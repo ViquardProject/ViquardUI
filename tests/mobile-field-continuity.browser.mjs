@@ -117,6 +117,10 @@ async function narrow(page,cdp) {
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[end]})
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   assert.equal(await palette.locator('[aria-checked=true]').getAttribute('data-vf-at'),'5','换行后的色板横拖')
+  await narrowTargets(page)
+}
+
+async function narrowTargets(page) {
   for(const width of [222,160]) {
     const issues=await page.evaluate(width=>{
       const groups=[[39,'.vf-tag'],[40,'.vf-stars'],[41,'.vf-pigments'],[46,'.vf-days'],[48,'.vf-address']]
@@ -126,7 +130,10 @@ async function narrow(page,cdp) {
         const buttons=stage.querySelectorAll(selector+' button')
         const sizes=[...buttons].map(el=>el.getBoundingClientRect())
         const fits=sizes.every(r=>r.width>=44 && r.height>=44)
-        return sizes.length && fits && stage.scrollWidth<=stage.clientWidth+1 ? [] : [id]
+        return sizes.length && fits && stage.scrollWidth<=stage.clientWidth+1 ? [] : [{
+          id, coarse:matchMedia('(any-pointer:coarse)').matches,
+          overflow:stage.scrollWidth-stage.clientWidth, sizes:sizes.map(r=>[r.width,r.height])
+        }]
       })
     },width)
     assert.deepEqual(issues,[],width+'px 容器内各触点至少 44×44 且不横向溢出')
@@ -164,4 +171,6 @@ export async function check(page){
     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false})
     await cdp.detach()
   }
+  // Connecting a fine pointer must not shrink the same narrow-screen targets.
+  await narrowTargets(page)
 }

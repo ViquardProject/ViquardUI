@@ -134,7 +134,7 @@
   .vf-column { padding:3px; }
   .vf-column > div:first-child { padding-inline-start:2px; }
 }
-@media (pointer:coarse) {
+@media (max-width:700px), (any-pointer:coarse) {
   .vq-vf[data-vq-field=slots] { padding-inline:clamp(6px,50% - 74px,14px); }
   .vq-vf .vf-days button { min-width:min(44px,100%); }
   .vq-vf[data-vq-field=address] { container:vf-address / inline-size; }

@@ -62,8 +62,6 @@
   .vq-vf[data-vq-field=color] { --vq-color-hit: 44px; }
   .vq-vf .vf-pigments button { height: 44px; }
   .vq-vf .vq-color-head button { min-height: var(--vq-color-hit); }
-}
-@media (pointer:coarse) {
   .vq-vf[data-vq-field=color] { container: vf-color / inline-size; }
   .vq-vf .vf-pigments button { flex-basis: 44px; }
   /* 六个触点和五个间隔需要 274px。窄屏按三列排列，避免末行只有一项。 */
