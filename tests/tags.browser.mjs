@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict'
 
+async function longList(page, group, more) {
+  await page.setViewportSize({width:320,height:320})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.locator('#lab-code').evaluate(editor => {
+    document.documentElement.style.overflowAnchor = 'none'
+    const labels = Array.from({length:36},(_,i)=>'旅行照片 ' + (i+1))
+    editor.value = JSON.stringify({...JSON.parse(editor.value),labels})
+    editor.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+  const reachable = async item => assert(await item.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }))
+  await more.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await more.press('Enter')
+  assert.equal(await group.locator('.vq-tag:visible').count(),36)
+  const revealed = group.locator('.vq-tag [aria-pressed]').nth(1)
+  assert(await revealed.evaluate(el=>el===document.activeElement))
+  await reachable(revealed)
+  await more.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await more.click()
+  assert.equal(await more.getAttribute('aria-expanded'),'false')
+  await reachable(more)
+}
+
 export async function check(page) {
   const card = page.locator('#C75')
   const group = card.locator('.vq-tags').last()
@@ -65,4 +90,5 @@ export async function check(page) {
   await search.fill('Tag')
   await search.press('Enter')
   await page.locator('#lab-example #C75').waitFor()
+  await longList(page,group,more)
 }

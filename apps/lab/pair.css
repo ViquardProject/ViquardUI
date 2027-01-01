@@ -67,6 +67,13 @@
 .lab-pair-head .vq-union {
   color: white;
 }
+/* The gallery already reserves diffusion for neighbouring faces. While
+   the registered cover is loading, retain the tinted rim without a second
+   live filter on each half. The canvas supplies its own optics once ready. */
+.lab-pair-head .vq-union-film {
+  --union-frost: none;
+  --union-bend: ;
+}
 .lab-pair-head .vq-union > button:focus-visible { outline-color: white; }
 :root:is([data-solid=true],[data-contrast=true]) .lab-pair-water { visibility: hidden; }
 @media (forced-colors:active) {

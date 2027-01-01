@@ -80,6 +80,21 @@ export async function check(page) {
       await p.clock.runFor(700)
       assert.ok(Math.abs((await point(lens))[0] - end) < 1, id + ' retained edge strain')
     }
+    await narrowDock(p, reveal, tap)
+    const seek = p.locator('#C16 [data-seek]')
+    const progress = p.locator('#C16 input[type=range]')
+    await reveal(seek)
+    await tap(seek)
+    await p.clock.runFor(550)
+    await p.locator('#C16 .vq-playing').evaluate(el => el.getAnimations().forEach(a => a.finish()))
+    const value = await progress.inputValue()
+    const control = await seek.boundingBox()
+    assert.ok(control.y + control.height <= (await progress.boundingBox()).y + .1)
+    // The last pixel of the transport belongs to the button above the scrubber.
+    await send('Start',control.x + control.width / 2,control.y + control.height - 1)
+    await send('End')
+    assert.equal(await progress.inputValue(),value)
+    assert.equal(await seek.getAttribute('aria-expanded'),'false')
     const search = p.locator('#C15 [aria-controls=vq-searchbar]')
     await reveal(search)
     // Reproduce a release-only coordinate adjustment. A genuine fast
@@ -139,9 +154,69 @@ export async function check(page) {
       assert.ok(before.every((value, i) => Math.abs(first[i] - value) <= .1), 'discontinuous reversal')
       assert.ok(Math.abs(at[1] - first[1]) > 10, 'detent animation did not run')
     }
+    // Rotate mid-flight and keep the focused city fully inside the scrollport.
+    await p.keyboard.press('End')
+    await p.setViewportSize({ width:480, height:220 })
+    await p.clock.runFor(250)
+    const short = await panel.boundingBox()
+    assert.equal(short.x,8)
+    assert.equal(short.width,464)
+    assert.equal(short.y + short.height,212)
+    assert.ok(await panel.locator('.vq-nav-list button').last().evaluate(el => {
+      const row = el.getBoundingClientRect(), list = el.parentElement.getBoundingClientRect()
+      return el === document.activeElement && row.top >= list.top && row.bottom <= list.bottom
+    }))
+    const toggle = panel.locator('[data-expand]')
+    for (const expanded of [true,false]) {
+      await tap(toggle)
+      await panel.evaluate(el => el.getAnimations().forEach(a => a.finish()))
+      await p.clock.runFor(60)
+      assert.equal(await toggle.getAttribute('aria-expanded'),String(expanded))
+      assert.deepEqual(await panel.boundingBox(),expanded ? { x:0,y:12,width:480,height:208 } : short)
+    }
+    await tap(panel.locator('[data-safe]'))
+    await panel.evaluate(el => el.getAnimations().forEach(a => a.finish()))
+    await p.clock.runFor(480)
+    const photo = p.locator('#C20 .vq-glass-source')
+    await reveal(photo)
+    await photo.evaluate(el => window.scrollBy({ top:el.getBoundingClientRect().top - 116, behavior:'instant' }))
+    await p.clock.runFor(180)
+    await tap(photo)
+    const info = p.locator('#vq-info')
+    await info.evaluate(el => el.getAnimations().forEach(a => a.finish()))
+    const bubble = await info.boundingBox()
+    assert.ok(bubble.y >= 8 && bubble.y + bubble.height <= (await photo.boundingBox()).y)
+    await tap(info.locator('[data-close]'))
+    assert.equal(await photo.getAttribute('aria-expanded'),'false')
   } finally {
     await context.close()
   }
+}
+
+async function narrowDock(page, reveal, tap) {
+  const stage = page.locator('#C10 .lab-stage')
+  const rail = stage.locator('.vq-nav-rail')
+  const links = rail.locator('a')
+  for (const [width,dir] of [[176,'ltr'],[160,'rtl'],[160,'ltr'],[176,'rtl']]) {
+    await stage.evaluate((el,[w,d]) => { el.style.inlineSize=w+'px'; el.dir=d },[width,dir])
+    await stage.locator(width<176 ? 'nav[data-collapsed]' : 'nav:not([data-collapsed])').waitFor()
+    await reveal(rail)
+    const boxes = await links.evaluateAll(rows => rows.map(el => {
+      const { x,y,width,height } = el.getBoundingClientRect()
+      return {y,width,height,hit:el.contains(document.elementFromPoint(x+width/2,y+height/2))}
+    }))
+    assert.equal(boxes.length,4)
+    assert(boxes.every(b=>b.width>=44 && b.height>=44 && b.hit))
+    assert.equal(new Set(boxes.map(b=>b.y)).size,width<176?2:1)
+    const target = dir === 'ltr' ? links.first() : links.last()
+    await tap(target)
+    await page.clock.runFor(800)
+    assert.equal(await target.getAttribute('aria-current'),'page')
+    const lens = rail.locator('.vq-nav-glass')
+    if (width<176) assert.equal(await lens.isVisible(),false)
+    else assert.ok(Math.abs((await point(lens))[0] - (await point(target))[0]) < 1)
+  }
+  await stage.evaluate(el => { el.style.removeProperty('inline-size'); el.removeAttribute('dir') })
 }
 
 async function point(node) {

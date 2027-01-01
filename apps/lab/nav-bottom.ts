@@ -39,6 +39,19 @@ export function mountBottomBar(root: HTMLElement, signal: AbortSignal) {
   const rail = part(root, 'nav')
   const scroll = part(root, '.vq-nav-scroll')
   const links = Array.from(rail.querySelectorAll('a'))
+  // A single horizontal lens cannot map two rows. Observe the host so
+  // that the compact, one-icon state never changes the width breakpoint.
+  if (window.ResizeObserver) {
+    const size = new ResizeObserver(([box]) => {
+      const width = box!.contentRect.width
+      if (width) rail.toggleAttribute('data-collapsed', width < links.length * 44)
+    })
+    size.observe(rail.parentElement!)
+    signal.addEventListener('abort', () => {
+      size.disconnect()
+      rail.removeAttribute('data-collapsed')
+    }, { once:true })
+  }
   const move = navigationLens(rail, links, signal)
   const enter = tabMotion(signal)
   let previous: number | undefined

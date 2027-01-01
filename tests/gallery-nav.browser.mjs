@@ -297,8 +297,16 @@ async function largeText(page) {
         [...list.children].every(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight >= 44)
     },selected), 'The active option and touch targets must survive reflow at ' + width + 'px')
   }
+  await page.setViewportSize({width:280,height:220})
+  await page.waitForFunction(() => {
+    const list = document.getElementById('lab-matches').getBoundingClientRect()
+    const row = document.querySelector('#lab-matches [aria-selected=true]').getBoundingClientRect()
+    return list.height >= 88 && list.bottom <= innerHeight + 1 && row.top >= list.top - 1 && row.top < list.bottom
+  })
   await page.locator('#lab-result-C12').click()
   await page.locator('#lab-example #C12').waitFor()
+  const title = await page.locator('#lab-title').boundingBox()
+  assert(title.width >= 200 && title.height < 90,'Do not squeeze a large title between four buttons')
 }
 
 // Scrolling from the directory or tabbing must not leave a fixed panel

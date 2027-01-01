@@ -159,8 +159,10 @@
   .vq-file-tools button:hover { background: var(--vq-hover-fill); }
 }
 @media (pointer:coarse) {
-  .vq-files { --file-head: 44px; --file-row: 55px; --file-body: 220px; --file-tool: 44px; }
-  .vq-files[data-compact] { --file-row: 44px; }
+  /* The 1px divider is outside the button. Keep four or five complete
+     rows in the same viewport without shrinking the compact hit area. */
+  .vq-files { --file-head: 45px; --file-row: 56.25px; --file-body: 225px; --file-tool: 44px; }
+  .vq-files[data-compact] { --file-row: 45px; }
   .vq-file-summary button { min-width: 44px; }
   .vq-file-tools input, .vq-file-tools select { font-size: 1rem; }
 }

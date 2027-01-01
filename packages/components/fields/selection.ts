@@ -16,17 +16,24 @@ type Gesture={
 const center=(b:Box)=>b.left+b.width/2
 const shape=(b:HTMLButtonElement)=>(b.querySelector('i') ?? b).getBoundingClientRect()
 
-function hitTarget(points:Point[],row:HTMLElement,source:Element,x:number) {
+function hitTarget(points:Point[],row:HTMLElement,source:Element,x:number,y:number) {
   const hit=points.find(p=>p.button.contains(source))
   if(hit || !points.length)return hit
   const lens=row.querySelector('.vf-lens')?.getBoundingClientRect()
-  if(lens && x>=lens.left && x<=lens.right)
-    return points.reduce((a,b)=>Math.abs(center(a.box)-x)<Math.abs(center(b.box)-x)?a:b)
+  if(lens && x>=lens.left && x<=lens.right && y>=lens.top && y<=lens.bottom){
+    const distance=({box}:Point)=>Math.hypot(center(box)-x,box.top+box.height/2-y)
+    return points.reduce((a,b)=>distance(a)<distance(b)?a:b)
+  }
   return undefined
 }
 
-/** Capture the initiating button, not the whole row, so native taps and
- * keyboard activation keep their original target. Wrapped rows retain taps. */
+function previewX(points:Point[],x:number,width:number,touch:boolean) {
+  const first=center(points[0]!.box),last=center(points[points.length-1]!.box)
+  const bounded=Math.min(Math.max(first,last),Math.max(Math.min(first,last),x))
+  return touch ? bounded+rubber(x-bounded,Math.min(11,width*.22),.49) : bounded
+}
+
+/** 捕获起始按钮，保留原生点按和键盘激活。换行时横拖只在起始行内选择。 */
 function scrub(row:HTMLElement,signal:AbortSignal,g:Gesture) {
   let id=-1,start=0,anchor=0,points:Point[]=[],origin:Point,active:Point,drag=false,suppress=false
   function end() {
@@ -45,8 +52,9 @@ function scrub(row:HTMLElement,signal:AbortSignal,g:Gesture) {
     if(id>=0 || e.button!==0 || !e.isPrimary || !(e.target instanceof Element)) return
     suppress=false
     points=Array.from(row.querySelectorAll<HTMLButtonElement>('button:enabled'),button=>({button,box:shape(button)}))
-    const hit=hitTarget(points,row,e.target,e.clientX)
-    if(!hit || points.some(p=>Math.abs(p.box.top-hit.box.top)>4)) return
+    const hit=hitTarget(points,row,e.target,e.clientX,e.clientY)
+    if(!hit) return
+    points=points.filter(p=>Math.abs(p.box.top-hit.box.top)<=4)
     id=e.pointerId
     active=origin=hit
     start=e.clientX;drag=false
@@ -54,19 +62,19 @@ function scrub(row:HTMLElement,signal:AbortSignal,g:Gesture) {
     row.dataset.vfScrub=''
     anchor=g.begin(hit,e)??center(hit.box)
   },{signal})
-  row.addEventListener('pointermove',e=>{
+  function sample(e:PointerEvent) {
     if(e.pointerId!==id) return
     if(Math.abs(e.clientY-origin.box.top-origin.box.height/2)>origin.box.height+8) return cancel()
     if(!drag && Math.abs(e.clientX-start)<4) return
     drag=true
     const x=e.clientX-start+anchor
     active=points.reduce((a,b)=>Math.abs(x-center(b.box))<Math.abs(x-center(a.box))?b:a)
-    const first=center(points[0]!.box),last=center(points[points.length-1]!.box)
-    const bounded=Math.min(Math.max(first,last),Math.max(Math.min(first,last),x))
-    const touch=e.pointerType==='touch'
-    g.move(active,touch?bounded+rubber(x-bounded,Math.min(11,origin.box.width*.22),.49):bounded)
-  },{signal})
+    if(e.type==='pointermove') g.move(active,previewX(points,x,origin.box.width,e.pointerType==='touch'))
+  }
+  row.addEventListener('pointermove',sample,{signal})
   row.addEventListener('pointerup',e=>{
+    // 合并移动事件后，最后一个坐标可能只随抬手送达。
+    sample(e)
     if(e.pointerId!==id) return
     end()
     if(!drag) return g.cancel()
@@ -82,6 +90,7 @@ function scrub(row:HTMLElement,signal:AbortSignal,g:Gesture) {
   }
   row.addEventListener('keydown',e=>{if(e.key==='Escape' && id>=0){e.preventDefault();cancel()}},{signal})
   window.addEventListener('blur',cancel,{signal})
+  window.addEventListener('resize',cancel,{signal})
   signal.addEventListener('abort',cancel,{once:true})
 }
 
@@ -206,9 +215,11 @@ function lens(row:HTMLElement,signal:AbortSignal) {
     const area=row.getBoundingClientRect()
     const plan=held?undefined:motionPlan('selection',from,to,area)
     if(held)glass.reset()
-    if(plan && plan.mode!=='move' || !place(to,center(to),true,area))return clear()
+    if(plan?.mode==='still' || !place(to,center(to),true,area))return clear()
     const sx=from.width/to.width,sy=from.height/to.height
-    run=plan?landing(node,dx,dy,sx,sy,plan.duration):node.animate(returnFrames(dx,dy,sx,sy,v),{duration:320})
+    // 跨行时在终点淡入，保留可立即接手拖动的高光，避免斜穿其他选项。
+    if(plan?.mode==='fade') run=node.animate([{opacity:0},{}],{duration:plan.duration})
+    else run=plan?landing(node,dx,dy,sx,sy,plan.duration):node.animate(returnFrames(dx,dy,sx,sy,v),{duration:320})
     const active=run
     void run.finished.then(()=>{if(run===active) clear()},()=>{})
   }
@@ -229,7 +240,8 @@ export function selectLens(row:HTMLElement,signal:AbortSignal,draggable=false,pr
     begin({button,box},event) {
       preview?.(button)
       const prior=layer.current()
-      const hit=prior&&Math.abs(event.clientX-center(prior))<=prior.width/2+4
+      const hit=prior&&Math.abs(event.clientX-center(prior))<=prior.width/2+4 &&
+        Math.abs(event.clientY-prior.top-prior.height/2)<=prior.height/2+4
       if(hit||(!prior&&button===active())){
         const x=hit?center(prior):center(box)
         layer.grab(box,x,prior)

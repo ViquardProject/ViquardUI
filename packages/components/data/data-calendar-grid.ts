@@ -66,6 +66,10 @@ function makeCells(grid: HTMLElement, months: boolean, touch: boolean) {
       const cell = group('gridcell')
       const button = document.createElement('button')
       button.type = 'button'
+      if (touch && !months) {
+        const day = weekday(grid,x)
+        button.dataset.weekday = word(grid,'shortDay',{day},day)
+      }
       cell.append(button)
       row.append(cell)
       cells.push(button)
@@ -142,7 +146,10 @@ export class CalendarGrid {
     this.render()
   }
   value() { return this.time ? this.selected + 'T' + this.time : this.selected }
-  focus() { this.active?.focus({ preventScroll: true }) }
+  focus() {
+    this.active?.focus({ preventScroll: true })
+    if (this.model.touch) this.active?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+  }
   private limit(value: string) { return value < this.min ? this.min : value > this.max ? this.max : value }
   private fill(button: HTMLButtonElement, index: number, first: Date) {
     const year = first.getUTCFullYear()
@@ -235,7 +242,7 @@ export class CalendarGrid {
     if (this.months) {
       this.cursor = this.limit(shift(this.cursor, Number(key.slice(5, 7)) - Number(this.cursor.slice(5, 7))))
       this.toggle()
-      this.active?.focus({ preventScroll: true })
+      this.focus()
     } else {
       this.selected = this.limit(key)
       if (this.grid.hasAttribute('data-months') || this.selected.slice(0,7) !== this.cursor.slice(0,7)) {

@@ -64,6 +64,10 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+/* In a short landscape view the projecting tip would cover its button. */
+.vq-float.vq-callout[data-tight] > div { min-height: 0; padding-block: 6px; }
+.vq-float.vq-callout[data-tight]::after,
+.vq-float.vq-callout[data-tight] > div::before { content: none; }
 .vq-float.vq-callout strong { font-weight: var(--vq-semibold); }
 .vq-float.vq-callout p { margin: 0 0 6px; }
 .vq-float.vq-callout .vq-btn {
@@ -218,7 +222,7 @@
   outline-offset: -2px;
 }
 .vq-nav-sheet[data-compact] {
-  --vq-pick-height: calc(var(--vq-view-height) / 2 - 8px);
+  --vq-pick-height: calc(var(--vq-view-height) - var(--vq-pick-shift,var(--vq-view-height) / 2) - 8px);
   --vq-head: max(68px,2.5rem);
   inset: auto 8px calc(var(--vq-bottom,0px) + 8px);
   width: calc(100% - 16px);

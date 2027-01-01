@@ -50,7 +50,12 @@
 }
 @media (pointer:coarse) {
   .lab-palette .vq-swatch { width: 44px; height: 44px; }
-  #lab-settings .lab-palette .vq-swatch { width: min(44px,16.66%); }
+}
+@media (max-width: 329px) {
+  #lab-settings .lab-palette { display: grid; grid-template-columns: repeat(3,1fr); justify-items: center; }
+}
+@media (max-width: 295px) {
+  .lab-section[data-set="0"] > .lab-palette { display: grid; grid-template-columns: repeat(3,1fr); justify-items: center; }
 }
 @media (forced-colors:active) {
   .lab-palette [data-hue=system] input { background: none; }

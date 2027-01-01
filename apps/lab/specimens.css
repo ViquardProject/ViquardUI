@@ -46,7 +46,7 @@
 
 /* Feedback has its own row, including for large type and edited labels. */
 .lab-buttons, .lab-filter { text-align: center; gap: 10px; }
-.lab-buttons output, .lab-filter output { overflow-wrap: anywhere; justify-self: center; }
+.lab-buttons output, .lab-filter output { overflow-wrap: anywhere; justify-self: center; padding: 4px 10px; }
 .lab-filter [role=group] { min-height: 40px; }
 .lab-period > :last-child, .lab-filter output, .lab-buttons output {
   font-size: var(--vq-subhead);

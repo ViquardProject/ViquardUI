@@ -301,7 +301,7 @@
   box-shadow: none;
 }
 @media (any-pointer: coarse), (max-width: 460px) {
-  .vq-btn, .vq-chip button, .vq-step button, .vq-checks label {
+  .vq-btn, .vq-chip button, .vq-step button, .vq-step input, .vq-checks label {
     min-height: 44px;
     min-width: 44px;
   }

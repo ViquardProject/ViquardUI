@@ -48,11 +48,11 @@ export function color(root:HTMLElement,signal:AbortSignal,initial:string,colors:
     // WebKit can leave focus on the page after a button click. The spectrum
     // keeps focus in place during a drag, so Escape needs a focused owner here.
     toggle.focus({preventScroll:true})
-    // Keep the bottom action reachable after opening from the middle of a short screen.
+    // 色板换行时整张卡片可能比视口还高。优先露出刚打开的编辑区。
     const viewport=window.visualViewport
     const height=viewport?.height ?? innerHeight
-    if(root.offsetHeight<=height && panel.getBoundingClientRect().bottom>height+(viewport?.offsetTop ?? 0)) {
-      root.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+    if(panel.getBoundingClientRect().bottom>height+(viewport?.offsetTop ?? 0)) {
+      panel.scrollIntoView({block:panel.offsetHeight<=height?'end':'start',inline:'nearest',behavior:'instant'})
     }
   },{signal})
   clicks(row,signal,b=>editor.select(swatches[Number(b.dataset.vfAt)]!))

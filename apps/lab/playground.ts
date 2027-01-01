@@ -112,7 +112,8 @@ function preview(signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
     node.addEventListener('keydown', event => {
       if (!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(event.key)) return
       event.preventDefault()
-      const step = ['ArrowRight','ArrowDown'].includes(event.key) ? 1 : -1
+      const rtl = getComputedStyle(node).direction === 'rtl'
+      const step = event.key === 'ArrowDown' || event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') ? 1 : -1
       const next = buttons[(i + step + buttons.length) % buttons.length]!
       next.click()
       next.focus()
@@ -239,6 +240,19 @@ function scrollMemory() {
   return { save, restore }
 }
 
+function mountPreview(id: string, card: HTMLElement, stage: HTMLElement) {
+  const frame = document.createElement('div')
+  frame.className = 'lab-viewport'
+  const intro = get('intro')
+  intro.textContent = recipes[id]!.description
+  card.append(intro, frame)
+  const scrollport = document.createElement('div')
+  scrollport.className = 'lab-preview-scroll'
+  frame.append(scrollport)
+  scrollport.append(stage, get('stage-tools'))
+  return {frame,intro}
+}
+
 export function playground(gallery: ReturnType<typeof mountGallery>, signal: AbortSignal, reveal: ReturnType<typeof tabMotion>) {
   const bench = get('workbench')
   let close: (() => void) | undefined
@@ -269,12 +283,7 @@ export function playground(gallery: ReturnType<typeof mountGallery>, signal: Abo
     document.body.setAttribute('data-editing', '')
     card.before(marker)
     example.append(card)
-    const frame = document.createElement('div')
-    frame.className = 'lab-viewport'
-    const intro = get('intro')
-    intro.textContent = recipes[id]!.description
-    card.append(intro, frame)
-    frame.append(stage, get('stage-tools'))
+    const {frame,intro} = mountPreview(id,card,stage)
     const source = edit(id)
     const resume = gallery.get(id)!.enter(source ? apply(id, source) : undefined)
     const releaseSpace = reservePreview(id, stage, frame)

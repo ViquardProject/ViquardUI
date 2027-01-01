@@ -77,6 +77,10 @@
 .vq-sf dialog[data-sheet] [data-drag] span { width: 44px; height: 5px; background: var(--vq-ink); opacity: .34; border-radius: 10px; }
 .vq-sf dialog[data-sheet][data-tracking] [data-drag] { cursor: grabbing; }
 .vq-sf dialog[data-sheet] ol { min-height: 42px; overflow: auto; flex: 1; margin: 10px 0; list-style: none; padding: 0 8px; }
+@media (pointer:coarse) {
+  .vq-sf dialog[data-sheet] [data-drag] { min-block-size: 44px; }
+  .vq-sf dialog[data-sheet] ol { margin-block: 5px; }
+}
 .vq-sf dialog[data-sheet] li { display: flex; gap: 14px; align-items: center; padding-block: 10px; position:relative; }
 .vq-sf dialog[data-sheet] li:not(:last-child)::after,
 .vq-sf dialog[data-sheet] li:not(:first-child)::before {
@@ -144,6 +148,35 @@
 .vq-sf[data-vq-surface=inspector] button[data-open] { margin-inline: auto; color: var(--vq-ink); padding-inline: 17px; border-radius: 100px; }
 @media(max-width:540px) {
   .vq-sf[data-vq-surface=inspector] dialog { inset-block: auto max(12px,env(safe-area-inset-bottom)); transform-origin: bottom center; }
+}
+/* On short phones keep the preview in sight while editing its settings. */
+@media (pointer:coarse) and (max-height:640px) {
+  .vq-sf[data-vq-surface=inspector] dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(min(5em,70%),1fr);
+    column-gap: 14px;
+  }
+  .vq-sf [data-side] > :is(.vq-sf-bar,[data-field],.vq-sf-options) { grid-column: 1/-1; }
+  .vq-sf [data-side] [data-example] { align-self: center; }
+  .vq-sf[data-vq-surface=inspector] [data-side] > label { padding-top: 0; align-self: center; }
+}
+@media (pointer:coarse) and (max-height:420px) and (min-width:440px) {
+  .vq-sf[data-vq-surface=inspector] dialog[open] {
+    --sf-preview: clamp(80px,100dvh - 200px,160px);
+    width: min(34rem,100vw - 24px);
+    padding-block: 10px;
+  }
+  .vq-sf [data-side] > .vq-sf-bar { margin-bottom: 5px; }
+  .vq-sf [data-side] > [data-example] { grid-area: 2/1; width: var(--sf-preview); }
+  .vq-sf [data-side] > label {
+    grid-area: 2/1/3/-1;
+    margin-inline-start: calc(var(--sf-preview) + 14px);
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0,1fr);
+    align-items: center;
+  }
+  .vq-sf [data-side] > [data-field] { grid-column: auto; margin-top: 0; }
+  .vq-sf[data-vq-surface=inspector] .vq-sf-options { padding-top: 5px; }
 }
 
 [data-theme=dark] .vq-sf dialog.vq-crystal { --vq-pane-rgb: 41 43 53; --vq-pane-depth:#0006; }

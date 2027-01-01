@@ -6,6 +6,27 @@ const settle = page=>page.evaluate(async()=>{
   for (let i=0;i<4;i++) await new Promise(requestAnimationFrame)
 })
 
+// During a fast scroll the table can already own the blur budget while
+// the adjacent C37 canvases are still being prepared. Sample that state
+// deterministically, without detaching the live canvas mid-transition.
+async function pendingCover(page) {
+  const result = await page.locator('#C37 .lab-pair-head .vq-union').evaluate(pair=>{
+    const copy = pair.cloneNode(false)
+    copy.setAttribute('data-union-live','')
+    const film = pair.querySelector('.vq-union-film').cloneNode(false)
+    copy.append(film)
+    pair.after(copy)
+    try {
+      const css = getComputedStyle(film)
+      return {filter:css.backdropFilter || css.webkitBackdropFilter || 'none',shadow:css.boxShadow}
+    } finally {
+      copy.remove()
+    }
+  })
+  assert.equal(result.filter,'none')
+  assert.notEqual(result.shadow,'none')
+}
+
 async function read(page, tier) {
   await selectTier(page,tier,'adaptive search and tags')
   await settle(page)
@@ -14,6 +35,8 @@ async function read(page, tier) {
     const input = form.querySelector('input')
     const tag = document.querySelector('#C75 [data-vq-rim]')
     const ink = getComputedStyle(tag,'::before')
+    const disclosure = document.querySelector('#C75 [data-tag-more]')
+    const more = getComputedStyle(disclosure,'::before')
     const box = tag.getBoundingClientRect()
     const root = getComputedStyle(document.documentElement)
     const prices = []
@@ -35,7 +58,8 @@ async function read(page, tier) {
     }
     return {preview,value:input.value,focus:document.activeElement===input,selection:[input.selectionStart,input.selectionEnd],
       form:form.hasAttribute('data-vq-pane'),bend:root.getPropertyValue('--vq-bend').trim(), prices,
-      size:[box.width,box.height],face:ink.backgroundImage, time:parseFloat(ink.transitionDuration)}
+      size:[box.width,box.height],face:ink.backgroundImage,time:parseFloat(ink.transitionDuration),
+      more:more.backgroundImage,moreTime:parseFloat(more.transitionDuration),moreHeight:disclosure.offsetHeight}
   })
   assert(view.form && view.focus)
   assert.equal(view.value,'组件')
@@ -46,10 +70,16 @@ async function read(page, tier) {
   if (tier==='L0') {
     assert.equal(view.face,'none')
     assert.equal(view.time,0)
+    assert.equal(view.more,'none')
+    assert.equal(view.moreTime,0)
   } else {
+    await pendingCover(page)
     assert(view.face.includes('gradient'))
     assert(view.time>0)
+    assert(view.more.includes('gradient'))
+    assert(view.moreTime>0)
   }
+  assert(view.moreHeight>=44)
   return view
 }
 
@@ -105,6 +135,31 @@ async function forcedColors(page) {
   if (state.supported) assert.deepEqual(state.adjust,['none','none'])
 }
 
+// Switching to the opaque fallback must leave the next card where the
+// finger expects it. Measure the output and thumbnails as well as the card.
+async function mobileGeometry(page) {
+  await page.setViewportSize({width:320,height:568})
+  await page.locator('#lab-scenery').evaluate(el=>{if (!el.checked) el.click()})
+  for (const id of ['C01','C02','C28']) {
+    const card = page.locator('#'+id)
+    await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+    let first
+    for (const tier of ['L0','L1','L2','L0']) {
+      await selectTier(page,tier,'mobile layout')
+      await settle(page)
+      const boxes = await card.evaluate(el=>{
+        const top = el.getBoundingClientRect().top
+        return [el,...el.querySelectorAll('output,.vq-data-strip,.vq-row button')].map(item=>{
+          const b = item.getBoundingClientRect()
+          return [item.tagName,b.width,b.height,b.top-top]
+        })
+      })
+      if (!first) first = boxes
+      assert.deepEqual(boxes,first,id+' layout jumped on '+tier)
+    }
+  }
+}
+
 export async function check(page) {
   await page.locator('#C15').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
   await page.locator('#C15 [data-search-variant=panel]').click()
@@ -119,6 +174,7 @@ export async function check(page) {
   assert.deepEqual(base.size,light.size)
   assert.deepEqual(light.size,optical.size)
   assert.notEqual(optical.face,light.face)
+  assert.notEqual(optical.more,light.more)
   await read(page,'L1')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.waitForSelector('html[data-tier=L0]')
@@ -127,5 +183,6 @@ export async function check(page) {
   assert.equal(await page.locator('#C15 form[data-vq-pane]').count(),0)
   await page.emulateMedia({reducedMotion:'no-preference'})
   await lens(page)
+  await mobileGeometry(page)
   await forcedColors(page)
 }

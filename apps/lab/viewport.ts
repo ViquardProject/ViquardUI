@@ -14,10 +14,32 @@ function holdDistantSections(sections: HTMLElement[], owner: Element) {
   })
 }
 
+// The heading can move onto its own line at large text sizes. Reserve
+// its actual height for anchors and the settings panel. Neither property
+// affects the measured toolbar, including when search takes over the row.
+function toolbarInset(main: HTMLElement, signal: AbortSignal) {
+  const bar = main.querySelector<HTMLElement>('.lab-toolbar')
+  const settings = main.querySelector<HTMLElement>('#lab-settings')
+  if (!bar || !settings || typeof ResizeObserver === 'undefined') return
+  const size = new ResizeObserver(() => {
+    const height = bar.offsetHeight + 'px'
+    document.documentElement.style.scrollPaddingBlockStart = height
+    settings.style.setProperty('--lab-scroll-top', height)
+  })
+  size.observe(bar)
+  signal.addEventListener('abort', () => {
+    size.disconnect()
+    document.documentElement.style.removeProperty('scroll-padding-block-start')
+    settings.style.removeProperty('--lab-scroll-top')
+  }, { once:true })
+}
+
 // Keep normal layout for scrolling, text access, keyboard focus and the
 // very first press after a long jump. Only a captured drag has a stable
 // target and a stationary viewport. Never skip the visible glass.
 export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
+  if (signal.aborted) return
+  toolbarInset(main,signal)
   if (!CSS.supports('contain-intrinsic-block-size', '1px')) return
   const sections = [...main.querySelectorAll<HTMLElement>('.lab-section')]
   let distant: HTMLElement[] = []

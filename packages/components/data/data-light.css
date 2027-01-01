@@ -251,15 +251,20 @@
   :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid .vq-page-mark { --vq-compress: scale(1.06, .89); }
   :root:is([data-tier=L1], [data-tier=L2]) .vq-liquid .vq-data-list { --vq-compress: scale(.988, .94); }
 }
+/* The native meter and the moving fill share a box. A tier change
+   must not insert an inline baseline or move the thumbnails below it. */
+.vq-data-meter .vq-meter-track {
+  display: block;
+  margin: 14px 0;
+  position: relative;
+  border-radius: 8px;
+  height: 4px;
+  overflow: hidden;
+}
+.vq-data-meter .vq-meter-track progress { display: block; margin: 0; height: 100%; }
 @media (forced-colors:none) and (prefers-reduced-motion:no-preference) {
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
     .vq-meter-track {
-    display: block;
-    margin: 14px 0;
-    position: relative;
-    border-radius: 8px;
-    height: 4px;
-    overflow: hidden;
     background: var(--vq-line);
     --vq-meter-alpha: 0;
     --vq-meter-display: block;

@@ -122,9 +122,28 @@ function observe(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   listen(signal, document, 'pointerdown', outside)
   listen(signal, document, 'focusin', outside)
   followAnchor(anchor, signal, () => place(anchor, panel), leave, false)
-  window.addEventListener('resize', position, { signal })
-  window.visualViewport?.addEventListener('resize', position, { signal })
-  window.visualViewport?.addEventListener('scroll', position, { signal })
+  // 只在视口变化遮挡输入框时调整滚动位置。用户主动滚走仍应关闭列表。
+  const view = window.visualViewport
+  const resize = () => {
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && anchor.contains(field) && !anchor.hasAttribute('popover')) {
+      const box = field.getBoundingClientRect(), top = view?.offsetTop ?? 0
+      if (box.top < top || box.bottom > top + (view?.height ?? innerHeight)) {
+        field.scrollIntoView({ block:'center', inline:'nearest', behavior:'instant' })
+      }
+    }
+    position()
+  }
+  window.addEventListener('resize', resize, { signal })
+  view?.addEventListener('resize', resize, { signal })
+  view?.addEventListener('scroll', position, { signal })
+}
+
+// 只滚动菜单内部。在触摸菜单打开或键盘压缩列表时保留焦点和页面位置。
+export function revealChoice(panel: HTMLElement, active: HTMLElement) {
+  const top = active.offsetTop, bottom = top + active.offsetHeight
+  if (top < panel.scrollTop) panel.scrollTop = top
+  else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight
 }
 
 export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal, dismiss?: () => void, bounds = anchor) {
@@ -137,7 +156,10 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
   function position() {
     if (session && !frame) frame = requestFrame(() => {
       frame = 0
-      if (session) place(bounds, panel)
+      if (!session) return
+      place(bounds, panel)
+      const active = panel.querySelector<HTMLElement>(':focus,[aria-selected=true]')
+      if (active) revealChoice(panel, active)
     })
   }
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => position()) : null
@@ -269,6 +291,7 @@ export function bindSelect(
     panel.open()
     const target = active.find(row => row.getAttribute('aria-checked') === 'true') ?? active[0]
     target?.focus({ preventScroll: true })
+    if (target && panel.visible()) revealChoice(menu, target)
   }
   function leave() {
     button.focus({ preventScroll: true })

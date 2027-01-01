@@ -223,7 +223,8 @@
   white-space: nowrap;
 }
 .vq-nav-player[data-seeking] .vq-playing { border-radius: 24px; padding: 8px 8px 0 12px; }
-#vq-seek { grid-column: 1/-1; min-width: 0; margin: -2px -4px 0 -8px; }
+/* Leave a gutter for touch targeting at the transport's bottom edge. */
+#vq-seek { grid-column: 1/-1; min-width: 0; margin: 4px -4px 0 -8px; }
 @container (max-width: 211px) {
   .vq-playing button.vq-action[data-seek] { gap: 7px; }
   .vq-playing [data-seek] img { width: 30px; height: 30px; border-radius: 8px; }
@@ -268,7 +269,7 @@
     --vq-bar-reserve: calc(10px + var(--vq-transport-h));
   }
   .vq-nav-audio:has(> .vq-nav-player[data-seeking]) {
-    --vq-bar-reserve: calc(50px + var(--vq-transport-h));
+    --vq-bar-reserve: calc(56px + var(--vq-transport-h));
   }
   .vq-nav-player[data-seeking] .vq-track-tabs { display: none; }
   .vq-nav-edge.vq-nav-audio .vq-nav-player[data-seeking] { min-height: 0; }

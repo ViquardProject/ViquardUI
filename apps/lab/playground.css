@@ -65,14 +65,14 @@
 }
 #lab-example #C02 .lab-stage { min-height: var(--lab-space,0); align-items: flex-start; }
 #lab-example :is(#C54,#C60) .lab-viewport { align-items: flex-start; }
-#lab-example :is(#C54,#C60) .lab-viewport::after { content: ''; height: var(--lab-space,0); }
+#lab-example :is(#C54,#C60) .lab-preview-scroll::after { content: ''; height: var(--lab-space,0); }
 #lab-example :is(#C54,#C60) .lab-stage { margin-block: 0; }
 /* Reserve the two headings and four file rows so a fold cannot recrop
    the photo or push the controls and editor down the page. */
 #lab-example #C14 .lab-viewport:has(.vq-nav-folders) {
   align-items: flex-start;
 }
-#lab-example #C14 .lab-viewport:has(.vq-nav-folders)::after {
+#lab-example #C14 .lab-preview-scroll:has(.vq-nav-folders)::after {
   content: '';
   font-size: var(--vq-body);
   height: calc(6 * max(52px,3em) + 19px);
@@ -115,7 +115,6 @@
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] :is(.lab-buttons,.lab-filter) output {
   color: var(--vq-ink);
   background: transparent;
-  padding: 4px 10px;
 }
 /* Opaque fields use the theme foreground, even when the photo needs white ink. */
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
@@ -128,7 +127,7 @@
 #lab-example :is(.lab-example,.lab-write,.lab-caption) { display: none; }
 #lab-example .lab-heading { padding-inline: 0; }
 body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
-#lab-stage-tools { display: contents; }
+.lab-preview-scroll, #lab-stage-tools { display: contents; }
 #lab-zoom, #lab-backgrounds {
   position: absolute;
   inset-inline-end: 16px;
@@ -173,16 +172,28 @@ body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-her
   z-index: 20;
   border-radius: 0;
   min-height: 0;
+  display: block;
+  overflow: hidden;
+  padding-block: calc(44px + 2 * var(--inset) + env(safe-area-inset-top)) 0;
+}
+/* Keep the exit anchored to the photograph. Only the component and the
+   background choices scroll, with no control underneath the exit. */
+#lab-workbench[data-zoom] .lab-preview-scroll {
   display: grid;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
   grid-template: minmax(min-content,1fr) auto / minmax(0,1fr);
   justify-items: center;
   row-gap: 20px;
-  padding-bottom: max(var(--inset),env(safe-area-inset-bottom));
-  overflow: auto;
+  padding-block: 8px max(var(--inset),env(safe-area-inset-bottom));
+}
+#lab-workbench[data-zoom] #lab-zoom {
+  top: calc(var(--inset) + env(safe-area-inset-top));
 }
 /* The reserved height for folding panels shares the preview row. A tall
    preview pushes the background tools down instead of passing under them. */
-#lab-workbench[data-zoom] .lab-viewport::after { grid-area: 1 / 1; }
+#lab-workbench[data-zoom] .lab-preview-scroll::after { grid-area: 1 / 1; }
 #lab-workbench[data-zoom] .lab-stage { grid-area: 1 / 1; margin-block: auto; }
 #lab-workbench[data-zoom] #lab-backgrounds {
   position: static;
@@ -209,8 +220,13 @@ body[data-preview-zoom] { overflow: hidden; }
   #lab-zoom { top: 12px; }
   #lab-zoom, #lab-backgrounds { inset-inline-end: 12px; }
 }
+@media (any-pointer:coarse), (max-width: 700px) {
+  #lab-zoom { width: 44px; height: 44px; }
+  #lab-backgrounds { gap: 16px; padding: 8px; }
+  #lab-backgrounds button::after { inset: -9px; border-radius: 0; }
+}
 @media (max-height: 480px) {
-  #lab-workbench[data-zoom] .lab-viewport { align-items: start; }
+  #lab-workbench[data-zoom] .lab-preview-scroll { align-items: start; }
 }
 :is([data-solid=true],[data-contrast=true]) #lab-workbench {
   --paper: var(--gallery-soft);

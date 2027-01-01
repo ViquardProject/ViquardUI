@@ -135,6 +135,14 @@
   .vf-column > div:first-child { padding-inline-start:2px; }
 }
 @media (pointer:coarse) {
+  .vq-vf[data-vq-field=slots] { padding-inline:clamp(6px,50% - 74px,14px); }
+  .vq-vf .vf-days button { min-width:min(44px,100%); }
+  .vq-vf[data-vq-field=address] { container:vf-address / inline-size; }
+  @container vf-address (width < 160px) {
+    .vf-address { grid-template-columns:minmax(0,1fr); }
+    .vf-address [role=radiogroup] { flex-flow:row wrap; }
+    .vq-vf .vf-address button { flex:1 1 max(44px,3em); }
+  }
   .vq-vf .vf-column [data-vf-side], .vq-vf .vf-contact button {
     width:44px;
     min-height:44px;

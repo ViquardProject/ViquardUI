@@ -13,6 +13,10 @@ export { surface } from '../../dom/surface.js'
 export function placement(trigger: HTMLElement, panel: HTMLElement, point?: MenuPoint): void {
   locate(trigger,panel,point,panel.classList.contains('vq-callout') ? 14 : 0, (above,below)=>{
     if (panel.classList.contains('vq-nav-sheet')) panel.style.setProperty('--vq-room',Math.max(136,above,below)+'px')
+    else if (panel.matches('.vq-float.vq-callout:not([role=tooltip])')) {
+      // The normal callout needs its 128px content box plus the two borders.
+      panel.toggleAttribute('data-tight',Math.max(above,below) < 128 + panel.clientTop * 2)
+    }
   })
 }
 
@@ -212,6 +216,8 @@ export function menu(trigger: HTMLElement, panel: HTMLElement, signal: AbortSign
 /** A single picker keeps selection, focus and scrolling across input or viewport changes. */
 export function placePicker(trigger: HTMLElement, panel: HTMLDialogElement, compact: boolean, initial: boolean) {
   const focused = document.activeElement
+  const list = panel.querySelector<HTMLElement>('.vq-nav-list')
+  const selected = list?.querySelector<HTMLElement>('[aria-pressed=true]')
   const options = !compact && panel.hasAttribute('data-options') && matchMedia('(pointer:fine)').matches
   panel.toggleAttribute('data-compact', compact)
   panel.toggleAttribute('data-fine', options)
@@ -221,12 +227,17 @@ export function placePicker(trigger: HTMLElement, panel: HTMLDialogElement, comp
     const height = view?.height ?? innerHeight
     panel.style.removeProperty('left')
     panel.style.removeProperty('top')
-    panel.style.setProperty('--vq-view-height', Math.max(0, height - 12) + 'px')
+    const available = Math.max(0,height - 12)
+    panel.style.setProperty('--vq-view-height', available + 'px')
     panel.style.setProperty('--vq-bottom', Math.max(0, innerHeight - height - (view?.offsetTop ?? 0)) + 'px')
+    // A short landscape sheet still needs one complete row below the header.
+    // Use the same lower stop for the resting layout and the travelling glass.
+    const minimum = list && selected ? list.offsetTop + selected.offsetHeight +
+      parseFloat(getComputedStyle(list).paddingBottom) + panel.clientTop * 2 + 8 : 0
+    const shift = Math.max(1,Math.min(available / 2,available - minimum))
+    panel.style.setProperty('--vq-pick-shift', shift + 'px')
     surface(panel)
   } else placement(trigger, panel)
-  const list = panel.querySelector<HTMLElement>('.vq-nav-list')
-  const selected = list?.querySelector<HTMLElement>('[aria-pressed=true]')
   if (!selected || !list) return
   const item = !initial && focused instanceof HTMLElement && list.contains(focused) ? focused : selected
   if (!compact && (initial || focused?.hasAttribute('data-expand') || options && focused?.hasAttribute('data-safe'))) {

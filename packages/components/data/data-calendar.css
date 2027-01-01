@@ -1,5 +1,6 @@
 @import './data-clock.css';
 @import './data-calendar-layer.css';
+@import './data-calendar-touch.css';
 
 .vq-calendar-line {
   display: grid;
@@ -75,11 +76,12 @@
 .vq-calendar[data-side=above] { transform-origin: var(--vq-tip-x, 50%) 100%; }
 .vq-calendar[data-closing] { pointer-events: none; }
 .vq-calendar[data-touch] {
-  --vq-day-h: max(clamp(40px,11.45vw,46px), 1.375rem);
+  --vq-day-h: max(clamp(44px,11.45vw,46px), 1.375rem);
   --vq-cal-cover: 43%;
   --vq-heading-h: max(28px, 1.25rem);
-  --vq-cal-side: calc(6px + .25rem);
-  width: min(max(320px, 20rem),calc(100vw - 20px));
+  /* Seven 44px days plus borders. Give up the outside gutters first. */
+  --vq-cal-side: clamp(2px,50vw - 158px,6px + .25rem);
+  width: min(max(310px + 2 * var(--vq-cal-side), 20rem),100vw - 6px);
   border-radius: 32px;
   font-size: var(--vq-body,1rem);
   padding-block: 12px 9px;
@@ -241,6 +243,11 @@
   white-space: nowrap;
 }
 .vq-calendar[data-touch] .vq-calendar-actions { gap: 1px; margin-top: 2px; }
+/* 矮屏压缩日期网格时，保留翻月和确认按钮的完整触摸区域。 */
+.vq-calendar[data-touch] :is(.vq-calendar-head,.vq-calendar-actions) button {
+  min-width: max(44px,var(--vq-day-h));
+  min-height: max(44px,var(--vq-day-h));
+}
 .vq-calendar-actions button { padding-inline: .72em; font-size: var(--vq-subhead, .875rem); }
 .vq-calendar-actions [data-today] { margin-inline-end: auto; }
 .vq-calendar-actions [data-dismiss] { color: var(--vq-ink); }
@@ -285,7 +292,7 @@
 .vq-calendar[data-side=below][data-flush] { border-start-end-radius: 0; }
 .vq-calendar[data-side=above][data-flush] { border-end-end-radius: 0; }
 @media (max-height:480px) {
-  .vq-calendar[data-touch] { --vq-day-h: max(34px,1.25rem); --vq-heading-h: max(22px,1.125rem); padding-block: 7px; }
+  .vq-calendar[data-touch] { --vq-heading-h: max(22px,1.125rem); padding-block: 7px; }
 }
 /* At large text sizes use the compact weekday label, retaining the full
    accessible name. Keep both time controls together below the caption. */
@@ -299,7 +306,7 @@
   .vq-calendar[data-touch] .vq-calendar-actions button {
     padding-inline: .4em;
     height: auto;
-    min-height: var(--vq-day-h);
+    min-height: max(44px,var(--vq-day-h));
     line-height: 1.15;
     overflow-wrap: anywhere;
   }

@@ -49,8 +49,15 @@
   border-color: transparent;
 }
 .vq-sf[data-vq-surface=wizard] button[data-next] { padding-inline: 18px; }
+.vq-sf:is([data-vq-surface=carousel],[data-vq-surface=dial],[data-vq-surface=dock]) { container-type: inline-size; }
+/* Allow large captions and wrapped actions to grow the photograph. */
+.vq-sf:is([data-vq-surface=carousel],[data-vq-surface=dial]) .vq-sf-postcard {
+  aspect-ratio: auto;
+  min-height: max(166px,100cqw / 1.84);
+}
 .vq-sf [data-slides] { touch-action: pan-y pinch-zoom; cursor: grab; }
 .vq-sf [data-slides]:active { cursor: grabbing; }
+.vq-sf[data-vq-surface=carousel] .vq-sf-postcard { padding-block-start: 44px; }
 .vq-sf[data-vq-surface=carousel] [data-glass=panel] {
   width: 100%;
   padding: 2px;
@@ -60,21 +67,27 @@
   border-radius: 30px;
 }
 .vq-sf[data-vq-surface=carousel] output span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 9px; }
-.vq-sf[data-vq-surface=carousel] .vq-sf-postcard button { min-width: 40px; border-radius: 50%; }
+.vq-sf[data-vq-surface=carousel] .vq-sf-postcard button { width: 40px; flex: none; border-radius: 50%; }
 .vq-sf [data-vq-lens] > [data-back] { --vq-ink: var(--vq-left-ink); }
 .vq-sf [data-vq-lens] > [data-ahead] { --vq-ink: var(--vq-right-ink); }
 .vq-sf [data-vq-lens]:dir(rtl) > [data-back] { --vq-ink: var(--vq-right-ink); }
 .vq-sf [data-vq-lens]:dir(rtl) > [data-ahead] { --vq-ink: var(--vq-left-ink); }
 [dir=rtl] .vq-sf[data-vq-surface=carousel] button svg { transform: scaleX(-1); }
-.vq-sf[data-vq-surface=dial] .vq-sf-postcard { justify-content: end; padding: 13px; gap: 6px; }
+.vq-sf[data-vq-surface=dial] .vq-sf-postcard {
+  display: grid;
+  grid-template: 1fr auto / minmax(0,1fr) auto;
+  /* Leave room for three 44px buttons plus their two gaps. */
+  padding: 13px clamp(8px,50cqw - 72px,13px);
+  gap: 6px;
+}
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard button {
   flex-shrink: 0;
   inline-size: 44px;
   block-size: 44px;
   padding: 0;
 }
-.vq-sf[data-vq-surface=dial] [data-trigger] { z-index: 1; }
-.vq-sf[data-vq-surface=dial] [data-quick] { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
+.vq-sf[data-vq-surface=dial] [data-trigger] { grid-area: 2/2; z-index: 1; }
+.vq-sf[data-vq-surface=dial] [data-quick] { grid-area: 2/1; display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
 .vq-sf[data-vq-surface=dial] [data-trigger][aria-expanded=true] svg { rotate: 45deg; }
 :where(.vq-sf[data-vq-surface=dial] output) {
   background-color: var(--vq-film-color);
@@ -87,14 +100,13 @@
 .vq-sf[data-vq-surface=dial] [data-quick] svg { transition: fill var(--sf-morph,0s); fill: transparent; }
 .vq-sf[data-vq-surface=dial] [data-quick] [aria-pressed=true] svg { fill: currentColor; }
 .vq-sf[data-vq-surface=dial] .vq-sf-postcard output.vq-crystal {
-  position: absolute;
-  inset-inline-start: 13px;
-  top: 13px;
+  grid-area: 1/1/2/-1;
+  place-self: start;
   border-radius: 12px;
   color: var(--vq-ink);
   padding: 5px 10px;
   font-size: .82rem;
-  max-width: calc(100% - 26px);
+  max-width: 100%;
   --vq-film-color: var(--vq-surface);
   --vq-body-tint: calc(81% + 12% * var(--vq-glass-tint,.5));
 }
@@ -119,6 +131,10 @@
   touch-action: pan-y pinch-zoom;
   user-select: none;
   scale: none;
+}
+/* A wrapped toolbar cannot be scrubbed as a single horizontal track. */
+@container (max-width:228px) {
+  .vq-sf[data-vq-surface=dock] [role=toolbar] button { width: 44px; height: 44px; }
 }
 .vq-sf[data-vq-surface=dock] [role=toolbar] [aria-pressed=true] { color: var(--vq-accent); }
 .vq-sf[data-vq-surface=dock] [role=toolbar] button[aria-pressed=true]:hover,
@@ -170,6 +186,12 @@
 }
 .vq-sf[data-vq-surface=viewer] .vq-sf-postcard { justify-content: end; }
 .vq-sf[data-vq-surface=viewer] dialog { width: min(56rem,100vw - 22px); padding: 12px; }
+/* The image owns pinch and pan, so a swipe on it cannot reveal controls
+   below the fold. Reserve the measured header and zoom bar first. */
+.vq-sf[data-vq-surface=viewer] dialog[open] {
+  display: grid;
+  grid-template: auto minmax(72px,1fr) auto / minmax(0,1fr);
+}
 .vq-sf[data-vq-surface=viewer] dialog .vq-sf-bar { margin-bottom: 9px; }
 .vq-sf[data-vq-surface=viewer] dialog [data-glass=control] {
   display: flex;
@@ -187,14 +209,15 @@
 .vq-sf[data-vq-surface=viewer] dialog output { min-width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
 .vq-sf [data-viewport] {
   background-color: #182336;
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   border-radius: 17px;
   overflow: hidden;
   touch-action: none;
   cursor: zoom-in;
 }
-.vq-sf [data-viewport] img { max-width: 100%; max-height: 62dvh; display: block; }
+.vq-sf [data-viewport] img { max-width: 100%; max-height: min(100%,62dvh); display: block; }
 .vq-sf [data-viewport][data-zoomed] { cursor: grab; }
 .vq-sf [data-viewport][data-zoomed]:active { cursor: grabbing; }
 .vq-sf[data-vq-surface=wizard] button[data-choice][data-in-flight] {
