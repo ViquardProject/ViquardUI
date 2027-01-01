@@ -1,4 +1,5 @@
 import { galleryMatches, type GalleryMatch } from './gallery-matches.js'
+import { cancelFrame, requestFrame } from '../../packages/dom/scheduler.js'
 import { searchMotion } from './reflow.js'
 import { icon } from './icons.js'
 import type { Demo } from './types.js'
@@ -45,27 +46,45 @@ function summary(matches: GalleryMatch[]) {
 // Keep the selected row visible when the keyboard or a new line changes
 // the available space. Only the results list may scroll during a resize.
 function followOption(list: HTMLElement, search: HTMLInputElement, signal: AbortSignal) {
+  const viewport = window.visualViewport
+  const results = get('results')
+  // An on-screen keyboard can resize only the visual viewport. WebKit can
+  // also leave a height media query on the previous orientation for a frame.
+  function fit() {
+    const height = Math.min(innerHeight, viewport?.height ?? innerHeight)
+    const short = !list.hidden && height <= 300
+    results.toggleAttribute('data-short', short)
+    if (short) list.style.setProperty('--lab-option-space', height / 2 + 'px')
+    else list.style.removeProperty('--lab-option-space')
+  }
+  let frame = 0
   function reveal() {
-    if (document.activeElement !== search || list.hidden) return
+    frame = 0
+    if (list.hidden) return
+    fit()
+    if (document.activeElement !== search) return
     const row = list.querySelector('[aria-selected=true]')?.getBoundingClientRect()
     if (!row) return
     const box = list.getBoundingClientRect()
-    const inset = parseFloat(getComputedStyle(list).paddingTop)
-    if (row.top < box.top || row.height > box.height - 2 * inset) list.scrollTop += row.top - box.top - inset
+    const room = box.height - row.height
+    const inset = Math.min(parseFloat(getComputedStyle(list).paddingTop), Math.max(0,room / 2))
+    if (row.top < box.top || room < 0) list.scrollTop += row.top - box.top - inset
     else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom + inset
   }
   // A viewport change may rewrap preceding options without resizing the
   // list itself. In that case ResizeObserver alone won't get a delivery.
-  window.addEventListener('resize', reveal, { signal })
-  if (typeof ResizeObserver !== 'function') return
-  const observer = new ResizeObserver(reveal)
-  observer.observe(list)
-  signal.addEventListener('abort', () => observer.disconnect(), { once:true })
+  const schedule = () => { if (!frame && !list.hidden) frame = requestFrame(reveal) }
+  window.addEventListener('resize', schedule, { signal })
+  viewport?.addEventListener('resize', schedule, { signal })
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : undefined
+  observer?.observe(list)
+  signal.addEventListener('abort', () => { cancelFrame(frame); observer?.disconnect() }, { once:true })
+  return fit
 }
 
 function resultList(search: HTMLInputElement, signal: AbortSignal) {
   const list = get('matches')
-  followOption(list, search, signal)
+  const fit = followOption(list, search, signal)
   let rows: HTMLElement[] = []
   let current = -1
   let entries: GalleryMatch[] = []
@@ -111,6 +130,7 @@ function resultList(search: HTMLInputElement, signal: AbortSignal) {
     current = -1
     list.replaceChildren(...rows)
     list.hidden = get('search-help').hidden = !entries.length
+    fit()
     search.setAttribute('aria-expanded', String(!list.hidden))
     select(0)
     if (!list.hidden) list.scrollTop = 0
