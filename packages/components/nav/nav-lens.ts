@@ -85,7 +85,7 @@ function heldPosition(state:State, lift:number, wide:boolean, point:number) {
   return (point + spread*state.lastSlot/2)/(1+spread)
 }
 
-function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
+function projector(bar: HTMLElement, items: HTMLElement[], state: State, signal: AbortSignal) {
   const project = labelProjection(bar, signal)
   let previousDraw = 0, gleam = 0
   return (now:number, {x,lift,stretch}:Pose, again?:boolean)=>{
@@ -97,6 +97,9 @@ function projector(bar: HTMLElement, state: State, signal: AbortSignal) {
     const angle = direction * (.19 * (x / Math.max(1,state.lastSlot) - .5) + .25 * Math.tanh(state.v * .51))
     gleam += (angle - gleam) * (again ? 1 - Math.exp(-elapsed / 39) : 1)
     project?.({lift,stretch,offset:direction*(x-state.lastSlot/2),gleam})
+    // The widest stretched dock spans <1.8 slots. Keep its half-width
+    // plus each full label's half-slot and never cull across the rim.
+    if (state.dock) items.forEach((item,i) => item.toggleAttribute('data-vq-far', !!lift && Math.abs(x-i) > 1.4))
     if (again === undefined) return
     bar.style.setProperty('--vq-gleam-pos',((.5 + gleam) * 100).toFixed(2) + '%')
     bar.style.setProperty('--vq-gleam-shift',(gleam*1.8).toFixed(3)+'px')
@@ -123,14 +126,14 @@ function gripMode(bar:HTMLElement, caught:boolean): Grip {
   return caught ? 'finger' : bar.hasAttribute('data-vq-track') && 'rail'
 }
 
-// A press on another tab waits for horizontal intent. Let the spring
-// close that initial gap over one tracking interval. If the pointer
-// crosses the approaching lens, catch it immediately and keep the grip.
+// A dock starts travelling at press, a tab waits for horizontal intent.
+// Track the remaining gap to the press target before replacing it with
+// the drag target. Zero gap or crossing the lens locks the grip at once.
 function railGrip(state: State) {
   let start = -Infinity, direction = 0
   function begin(now: number, goal: number) {
-    start = state.down ? -Infinity : now
-    direction = Math.sign(goal - position(state))
+    start = now
+    direction = Math.sign((state.down ? state.goal : goal) - position(state))
   }
   function offset(now: number) {
     const t = (now - start) / wideRail.tabTrack.ms
@@ -166,8 +169,8 @@ function liquidShape(state:State) {
 }
 
 /** 位置单位为等宽槽位，独立于字号和方向。CSS 负责转为真实位置。 */
-function travel(bar: HTMLElement, state: State, signal: AbortSignal) {
-  const paint=projector(bar,state,signal), rail=railGrip(state), shape=liquidShape(state)
+function travel(bar: HTMLElement, items: HTMLElement[], state: State, signal: AbortSignal) {
+  const paint=projector(bar,items,state,signal), rail=railGrip(state), shape=liquidShape(state)
   const wide=()=>!!bar.closest('[data-vq-navigation=wide]'), edge=edgePull()
   let pitch = 1, last = 0, frame = 0
   let pinned: Grip = false
@@ -269,7 +272,7 @@ function control(bar: HTMLElement, items: HTMLElement[], signal: AbortSignal): L
   let active = false, caught = false, pending = 0
   const sync = typeof CSS !== 'undefined' && CSS.supports('mask-composite', 'intersect,intersect,add') && mountLens(bar, items, signal)
   const state = initialState(bar,lastSlot)
-  const { run, align, hold, hit, sample } = travel(bar, state, signal)
+  const { run, align, hold, hit, sample } = travel(bar, items, state, signal)
   signal.addEventListener('abort', () => cancelFrame(pending), { once: true })
   monitor(bar, items, signal, sync, enabled => {
     active = enabled

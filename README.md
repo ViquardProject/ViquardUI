@@ -1,6 +1,6 @@
 # ViquardUI · [v1.0.0](https://github.com/ViquardProject/ViquardUI/releases/tag/v1.0.0)
 
-当前源码为 `v1.1.0-rc.1` 候选版，包含 74 组组件。打开本地 [index.html](index.html)，可试用[调色区](index.html#C41)、[文字配色对比度](index.html#C73)和[每周重复](index.html#C74)。[从源码构建候选包](docs/usage.md)。
+当前源码为 `v1.1.0-rc.1` 候选版，包含 78 组组件。打开本地 [index.html](index.html)，可试用[自适应搜索](index.html#C15)、[标签](index.html#C75)、[步骤条](index.html#C76)、[行内警告](index.html#C77)和[详情列表](index.html#C78)。[从源码构建候选包](docs/usage.md)。
 
 ![ViquardUI 浅色组件画廊，展示按钮、开关、滑块、分段选择和筛选标签](docs/images/gallery.png)
 
@@ -10,4 +10,4 @@
 | :---: | :---: |
 | [Liquid Glass](docs/research/liquid-glass.md) | [尺寸与样式](docs/gallery/variants.md) |
 
-[文档](docs/README.md) · [74 组组件](docs/implementation.md) · [安装](docs/usage.md) · [贡献](docs/engineering/github.md) · [MIT](LICENSE)
+[文档](docs/README.md) · [78 组组件](docs/implementation.md) · [安装](docs/usage.md) · [贡献](docs/engineering/github.md) · [MIT](LICENSE)

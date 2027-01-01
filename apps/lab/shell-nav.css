@@ -1,3 +1,5 @@
+@import "./gallery-search.css";
+
 /* The gallery reserves one leading column. Only the narrow drawer overlays content. */
 html {
   --lab-toolbar-height: 60px;

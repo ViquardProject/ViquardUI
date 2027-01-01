@@ -154,16 +154,53 @@ function keyboard(frame: Snapshot, signal: AbortSignal, travel: { step(x: number
   }, { signal })
 }
 
-export function installLens(signal: AbortSignal) {
+// Loading the optional renderer can straddle a tab switch. Do not treat
+// a hidden document as a failed GPU or replay an obsolete tier request.
+function opticsSession(frame:Snapshot,signal:AbortSignal) {
   const load = loader(signal)
+  let revision = 0, model:Model | undefined, resume:(()=>void) | undefined
+  const submit = () => model?.draw(frame)
+  const draw = () => { if (model) commitFrame(submit) }
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) resume?.()
+  },{signal})
+  function release() {
+    revision++
+    resume = undefined
+    model?.release()
+    model = undefined
+  }
+  signal.addEventListener('abort', release, { once: true })
+  const enableLens = async (enable: boolean, failure: () => void) => {
+    if (!enable || signal.aborted) return release()
+    if (model) return draw()
+    const request = ++revision
+    resume = undefined
+    try {
+      const open = await load()
+      if (request !== revision || signal.aborted) return
+      if (document.hidden) {
+        resume = () => { if (request === revision) void enableLens(true,failure) }
+        return
+      }
+      model = open(failure,paper())
+      draw()
+    } catch (error) {
+      console.warn('Lens preview unavailable', error)
+      if (request === revision) failure()
+    }
+  }
+  return { draw, enableLens }
+}
+
+export function installLens(signal: AbortSignal) {
   const host = document.getElementById('lab-lens')!
   const image = document.querySelector<HTMLImageElement>('#lab-art')!
   const title = document.querySelector<HTMLElement>('#lab-hero h2')!
   const skin = host.querySelector<HTMLElement>('.lab-lens-skin')!
   const frame: Snapshot = { host, skin, image, title, revision: 0, detached: false,
     width: 0, height: 0, x: 0, y: 0, diameter: 0, tilt: 0, lift: 0, strain: [1,0,1], diffusion: 0, contact: [0,0] }
-  let index = 0, revision = 0
-  let model: Model | undefined
+  let index = 0
   function setImage(url: string) {
     if (image.src === url) return
     image.src = url
@@ -174,8 +211,7 @@ export function installLens(signal: AbortSignal) {
     image.parentElement!.toggleAttribute('data-grid', index % 4 === 3)
     setImage(wallpaper(index++,hero.clientWidth / Math.max(1,hero.clientHeight)))
   }
-  const submit = () => model?.draw(frame)
-  const draw = () => { if (model) commitFrame(submit) }
+  const { draw, enableLens } = opticsSession(frame,signal)
   image.addEventListener('load', draw, { signal })
   document.getElementById('lab-change')!.addEventListener('click', change, { signal })
   const hero = image.parentElement!
@@ -188,25 +224,5 @@ export function installLens(signal: AbortSignal) {
   const open = showcase(frame,signal,setImage,draw,locate)
   editTitle(frame, signal)
   scrollLight(frame, signal, draw)
-  function release() {
-    revision++
-    model?.release()
-    model = undefined
-  }
-  signal.addEventListener('abort', release, { once: true })
-  const enableLens = async (enable: boolean, failure: () => void) => {
-    if (!enable) return release()
-    if (model) return draw()
-    const request = ++revision
-    try {
-      const open = await load()
-      if (request !== revision || signal.aborted) return
-      model = open(failure,paper())
-      draw()
-    } catch (error) {
-      console.warn('Lens preview unavailable', error)
-      if (request === revision) failure()
-    }
-  }
   return { enableLens, open }
 }

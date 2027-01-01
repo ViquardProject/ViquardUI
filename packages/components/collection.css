@@ -102,16 +102,16 @@
 .vc-compose button {padding:0;width:38px;height:38px}
 .vc-compose small {font-variant-numeric:tabular-nums;padding-inline:3px;max-width:42%}
 .vc-wheel {
-  position:relative;display:grid;place-items:center;border-radius:50%;width:clamp(123px,8rem,180px);aspect-ratio:1;padding:10px;
+  position:relative;display:grid;place-items:center;border-radius:50%;width:min(100%,clamp(123px,8rem,180px));aspect-ratio:1;padding:10px;
 }
 .vc-wheel::before {content:""; position:absolute;inset:0;border-radius:inherit;mask:radial-gradient(closest-side,transparent calc(100% - 7px),black calc(100% - 6px));
   background:conic-gradient(from 225deg,var(--vq-accent) 0 calc(var(--angle) + 135deg),var(--vq-contour) 0 270deg,transparent 0)
 }
 .vc-wheel>div.vq-crystal {display:grid;place-items:center;position:absolute;inset:6px;width:auto;border-radius:50%;
   --vq-body-tint:var(--vq-control-mix,0%);--vq-ray-x:30%}
-.vc-wheel i {position:absolute;inset:6px;transform:rotate(var(--angle));pointer-events:none}
+.vc-wheel i {position:absolute;inset:6px calc(50% - 2px);transform:rotate(var(--angle));pointer-events:none}
 .vc-wheel i::after {content:"";width:4px;height:14px;background:var(--vq-accent);border-radius:3px;position:absolute;top:6px;left:calc(50% - 2px)}
-.vq-collection .vc-wheel output {position:relative;font-size:1.8rem;letter-spacing:-.04em}
+.vq-collection .vc-wheel output {position:relative;font-size:min(1.8rem,29cqw);letter-spacing:-.04em}
 .vc-reading {position:relative;display:flex;align-items:baseline;gap:2px;line-height:1}
 .vq-collection input[type=range] {cursor:ew-resize;position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:2;margin:0;padding:0;touch-action:pan-y}
 .vq-collection .vc-wheel input {cursor:grab;touch-action:none}
@@ -232,19 +232,19 @@
 }
 @media(forced-colors:active) {
   .vq-collection [aria-pressed=true] {outline:1px solid Highlight}
-  .vq-collection .vc-meter i,.vc-wheel i::after {background:Highlight}
+  .vq-collection .vc-meter i,.vc-wheel i::after {forced-color-adjust:none;background:Highlight}
 }
-:root:not([data-tier=L0],[data-contrast=true],[data-solid=true]) .vc-compare i.vq-crystal {
-  --vq-body-tint:var(--vq-control-mix,0%);
-  -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-diffusion,0px));
-  backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) and (not (prefers-reduced-transparency:reduce)) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-contrast=true],[data-solid=true],[data-motion=reduce]) :is(.vc-compare i,.vq-collection [data-lift]).vq-crystal {
+    &:where(.vc-compare i) { --vq-body-tint:var(--vq-control-mix,0%); }
+    -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-diffusion,0px));
+    backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
+  }
 }
 .vq-collection .vq-crystal[data-lift] {
   --vc-lift:0;--vc-glint:-2.25rad;
   --vq-bloom:calc(.3 + .21 * var(--vc-lift));
   --vq-key:calc(.75 + .25 * var(--vc-lift));
-  -webkit-backdrop-filter:saturate(1.04) blur(var(--vq-diffusion,0px));
-  backdrop-filter:var(--vq-active-map,) saturate(1.04) blur(var(--vq-diffusion,0px));
 }
 .vq-collection .vq-crystal[data-lift]::after {
   background-image:conic-gradient(from calc(var(--vc-glint) + 90deg),

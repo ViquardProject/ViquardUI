@@ -5,7 +5,7 @@ import { pictureLens, releaseLens } from './picture-lens.js'
 import { adaptInk, clearInk, readingList } from './reading.js'
 import { tablePaper } from './table-paper.js'
 import { facet } from './facet.js'
-import { glassAllowed } from '../../dom/preferences.js'
+import { glassAllowed, watchSystem } from '../../dom/preferences.js'
 import { switchBounds, switchPaper, clearSwitchPaper } from './switch-paper.js'
 import { paintedBounds, trackMaterial, segmentSeam } from './live-rim.js'
 
@@ -243,6 +243,7 @@ function observeTheme(signal:AbortSignal,reset:()=>void,discard:()=>void) {
   changes.observe(document.documentElement,{
     attributeFilter:['data-scenery','data-tier','data-theme','data-contrast','data-solid','data-motion']
   })
+  watchSystem(reset,signal)
   document.addEventListener('visibilitychange',reset,{signal})
   signal.addEventListener('abort',()=>changes.disconnect(),{once:true})
 }
@@ -265,23 +266,13 @@ function observeCards(root:HTMLElement,signal:AbortSignal,shown:Set<HTMLElement>
   signal.addEventListener('abort',()=>{resize?.disconnect();io.disconnect()},{once:true})
 }
 
-// Initial projection runs at idle. A moving pane gets a live registration
-// until its geometry settles. Unchanged siblings reuse their exact pixels.
-export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassSource) {
-  if (signal.aborted || !window.IntersectionObserver) return
-  const read = field(), shown = new Set<HTMLElement>(), queue = new Set<HTMLElement>()
-  const maps = new WeakMap<HTMLElement,Layers>()
+function projectionQueue(queue:Set<HTMLElement>,draw:(card:HTMLElement)=>void) {
   let frame=0, since=0
   const idle = typeof window.requestIdleCallback==='function'
   function schedule() {
     if (frame || !queue.size) return
     if (!since) since = performance.now()
     frame = idle ? window.requestIdleCallback(flush,{timeout:130}) : window.setTimeout(flush,42)
-  }
-  const clear = (el:HTMLElement) => {
-    maps.get(el)?.forEach((ray,n)=>releaseRay(n,ray))
-    maps.delete(el)
-    registerScene(el)
   }
   function flush(deadline?: IdleDeadline) {
     frame=0
@@ -292,12 +283,34 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
     draw(card)
     schedule()
   }
+  function cancel() {
+    if (idle) window.cancelIdleCallback(frame)
+    else window.clearTimeout(frame)
+    queue.clear()
+    since=frame=0
+  }
+  return {schedule,cancel}
+}
+
+// Initial projection runs at idle. A moving pane gets a live registration
+// until its geometry settles. Unchanged siblings reuse their exact pixels.
+export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassSource) {
+  if (signal.aborted || !window.IntersectionObserver) return
+  const read = field(), shown = new Set<HTMLElement>(), queue = new Set<HTMLElement>()
+  const maps = new WeakMap<HTMLElement,Layers>()
+  const {schedule,cancel}=projectionQueue(queue,draw)
+  const clear = (el:HTMLElement) => {
+    maps.get(el)?.forEach((ray,n)=>releaseRay(n,ray))
+    maps.delete(el)
+    registerScene(el)
+  }
   const viewport = (card:HTMLElement) => art.viewport?.(card) ?? card
   function draw(card:HTMLElement) {
     queue.delete(card)
+    if (!glassAllowed()) return clear(card)
     const host=viewport(card)
     const source=read(art.background(host))
-    if (shown.has(card) && (source || glassAllowed() && art.hasLocal?.(host))) {
+    if (shown.has(card) && (source || art.hasLocal?.(host))) {
       const layers = maps.get(card) ?? new Map<HTMLElement,Ray>()
       project(host,source,layers,art,read)
       maps.set(card,layers)
@@ -319,11 +332,13 @@ export function bindGlassBackdrop(root:HTMLElement,signal:AbortSignal,art:GlassS
   trackMaterial(root,signal,card=>maps.has(card)||queue.has(card),draw)
   segmentSeam(root,signal)
   observeCards(root,signal,shown,update)
-  observeTheme(signal,()=>shown.forEach(update),()=>shown.forEach(clear))
+  observeTheme(signal,()=>{
+    if (!glassAllowed()) cancel()
+    shown.forEach(update)
+  },()=>shown.forEach(clear))
   invalidate(signal,update)
   signal.addEventListener('abort',()=>{
-    if (idle) window.cancelIdleCallback(frame)
-    else window.clearTimeout(frame)
+    cancel()
     shown.forEach(clear)
   },{once:true})
 }

@@ -12,7 +12,7 @@ pnpm add ./viquard-ui-1.0.0.tgz
 
 包名为 `@viquard/ui`，按 MIT 许可使用。发行包通过 GitHub Releases 分发，`private: true` 用于防止误发到 npm。
 
-使用 C73 文字配色对比度、C74 每周重复或本轮表单修复时，请构建当前源码的 74 组候选版。按[开发步骤](engineering/tools.md)安装依赖，依次执行 `pnpm build`、`pnpm test:consumer`，将生成的 `dist/viquard-ui-1.1.0-rc.1.tgz` 复制到应用目录，在该目录执行以下命令。
+使用自适应搜索、[标签等新增组件](design/extended.md)或本轮表单修复时，请构建当前源码的 78 组候选版。按[开发步骤](engineering/tools.md)安装依赖，依次执行 `pnpm build`、`pnpm test:consumer`，将生成的 `dist/viquard-ui-1.1.0-rc.1.tgz` 复制到应用目录，在该目录执行以下命令。
 
 ```sh
 pnpm add ./viquard-ui-1.1.0-rc.1.tgz
@@ -74,11 +74,27 @@ function dispose() {
 - [传输与恢复](../apps/lab/alt-feedback.ts)组合 `bindFileSelection`、`bindProgress`、`bindNotices` 和 `bindRecovery`。宿主负责请求、进度来源和权限判断。未知总量不传假百分比。
 - [长列表与分页](../apps/lab/alt-collections.ts)使用 `bindCollection`、`bindPageWindow`、`bindCollapsible` 和带 `viewport` 的 `bindReorder`。[白板](../apps/lab/alt-collections-board.ts)用 `bindBoardTools`，存储笔迹与撤销由宿主维护。
 
+### 按可用宽度选择搜索形式
+
+[搜索栏示例](../index.html#C15)使用一个真实输入框，缩放、切换模式或关闭都不会重建输入节点。沿用四参数 `searchBar` 可保留原有展开方式。第五个参数支持 `mode`、`openOnFocus` 和 `submit`。调用方提供[示例中的触发器与表单结构](../apps/lab/nav-search.ts)，将按钮的 `aria-controls` 指向该实例唯一的表单 ID。
+
+| mode | 正常宽度 | 用途 |
+| --- | --- | --- |
+| auto | 宽度达到 28 倍宿主字号时常驻，否则点按展开 | 有伸缩侧栏的工具区 |
+| field | 常驻输入 | 文档列表上方 |
+| bar | 点击文字入口展开 | 导航栏 |
+| icon | 点击放大镜就地展开 | 紧凑工具栏 |
+| panel | 点击打开独立浮层 | 宽度固定的操作区 |
+
+设定上述任一模式后，宿主窄于 240 像素或不足 148 像素加 6 倍字号时，改为图标打开独立浮层，保留清除与取消两个入口。开启 `openOnFocus` 后键盘 Tab 聚焦即进入编辑，取消还焦时不会再次展开。绑定返回的控制器可调用 `open()`、`close()`、`expanded()` 和 `setMode(mode)`。清除会更新查询，取消保留查询。启用建议时可用 `bounds` 传入整个搜索表单，避免用过窄的文字输入区定位结果。异步查询仍按请求代次丢弃过期结果。
+
+[标签、步骤条、行内警告和详情列表](design/extended.md)的标记与绑定函数从 `components/data` 导入。
+
 `pnpm test:consumer` 会先把临时包安装到独立目录，从导出映射解析上述入口并核对样式。另见[入口与切换回归](../tests/example-gallery.browser.mjs)和[逐项操作](design/component-variants.md)。
 
 ## 按需启用光学
 
-[74 组源码索引](design/sources.md) 按组件列出实现、样式和用例。跨组件复用的定位、弹窗预算、行重排、可打断转场与偏好位于 DOM 层。以原生表单值和可见标签为准，投影仅供绘制。标签或图标更新会使投影缓存失效，无法投影时显示原文。
+[78 组源码索引](design/sources.md) 按组件列出实现、样式和用例。跨组件复用的定位、弹窗预算、行重排、可打断转场与偏好位于 DOM 层。以原生表单值和可见标签为准，投影仅供绘制。标签或图标更新会使投影缓存失效，无法投影时显示原文。
 
 六控件页面可选用 `baseTabs` 保留键盘、拖动和 CSS 指示器。使用 `tabs` 并给每个标签的直接子元素加上 `data-vq-sample` 可启用字形投影。L1 无需加载 WebGL。下例在请求 L2 时执行，`signal` 属于本次增强会话。
 

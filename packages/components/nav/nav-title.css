@@ -39,6 +39,7 @@
   pointer-events: none;
 }
 .vq-nav-crumbs [data-vq-path] {
+  container: path / inline-size;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -62,6 +63,13 @@
   text-overflow: ellipsis;
   border-radius: 12px;
 }
+/* Three 44px links and two 11px separators. The complete path is
+   always available from More. Keep a focused ancestor until Tab leaves. */
+@container path (width < 154px) {
+  [data-vq-path]:not(:focus-within) > :not(:last-child),
+  [data-vq-path]:focus-within > :not(:focus) { display: none; }
+  .vq-nav-crumbs [data-vq-path] button { flex-grow: 1; }
+}
 .vq-nav-crumbs [data-vq-path] button:is(:active,:focus-visible) { color: var(--vq-accent); }
 .vq-nav-edge-top > .vq-nav-scroll {
   padding-inline: 5px;
@@ -77,6 +85,8 @@
   overflow: hidden;
 }
 .vq-nav-edge-top .vq-nav-scroll > div:not([data-vq-heading]) {
+  white-space: normal;
+  overflow-wrap: anywhere;
   line-height: 2.75;
   color: var(--vq-ink);
   font-size: 1rem;

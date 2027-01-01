@@ -1,6 +1,6 @@
 import { rimCurve, seatCurve, contactCurve } from '../../tokens/timing.js'
 import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
-import { glassAllowed } from '../../dom/preferences.js'
+import { glassAllowed, watchSystem } from '../../dom/preferences.js'
 import { localPixels } from '../../tokens/budget.js'
 import { backdropLens } from './facet.js'
 
@@ -170,6 +170,7 @@ function bind(root:HTMLElement,signal:AbortSignal,sample:(e:PointerEvent)=>void,
   for (const name of ['resize','blur','pagehide']) window.addEventListener(name,stop,{signal})
   root.addEventListener('pointerleave',stop,{signal})
   document.addEventListener('visibilitychange',stop,{signal})
+  watchSystem(stop,signal)
   const observer = new MutationObserver(stop)
   observer.observe(document.documentElement,{attributeFilter:['data-tier','data-solid','data-motion','data-contrast','data-theme']})
   signal.addEventListener('abort',()=>{observer.disconnect();stop()},{once:true})

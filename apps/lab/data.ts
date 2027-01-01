@@ -1,3 +1,4 @@
+import { selectionRail } from './selection-rail.js'
 import { anchorMorph } from '../../packages/dom/morph.js'
 import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
 import { seatCurve } from '../../packages/tokens/timing.js'
@@ -33,22 +34,26 @@ const pager: Demo = {
       <div class="vq-page-strip">${pageTitles.map((text, i) => `<span>${pageLabel(i + 1, text)}</span>`).join('')}</div>
     </div>
     <output class="vq-page-items"></output>
-    <nav class="vq-pages vq-page-control" aria-label="文档分页">
+    <div class="lab-selection-rail"><nav class="vq-pages vq-page-control" aria-label="文档分页">
       <span class="vq-page-mark" aria-hidden="true"></span>
       <a class="vq-page-edge" aria-label="上一页">${icon('chevronLeft')}</a>
       ${[1, 2, 3].map(i => `<a class="vq-page-dot" draggable="false" href="#C33-${i}" aria-label="第 ${i} 页，共 3 页">${i}</a>`).join('')}
       <a class="vq-page-edge" aria-label="下一页">${icon('chevronRight')}</a>
-    </nav>
+    </nav></div>
   </div>`,
   mount(root, signal) {
     const nav = root.querySelector('nav')!
     const output = root.querySelector('output')!
     const pages = root.querySelectorAll('.vq-page-strip span')
+    const reveal = selectionRail(root, signal)
     bindPager({
       nav, hashPrefix: 'C33-', links: Array.from(nav.querySelectorAll('a[href]')),
       viewport: root.querySelector<HTMLElement>('.vq-page-content')!,
       previous: nav.querySelector('a')!, next: nav.querySelector<HTMLAnchorElement>('a:last-child')!,
-      show: page => { output.value = pages[page - 1]!.textContent! },
+      show: page => {
+        output.value = pages[page - 1]!.textContent!
+        reveal()
+      },
     }, signal)
   },
 }

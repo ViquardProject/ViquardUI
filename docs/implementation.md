@@ -1,4 +1,4 @@
-# 74 组组件与测试
+# 78 组组件与测试
 
 [文档](README.md) · [画廊操作](gallery/README.md) · [安装与调用](usage.md) · [源码](design/sources.md) · [工作包](delivery.md#follow-up)
 
@@ -36,7 +36,7 @@
 | [C12](../index.html#C12) 工具栏 | WP04、WP05 | 重命名、提交、撤回、更多命令 | 补验证 | 三至二至一再复原，途中反向或移除来源 | [nav](../tests/nav.browser.mjs) |
 | [C13](../index.html#C13) 侧栏与抽屉 | WP03 | 常驻、窄容器抽屉、单份导航 | 补验证 | 大字号跨阈值往返，保留手动折叠和当前项 | [sidebar](../tests/sidebar.browser.mjs) |
 | [C14](../index.html#C14) 折叠目录 | WP03 | 原生折叠、选择和中途反向、[键盘树与延迟子级](../index.html?example=C14) | 已接入变体 | 完整树单一入口、父子方向键与虚拟行焦点 | [layer-variants](../tests/layer-variants.browser.mjs) |
-| [C15](../index.html#C15) 搜索栏 | WP03 | 展开、清除、取消、本地过滤、[搜索展开接异步补全](../index.html?example=C15) | 已接入联动 | 与补全联动，组字或关闭后旧结果不能夺焦 | [control-variants](../tests/control-variants.browser.mjs) |
+| [C15](../index.html#C15) 搜索栏 | WP03 | [五种布局和焦点保持](../tests/search.browser.mjs)、清除、取消、本地过滤、[搜索展开接异步补全](../index.html?example=C15) | 已接入联动 | 与补全联动，组字或关闭后旧结果不能夺焦 | [control-variants](../tests/control-variants.browser.mjs) |
 | [C16](../index.html#C16) 迷你播放器 | WP03 | 播放、切歌、进度、滚动收展 | 复测 | 默认档滚动中展开再收回，分开记录前次压力和本次降档 | [platform](../tests/platform.browser.mjs) |
 | [C17](../index.html#C17) 列表与详情 | WP03 | 同步路由、返回、位置恢复、[双栏与异步请求](../index.html?example=C17) | 已接入变体 | 慢加载可返回，晚到响应不能重写标题和焦点 | [layer-variants](../tests/layer-variants.browser.mjs) |
 | [C18](../index.html#C18) 滚动边缘 | WP03 | 原生滚动、受控行投影、撤销授权 | 补验证 | 嵌套滚动、放大末行、复用行后无旧字影 | [scroll-refraction](../tests/scroll-refraction.browser.mjs) |
@@ -132,12 +132,16 @@
 | [C72](../index.html#C72) 操作引导 | WP07 | 步骤按钮和局部说明，逐步推进或直接选中，Esc 退出 | 复测 | 退出后可从头开始 | [collection](../tests/collection.browser.mjs) |
 
 <a id="c73"></a>
-## C73–C74 表单工具
+## C73–C78 表单工具与信息展示
 
 | 组件 | 实施工作包 | 当前示例 | 实施状态 | 重点验收 | 测试入口 |
 | --- | --- | --- | --- | --- | --- |
 | [C73](../index.html#C73) 文字配色对比度 | WP06 | 交换文字和底色，自动挑选字色 | 补验证 | 临界比值按原始精度计算，交换后数值不变 | [utilities](../tests/utilities.browser.mjs) |
 | [C74](../index.html#C74) 每周重复 | WP06 | 日期多选、三次预览与 RRULE、[外层禁用与复位](../tests/component-state.browser.mjs) | 补验证 | 跨月、闰年和表单复位，空选择清除规则 | [utilities](../tests/utilities.browser.mjs) |
+| [C75](../index.html#C75) 标签 | WP06 | 状态、选择、移除、按原顺序撤销和自适应收纳 | 补验证 | 读屏复核多次删除后的播报与焦点 | [tags](../tests/tags.browser.mjs) |
+| [C76](../index.html#C76) 步骤条 | WP06 | 当前步骤、完成状态、返回与纵排 | 补验证 | 大字号下反向跳转时跟踪指示环 | [steps](../tests/steps.browser.mjs) |
+| [C77](../index.html#C77) 行内警告 | WP06 | 状态提示、展开详情、关闭和恢复 | 补验证 | 在读屏环境检查消息优先级及重复播报 | [alert](../tests/alert.browser.mjs) |
+| [C78](../index.html#C78) 详情列表 | WP06 | 主次信息折叠、复制确认和失败恢复 | 补验证 | 触屏复核复制被拒后手动选择路径 | [descriptions](../tests/descriptions.browser.mjs) |
 
 ## 公共能力
 
@@ -148,4 +152,4 @@
 
 组件包提供标记生成器、样式、行为和核心规则。路由、合成音频、示例文稿、上传和重试模拟仅在画廊内运行。选择文件不会上传。
 
-[C38–C74 接入示例](design/extended.md) · [C01–C37 采样范围](design/glass-coverage.md)
+[C38–C78 接入示例](design/extended.md) · [C01–C37 采样范围](design/glass-coverage.md)

@@ -80,6 +80,7 @@ function suggest(root: HTMLElement, signal: AbortSignal, region?: HTMLSelectElem
   const offline = part<HTMLInputElement>(root, '[type=checkbox]')
   const session = bindSuggestions({
     input, list: part(root,'[role=listbox]'), status, retry: part(root, '[data-retry]'),
+    ...(input.closest('form[role=search]') ? { bounds:part(root,'form[role=search]') } : {}),
     skipEmpty: !region, pending: '正在查询…', failed: '连接中断', empty: '未找到城市，请换个关键词',
     async query(term, task) {
       const choices = region ? locations[region.value] ?? [] : Object.values(locations).flat()
@@ -102,7 +103,7 @@ function suggest(root: HTMLElement, signal: AbortSignal, region?: HTMLSelectElem
 const search: Demo = {
   id: 'C15', title: '展开与补全', name: 'Search suggestions',
   html: `<div class="vq-nav vq-stack vq-nav-search lab-async">
-    ${button('search', '搜索城市', 'aria-expanded="false" aria-controls="city-search"')}
+    ${button('search', '搜索城市', 'aria-label="搜索城市" aria-expanded="false" aria-controls="city-search"')}
     <form role="search" id="city-search" hidden aria-label="城市">
       <div>${icon('search')}<input role="combobox" aria-expanded="false" aria-autocomplete="list"
         aria-controls="city-search-results" aria-label="搜索城市" placeholder="搜索城市" autocomplete="off">
@@ -116,7 +117,7 @@ const search: Demo = {
     searchBar(root, signal, value => { if (!value) session.close() }, () => {
       session.close()
       part<HTMLInputElement>(root, '[role=combobox]').value = ''
-    })
+    }, {mode:'bar'})
   },
 }
 

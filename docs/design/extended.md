@@ -1,4 +1,4 @@
-# C38–C74 表单、面板与内容组件
+# C38–C78 表单、面板与内容组件
 
 [文档](../README.md)
 
@@ -208,3 +208,50 @@ const { dates, rule } = weeklySchedule(['MO', 'WE', 'FR'], new Date(2028, 1, 28)
 ```
 
 `bindWeekdays(root, signal, update)` 读取带 `data-weekday` 的复选框，值为两位星期代码。快捷按钮的 `data-weekdays` 由空格分隔。表单复位或禁用单日会更新预览，空选择返回空规则和空日期数组。示例停用空的规则字段，以免提交无效值。返回日期的正午仅用于日历计算。写入日历时，宿主仍需指定开始时间和时区，详见 [RFC 5545 第 3.3.10 节](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.10)。
+
+## 标签与信息 C75–C78
+
+这四组通过 `@viquard/ui/components/data` 导出，样式使用完整的 `@viquard/ui/style.css`。组件离开页面时中止绑定所用的 `AbortController`。
+
+### 三档材质与反馈
+
+| 区域 | L0 基础 | L1 动效 | L2 光学 |
+| --- | --- | --- | --- |
+| 搜索栏（C15） | 清晰底色与焦点框，紧凑容器仍可呼出输入框 | 可中断的展开、返回与短距离位移 | 浮层按实际宽高申请模糊，额度不足时只保留窄边或实色面 |
+| 标签（C75） | 状态图标、勾号、删除按钮和剩余数 | 局部亮边，增删时相邻项平滑让位 | 已登记的画作可供边缘采样，正文前保留有色衬底 |
+| C76–C78 | 当前步骤、提示内容和详情值始终用 DOM 显示 | 当前标记、操作面和展开反馈随交互变化 | 增强当前标记与操作面的局部光泽，不在整段文字上叠加位移 |
+
+切换档位不替换表单控件。系统要求减少动态效果、降低透明度或启用强制配色时，画廊优先使用基础档。接入时保留原生焦点和文字，勿单独强开滤镜。浮层与画廊的阅读面共用[整页额度](../engineering/performance.md)，按实际像素比和每边三倍半径计算。先给交互中的浮层分配额度。画廊超出额度的阅读面保留边线、文字对比和已有的静态背景。
+
+### 标签
+
+用 `tagMarkup({ label:'已发布', tone:'success' })` 放置单个标签。可用的状态为 `neutral`、`info`、`success`、`warning` 和 `error`。状态文字本身要清楚，不能只靠颜色传达结果。可选标签用勾号表达选择，省略 `selected` 就只显示文字与状态图标。移除操作有独立按钮。`disabled` 同时禁用选择与移除。
+
+```ts
+import { tagsMarkup, bindTags } from '@viquard/ui/components/data'
+
+const life = new AbortController()
+const slot = document.getElementById('topics')!
+slot.innerHTML = tagsMarkup({
+  label: '作品标签',
+  limit: 3,
+  items: [
+    { label: '风光', value: 'landscape', selected: true, removable: true },
+    { label: '人像', value: 'portrait', selected: false, removable: true },
+    { label: '黑白', value: 'mono', selected: false },
+    { label: '已审核', tone: 'success' },
+  ]
+})
+const read = bindTags(slot.querySelector<HTMLElement>('.vq-tags')!, life.signal, state => {
+  console.log(state.selected)
+})
+console.log(read().values)
+```
+
+不设 `limit` 时全部换行显示。设定后，容器缩窄会减少初始显示数量，展开按钮显示剩余项数。隐藏的项仍参与选择。Delete 和退格键只移除焦点所在的可移除标签。撤销依次恢复最近删除的原节点，保留顺序和值。多语言文案可由 `tagsMarkup` 的第二个参数传入，保留 `{label}` 和 `{count}`。
+
+### 步骤条、行内警告与详情列表
+
+- [步骤条](../../apps/lab/steps.ts) 用有序列表容纳 `button[data-step]`，配合 `[data-step-prev]`、`[data-step-next]`。通过 `bindSteps({ root, index, change }, signal)` 绑定，从 0 开始计数。仅下一步解锁新位置，方向键、Home 与 End 可返回已到达的位置。真实表单的校验由宿主负责。
+- [行内警告](../../apps/lab/alert.ts) 用 `alertMarkup(options, copy)` 配合 `bindAlert(root, signal)`。可设置 `info`、`success`、`warning`、`error` 四种语气，按需配置详情文字、默认展开和关闭入口。关闭后可以恢复消息。
+- [详情列表](../../apps/lab/descriptions.ts) 用 `descriptionsMarkup({ title, items, secondary }, copy)` 生成描述列表，通过 `bindDescriptions(root, signal)` 绑定。每项传入 `label`、`value`，按需设置 `copyable`。只有用户点复制按钮才请求写入剪贴板。复制失败时仍可选择值。

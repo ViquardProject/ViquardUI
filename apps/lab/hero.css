@@ -194,3 +194,11 @@
 .lab-reading { display:block; position:absolute; inset:0; pointer-events:none; transform:scale(calc(1.04 + var(--lab-lift,0) * .16)); }
 #lab-lens[data-free] .lab-return { background: var(--lab-bg); }
 #lab-lens[data-free] .lab-lens-skin { clip-path: circle(50%); }
+
+/* No mirror or displaced text survives the loss of the material tier. */
+:root:is([data-tier=L0],[data-motion=reduce]) #lab-lens[data-free] .lab-lens-skin {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vq-ink), inset 0 0 0 2px var(--vq-surface);
+  transition: none;
+}
+:root:is([data-tier=L0],[data-motion=reduce]) #lab-lens[data-free] .lab-lens-skin::before { display: none; }

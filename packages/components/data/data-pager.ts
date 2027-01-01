@@ -172,6 +172,8 @@ function navigation(config: Pages, view: Controller, signal: AbortSignal) {
   function down(event: PointerEvent) {
     if (!event.isPrimary || event.button || modified(event) || cancel) return
     suppress = false
+    touchTarget = undefined
+    if (event.target instanceof Element && event.target.closest('.vq-page-edge')) return
     const area = event.currentTarget === nav ? nav : viewport!
     const gesture = projection(config, view, event, area, direction(), area === nav ? pull : undefined)
     touchTarget = event.pointerType === 'touch' ? gesture?.tap : undefined

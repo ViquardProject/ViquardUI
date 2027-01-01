@@ -1,3 +1,7 @@
+import { tagsRecipe } from './tags.js'
+import { stepsRecipe } from './steps.js'
+import { alertRecipe } from './alert.js'
+import { descriptionsRecipe } from './descriptions.js'
 import { tabMotion } from '../../packages/dom/transitions.js'
 import { utilityRecipes } from './utilities.js'
 import type { mountGallery } from './examples.js'
@@ -13,7 +17,8 @@ import { refreshPaper, selectPaper } from './preview-paper.js'
 import { artwork } from './studio-parts.js'
 import { codeView, initialStyles, parseOptions, scopedStyles, selectValue } from './playground-code.js'
 
-const recipes = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection, ...utilityRecipes }
+const recipes: Record<string,Recipe> = { ...controls, ...navigation, ...data, ...fields, ...surfaces, ...collection, ...utilityRecipes,
+  C75:tagsRecipe, C76:stepsRecipe, C77:alertRecipe, C78:descriptionsRecipe }
 const get = (key: string) => document.getElementById('lab-' + key)!
 type Tab = 'json' | 'css'
 interface Draft {

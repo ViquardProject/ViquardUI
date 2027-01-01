@@ -1,6 +1,6 @@
 import { galleryViewport } from './viewport.js'
 import { galleryDesign } from './design.js'
-import { galleryMotion, edgeMotion, searchMotion } from './reflow.js'
+import { galleryMotion, edgeMotion } from './reflow.js'
 import { motionPlan } from '../../packages/dom/transitions.js'
 import { seatCurve, revealCurve } from '../../packages/tokens/timing.js'
 import { chrome } from './chrome.js'
@@ -9,7 +9,8 @@ import { backdropLens, bindSpecular, bindRadiance } from '../../packages/compone
 import { accents } from './palette.js'
 import { demos } from './demos.js'
 import { catalog } from './studio-catalog.js'
-import { suggestions, setupScenes } from './studio.js'
+import { setupScenes } from './studio.js'
+import { gallerySearch } from './gallery-search.js'
 import { groups } from './gallery.js'
 import { installLens } from './lens.js'
 import { settingGlass } from './setting-glass.js'
@@ -157,43 +158,16 @@ function selection() {
   }
 }
 
-function searchLabels(items: HTMLElement[]) {
-  const aliases: Record<string, string> = { C01:'收藏 主操作', C02:'标签过滤 filter', C03:'通知 toggle', C04:'音量 拖动', C05:'亮度 区间',
-    C06:'数字 加减 spinbutton', C07:'复选 单选 半选 勾选', C08:'周期 分组', C09:'选项卡',
-    C10: '底部导航 顶部导航', C11:'路径 返回 顶部栏', C12:'分享 重命名', C14:'目录树 details',
-    C15:'查找', C16:'音频 音乐', C17:'主从页面 返回', C18:'固定表头', C19:'子菜单 右键 长按',
-    C20:'弹出框', C21:'帮助', C22:'弹窗 删除 alert modal', C24:'昵称 密码 备注 多行 文本框 input password textarea',
-    C25:'城市 拼音 地区 自动完成 下拉框 select autocomplete', C26:'日历 时分 日期范围 calendar time',
-    C27:'文件 上传 图片 upload', C28:'等待 取消 缩略图 骨架 loading', C29:'归档 消息',
-    C30:'离线 空态 失败 错误 权限 retry', C31:'文档 选中行', C32:'表头 列宽 排序 文件 筛选 搜索 多选 行距 sort', C33:'上一页 下一页 圆点',
-    C34:'分栏 比例 分隔条 resize', C35:'移动 章节 拖放 drag', C36:'加粗 斜体 下划线 格式 工具栏',
-    C73:'字色 文字颜色 背景色 WCAG AA 配色 对比度 contrast', C74:'重复日程 工作日 周末 RRULE 日历 预约 recurrence', C37: '胶囊 融合 分离 更多 玻璃 toolbar liquid glass menu',
-    C23: '底部面板 弹出选择器 sheet popover', C13:'侧边栏 drawer sidebar 抽屉',
-    C38:'OTP 一次性密码 短信校验码', C39:'tag 标签编辑', C40:'星级 打分', C41:'取色器 拾色器 色板 调色板 选色 HEX HSV HSB 色相',
-    C42:'时间选择器 滚筒', C43:'多项选择 多选框', C44:'换算器', C45:'穿梭框', C46:'预约时间',
-    C47:'成员列表 用户组', C48:'级联选择器 省市区 cascader', C49:'安全度', C50:'抽屉 bottom drawer',
-    C51:'操作菜单', C52:'快捷命令 全局搜索', C53:'分享菜单', C54:'通知栏', C55:'步骤条 步进向导',
-    C56:'跑马灯 走马灯 swiper', C57:'悬浮按钮 FAB', C58:'程序坞', C59:'大图 图片查看器 lightbox',
-    C60:'折叠面板', C61:'右侧栏 属性面板', C62:'侧边栏 sidebar 折叠导航', C63:'角标 红点 未读',
-    C64:'物流 进度', C65:'目录树 树选择器', C66:'聊天 气泡 消息 chat', C67:'旋转控制 knob',
-    C68:'折线图 数据可视化', C69:'计时器 timer', C70:'代码复制', C71:'前后对照 图片比较 before after',
-    C72:'新手引导 漫游 onboarding' }
-  return items.map(item => (item.id + ' ' + item.querySelector('h3')!.textContent + ' ' +
-    (aliases[item.id] ?? '') + exampleKeywords(item.id)).toLowerCase())
-}
-
-function applyFilter(items: HTMLElement[], labels: string[], query: string, active: number) {
+function applyFilter(items: HTMLElement[], results: Set<string> | undefined, active: number) {
   const sections = document.querySelectorAll<HTMLElement>('.lab-section')
-  const together = active === -2 || query === '变体与联动'
+  const together = active === -2 || search.value.trim() === '变体与联动'
   get('main').toggleAttribute('data-examples', together)
   const group = groups[active]
-  let count = 0
-  items.forEach((el, i) => {
-    const matches = together ? !!exampleKeywords(el.id) : labels[i]!.includes(query)
+  items.forEach(el => {
+    const matches = together ? !!exampleKeywords(el.id) : (!results || results.has(el.id))
     const hidden = !matches || (!!group && !group.ids.includes(Number(el.id.slice(1))))
     el.toggleAttribute('hidden', hidden)
     if (together && matches) el.dispatchEvent(new Event('lab-example'))
-    if (!hidden) count++
   })
   sections.forEach(el => {
     const visible = el.querySelectorAll('.lab-card:not([hidden])').length
@@ -201,7 +175,6 @@ function applyFilter(items: HTMLElement[], labels: string[], query: string, acti
     const total = el.querySelector('h2 small')!
     if (total.textContent !== String(visible)) total.textContent = String(visible)
   })
-  return count
 }
 
 function syncCategory(categories: NodeListOf<HTMLElement>, active: number) {
@@ -216,7 +189,6 @@ function syncCategory(categories: NodeListOf<HTMLElement>, active: number) {
 function filter() {
   let leaveEditor = () => {}
   const items = Array.from(document.querySelectorAll<HTMLElement>('.lab-card'))
-  const labels = searchLabels(items)
   const categories = document.querySelectorAll<HTMLElement>('#lab-sidebar [data-group]')
   const specimen = get('specimen') as HTMLInputElement
   let active = -1
@@ -240,14 +212,9 @@ function filter() {
   function refresh() {
     leaveEditor()
     leaveScene()
-    const query = search.value.trim().toLowerCase()
-    const count = applyFilter(items, labels, query, active)
+    applyFilter(items, control.render(), active)
     syncCategory(categories, active)
     showSpecimen()
-    search.parentElement!.classList.toggle('has-query', !!query)
-    get('erase').toggleAttribute('hidden', !search.value)
-    get('results').toggleAttribute('hidden', !query)
-    get('empty').toggleAttribute('hidden', suggestions(get('results'),query,count) + count > 0)
     window.scrollTo(0, 0)
   }
   const close = drawer()
@@ -256,7 +223,8 @@ function filter() {
   const showCard = (id: string) => { active = -1; search.value = id; apply() }
   catalog(signal, close, showCard)
   const reset = () => { active = -1; search.value = ''; apply() }
-  const leaveScene = setupScenes(get('main'),signal,select,close,reset)
+  const control = gallerySearch(search, demos, signal, close, () => { active = -1; apply() })
+  const leaveScene = setupScenes(get('main'),signal,select,close,reset,control.clear)
   // Native fragment scrolling measures the current box, including any
   // transform. Land at the real anchor even during a filter change.
   const start = directory(signal,close,()=>{active=-1;search.value='';arrange(refresh,true)})
@@ -265,57 +233,7 @@ function filter() {
     search.value = ''; close()
     select(el, refresh)
   }, { signal }))
-  search.addEventListener('input', () => { active = -1; apply() }, { signal })
-  get('clear').addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
-  searchControl(close, apply)
   return () => { leaveEditor = start(mountGallery(demos, search, signal, design)) }
-}
-
-function searchControl(close: () => void, apply: () => void) {
-  const toolbar = search.closest<HTMLElement>('.lab-toolbar')!
-  const shape=searchMotion(toolbar,signal)
-  const cancel = get('cancel-search')
-  const erase = get('erase')
-  search.parentElement!.addEventListener('click', event => {
-    if (event.target instanceof Element && !event.target.closest('input,button')) search.focus()
-  }, { signal })
-  erase.addEventListener('pointerdown', e => e.preventDefault(), { signal })
-  erase.addEventListener('click', () => { search.value = ''; apply(); search.focus() }, { signal })
-  const leave = () => {
-    shape(false)
-    search.value = ''
-    apply()
-    search.blur()
-  }
-  search.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing || !search.value.trim()) return
-    const result = document.querySelector<HTMLAnchorElement>('.lab-card:not([hidden]) .lab-source, #lab-results a')
-    if (!result) return
-    event.preventDefault()
-    shape(false)
-    result.click()
-  }, { signal })
-  search.addEventListener('focus', () => shape(true), { signal })
-  toolbar.addEventListener('focusout', e => {
-    if (e.relatedTarget !== search && e.relatedTarget !== cancel && e.relatedTarget !== erase) shape(false)
-  }, { signal })
-  cancel.addEventListener('pointerdown', e => e.preventDefault(), { signal })
-  cancel.addEventListener('click', () => { leave(); get('open').focus({ preventScroll: true }) }, { signal })
-  document.addEventListener('keydown', e => {
-    if (e.isComposing || e.defaultPrevented || get('workbench').hasAttribute('data-zoom')) return
-    if ((e.target === search || e.target === cancel || e.target === erase) && e.key === 'Escape') {
-      e.preventDefault()
-      leave()
-      return
-    }
-    if (e.key !== '/' || e.altKey || e.metaKey || e.ctrlKey) return
-    if (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')) return
-    if (document.querySelector('dialog[open],[aria-modal=true]')) return
-    e.preventDefault()
-    close()
-    if (get('main').dataset.scene) get('sidebar').querySelector<HTMLElement>('[data-group="-1"]')!.click()
-    search.focus()
-  }, { signal })
 }
 
 const design=galleryDesign(signal)

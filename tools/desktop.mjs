@@ -10,7 +10,7 @@ const colorScheme=process.env.DESKTOP_THEME||'dark'
 const origin='http://localhost:3000/'
 const png={name:'Coast.png',mimeType:'image/png',buffer:Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')}
-const expected=Array.from({length:74},(_,i)=>'C'+String(i+1).padStart(2,'0'))
+const expected=Array.from({length:78},(_,i)=>'C'+String(i+1).padStart(2,'0'))
 assert.deepEqual(scenes.map(c=>c.id),expected)
 assert(['light','dark'].includes(colorScheme)&&width>=960)
 const request=process.argv.slice(2)

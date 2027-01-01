@@ -1,18 +1,8 @@
 import { motionPlan } from '../../dom/transitions.js'
 import { afterControlReset } from '../shared/field-reset.js'
-import { motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { play } from '../shared/value-motion.js'
+import { motionAllowed } from '../../dom/preferences.js'
 import { seatCurve, revealCurve } from '../../tokens/timing.js'
-
-function play(el:HTMLElement, keys:Keyframe[], duration:number, easing:string, signal:AbortSignal, end?:()=>void) {
-  const a=el.animate(keys,{duration,easing})
-  a.id='vq-value'
-  const stop=()=>a.cancel()
-  signal.addEventListener('abort',stop,{once:true})
-  const clear=()=>{ signal.removeEventListener('abort',stop); end?.() }
-  void a.finished.then(clear,clear)
-  watchMotion(a)
-  return a
-}
 
 export function roll(input:HTMLInputElement,direction:number,signal:AbortSignal) {
   if(!input.animate || !motionAllowed() || signal.aborted) return
@@ -26,24 +16,6 @@ export function roll(input:HTMLInputElement,direction:number,signal:AbortSignal)
   if(active)keys.push({translate:'0 '+direction*.084+'em',opacity:.92,scale:'1 .97',offset:.34})
   keys.push({translate:'0 0',opacity:1,scale:'1 1'})
   play(input,keys,active?133:171,active?seatCurve:revealCurve,signal)
-}
-
-// Only the material footprint lingers. The removed button leaves the focus
-// order and the accessibility tree immediately, with no copied caption.
-export function shrinkChip(chip:HTMLElement,signal:AbortSignal) {
-  if(!chip.animate || !motionAllowed() || signal.aborted)return
-  const rect=chip.getBoundingClientRect()
-  if(!rect.width || !rect.height)return
-  const rim=document.createElement('i')
-  rim.className='vq-chip-retreat'
-  rim.setAttribute('aria-hidden','true')
-  Object.assign(rim.style,{position:'absolute',pointerEvents:'none',width:rect.width+'px',height:rect.height+'px',left:'0',top:'0'})
-  chip.after(rim)
-  const base=rim.getBoundingClientRect()
-  rim.style.left=rect.left-base.left+'px'
-  rim.style.top=rect.top-base.top+'px'
-  play(rim,[{scale:'1',opacity:.89},{scale:'.61 .86',opacity:.45,offset:.47},
-    {scale:'.25 .36',opacity:0}],158,seatCurve,signal,()=>rim.remove())
 }
 
 // Only the ink travels. Keep both native radios, their labels and their

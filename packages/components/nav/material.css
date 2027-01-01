@@ -1,3 +1,10 @@
+/* Keep the cached map inert when a live page leaves L2. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root[data-tier=L2]:not([data-solid=true],[data-motion=reduce],[data-contrast=true]) {
+    --vq-bend: var(--vq-pane-map,);
+  }
+}
+
 /* Some WebKit and Gecko compositors advertise blur while leaving a sharp
  * backdrop in a top-layer window. Keep the reading area independent of that pass. */
 @supports (-webkit-backdrop-filter: blur(1px)) or (-moz-appearance: none) {

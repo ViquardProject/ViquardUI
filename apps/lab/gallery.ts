@@ -15,7 +15,8 @@ export const groups = [
   { title: '数据与编辑', icon: 'table', ids: [31, 32, 33, 34, 35, 36] },
   { title: '选择与填写', icon: 'list', ids: [38,39,40,41,42,43,44,45,46,47,48,49] },
   { title: '面板与快捷操作', icon: 'folder', ids: [50,51,52,53,54,55,56,57,58,59,60,61] },
-  { title: '内容与协作', icon: 'image', ids: [62,63,64,65,66,67,68,69,70,71,72] }
+  { title: '内容与协作', icon: 'image', ids: [62,63,64,65,66,67,68,69,70,71,72] },
+  { title: '标签与信息', icon: 'info', ids: [75,76,77,78] }
 ]
 
 function printFor(id:string) {
@@ -82,7 +83,9 @@ function header() {
       <button type="button" class="vq-action vq-crystal" data-glass="control" id="lab-showcase" aria-haspopup="dialog">
         ${icon('drop',18)}Liquid Glass</button>
       <div class="lab-search vq-search-field vq-crystal" data-glass="control">${icon('search', 18)}
-        <input type="search" id="lab-search" placeholder="搜索组件" aria-label="搜索组件" autocomplete="off" aria-keyshortcuts="/">
+        <i class="lab-search-rim" aria-hidden="true"></i>
+        <input type="search" id="lab-search" placeholder="搜索组件" aria-label="搜索组件和场景" autocomplete="off" aria-keyshortcuts="/"
+          enterkeyhint="search" role="combobox" aria-controls="lab-matches" aria-autocomplete="list" aria-expanded="false" aria-describedby="lab-search-help">
         <button type="button" class="vq-action" data-clear id="lab-erase" aria-label="清除搜索" hidden>${icon('x', 15)}</button>
         <kbd>/</kbd>
       </div>
@@ -172,8 +175,13 @@ export function gallery(demos: Demo[]) {
   return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至主要内容</a>
     ${sidebar(lookup)}<main id="lab-main">
       ${header()}<section id="lab-studio" tabindex="-1" aria-labelledby="lab-title" hidden></section>${hero()}${playground()}
-      <p id="lab-results" role="status" hidden></p>
+      <div id="lab-results" hidden>
+        <div class="lab-search-summary"><span id="lab-count" role="status" aria-atomic="true"></span>
+          <span id="lab-search-help">↑ ↓ 选择，回车打开</span></div>
+        <div id="lab-matches" role="listbox" aria-label="组件和场景" hidden></div>
+      </div>
       ${body.join('')}
-      <div id="lab-empty" hidden>没有匹配的组件或场景<button id="lab-clear" class="vq-btn">清除搜索</button></div>
+      <div id="lab-empty" hidden>没有匹配的组件或场景<small>试试编号 C04、名称 Slider 或分类「操作与调节」</small>
+        <button id="lab-clear" class="vq-btn">清除搜索</button></div>
     </main>`
 }

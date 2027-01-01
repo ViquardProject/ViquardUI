@@ -1,0 +1,131 @@
+.vq-alert {
+  container: alert / inline-size;
+  width: min(100%, 24rem);
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: var(--vq-body)/var(--vq-leading) var(--vq-font);
+  --alert-color: var(--vq-accent);
+}
+.vq-alert[data-alert-tone=success] { --alert-color: #106a46; }
+.vq-alert[data-alert-tone=warning] { --alert-color: #8d4c04; }
+.vq-alert[data-alert-tone=error] { --alert-color: #b32634; }
+[data-theme=dark] .vq-alert[data-alert-tone=success] { --alert-color: #64dfa4; }
+[data-theme=dark] .vq-alert[data-alert-tone=warning] { --alert-color: #ffbf6d; }
+[data-theme=dark] .vq-alert[data-alert-tone=error] { --alert-color: #ff929b; }
+.vq-alert button[hidden], .vq-alert [data-alert-body][hidden] { display: none; }
+.vq-alert [data-alert-body] {
+  box-sizing: border-box;
+  position: relative;
+  padding: 9px 16px 13px;
+  --vq-film-color: color-mix(in srgb, var(--alert-color) 5%, var(--vq-surface));
+  --vq-body-tint: calc(90% + 9% * var(--vq-glass-tint,.5));
+}
+/* The registered rim may cross a dark or bright print. Body text
+   remains paired with the tinted reading surface in either case. */
+.vq-alert [data-alert-body] > :is([role],details) { color: var(--theme-ink,var(--vq-ink)); }
+.vq-alert p { margin: 0; white-space: pre-line; }
+.vq-alert strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--vq-title);
+  font-weight: var(--vq-semibold);
+  line-height: var(--vq-tight);
+}
+.vq-alert :is(.vq-alert-state,button,summary) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font: inherit;
+}
+.vq-alert .vq-alert-state {
+  font-size: var(--vq-subhead);
+  color: color-mix(in srgb,var(--alert-color) 90%,var(--theme-ink,var(--vq-ink)));
+}
+.vq-alert [data-alert-body]:has([data-alert-dismiss]:not([hidden])) .vq-alert-state { padding-inline-end: 40px; }
+.vq-alert svg { flex: none; }
+.vq-alert :is(button,summary) {
+  box-sizing: border-box;
+  max-width: 100%;
+  width: fit-content;
+  cursor: pointer;
+  border: 0;
+  color: var(--vq-accent);
+  overflow-wrap: anywhere;
+  border-radius: var(--vq-field-radius);
+  -webkit-tap-highlight-color: transparent;
+}
+.vq-alert [data-alert-dismiss] {
+  position: absolute;
+  inset-block-start: 9px;
+  inset-inline-end: 6px;
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--theme-ink,var(--vq-ink));
+  background: transparent;
+}
+.vq-alert [data-alert-restore] { margin-inline: auto; padding: 5px 14px; border-radius: 44px; }
+.vq-alert summary {
+  list-style: none;
+  padding-inline: 8px;
+  margin-inline-start: -8px;
+  color: color-mix(in srgb,var(--vq-accent) 84%,var(--theme-ink,var(--vq-ink)));
+}
+.vq-alert summary::-webkit-details-marker { display: none; }
+.vq-alert [open] summary svg { transform: rotate(180deg); }
+.vq-alert details p {
+  font-size: var(--vq-subhead);
+  padding-block: 8px 2px;
+  border-block-start: 1px solid var(--vq-contour);
+}
+.vq-alert :is(button,summary):focus-visible { outline: 2px solid var(--vq-accent); outline-offset: 1px; }
+.vq-alert [data-alert-body] :is(button,summary):active {
+  background-color: var(--vq-press-fill);
+  box-shadow: var(--alert-lip,none);
+}
+.vq-alert [data-alert-restore]:active { box-shadow: inset 0 0 0 1px currentColor, inset 0 0 0 30px var(--vq-press-fill); }
+@media (hover:hover) and (pointer:fine) {
+  .vq-alert [data-alert-body] :is(button,summary):hover:not(:active) {
+    background-color: var(--vq-hover-fill);
+    box-shadow: var(--alert-lip,none);
+  }
+  .vq-alert [data-alert-restore]:hover:not(:active) { text-decoration: underline; }
+}
+@container alert (width < 12rem) {
+  .vq-alert [data-alert-body] { padding-inline: 11px; }
+  .vq-alert [data-alert-restore] { padding-inline: 10px; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-alert {
+    --alert-time: var(--vq-select,160ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+    --alert-press: .87;
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-alert [data-vq-shine] {
+    --alert-lip: var(--vq-coat-inlay,var(--vq-lip,none));
+  }
+  .vq-alert :is(button,summary) {
+    transition: background-color var(--alert-time,0s), box-shadow var(--alert-time,0s);
+  }
+  .vq-alert summary svg { transition: transform var(--alert-time,0s); }
+  .vq-alert button svg { transition: scale var(--alert-time,0s); }
+  .vq-alert button:active svg { scale: var(--alert-press,none); }
+  /* Native details owns open and focus. Browsers without intrinsic size
+     interpolation still disclose the complete text synchronously. */
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .vq-alert details::details-content {
+      interpolate-size: allow-keywords;
+      transition: block-size var(--alert-time,0s), content-visibility var(--alert-time,0s) allow-discrete;
+      overflow: clip;
+      block-size: 0;
+    }
+    .vq-alert details[open]::details-content { block-size: auto; }
+  }
+}
+[data-contrast=true] .vq-alert .vq-alert-state { color: var(--vq-ink); }
+@media (forced-colors:active) {
+  .vq-alert [data-alert-body], .vq-alert button { border: 1px solid; }
+  .vq-alert :is(button,summary):active { outline: 2px solid Highlight; outline-offset: -3px; }
+}

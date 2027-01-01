@@ -1,3 +1,7 @@
+export { tagMarkup, tagsMarkup, bindTags, type TagOptions, type TagGroupOptions, type TagState } from './data/tags.js'
+export { bindSteps, type StepsView } from './data/steps.js'
+export { alertMarkup, bindAlert, type AlertOptions, type AlertCopy } from './data/alert.js'
+export { descriptionsMarkup, bindDescriptions, type DescriptionsOptions, type DescriptionItem } from './data/descriptions.js'
 export { bindWeekdays, weeklySchedule, weekCodes, type Weekday, type WeeklySchedule } from "./data/data-week.js"
 import { symbolTransfer } from './data/data-transfer.js'
 import { listen } from './data/data-events.js'

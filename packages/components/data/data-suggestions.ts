@@ -12,6 +12,11 @@ export interface Suggestions {
   retry?: HTMLButtonElement
   pending?: string
   skipEmpty?: boolean
+  /** Optional stable frame for a field with trailing actions. */
+  bounds?: HTMLElement
+  /** Let a document search commit its first match directly. */
+  pickFirst?: boolean
+  onEscape?: () => void
   query: (term: string, signal: AbortSignal) => Promise<readonly string[]>
   commit: (name: string) => void
 }
@@ -55,7 +60,7 @@ function suggestionMotion(list: HTMLElement, signal: AbortSignal) {
 export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
   const { input, list, status, retry } = config
   const resize = suggestionMotion(list,signal)
-  const panel = choicePanel(input, list, signal, () => close())
+  const panel = choicePanel(input, list, signal, () => close(), config.bounds)
   let items: HTMLElement[] = [], selected = -1, queued = 0
   let request: AbortController | undefined
   let term: string | undefined
@@ -95,7 +100,7 @@ export function bindSuggestions(config: Suggestions, signal: AbortSignal) {
     })
   }
   connectSuggestions(config, signal, {
-    close: () => close(), search, active: () => items[selected],
+    close: () => close(), search, active: () => items[selected] ?? (config.pickFirst ? items[0] : undefined),
     select: item => {
       if (blocked() || term !== input.value || !(item instanceof HTMLElement) || !items.includes(item)) return
       input.value = item.textContent ?? ''
@@ -148,7 +153,7 @@ interface Actions {
   hasResults: () => boolean
 }
 
-function connectSuggestions({ input, list, retry }: Suggestions, signal: AbortSignal, actions: Actions) {
+function connectSuggestions({ input, list, retry, onEscape }: Suggestions, signal: AbortSignal, actions: Actions) {
   const { close, search, select, compose, active } = actions
   listen(signal, input, 'compositionstart', () => { compose(true); close() })
   listen(signal, input, 'compositionend', () => { compose(false); search() })
@@ -164,7 +169,10 @@ function connectSuggestions({ input, list, retry }: Suggestions, signal: AbortSi
     if (event.altKey && event.key === 'ArrowDown') search()
     else if (event.altKey && event.key === 'ArrowUp' && actions.hasResults()) close()
     else if (event.altKey) return
-    else if (event.key === 'Escape' && actions.hasResults()) close()
+    else if (event.key === 'Escape' && actions.hasResults()) {
+      close()
+      onEscape?.()
+    }
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') search(event.key === 'ArrowDown' ? 1 : -1)
     else if (event.key === 'Enter' && active()) select(active()!)
     else return

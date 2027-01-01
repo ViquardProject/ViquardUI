@@ -19,6 +19,7 @@
 @import "./nav/menu-material.css";
 @import "./nav/nav-icon.css";
 @import "./nav/nav-handoff.css";
+@import "./nav/nav-search.css";
 
 .vq-nav-scroll {
   overflow: auto;

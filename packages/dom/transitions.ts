@@ -142,22 +142,33 @@ function childTransform(scale: number, p: number, compensated: boolean, width = 
  * typography at 1x and continue from the current width on a reversal. */
 export function fieldMotion(signal: AbortSignal) {
   const run = group(signal)
-  return (from: HTMLElement, to: HTMLElement, swap: () => void) => {
+  function change(from: HTMLElement, to: HTMLElement, swap: () => void, detached = false) {
     if (!enabled() || signal.aborted || !to.animate) { run.stop(); return swap() }
-    const start = from.getBoundingClientRect()
+    const start = detached ? undefined : from.getBoundingClientRect()
     run.stop()
     swap()
+    if (!start) {
+      if (enabled() && !signal.aborted) run.play(to, { opacity:.72 }, { opacity:1 }, undefined, adaptive.fade)
+      return
+    }
     const end = to.getBoundingClientRect()
     if (signal.aborted || !enabled() || !visibleBox(start) || !visibleBox(end)) return
     const x = start.left - end.left + (start.width - end.width) / 2
     const y = start.top - end.top + (start.height - end.height) / 2
     const scale = start.width / end.width
+    // A detached search surface may be across the viewport. Do not pan
+    // live text over intervening controls or stretch it out of an icon.
+    if (Math.abs(y) > 64 || Math.abs(x) > 320 || scale < .25 || scale > 4) {
+      run.play(to, { opacity: .72 }, { opacity: 1 }, undefined, adaptive.fade)
+      return
+    }
     run.play(to, { transform: `translate(${x}px,${y}px) scaleX(${scale})` }, { transform: 'none' })
     const frames = compensate(scale,1,0,0,1)
     for (const child of to.children) {
       if (!child.hasAttribute('hidden')) run.play(child, {}, {}, frames)
     }
   }
+  return Object.assign(change, { stop: run.stop })
 }
 
 // A sibling optical surface can follow the same animation clock. Reuse

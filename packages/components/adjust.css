@@ -31,7 +31,7 @@
   gap: 8px;
 }
 .vq-adjust-switch, .vq-adjust-header { justify-content: space-between; }
-.vq-adjust-header { flex-wrap: wrap; }
+.vq-adjust-header, .vq-adjust-edit { flex-wrap: wrap; }
 .vq-adjust-header svg { color: var(--vq-muted); }
 .vq-adjust .vq-adjust-edit { display: none; }
 .vq-adjust[data-bound] .vq-adjust-edit { display: flex; max-width: 100%; min-width: 0; gap: 6px; }
@@ -224,7 +224,9 @@
 [data-theme='dark'] .vq-adjust[data-equal='true'] .vq-adjust-slide[data-top]::after {
   color: #242425;
 }
-.vq-adjust-switch .vq-adjust-axis { flex: none; width: 63px; }
+/* The transparent 23px travel box extends 3px past the 63px hit area
+   at the far stop. Reserve it without masking the raised lens. */
+.vq-adjust-switch .vq-adjust-axis { flex: none; width: 63px; margin-inline-end: 3px; }
 .vq-adjust-switch .vq-adjust-path {
   height: 28px;
   left: 20px;

@@ -51,7 +51,7 @@ async function run(browser, width, name, execute, extra = {}) {
     await page.goto(url)
     stages.load = Math.round(performance.now()-start)
     await page.waitForSelector('html[data-ready=true]')
-    assert.equal(await page.locator('.lab-card:visible').count(), 74)
+    assert.equal(await page.locator('.lab-card:visible').count(), 78)
     stages.ready = Math.round(performance.now()-start)
     if (name.endsWith('-1440')) console.log('First page ms',name,stages)
     await execute(page)

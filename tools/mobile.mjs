@@ -9,7 +9,7 @@ const width=Number(process.env.MOBILE_WIDTH||390)
 const height=Number(process.env.MOBILE_HEIGHT||844)
 const colorScheme=process.env.MOBILE_THEME||'dark'
 const only=process.argv.slice(2)
-assert.deepEqual(scenes.map(s=>s.id),Array.from({length:74},(_,i)=>'C'+String(i+1).padStart(2,'0')))
+assert.deepEqual(scenes.map(s=>s.id),Array.from({length:78},(_,i)=>'C'+String(i+1).padStart(2,'0')))
 assert(only.every(id=>scenes.some(s=>s.id===id)))
 const origin='http://localhost:3000/'
 const page=await readFile('dist/Liquid-Glass-Components.html')

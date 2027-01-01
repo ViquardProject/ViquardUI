@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+
+async function resize(stage, width) {
+  await stage.evaluate(async (el,width)=>{
+    el.style.inlineSize=width+'px'
+    el.style.maxInlineSize='none'
+    el.style.alignSelf='center'
+    el.scrollIntoView({behavior:'instant',block:'center'})
+    for(let i=0;i<4;i++) await new Promise(requestAnimationFrame)
+  },width)
+}
+
+export async function check(page) {
+  const card = page.locator('#C15')
+  const stage = card.locator('.lab-stage')
+  const field = card.locator('form input')
+  const trigger = card.locator('button[aria-controls=vq-searchbar]')
+  const list = card.locator('[role=listbox]')
+  const active = () => field.evaluate(el=>el===document.activeElement)
+  const mode = key => card.locator('[data-search-variant='+key+']')
+  await resize(stage,320)
+  await mode('panel').focus()
+  await page.keyboard.press('Tab')
+  assert(await active())
+  await field.fill('组件')
+  await field.dispatchEvent('compositionstart')
+  await field.press('Escape')
+  assert(await active())
+  assert.equal(await field.inputValue(),'组件')
+  await field.dispatchEvent('compositionend')
+  await list.waitFor()
+  await field.press('ArrowDown')
+  assert.equal(await field.getAttribute('aria-activedescendant'),await list.locator('li').first().getAttribute('id'))
+  await field.press('Enter')
+  assert.equal(await field.inputValue(),'组件接口')
+  assert.match(await card.locator('output').textContent(),/已选择/)
+  await field.evaluate(el=>el.setSelectionRange(1,3))
+  for(const width of [160,500,128,320]) {
+    await resize(stage,width)
+    const info = await field.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return {floating:el.form.hasAttribute('data-search-panel'),width:box.width,
+        range:[el.selectionStart,el.selectionEnd],value:el.value}
+    })
+    assert.equal(info.floating,width<240)
+    assert(info.width>95)
+    assert.equal(info.value,'组件接口')
+    assert.deepEqual(info.range,[1,3])
+    assert(await active())
+  }
+  await field.press('Escape')
+  assert(await trigger.evaluate(el=>el===document.activeElement))
+  await trigger.click()
+  assert.equal(await field.inputValue(),'组件接口')
+  await card.locator('button[data-clear]').click()
+  await list.locator('li').last().click()
+  assert.equal(await field.inputValue(),'测试计划')
+  assert(await card.locator('button[data-clear]').isVisible())
+  await field.press('Escape')
+  for(const name of ['field','bar','icon','panel','auto']) {
+    await mode(name).click()
+    if(name==='field') await field.click()
+    else await trigger.click()
+    await field.fill('材质')
+    await list.waitFor()
+    await field.press('Enter')
+    assert.equal(await field.inputValue(),'材质研究')
+    await card.locator('[data-cancel]').click()
+    assert.equal(await field.isVisible(),name==='field')
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+  }
+  await resize(stage,160)
+  await trigger.click()
+  await field.fill('无匹配项')
+  await card.locator('[data-find-status]').waitFor()
+  await field.fill('原型')
+  await list.waitFor()
+  await resize(stage,320)
+  await resize(stage,160)
+  await list.waitFor()
+  const bounds = await list.boundingBox()
+  assert(bounds && bounds.x>=0 && bounds.x+bounds.width<=page.viewportSize().width)
+  assert(bounds.y>=0 && bounds.y+bounds.height<=page.viewportSize().height)
+  await page.mouse.click(1,1)
+  await field.waitFor({state:'hidden'})
+  await list.waitFor({state:'hidden'})
+  assert.equal(await card.locator(':popover-open').count(),0)
+  await trigger.click()
+  await card.locator('.lab-reset').evaluate(el=>el.click())
+  assert.equal(await card.locator(':popover-open').count(),0)
+  assert.equal(await field.inputValue(),'')
+}

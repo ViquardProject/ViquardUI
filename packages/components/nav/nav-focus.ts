@@ -3,7 +3,7 @@ import { requestFrame, cancelFrame } from '../../dom/scheduler.js'
 import { reduced, watchPreferences } from '../../dom/preferences.js'
 import { reflection } from './nav-refraction.js'
 import { ScrollDensity } from '../../core/nav.js'
-import { fieldMotion, layoutMotion } from '../../dom/transitions.js'
+import { layoutMotion } from '../../dom/transitions.js'
 import { navigationLens, selectionTrack } from './nav-lens.js'
 import { unavailable } from './nav-gesture.js'
 
@@ -171,49 +171,4 @@ export function scrollBar(scroller: HTMLElement, bar: HTMLElement, signal: Abort
   }
   watchDensity(draw,signal)
   signal.addEventListener('abort', () => cancelFrame(scheduled), { once: true })
-}
-
-/** 查询、光标由输入元素持有。取消返回按钮，清除保留焦点。 */
-export function searchBar(root: HTMLElement, signal: AbortSignal,
-  report: (query: string) => void, onClose?: () => void): void {
-  const trigger = root.querySelector<HTMLButtonElement>('[aria-expanded]')
-  const form = root.querySelector<HTMLElement>('[role="search"]')
-  const input = form?.querySelector('input')
-  const clear = form?.querySelector<HTMLButtonElement>('[data-clear]')
-  const cancel = form?.querySelector<HTMLButtonElement>('[data-cancel]')
-  if (!trigger || !form || !input || !clear || !cancel) return
-  const swap = fieldMotion(signal)
-  const face = input.parentElement ?? form
-  let composing = false
-  const update = () => {
-    clear.hidden = !input.value
-    report(input.value)
-  }
-  const toggle = (open: boolean) => {
-    swap(open ? trigger : face, open ? face : trigger, () => {
-      trigger.hidden = open
-      form.hidden = !open
-      trigger.setAttribute('aria-expanded', String(open))
-      // Include the result line in the destination before measuring it.
-      if (open) update()
-      else onClose?.()
-    })
-    ;(open ? input : trigger).focus({ preventScroll: true })
-  }
-  trigger.addEventListener('click', () => toggle(true), { signal })
-  cancel.addEventListener('click', () => toggle(false), { signal })
-  clear.addEventListener('click', () => {
-    input.value = ''
-    input.focus()
-    update()
-  }, { signal })
-  input.addEventListener('compositionstart', () => { composing = true }, { signal })
-  input.addEventListener('compositionend', () => { composing = false; update() }, { signal })
-  input.addEventListener('input', () => { if (!composing) update() }, { signal })
-  form.addEventListener('submit', event => event.preventDefault(), { signal })
-  form.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.key !== 'Escape' || event.isComposing || composing || event.keyCode === 229) return
-    event.preventDefault()
-    toggle(false)
-  }, { signal })
 }
