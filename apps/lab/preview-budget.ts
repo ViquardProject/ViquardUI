@@ -33,10 +33,14 @@ function candidates(cards:Set<HTMLElement>) {
       if (face.tagName==='THEAD' && face.querySelector('[data-vq-pin]')) continue
       if (shared && face.tagName==='TH' && sheet.contains(face)) continue
       const box = face.getBoundingClientRect()
-      if (!box.width || !box.height || box.bottom<=0 || box.top>=innerHeight) continue
-      const priority = face.matches('th[data-vq-pin],.vq-glass-source') ||
-        (shared && face.classList.contains('vq-files')) ? 1 : 0
-      list.push({face,score:distance-priority*48,width:Math.ceil(box.width),height:Math.ceil(box.height)})
+      // A sticky heading can leave the viewport while its table remains
+      // visible. Keep its reservation until the card itself leaves so a
+      // reverse scroll does not expose unfiltered cells for one frame.
+      const heading = face.matches('thead th[data-vq-pin]')
+      if (!box.width || !box.height || (!heading && (box.bottom<=0 || box.top>=innerHeight))) continue
+      const priority = heading || face.matches('.vq-glass-source') || (shared && face.classList.contains('vq-files'))
+      const score = priority ? distance-innerHeight : distance
+      list.push({face,score,width:Math.ceil(box.width),height:Math.ceil(box.height)})
     }
   }
   return list.sort((a,b)=>a.score-b.score)

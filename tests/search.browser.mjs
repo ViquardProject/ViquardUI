@@ -67,8 +67,14 @@ export async function check(page) {
     await list.waitFor()
     await field.press('Enter')
     assert.equal(await field.inputValue(),'材质研究')
-    await card.locator('[data-cancel]').click()
-    assert.equal(await field.isVisible(),name==='field')
+    const cancel = card.locator('[data-cancel]')
+    // A final scroll notification from the outgoing list must not suppress
+    // a real click on the stationary button, including in popover mode.
+    await cancel.evaluate(el=>el.addEventListener('mousedown',()=>{
+      el.closest('.vq-nav-search').querySelector('[role=listbox]').dispatchEvent(new Event('scroll'))
+    },{once:true}))
+    await cancel.click()
+    assert.equal(await field.isVisible(),name==='field','field visibility after cancel in '+name+' mode')
     assert.equal(await trigger.getAttribute('aria-expanded'),'false','cancel in '+name+' mode')
   }
   await resize(stage,160)

@@ -124,11 +124,11 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
   // loss bubbles when explicit capture transfers to the parent button.
   el.addEventListener('lostpointercapture',event => { if (event.target === el) lost(event) },{signal})
   for (const key of ['blur','resize','pagehide']) window.addEventListener(key,cancel,{signal})
-  // A scroll into view can precede pointerdown but notify us after it.
-  // Only a new viewport displacement or a nested scroll cancels the press.
+  // Ignore late scroll-into-view notifications and scrolling siblings.
+  // Only the viewport or a scrolling ancestor can displace the button.
   const x = scrollX, y = scrollY
   document.addEventListener('scroll',event => {
-    if (event.target !== document || x !== scrollX || y !== scrollY) cancel()
+    if (event.target instanceof Element ? event.target.contains(el) : x !== scrollX || y !== scrollY) cancel()
   },options)
   document.addEventListener('visibilitychange',cancel,{signal})
   document.addEventListener('keydown',e => {
