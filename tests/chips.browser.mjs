@@ -102,9 +102,41 @@ async function click(page) {
   assert(await target.evaluate(el=>document.activeElement===el))
 }
 
+async function fold(page) {
+  // One chip per line. Read the start and the interrupted frame in the
+  // same task so no wall-clock delay can skip the fold on a slow phone.
+  const group = page.locator(row)
+  await group.evaluate(el => {
+    el.style.width = '128px'
+    el.style.boxSizing = 'content-box'
+    el.style.paddingBlock = '3.5px'
+    el.scrollIntoView({ block:'center', behavior:'instant' })
+    el.getAnimations({ subtree:true }).forEach(a => a.finish())
+  })
+  const [before, first, mid, again, end] = await group.evaluate(el => {
+    const height = () => el.getBoundingClientRect().height
+    const remove = () => {
+      el.querySelector('[data-remove]').click()
+      const fold = el.getAnimations().find(a => a.id === 'vq-chip-fold')
+      fold.pause()
+      fold.currentTime = 0
+      return fold
+    }
+    const before = height(), animation = remove(), first = height()
+    animation.currentTime = animation.effect.getTiming().duration / 2
+    const mid = height(), next = remove(), again = height()
+    next.finish()
+    return [before, first, mid, again, height()]
+  })
+  assert(Math.abs(first - before) < 1 && first > mid && mid > end)
+  assert(Math.abs(again - mid) < 1, 'A second removal must resume from the visible height')
+  assert(await group.evaluate(el => el === document.activeElement))
+}
+
 export async function check(page) {
   await page.locator('[data-grade=L1]').evaluate(el=>el.click())
   await crossed(page)
   await wrapped(page)
   await click(page)
+  await fold(page)
 }

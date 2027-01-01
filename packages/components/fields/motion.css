@@ -54,7 +54,8 @@
   pointer-events:none;
   position:absolute;
 }
-.vq-vf :is(.vf-lens,.vf-wheel i[data-lit]) {
+/* Keep the wheel's higher specificity off the moving selection lens. */
+.vq-vf .vf-lens, .vq-vf .vf-wheel i[data-lit] {
   z-index:3;
   border-radius:99px;
   background:color-mix(in srgb,var(--vf-fill) 39%,transparent);
@@ -83,6 +84,12 @@
   z-index:-1;
   opacity:1;
   background:var(--vf-selection,var(--vf-fill));
+}
+/* Keep the selection visible over photographs even at zero tint. Move
+   the same inset ring with the lens so there is only one active outline. */
+.vq-vf :is(.vf-days,.vf-address [role=radiogroup]):not([data-vf-slide]) [aria-checked=true],
+.vq-vf :is(.vf-days,.vf-address) .vf-lens {
+  box-shadow:inset 0 0 0 1.5px var(--vq-accent),var(--vf-edge),var(--vf-depth);
 }
 .vq-vf :is(.vf-pigments,.vf-people) .vf-lens { opacity:1; }
 .vq-vf .vf-times .vf-lens { background:transparent; box-shadow:var(--vf-edge),0 0 0 1.4px var(--vq-accent); }

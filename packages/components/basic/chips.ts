@@ -1,4 +1,26 @@
 import { rubber, type Skin } from '../../core/elastic.js'
+import { motionAllowed } from '../../dom/preferences.js'
+import { controlMotion } from '../../tokens/index.js'
+import { seatCurve } from '../../tokens/timing.js'
+import { play } from '../shared/value-motion.js'
+
+// The surviving chips have their own FLIP motion. Fold the line they leave
+// behind as well, so the result count and following controls don't jump.
+export function removeChip(chip: HTMLElement, signal: AbortSignal) {
+  const row = chip.parentElement
+  if (!row?.matches('.vq-row') || !row.animate || !motionAllowed()) return chip.remove()
+  // Use the row's CSS height. offsetHeight rounds in-flight subpixels
+  // and includes padding even when the host uses content-box sizing.
+  const height = () => parseFloat(getComputedStyle(row).height)
+  const from = height()
+  row.getAnimations().find(a => a.id === 'vq-chip-fold')?.cancel()
+  chip.remove()
+  const to = height()
+  if (!(from > to)) return
+  const frame = (value: number) => ({ height: value + 'px', alignContent: 'flex-start' })
+  const fold = play(row, [frame(from), frame(to)], controlMotion.morph.ms, seatCurve, signal)
+  fold.id = 'vq-chip-fold'
+}
 
 // A chip can travel above the other filters. Only the moving control owns
 // a lens. Siblings keep their native paint, hit boxes and stacking order.

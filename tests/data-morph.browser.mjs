@@ -156,19 +156,36 @@ export async function measureData() {
   gap('C45 redirect',mid,pose(flight()))
   await finish(columns('.vq-vf'))
 
+  function hasAccentRing(el){
+    const before=getComputedStyle(el).boxShadow
+    const saved=el.style.getPropertyValue('--vq-accent')
+    el.style.setProperty('--vq-accent','#ab01cd')
+    const after=getComputedStyle(el).boxShadow
+    el.style.setProperty('--vq-accent',saved)
+    return before!==after
+  }
   for(const [id,selector] of [[41,'.vf-pigments'],[46,'.vf-days'],[47,'.vf-people'],[48,'.vf-address > div:nth-child(2)']]){
     const field=stage(id),group=field(selector),buttons=group.querySelectorAll('button')
     const lens=()=>group.querySelector('.vf-lens')
     buttons[buttons.length-1].click()
     seek(group,.34)
     const moving=pose(lens())
+    if(id===46 || id===48){
+      require(Number(getComputedStyle(lens()).zIndex)<0,'Lens must stay behind the labels in C'+id)
+      require(hasAccentRing(lens()) && !hasAccentRing(group.querySelector('[aria-checked=true]')),
+        'Only the moving lens should carry the selection ring in C'+id)
+    }
+    if(id===47)require(hasAccentRing(lens()),'Avatar selection lost its ring while moving')
     if(id===48)field('.vf-address > div:first-child button:nth-child(2)').click()
     else buttons[0].click()
     gap('C'+id+' selection',moving,pose(lens()))
     await finish(field('.vq-vf'))
     require(!lens()&&!group.hasAttribute('data-vf-slide'),'Lingering lens in C'+id)
-    if(id===46 || id===48)require(!group.querySelector('[aria-checked=true]').getAnimations().some(a=>
-      a.transitionProperty==='background-color'),'Second fade in C'+id)
+    if(id===46 || id===48){
+      const chosen=group.querySelector('[aria-checked=true]')
+      require(hasAccentRing(chosen),'Selection ring missing after landing in C'+id)
+      require(!chosen.getAnimations().some(a=>a.transitionProperty==='background-color'),'Second fade in C'+id)
+    }
   }
   const password=stage(49),meter=password('.vf-meter'),secret=password('input')
   const empty=pose(meter)

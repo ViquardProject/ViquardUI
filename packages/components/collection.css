@@ -54,7 +54,7 @@
 [data-folded] .vc-work nav span {opacity:0}
 .vc-work section{flex:1;min-width:0;padding-inline:5px}
 .vc-work section strong{font-size:1.15rem;font-weight:inherit}
-.vc-work p{margin-top:8px;font-size:var(--vq-subhead);white-space:pre-line;line-height:1.65}
+.vc-work p{margin-top:8px;font-size:var(--vq-subhead);white-space:pre-line;line-height:1.65;text-wrap:pretty}
 .vc-badge{position:relative}
 .vc-badge svg {transform-origin:50% 20%}
 .vc-badge~[role=status] {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

@@ -58,9 +58,21 @@ body[data-editing] .lab-nav[data-group="-1"] i { visibility: hidden; }
   color: var(--gallery-blue);
   background: var(--gallery-selected);
 }
-#lab-sidebar .lab-quality { padding: 15px 6px 20px; border-color: var(--gallery-rule); }
-#lab-sidebar #lab-quality-label { margin: 0 4px 10px; }
+#lab-sidebar .lab-quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 15px 6px 20px;
+  border-color: var(--gallery-rule);
+}
+/* Keep the renderer's actual tier and fallback reason visible. The two
+   captions can occupy separate lines when text is enlarged. */
+#lab-sidebar :is(#lab-quality-label,#lab-state) { margin: 0 4px 10px; overflow-wrap: anywhere; }
+#lab-state { font-size: .875rem; color: var(--gallery-dim); }
 #lab-tiers {
+  order: 1;
+  flex: 0 0 100%;
   background-color: var(--lab-active);
   box-shadow: none;
   font-size: .9375rem;
@@ -69,7 +81,7 @@ body[data-editing] .lab-nav[data-group="-1"] i { visibility: hidden; }
 }
 #lab-tiers button { min-height: 34px; }
 #lab-tiers::before, #lab-tiers .vq-nav-glass { border-radius: 12px; }
-#lab-state, #lab-copied:empty {
+#lab-copied:empty {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -166,7 +178,7 @@ body[data-editing] .lab-nav[data-group="-1"] i { visibility: hidden; }
   #lab-sidebar :is(.lab-directory a,.lab-nav,.lab-pin) svg { width: 16px; height: 16px; }
   #lab-sidebar .lab-nav span, .lab-section h2 small { font-size: .75rem; }
   #lab-sidebar .lab-quality { padding: 9px 3px 12px; }
-  #lab-sidebar #lab-quality-label { margin-bottom: 6px; }
+  #lab-sidebar :is(#lab-quality-label,#lab-state) { margin-bottom: 6px; }
   #lab-tiers { font-size: .8125rem; padding: 2px; border-radius: 10px; }
   #lab-tiers button { min-height: 28px; }
   #lab-tiers::before, #lab-tiers .vq-nav-glass { border-radius: 8px; }

@@ -203,11 +203,22 @@ async function compact(page) {
   await page.locator('#lab-settings').waitFor()
   await page.keyboard.press('Escape')
   await open.click()
+  const portrait = page.viewportSize()
+  await page.setViewportSize({ width:568, height:320 })
   for (const grade of ['L0', 'L1', 'L2']) {
+    assert(await drawer.evaluate(side => {
+      const nav = side.querySelector('nav')
+      const quality = side.querySelector('#lab-tiers').getBoundingClientRect()
+      const state = side.querySelector('#lab-state').getBoundingClientRect()
+      return nav.clientHeight >= 88 && nav.scrollHeight > nav.clientHeight &&
+        state.width > 44 && state.height > 10 && state.bottom <= quality.top &&
+        quality.bottom <= innerHeight && nav.getBoundingClientRect().bottom <= state.top
+    }), 'Landscape drawer must expose renderer status and tiers above the fold')
     await drawer.locator('[data-grade=' + grade + ']').click()
     assert(await page.evaluate(() => document.querySelector('#lab-tiers [aria-pressed=true]').dataset.grade ===
       document.documentElement.dataset.tier))
   }
+  await page.setViewportSize(portrait)
   assert.equal(await drawer.locator('[aria-controls="lab-directory-1"]').getAttribute('aria-expanded'), 'true')
   await drawer.locator('a[href="#C11"]').click()
   await page.waitForURL(/#C11$/)
