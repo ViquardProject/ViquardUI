@@ -114,11 +114,18 @@ export async function check(page) {
     await p.keyboard.press('Escape')
     await p.clock.runFor(700)
     inspect(await p.evaluate(menuFrames, { touch:true }))
+    // The clock is paused. Complete the last menu's return before tapping
+    // a different card so delayed focus restoration cannot move its trigger.
+    const closing = p.locator('.vq-menu-after')
+    await closing.evaluateAll(nodes => nodes.forEach(el => el.getAnimations({subtree:true}).forEach(a => a.finish())))
+    await p.clock.runFor(480)
+    await closing.waitFor({state:'detached'})
     const source = p.locator('#C23 .vq-glass-source')
     await reveal(source)
     await tap(source)
     await p.clock.runFor(480)
     const panel = p.locator('#C23 dialog')
+    await panel.waitFor({state:'visible'})
     await panel.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => a.finish()))
     const start = await panel.boundingBox()
     const [x, y] = await point(panel.locator('[data-handle]'))

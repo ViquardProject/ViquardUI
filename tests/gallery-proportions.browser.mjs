@@ -93,12 +93,24 @@ async function tallPreview(page) {
     const box = el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(box.x + 22,box.y + 22))
   }), 'The exit must remain available at the bottom of a tall landscape preview')
-  const swatches = page.locator('#lab-backgrounds button')
-  assert(await swatches.evaluateAll(items => items.every(el => {
-    const b = el.getBoundingClientRect()
-    return b.width >= 44 && b.height >= 44 && [-21,21].every(dx =>
-      el.contains(document.elementFromPoint(b.x + b.width/2 + dx,b.y + b.height/2)))
-  })), 'Every swatch needs its own touch area')
+  // WebKit scrolls the clicked option into place asynchronously after a
+  // rotation. Require all four targets to be fully reachable together.
+  await page.waitForFunction(() => {
+    const items = document.querySelectorAll('#lab-backgrounds button')
+    return items.length === 4 && [...items].every(el => {
+      const b = el.getBoundingClientRect()
+      return b.width >= 44 && b.height >= 44 && [-21,0,21].every(dx => [-21,0,21].every(dy =>
+        el.contains(document.elementFromPoint(b.x + b.width/2 + dx,b.y + b.height/2 + dy))))
+    })
+  }).catch(async error => {
+    console.error('Landscape background hit targets', await page.locator('#lab-backgrounds button').evaluateAll(items =>
+      items.map(el => {
+        const {x,y,width,height} = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(x+1,y+22)
+        return [x,y,width,height,hit?.id || hit?.className || hit?.tagName]
+      })))
+    throw error
+  })
   assert.equal(await page.locator('#lab-workbench').getAttribute('data-paper'),'plain')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#lab-zoom').getAttribute('aria-expanded'),'false')
