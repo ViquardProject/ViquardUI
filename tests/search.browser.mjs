@@ -42,10 +42,12 @@ export async function check(page) {
     const info = await field.evaluate(el=>{
       const box=el.getBoundingClientRect()
       return {floating:el.form.hasAttribute('data-search-panel'),width:box.width,
+        projected:!!(el.form.querySelector('[data-pane-glass]') || el.form.style.getPropertyValue('--vq-environment')),
         range:[el.selectionStart,el.selectionEnd],value:el.value}
     })
     assert.equal(info.floating,width<240)
-    assert(info.width>95)
+    if (!info.floating) assert.equal(info.projected,false,'an inline search must release its panel projection')
+    assert(info.width>95,JSON.stringify({container:width,...info}))
     assert.equal(info.value,'组件接口')
     assert.deepEqual(info.range,[1,3])
     assert(await active())

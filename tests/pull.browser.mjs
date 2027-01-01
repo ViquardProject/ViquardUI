@@ -93,6 +93,12 @@ async function rebound(page) {
   await read(640)
   assert.equal(await button.getAttribute('aria-pressed'),'false','A pull ending inside must not click')
   assert.equal(await button.getAttribute('data-vq-flex'),null)
+  // A queued hover with no pressed buttons has no drag intent. A real
+  // displacement while held, even back to the start, was checked above.
+  await button.evaluate(el=>window.addEventListener('pointerdown',event=>{
+    el.dispatchEvent(new PointerEvent('pointermove',{pointerId:event.pointerId, pointerType:'mouse',
+      clientX:event.clientX-18,clientY:event.clientY,buttons:0,bubbles:true}))
+  },{once:true}))
   await page.mouse.click(x,y)
   assert.equal(await button.getAttribute('aria-pressed'),'true','A fresh tap still activates the control')
   await page.mouse.down()

@@ -116,6 +116,8 @@
 }
 /* The stationary fade protects the title. One transparent strip draws just
    the exposed tool boundaries, without filtering a full-width sticky row. */
+/* Keep retiring projections out of flex layout even before observer cleanup. */
+:not([data-vq-pane]) > [data-pane-glass] { display: none; }
 .lab-toolbar > [data-tool-glass], [data-vq-pane] > [data-pane-glass] {
   position: absolute;
   pointer-events: none;
