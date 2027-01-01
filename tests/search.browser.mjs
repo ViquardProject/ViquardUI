@@ -10,6 +10,32 @@ async function resize(stage, width) {
   },width)
 }
 
+async function shortViewport(page, stage, field, trigger, list) {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:320,height:480})
+  await resize(stage,262)
+  await trigger.click()
+  await list.waitFor()
+  await field.press('ArrowUp')
+  const last=await list.locator('li').last().getAttribute('id')
+  assert.equal(await field.getAttribute('aria-activedescendant'),last)
+  // 先压缩到软键盘上方的高度，再旋转。保留正在编辑的输入和最后一个候选项。
+  for(const [width,height] of [[320,202],[480,250],[320,480]]) {
+    await page.setViewportSize({width,height})
+    await page.waitForFunction(id=>{
+      const input=document.querySelector('#C15 form input')
+      const option=document.getElementById(id)
+      if(!option || document.activeElement!==input || input.getAttribute('aria-activedescendant')!==id)return false
+      return [input,option].every(el=>{
+        const r=el.getBoundingClientRect()
+        return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      })
+    },last)
+  }
+  await field.press('Enter')
+  assert.equal(await field.inputValue(),'测试计划')
+}
+
 export async function check(page) {
   const card = page.locator('#C15')
   const stage = card.locator('.lab-stage')
@@ -99,4 +125,5 @@ export async function check(page) {
   await card.locator('.lab-reset').evaluate(el=>el.click())
   assert.equal(await card.locator(':popover-open').count(),0)
   assert.equal(await field.inputValue(),'')
+  await shortViewport(page,stage,field,trigger,list)
 }

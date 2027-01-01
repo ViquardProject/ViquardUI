@@ -146,22 +146,27 @@ export function drawer(root: HTMLElement, signal: AbortSignal): void {
   }, { once: true })
 }
 
+function sheetState(panel: HTMLDialogElement, toggle: HTMLButtonElement, expanded: boolean) {
+  panel.toggleAttribute('data-full', expanded)
+  toggle.setAttribute('aria-expanded', String(expanded))
+  const label = expanded ? toggle.dataset.less : toggle.dataset.more
+  if (label && toggle.hasAttribute('aria-label')) toggle.setAttribute('aria-label', label)
+  else if (label) toggle.textContent = label
+}
+
 export function sheet(root: HTMLElement, signal: AbortSignal): void {
   const panel = root.querySelector('dialog')
   const trigger = root.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
   const handle = panel?.querySelector<HTMLElement>('[data-handle]')
   const toggle = panel?.querySelector<HTMLButtonElement>('[data-expand]')
   if (!panel || !trigger || !handle || !toggle) return
-  const phone = matchMedia('(max-width: 700px) and (pointer: coarse)')
-  const setFull = (expanded: boolean) => {
-    panel.toggleAttribute('data-full', expanded)
-    toggle.setAttribute('aria-expanded', String(expanded))
-    const label = expanded ? toggle.dataset.less : toggle.dataset.more
-    if (label && toggle.hasAttribute('aria-label')) toggle.setAttribute('aria-label', label)
-    else if (label) toggle.textContent = label
-  }
+  // Preserve the opening gesture while a sheet is open. A keyboard or
+  // trackpad can change the primary pointer during rotation.
+  const phone = matchMedia('(max-width: 700px)')
+  let touch = false
+  const compact = () => phone.matches && touch
   const settle = (expanded: boolean, start: PickerPose) => {
-    setFull(expanded)
+    sheetState(panel, toggle, expanded)
     land(panel, start, expanded)
   }
   const cancel = grabSheet(handle, panel, signal, settle)
@@ -170,17 +175,21 @@ export function sheet(root: HTMLElement, signal: AbortSignal): void {
     cancel()
     if (!initial && panel.hasAttribute('data-enter')) stopSurface(panel)
     rest(panel)
-    if (initial || !phone.matches) setFull(false)
-    placePicker(trigger, panel, phone.matches, initial)
+    if (initial || !compact()) sheetState(panel, toggle, false)
+    placePicker(trigger, panel, compact(), initial)
     if (!initial) return
     panel.setAttribute('data-enter', '')
-    travel(panel,phone.matches ? 'sheet' : 'panel',true,() => panel.removeAttribute('data-enter'))
+    travel(panel,compact() ? 'sheet' : 'panel',true,() => panel.removeAttribute('data-enter'))
   }
   modal(trigger, panel, signal)
   pickerCommands(panel, signal)
-  trigger.addEventListener('click', () => fit(true), { signal })
+  trigger.addEventListener('click', event => {
+    const pointer = 'pointerType' in event && event.pointerType
+    touch = pointer === 'touch' || matchMedia('(pointer: coarse)').matches
+    fit(true)
+  }, { signal })
   toggle.addEventListener('click', () => {
-    if (!phone.matches || !panel.open || panel.hasAttribute('data-leaving')) return
+    if (!compact() || !panel.open || panel.hasAttribute('data-leaving')) return
     const start = catchPicker(panel)
     cancel()
     panel.style.removeProperty('--vq-sheet-ease')
@@ -194,7 +203,7 @@ export function sheet(root: HTMLElement, signal: AbortSignal): void {
   // Rotation can queue a page scroll after resize. Keep the open selector and its focus.
   let frame = 0
   document.addEventListener('scroll', () => {
-    if (panel.open && !phone.matches && !frame) frame = requestFrame(() => { frame = 0; fit() })
+    if (panel.open && !compact() && !frame) frame = requestFrame(() => { frame = 0; fit() })
   }, { signal })
   const stop = () => { cancelFrame(frame); frame = 0; rest(panel) }
   panel.addEventListener('close', () => { if (!panel.open) stop() }, { signal })

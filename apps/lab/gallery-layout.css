@@ -197,4 +197,18 @@ body[data-editing] .lab-nav[data-group="-1"] i { visibility: hidden; }
   #lab-sidebar .lab-quality { padding-block: 10px max(12px,env(safe-area-inset-bottom)); }
   #lab-sidebar .lab-directory a { margin-bottom: 0; gap: 10px; }
   #lab-sidebar .lab-side-panel { padding-inline: 10px; }
+  .lab-brand a { min-height: 44px; }
+}
+@media (max-width: 650px) {
+  #lab-main:not([data-scene]) .lab-toolbar {
+    container: gallery-bar / inline-size;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  /* Reserve a real line for the title before four action targets
+     squeeze a large-text heading into a one-character column. */
+  @container gallery-bar (width < calc(200px + 4rem)) {
+    .lab-toolbar:not(.searching) #lab-title { order: 1; flex: 1 0 100%; text-wrap: balance; }
+    .lab-toolbar:not(.searching) .lab-actions { margin-inline-start: auto; }
+  }
 }

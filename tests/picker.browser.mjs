@@ -109,6 +109,34 @@ async function hiddenOptions(page, trigger, menu) {
   assert.deepEqual(await submitted(), [1,'east'], 'Duplicate values retain distinct option identities')
 }
 
+async function compact(page, trigger, menu) {
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled:true })
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await page.setViewportSize({width:320,height:480})
+    await page.locator('#vq-region').evaluate(el => {
+      el.replaceChildren(...Array.from({length:12}, (_,i) => new Option('地区'+i, String(i), false, i===11)))
+      el.dispatchEvent(new Event('change', {bubbles:true}))
+    })
+    await trigger.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+    await trigger.click()
+    const item = menu.locator('[aria-checked=true]')
+    assert.equal(await item.textContent(),'地区11')
+    const hit = await item.evaluate(el => {
+      const r = el.getBoundingClientRect(), list = el.parentElement
+      const port = list.getBoundingClientRect()
+      return [document.activeElement===el, list.scrollHeight>list.clientHeight, r.top>=port.top,
+        r.bottom<=port.bottom, el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))]
+    })
+    assert.deepEqual(hit,[true,true,true,true,true],'打开长菜单时已选项必须在可触摸区域内')
+    await page.keyboard.press('Escape')
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled:false })
+    await cdp.detach()
+  }
+}
+
 export async function check(page) {
   const region = page.locator('#vq-region-trigger')
   const menu = page.locator('#vq-regions')
@@ -150,4 +178,5 @@ export async function check(page) {
   assert.match(await page.locator('#C30 [role=status]').textContent(), /没有权限/)
   assert(await page.locator('#C30 .vq-data-file svg').isHidden())
   await hiddenOptions(page, region, menu)
+  if (page.context().browser().browserType().name()==='chromium') await compact(page, region, menu)
 }

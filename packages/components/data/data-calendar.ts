@@ -63,7 +63,7 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
   panel.style.maxHeight = Math.max(0, bottom - top) + 'px'
   const w = panel.offsetWidth, h = panel.offsetHeight
   const desired = touch ? center - w / 2 : rtl ? box.right - w : box.left
-  const x = Math.max(left, Math.min(right - w, desired))
+  const x = touch && w > right - left ? (left + right - w) / 2 : Math.max(left, Math.min(right - w, desired))
   const above = box.bottom + h > bottom && box.top - top > bottom - box.bottom
   const targetY = touch ? fieldY + (above ? -h - 6 : 6) : above ? box.top - h + 1 : box.bottom - 1
   const y = Math.max(top, Math.min(bottom - h, targetY))
@@ -78,6 +78,7 @@ function place(panel: HTMLDialogElement, trigger: HTMLElement, touch: boolean) {
   if (panel.querySelector('.vq-clock :focus') && panel.scrollHeight > panel.clientHeight) {
     panel.scrollTop = panel.scrollHeight
   }
+  if (touch) panel.querySelector('[data-date]:focus')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   surface(panel, w, h)
 }
 

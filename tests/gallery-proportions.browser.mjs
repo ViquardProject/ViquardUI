@@ -84,7 +84,33 @@ async function tallPreview(page) {
   const bar = await page.locator('#lab-backgrounds').boundingBox()
   assert(bar.y >= stage.y + stage.height,'backgrounds must follow the last step')
   for (const i of [34,35,63]) await buttons.nth(i).click()
+  await page.setViewportSize({width:568,height:280})
   await page.locator('#lab-backgrounds [data-paper=plain]').click()
+  const exit = page.locator('#lab-zoom')
+  const target = await exit.boundingBox()
+  assert(target.height >= 44 && target.width >= 44 && target.y >= 0 && target.y + target.height <= 280)
+  assert(await exit.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(box.x + 22,box.y + 22))
+  }), 'The exit must remain available at the bottom of a tall landscape preview')
+  // WebKit scrolls the clicked option into place asynchronously after a
+  // rotation. Require all four targets to be fully reachable together.
+  await page.waitForFunction(() => {
+    const items = document.querySelectorAll('#lab-backgrounds button')
+    return items.length === 4 && [...items].every(el => {
+      const b = el.getBoundingClientRect()
+      return b.width >= 44 && b.height >= 44 && [-21,0,21].every(dx => [-21,0,21].every(dy =>
+        el.contains(document.elementFromPoint(b.x + b.width/2 + dx,b.y + b.height/2 + dy))))
+    })
+  }).catch(async error => {
+    console.error('Landscape background hit targets', await page.locator('#lab-backgrounds button').evaluateAll(items =>
+      items.map(el => {
+        const {x,y,width,height} = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(x+1,y+22)
+        return [x,y,width,height,hit?.id || hit?.className || hit?.tagName]
+      })))
+    throw error
+  })
   assert.equal(await page.locator('#lab-workbench').getAttribute('data-paper'),'plain')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#lab-zoom').getAttribute('aria-expanded'),'false')

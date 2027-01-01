@@ -15,6 +15,7 @@ interface Drag {
   speed: number
   distance: number
   yLimit: number
+  height: number
   active: boolean
 }
 
@@ -44,10 +45,10 @@ export function catchPicker(panel:HTMLDialogElement):PickerPose {
   return {shift,side,height:r.height,radius,foot}
 }
 
-function shape(shift:number,limit:number):PickerPose {
+function shape(shift:number,limit:number,height:number):PickerPose {
   const ratio=Math.max(0,Math.min(1,shift/limit))
   const side=8*ratio
-  return {shift,side,height:2*limit-shift-side,radius:38+4*ratio,foot:42*ratio}
+  return {shift,side,height:height-shift-side,radius:38+4*ratio,foot:42*ratio}
 }
 
 function paint(panel:HTMLDialogElement,pose:PickerPose) {
@@ -60,11 +61,11 @@ function paint(panel:HTMLDialogElement,pose:PickerPose) {
 // A touch can start partway through a button-to-sheet morph. Fade the
 // difference from the ordinary detent path as the finger travels.
 function follow(panel:HTMLDialogElement,drag:Drag) {
-  const {start,distance,yLimit}=drag
-  const p=shape(distance,yLimit)
+  const {start,distance,yLimit,height}=drag
+  const p=shape(distance,yLimit,height)
   const t=Math.min(1,Math.abs(distance-start.shift)/78)
   if(t<1){
-    const base=shape(start.shift,yLimit)
+    const base=shape(start.shift,yLimit,height)
     const mix=1-t*t*(3-2*t)
     for(const k of ['side','height','radius','foot'] as const)p[k]+=(start[k]-base[k])*mix
   }
@@ -74,7 +75,15 @@ function follow(panel:HTMLDialogElement,drag:Drag) {
 const flights = new WeakMap<HTMLDialogElement, Animation>()
 
 export function rest(panel: HTMLDialogElement) {
+  const flight = flights.get(panel)
   flights.delete(panel)
+  // A resize can leave the very same percentage width and corner targets.
+  // Those transitions survive removal of data-landing unless cancelled.
+  if (flight && flight.playState !== 'finished') {
+    for (const animation of panel.getAnimations()) {
+      if ('transitionProperty' in animation) animation.cancel()
+    }
+  }
   panel.removeAttribute('data-enter')
   panel.removeAttribute('data-grab')
   panel.removeAttribute('data-landing')
@@ -93,10 +102,11 @@ function finishFlight(panel: HTMLDialogElement, animation: Animation | undefined
 /** The top follows the handle. The lower corners close only as the bottom reaches the screen. */
 export function land(panel: HTMLDialogElement, start: PickerPose, expanded: boolean) {
   const height = parseFloat(panel.style.getPropertyValue('--vq-view-height'))
-  const target = expanded ? 0 : height / 2
+  const limit = parseFloat(panel.style.getPropertyValue('--vq-pick-shift'))
+  const target = expanded ? 0 : limit
   rest(panel)
   if (!panel.getAnimations || !height) return
-  const end=shape(target,height/2)
+  const end=shape(target,limit,height)
   if (Math.abs(start.shift-target)<.25 && Math.abs(start.height-end.height)<.25 && Math.abs(start.side-end.side)<.25) return
   paint(panel,start)
   panel.setAttribute('data-grab', '')
@@ -132,13 +142,13 @@ export function grabSheet(handle: HTMLElement, panel: HTMLDialogElement, signal:
     if (!event.isPrimary || event.button !== 0 || drag || panel.hasAttribute('data-leaving')) return
     const height = parseFloat(panel.style.getPropertyValue('--vq-view-height'))
     if (!panel.hasAttribute('data-compact') || !(height > 0)) return
-    const yLimit = height / 2
+    const yLimit = parseFloat(panel.style.getPropertyValue('--vq-pick-shift'))
     const start = catchPicker(panel)
     rest(panel)
     paint(panel,start)
     panel.setAttribute('data-grab', '')
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start, time: event.timeStamp,
-      previous: event.clientY, speed: 0, distance: start.shift, active: false, yLimit }
+      previous: event.clientY, speed: 0, distance: start.shift, active: false, yLimit, height }
     try {
       handle.setPointerCapture(event.pointerId)
     } catch {
@@ -173,9 +183,10 @@ function finishGrab(handle: HTMLElement, panel: HTMLDialogElement, signal: Abort
     if(!abort)sample(drag,event)
     const current=catchPicker(panel)
     cancel()
-    const height=2*drag.yLimit
+    // Project onto the actual distance between the two reachable stops.
+    const range=2*drag.yLimit
     const reset=abort || !drag.active
-    const expanded=reset ? panel.hasAttribute('data-full') : expandSheet(height-drag.distance,height,drag.speed)
+    const expanded=reset ? panel.hasAttribute('data-full') : expandSheet(range-drag.distance,range,drag.speed)
     if(reset)drag.speed=0
     releaseCurve(panel,drag,expanded)
     settle(expanded,current)

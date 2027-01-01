@@ -1,4 +1,4 @@
-import { cancelFrame, requestFrame } from '../../packages/dom/scheduler.js'
+import { cancelFrame, observeLayout, requestFrame } from '../../packages/dom/scheduler.js'
 
 // Measure before changing any style. Fonts, filters or column widths may
 // have changed since the previous gesture, so never reuse its heights.
@@ -14,10 +14,36 @@ function holdDistantSections(sections: HTMLElement[], owner: Element) {
   })
 }
 
+// The heading can move onto its own line at large text sizes. Reserve
+// its actual height for anchors and the settings panel. Neither property
+// affects the measured toolbar, including when search takes over the row.
+function toolbarInset(main: HTMLElement, signal: AbortSignal) {
+  const bar = main.querySelector<HTMLElement>('.lab-toolbar')
+  const settings = main.querySelector<HTMLElement>('#lab-settings')
+  if (!bar || !settings || typeof ResizeObserver === 'undefined') return
+  // Updating the root during ResizeObserver delivery can invalidate the
+  // active preview in WebKit. Leave these writes to the next layout frame.
+  function reserve() {
+    if (!bar || !settings || !bar.offsetHeight) return
+    const height = bar.offsetHeight + 'px'
+    if (document.documentElement.style.scrollPaddingBlockStart === height) return
+    document.documentElement.style.scrollPaddingBlockStart = height
+    settings.style.setProperty('--lab-scroll-top', height)
+  }
+  reserve()
+  observeLayout(signal,reserve,bar)
+  signal.addEventListener('abort', () => {
+    document.documentElement.style.removeProperty('scroll-padding-block-start')
+    settings.style.removeProperty('--lab-scroll-top')
+  }, { once:true })
+}
+
 // Keep normal layout for scrolling, text access, keyboard focus and the
 // very first press after a long jump. Only a captured drag has a stable
 // target and a stationary viewport. Never skip the visible glass.
 export function galleryViewport(main: HTMLElement, signal: AbortSignal) {
+  if (signal.aborted) return
+  toolbarInset(main,signal)
   if (!CSS.supports('contain-intrinsic-block-size', '1px')) return
   const sections = [...main.querySelectorAll<HTMLElement>('.lab-section')]
   let distant: HTMLElement[] = []

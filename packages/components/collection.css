@@ -48,7 +48,7 @@
 }
 .vc-work nav button {justify-content:flex-start;min-height:36px;text-align:start;gap:9px;padding-inline:11px}
 .vc-work nav [data-cmd] {width:38px;justify-content:center;margin-bottom:4px}
-[data-folded] .vc-work nav.vq-crystal {width:56px}
+[data-folded] .vc-work nav.vq-crystal {width:var(--vc-rail,56px)}
 .vc-work nav svg {flex-shrink:0}
 .vc-work nav span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-folded] .vc-work nav span {opacity:0}
@@ -251,17 +251,35 @@
     white,transparent 66deg,#fff1 112deg,#fff9 180deg,transparent 246deg,#fff2 300deg,white);
 }
 @media (pointer:coarse) {
-  .vq-collection button,.vc-work nav button,.vc-directory details button,.vc-directory summary,.vc-search {min-height:44px}
+  .vq-collection button,.vc-work nav button,.vc-directory details button,.vc-directory summary,
+  .vq-collection input:not([type=range]) {min-height:44px}
   .vc-compose button,.vc-search button,.vc-guide-actions [data-cmd=previous] {min-width:44px}
+  .vc-work nav [data-cmd] {width:44px}
+  .vc-work {--vc-rail:60px}
+  .vc-clock button {min-width:44px}
+  @container (max-width:196px) {
+    .vc-clock footer {gap:4px;flex-wrap:wrap}
+    .vc-clock button {flex:1 1 44px}
+  }
 }
 @container(max-width:238px) {
   .vq-collection .vc-clock[data-glass=panel] {padding:12px 6px}
   .vc-guide-actions {gap:3px}
   .vc-guide-actions button {padding-inline:8px}
 }
+@keyframes vq-rail-reveal {
+  from {clip-path:inset(var(--vc-mask,0 0 0 100%));opacity:0}
+  to {clip-path:inset(0);opacity:1}
+}
 @container(max-width:14em) {
-  .vq-collection:not([data-folded]) .vc-work {flex-direction:column;align-items:stretch;gap:16px}
+  /* Keep the rail on one grid track as it narrows. Reveal the adjacent
+     text at the moving edge without squeezing it into the leftover gap. */
+  .vc-work {display:grid;grid-template-columns:var(--vc-rail,56px) minmax(0,1fr);row-gap:16px}
+  .vc-work nav.vq-crystal {grid-area:1/1/2/-1;max-width:100%}
   .vq-collection:not([data-folded]) .vc-work nav.vq-crystal {width:100%}
+  .vc-work section {grid-column:1/-1}
+  [data-folded] .vc-work section {grid-area:1/2;animation:vq-rail-reveal var(--vc-turn,0s)}
+  .vc-work:dir(rtl) section {--vc-mask:0 100% 0 0}
   .vc-steps {flex-direction:column;max-height:280px;gap:4px}
   .vc-steps button {flex:0 0 auto;flex-direction:row;gap:14px;padding-inline:14px;text-align:start}
   .vc-steps i {flex:none}

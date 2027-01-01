@@ -221,6 +221,42 @@ async function compact(page) {
   assert.equal(await dialog.locator('button[data-endpoint]').getAttribute('data-date'), '2028-02-29')
   assert.deepEqual(await dialog.locator('[data-between] button').allTextContents(), ['25', '26', '27', '28'])
   assert.deepEqual(await dialog.evaluate(el => el.getAnimations({ subtree: true }).map(a => a.playState)), [])
+  await page.setViewportSize({ width:320, height:480 })
+  const controls = dialog.locator('.vq-calendar-head button,.vq-calendar-actions button')
+  assert(await controls.evaluateAll(buttons => buttons.every(el => el.offsetWidth >= 44 && el.offsetHeight >= 44)))
+  await dialog.locator('[aria-selected=true] button').focus()
+  for (const [width,height] of [[280,480],[480,280],[320,480]]) {
+    await page.setViewportSize({width,height})
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('#C26 dialog')
+      return ['[aria-selected=true] button','[data-accept]'].every(selector => {
+        const node = panel.querySelector(selector)
+        const r = node.getBoundingClientRect()
+        return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      })
+    })
+    const days = dialog.locator('[data-date]:not([hidden])')
+    assert.equal(await days.count(),29)
+    assert(await days.evaluateAll(list=>list.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44)))
+    // Gecko can serialize generated text as attr(data-weekday) instead of
+    // its resolved string. Check the actual date and the displayed label.
+    const label = await days.last().evaluate(b => {
+      const text = getComputedStyle(b,'::after').content
+      return text.replace(/attr\(data-weekday\)/g, b.dataset.weekday ?? '')
+    })
+    assert.equal(await days.last().getAttribute('data-date'),'2028-02-29')
+    assert.equal(label.includes('周二'),width===280)
+  }
+  await dialog.getByRole('spinbutton', { name:'分钟' }).focus()
+  for (const [width,height] of [[320,190],[480,240]]) {
+    await page.setViewportSize({width,height})
+    await page.waitForFunction(() => ['.vq-clock input:focus','[data-accept]'].every(selector => {
+      const el = document.querySelector('#C26 dialog ' + selector)
+      const r = el?.getBoundingClientRect()
+      return r && r.top >= 0 && r.bottom <= innerHeight &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))
+  }
   await dialog.locator('[data-accept]').click()
   await closed(page)
   assert.equal(await page.locator('#C26 input').first().inputValue(), '2028-02-24 09:00')

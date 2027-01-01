@@ -44,6 +44,39 @@
   inset-inline-start: var(--vq-dock-inset);
   width: calc((100% - 2 * var(--vq-dock-inset)) / var(--vq-count));
 }
+/* Give up the gutters before shrinking the four links. The rail and its
+   indicator use the same inset, including in a narrow embedded column. */
+.vq-nav-browse { container-type: inline-size; }
+@container (width < 196px) {
+  .vq-nav-browse > .vq-nav-dock:not([data-compact]) {
+    border-inline-width: 0;
+    --vq-dock-width: 1;
+    --vq-dock-inset: clamp(0px,50% - 88px,9px);
+  }
+}
+/* Below four full touch targets, keep the same links and logical order.
+   Reserve the second row in the reader even while the dock is folding. */
+.vq-nav-browse.vq-nav-edge:has(> .vq-nav-dock[data-collapsed]) {
+  --vq-bar-h: max(120px,calc(2.5rem + 82px));
+}
+.vq-nav-browse > .vq-nav-dock[data-collapsed]:not([data-compact]) {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  border-radius: 24px;
+  padding-inline: 3px;
+}
+.vq-nav-browse > .vq-nav-dock[data-collapsed]::before { display: none; }
+.vq-nav-browse > .vq-nav-dock[data-collapsed]:not([data-compact]) > a {
+  border-radius: 20px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]) .vq-nav-browse > .vq-nav-dock[data-collapsed] > a {
+    transition: background-color var(--vq-select,160ms) var(--vq-ease);
+  }
+}
+.vq-nav-browse > .vq-nav-dock[data-collapsed]:not([data-compact]) > a[aria-current] {
+  background: var(--vq-dock-selection);
+  color: var(--vq-accent);
+}
 .vq-nav-rail.vq-nav-dock::before {
   background: var(--vq-dock-selection);
   box-shadow: none;

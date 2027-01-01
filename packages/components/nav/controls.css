@@ -147,7 +147,7 @@
     min-height: 44px;
     min-width: 44px;
   }
-  .vq-search-field input[type=search] { font-size: max(16px,1em); }
+  .vq-search-field input[type=search] { font-size: max(16px,1em); min-height: 44px; }
 }
 
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {

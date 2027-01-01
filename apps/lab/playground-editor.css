@@ -147,6 +147,10 @@
   #lab-guide { padding: 6px 0 10px; }
   #lab-tips { gap: 14px; }
 }
+@media (any-pointer:coarse), (max-width: 720px) {
+  .lab-editor-bar button, #lab-tips button { min-height: 44px; min-width: 44px; }
+  #lab-tips dd { padding-block: min(10px, max(0px, 22px - .8em)); }
+}
 @media (forced-colors:active) {
   #lab-highlight { display:none; }
   #lab-code { color: CanvasText; }

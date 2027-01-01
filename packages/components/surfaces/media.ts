@@ -153,7 +153,10 @@ export function viewer(root:HTMLElement,dialog:HTMLDialogElement,signal:AbortSig
   }
   dialog.addEventListener('vq-surface-hide',()=>{release();freeze();framing.fit(false)},{signal})
   dialog.addEventListener('close',()=>{ if(!dialog.open){release();stop()} },{signal})
-  window.addEventListener('blur',release,{signal})
   signal.addEventListener('abort',release,{once:true})
-  window.addEventListener('resize',()=>{ if(dialog.open) apply(level(),0,0,undefined,false) },{signal})
+  // A rotation can leave both contacts alive in the old coordinate space.
+  for(const type of ['resize','blur','pagehide']) window.addEventListener(type,()=>{
+    if(!dialog.open||(!points.size&&type!=='resize'))return
+    release();apply(level(),0,0,undefined,false)
+  },{signal})
 }

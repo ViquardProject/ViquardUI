@@ -65,14 +65,14 @@
 }
 #lab-example #C02 .lab-stage { min-height: var(--lab-space,0); align-items: flex-start; }
 #lab-example :is(#C54,#C60) .lab-viewport { align-items: flex-start; }
-#lab-example :is(#C54,#C60) .lab-viewport::after { content: ''; height: var(--lab-space,0); }
+#lab-example :is(#C54,#C60) .lab-preview-scroll::after { content: ''; height: var(--lab-space,0); }
 #lab-example :is(#C54,#C60) .lab-stage { margin-block: 0; }
 /* Reserve the two headings and four file rows so a fold cannot recrop
    the photo or push the controls and editor down the page. */
 #lab-example #C14 .lab-viewport:has(.vq-nav-folders) {
   align-items: flex-start;
 }
-#lab-example #C14 .lab-viewport:has(.vq-nav-folders)::after {
+#lab-example #C14 .lab-preview-scroll:has(.vq-nav-folders)::after {
   content: '';
   font-size: var(--vq-body);
   height: calc(6 * max(52px,3em) + 19px);
@@ -115,7 +115,6 @@
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] :is(.lab-buttons,.lab-filter) output {
   color: var(--vq-ink);
   background: transparent;
-  padding: 4px 10px;
 }
 /* Opaque fields use the theme foreground, even when the photo needs white ink. */
 #lab-main :is(.lab-grid > .lab-card,.lab-viewport)[data-ink] {
@@ -128,7 +127,7 @@
 #lab-example :is(.lab-example,.lab-write,.lab-caption) { display: none; }
 #lab-example .lab-heading { padding-inline: 0; }
 body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-hero) { display: none; }
-#lab-stage-tools { display: contents; }
+.lab-preview-scroll, #lab-stage-tools { display: contents; }
 #lab-zoom, #lab-backgrounds {
   position: absolute;
   inset-inline-end: 16px;
@@ -150,22 +149,46 @@ body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-her
 #lab-zoom { top: 16px; display: grid; place-items: center; width: 40px; height: 40px; }
 #lab-workbench[data-paper=plain] :is(#lab-zoom,#lab-backgrounds), #lab-zoom:hover { background: #1b273b80; }
 #lab-zoom[aria-expanded=false] svg:last-child, #lab-zoom[aria-expanded=true] svg:first-child { display: none; }
-#lab-backgrounds { bottom: 16px; display: flex; padding: 6px 9px; gap: 10px; }
+/* Keep the visible swatch at 28px. Fixed tracks prevent a flex shrink
+   while the landscape scrollport and its scrollbar are being resized. */
+#lab-workbench[data-zoom] { --lab-swatch-size: 44px; }
+#lab-backgrounds {
+  bottom: 16px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--lab-swatch-size,38px);
+  width: max-content;
+  gap: 0;
+  padding: 0 4px;
+}
 #lab-backgrounds button {
   position: relative;
+  appearance: none;
+  width: 100%;
+  height: var(--lab-swatch-size,40px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+#lab-backgrounds button::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  inset: 0;
+  margin: auto;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
   border: 1px solid #ffffff94;
+  border-radius: 50%;
   background: var(--swatch) center / cover;
 }
-#lab-backgrounds button::after { content: ''; position: absolute; inset: -6px; }
 #lab-backgrounds button[data-paper=lake] { --swatch: var(--lake); }
 #lab-backgrounds button[data-paper=coast] { --swatch: var(--coast); }
 #lab-backgrounds button[data-paper=soft] { --swatch: var(--lake); }
 #lab-backgrounds button[data-paper=plain] { --swatch: var(--plain); }
-#lab-backgrounds button[aria-checked=true] { outline: 2px solid white; outline-offset: 2px; }
-#lab-backgrounds button:focus-visible { box-shadow: 0 0 0 5px var(--gallery-blue); }
+#lab-backgrounds button[aria-checked=true]::after { outline: 2px solid white; outline-offset: 2px; }
+#lab-backgrounds button:focus-visible::after { box-shadow: 0 0 0 5px var(--gallery-blue); }
 #lab-workbench[data-zoom] .lab-viewport {
   --inset: 16px;
   position: fixed;
@@ -173,22 +196,36 @@ body[data-editing] #lab-main > :is(.lab-section,#lab-empty,#lab-results,#lab-her
   z-index: 20;
   border-radius: 0;
   min-height: 0;
+  display: block;
+  overflow: hidden;
+  padding-block: calc(44px + 2 * var(--inset) + env(safe-area-inset-top)) 0;
+}
+/* Keep the exit anchored to the photograph. Only the component and the
+   background choices scroll, with no control underneath the exit. */
+#lab-workbench[data-zoom] .lab-preview-scroll {
   display: grid;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
   grid-template: minmax(min-content,1fr) auto / minmax(0,1fr);
   justify-items: center;
   row-gap: 20px;
-  padding-bottom: max(var(--inset),env(safe-area-inset-bottom));
-  overflow: auto;
+  padding-block: 8px max(var(--inset),env(safe-area-inset-bottom));
+}
+#lab-workbench[data-zoom] #lab-zoom {
+  top: calc(var(--inset) + env(safe-area-inset-top));
 }
 /* The reserved height for folding panels shares the preview row. A tall
    preview pushes the background tools down instead of passing under them. */
-#lab-workbench[data-zoom] .lab-viewport::after { grid-area: 1 / 1; }
+#lab-workbench[data-zoom] .lab-preview-scroll::after { grid-area: 1 / 1; }
 #lab-workbench[data-zoom] .lab-stage { grid-area: 1 / 1; margin-block: auto; }
 #lab-workbench[data-zoom] #lab-backgrounds {
-  position: static;
+  position: relative;
+  inset: auto;
+  isolation: isolate;
   grid-area: 2 / 1;
   justify-self: end;
-  margin-inline-end: var(--inset);
+  margin-inline-end: max(var(--inset),env(safe-area-inset-right),16px);
 }
 body[data-preview-zoom] { overflow: hidden; }
 @media (min-width: 901px) and (max-height: 820px) {
@@ -209,8 +246,12 @@ body[data-preview-zoom] { overflow: hidden; }
   #lab-zoom { top: 12px; }
   #lab-zoom, #lab-backgrounds { inset-inline-end: 12px; }
 }
+@media (any-pointer:coarse), (max-width: 700px) {
+  #lab-zoom { width: 44px; height: 44px; }
+  #lab-workbench { --lab-swatch-size: 44px; }
+}
 @media (max-height: 480px) {
-  #lab-workbench[data-zoom] .lab-viewport { align-items: start; }
+  #lab-workbench[data-zoom] .lab-preview-scroll { align-items: start; }
 }
 :is([data-solid=true],[data-contrast=true]) #lab-workbench {
   --paper: var(--gallery-soft);

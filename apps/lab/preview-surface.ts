@@ -7,7 +7,7 @@ const sheets = new WeakMap<HTMLElement,Sheet>()
 // Only paint a second layer when the component really has a backing.
 export function previewSurface(view:HTMLElement, fallback:()=>HTMLCanvasElement|undefined) {
   const source = previewPaper(view)?.canvas ?? fallback()
-  const stage = view.querySelector<HTMLElement>(':scope > .lab-stage')
+  const stage = view.querySelector<HTMLElement>(':scope > .lab-preview-scroll > .lab-stage')
   if (!source || !stage) return source
   const style = getComputedStyle(stage)
   if (style.backgroundColor === 'rgba(0, 0, 0, 0)') return source

@@ -32,7 +32,6 @@
   font-size: var(--vq-subhead);
 }
 .vq-week [data-weekdays][aria-pressed=true] { color: var(--vq-accent); background: var(--vq-wash); }
-@media (pointer:coarse) { .vq-week [data-weekdays] { min-height: 44px; } }
 @media (hover:hover) {
   .vq-week input:enabled:hover + span, .vq-week [data-weekdays]:hover { box-shadow: inset 0 0 0 1px var(--vq-accent); }
 }
@@ -59,6 +58,14 @@
   }
   .vq-week label { flex: 0 0 25%; }
   .vq-week label span { inline-size: min(calc(100% - 4px), 1.875rem); }
+}
+@media (pointer:coarse) {
+  .vq-week [data-weekdays] { min-height: max(44px,1.75rem); }
+  /* Keep all seven in one row only when each hit area fits. */
+  @container weekdays (width < 308px) {
+    .vq-week [role=group] + [role=group] { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+    .vq-week label { flex: 0 0 25%; min-width: 44px; }
+  }
 }
 
 /* Keep the same clear surface while the next rim is being sampled. */

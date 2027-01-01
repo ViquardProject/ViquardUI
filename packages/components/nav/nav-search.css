@@ -29,6 +29,7 @@
   padding-block: 6px;
 }
 @media (pointer: coarse) {
+  .vq-nav-search[data-search-mode] form input { min-height: 44px; }
   .vq-nav-search[data-search-mode] .vq-choices > li { min-height: max(2.5em,44px); }
 }
 .vq-nav-search form[data-search-panel] {

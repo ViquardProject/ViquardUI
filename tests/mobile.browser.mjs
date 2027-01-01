@@ -168,6 +168,32 @@ async function touchPicker(page) {
   await page.locator('#C25 .lab-reset').evaluate(el => el.click())
 }
 
+async function touchAreas(page) {
+  await page.setViewportSize({width:320,height:568})
+  const input = page.locator('#C06 input')
+  await input.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  const box = await input.boundingBox()
+  assert(box.width >= 44 && box.height >= 44)
+  await page.touchscreen.tap(box.x + box.width / 2,box.y + 3)
+  assert(await input.evaluate(el => document.activeElement === el))
+  await input.blur()
+  const table = page.locator('#C32 .vq-files')
+  const before = await table.boundingBox()
+  await table.locator('[data-density]').tap()
+  assert.equal((await table.boundingBox()).height,before.height,'density must not move the summary')
+  assert(await table.locator('th button').evaluateAll(items => items.length > 3 &&
+    items.every(el => el.offsetHeight >= 44 && el.offsetWidth >= 44)))
+  await table.locator('[data-density]').tap()
+  await page.locator('#C30 .lab-example').tap()
+  const query = page.locator('#C30 .vq-search-field input')
+  await query.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  const target = await query.boundingBox()
+  assert(target.height >= 44)
+  await page.touchscreen.tap(target.x + 5,target.y + target.height - 3)
+  assert(await query.evaluate(el => document.activeElement === el && el.value === '旅行'))
+  await page.locator('#C30 .lab-example').tap()
+}
+
 export async function check(page) {
   await page.setViewportSize({ width: 360, height: 740 })
   const side = page.locator('#lab-sidebar')
@@ -209,6 +235,7 @@ export async function check(page) {
     await axis.tap()
     assert(await input.isChecked())
     await touchPicker(page)
+    await touchAreas(page)
   }
   await page.setViewportSize({ width: 320, height: 750 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })

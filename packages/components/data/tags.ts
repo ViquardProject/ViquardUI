@@ -56,9 +56,9 @@ export function tagsMarkup(options:TagGroupOptions, copy:Copy = {}) {
   const { items, label, limit } = options
   if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new RangeError('Invalid tag limit')
   const words = {...defaults,...copy}
-  const more = limit ? '<button type="button" data-tag-more aria-expanded="false" hidden></button>' : ''
+  const more = limit ? '<button type="button" data-tag-more data-vq-rim aria-expanded="false" hidden></button>' : ''
   const history = items.some(item=>item.removable) ?
-    '<button type="button" data-tag-undo hidden>' + escape(words.undo) + '</button>' +
+    '<button type="button" data-tag-undo data-vq-rim hidden>' + escape(words.undo) + '</button>' +
     '<span role="status" class="vq-tag-status"></span>' : ''
   return '<div class="vq-tags" role="group" aria-label="' + escape(label) + '" ' + copyAttr(words) +
     (limit ? ' data-limit="' + limit + '"' : '') + (history || limit ? ' tabindex="-1"' : '') + '>' +
@@ -124,9 +124,21 @@ function disclosure(root:HTMLElement, tags:()=>Tag[], signal:AbortSignal) {
     document.fonts?.addEventListener('loadingdone',layout,{signal})
   }
   function toggle() {
-    if (expanded && root.contains(document.activeElement)) more?.focus({preventScroll:true})
+    if (!more) return
+    const next = !expanded && tags().find(tag=>tag.hidden)
+    const source = more.getBoundingClientRect()
+    const visible = source.bottom > 0 && source.top < innerHeight
+    const focused = root.contains(root.ownerDocument.activeElement)
+    if (expanded && focused) more.focus({preventScroll:true})
     expanded = !expanded
     layout()
+    // The disclosure follows the last tag. On a short screen, following
+    // it during expansion would skip the newly revealed rows. On collapse
+    // the same control can end up above the entire scrollport.
+    if (!visible || more.hidden) return
+    const target = next || more
+    if (focused && next) next.querySelector<HTMLButtonElement>('button:enabled')?.focus({preventScroll:true})
+    target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   }
   return { layout, toggle }
 }

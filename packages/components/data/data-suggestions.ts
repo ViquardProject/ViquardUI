@@ -1,6 +1,6 @@
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { seatCurve } from '../../tokens/timing.js'
-import { choicePanel } from './data-picker.js'
+import { choicePanel, revealChoice } from './data-picker.js'
 import { listen } from './data-events.js'
 
 export interface Suggestions {
@@ -24,9 +24,7 @@ export interface Suggestions {
 function markOption({ list, input }: Suggestions, active: HTMLElement): void {
   active.setAttribute('aria-selected', 'true')
   input.setAttribute('aria-activedescendant', active.id)
-  const top = active.offsetTop, bottom = top + active.offsetHeight
-  if (top < list.scrollTop) list.scrollTop = top
-  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight
+  revealChoice(list, active)
 }
 
 function move(config: Suggestions, items: HTMLElement[], selected: number, direction: number) {

@@ -88,7 +88,7 @@
   border-radius: 14px;
   color: var(--theme-ink,var(--vq-ink));
 }
-.vq-tags > button::before { background: var(--vq-surface); }
+.vq-tags > button::before { inset-block: 4px; background: var(--vq-surface); }
 .vq-tags > .vq-chip-retreat { border-radius: 14px; }
 .vq-tag-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .vq-tag button:focus-visible, .vq-tags > button:focus-visible {
@@ -96,7 +96,7 @@
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
-  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-tag::before {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) :is(.vq-tag,.vq-tags > button)::before {
     background-image: var(--vq-spark,none),linear-gradient(155deg,#ffffff30,transparent 65%);
     box-shadow: inset 0 1px 1px #fff5, inset 0 0 0 1px color-mix(in srgb,var(--tag-ink) 24%,transparent), 0 1px 3px #0913290b;
   }
@@ -106,7 +106,7 @@
   }
   /* Only the registered artwork can contribute a projected rim. A tinted
      reading coat stays between the image and the label at every strength. */
-  :root[data-tier=L2]:not([data-solid=true],[data-contrast=true],[data-motion=reduce]) .vq-tag[data-vq-rim]::before {
+  :root[data-tier=L2]:not([data-solid=true],[data-contrast=true],[data-motion=reduce]) :is(.vq-tag,.vq-tags > button)[data-vq-rim]::before {
     --tag-film: color-mix(in srgb,var(--tag-ink) 13%,var(--vq-surface));
     --tag-wash: color-mix(in srgb,var(--tag-film) 82%,transparent);
     background-color: transparent;
@@ -126,7 +126,7 @@
   }
 }
 @media (prefers-reduced-transparency:reduce) {
-  :root[data-tier] .vq-tag::before { background-image: none !important; background-color: var(--tag-film,var(--vq-surface)) !important; }
+  :root[data-tier] :is(.vq-tag,.vq-tags > button)::before { background-image: none !important; background-color: var(--tag-film,var(--vq-surface)) !important; }
 }
 @media (hover:hover) {
   .vq-tag [data-tag-remove]:enabled:hover svg { background: var(--vq-contour); }

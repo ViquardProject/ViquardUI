@@ -297,8 +297,37 @@ async function largeText(page) {
         [...list.children].every(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight >= 44)
     },selected), 'The active option and touch targets must survive reflow at ' + width + 'px')
   }
+  // Repeat keyboard open/close at the same width. A stale height query
+  // can otherwise leave only 55px for a multi-line result after rotation.
+  for (const height of [220,420,220]) {
+    await page.setViewportSize({width:280,height})
+    await searchBounds(page,input,height)
+  }
   await page.locator('#lab-result-C12').click()
   await page.locator('#lab-example #C12').waitFor()
+  const title = await page.locator('#lab-title').boundingBox()
+  assert(title.width >= 200 && title.height < 90,'Do not squeeze a large title between four buttons')
+}
+
+async function searchBounds(page,input,height) {
+  await page.waitForFunction(height => {
+    if (innerHeight !== height) return false
+    const list = document.getElementById('lab-matches').getBoundingClientRect()
+    const row = document.querySelector('#lab-matches [aria-selected=true]').getBoundingClientRect()
+    const summary = document.querySelector('.lab-search-summary').getBoundingClientRect()
+    if (height === 420) return summary.height > 1 && list.top >= summary.bottom - 1
+    return list.height >= 88 && list.bottom <= innerHeight + 1 && row.top >= list.top - 1 && row.top < list.bottom
+  },height).catch(async error => {
+    console.error('Short viewport search geometry', await input.evaluate(field => {
+      const list = document.getElementById('lab-matches')
+      const row = document.getElementById(field.getAttribute('aria-activedescendant'))
+      return [innerHeight, list.scrollTop, ...[field,list,row].map(el => {
+        const {top,height,bottom} = el.getBoundingClientRect()
+        return [top,height,bottom]
+      })]
+    }))
+    throw error
+  })
 }
 
 // Scrolling from the directory or tabbing must not leave a fixed panel

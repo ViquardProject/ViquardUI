@@ -54,12 +54,23 @@
 }
 .vf-mix label:has([aria-invalid=true]) { outline: 2px dashed var(--vq-ink); }
 .vq-vf .vq-color-note { text-align: center; padding: 0; overflow-wrap: anywhere; }
+.vf-color-editor { scroll-margin-block-end: 14px; }
 .vf-color-editor .vq-color-plane { margin-top: 3px; }
 .vf-color-editor .vq-color-head button { padding-inline: 8px; }
 .vf-color-editor .vq-color-head [data-accept] { min-width: 66px; }
 @media (max-width: 700px), (any-pointer:coarse) {
   .vq-vf[data-vq-field=color] { --vq-color-hit: 44px; }
   .vq-vf .vf-pigments button { height: 44px; }
+  .vq-vf .vq-color-head button { min-height: var(--vq-color-hit); }
+  .vq-vf[data-vq-field=color] { container: vf-color / inline-size; }
+  .vq-vf .vf-pigments button { flex-basis: 44px; }
+  /* 六个触点和五个间隔需要 274px。窄屏按三列排列，避免末行只有一项。 */
+  @container vf-color (width < 274px) {
+    .vf-pigments:has(> button:nth-of-type(6)) button {
+      flex-basis: max(44px, (100% - 4px) / 3);
+      max-width: 100%;
+    }
+  }
 }
 @media (forced-colors: active) {
   .vf-pigments i, .vf-mix i { forced-color-adjust: none; border: 1px solid CanvasText; }
