@@ -222,8 +222,26 @@ body[data-preview-zoom] { overflow: hidden; }
 }
 @media (any-pointer:coarse), (max-width: 700px) {
   #lab-zoom { width: 44px; height: 44px; }
-  #lab-backgrounds { gap: 16px; padding: 8px; }
-  #lab-backgrounds button::after { inset: -9px; border-radius: 0; }
+  /* Keep the visible swatch at 28px. The button itself owns the full
+     target, including in WebKit's scrolling, composited preview. */
+  #lab-backgrounds { gap: 0; padding: 0; }
+  #lab-backgrounds button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  #lab-backgrounds button::after {
+    inset: 8px;
+    border: 1px solid #ffffff94;
+    border-radius: 50%;
+    background: var(--swatch) center / cover;
+  }
+  #lab-backgrounds button[aria-checked=true] { outline: none; }
+  #lab-backgrounds button[aria-checked=true]::after { outline: 2px solid white; outline-offset: 2px; }
+  #lab-backgrounds button:focus-visible { box-shadow: none; }
+  #lab-backgrounds button:focus-visible::after { box-shadow: 0 0 0 5px var(--gallery-blue); }
 }
 @media (max-height: 480px) {
   #lab-workbench[data-zoom] .lab-preview-scroll { align-items: start; }

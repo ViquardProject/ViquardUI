@@ -96,7 +96,8 @@ async function tallPreview(page) {
   const swatches = page.locator('#lab-backgrounds button')
   assert(await swatches.evaluateAll(items => items.every(el => {
     const b = el.getBoundingClientRect()
-    return [-21,21].every(dx => el.contains(document.elementFromPoint(b.x + b.width/2 + dx,b.y + b.height/2)))
+    return b.width >= 44 && b.height >= 44 && [-21,21].every(dx =>
+      el.contains(document.elementFromPoint(b.x + b.width/2 + dx,b.y + b.height/2)))
   })), 'Every swatch needs its own touch area')
   assert.equal(await page.locator('#lab-workbench').getAttribute('data-paper'),'plain')
   await page.keyboard.press('Escape')
