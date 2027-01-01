@@ -119,7 +119,7 @@ async function rotatePhoto(page,send) {
   await dialog.evaluate(el=>el.close())
 }
 
-async function compactInspector(page,send) {
+async function compactInspector(page,send,session) {
   const q=await stage(page,61), dialog=q('dialog')
   await q('[data-open]').evaluate(el=>el.click())
   await dialog.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.finish()))
@@ -131,6 +131,14 @@ async function compactInspector(page,send) {
   await send('End')
   const value=await radius.inputValue()
   assert(+value>28,'C61 landscape slider accepts a tap')
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+  await page.clock.runFor(110)
+  assert(await fits(),'C61 landscape controls stay in view after switching to a mouse')
+  assert(await q('[data-apply]').evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return r.width>=44 && r.height>=44 && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  }),'C61 apply remains reachable after the pointer change')
+  await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
   await page.setViewportSize({width:320,height:480})
   await page.clock.runFor(110)
   assert(await fits(),'C61 controls fit below the portrait preview')
@@ -213,7 +221,7 @@ export async function check(page) {
     await dock(page,send)
     await instruments(page,send)
     await rotatePhoto(page,send)
-    await compactInspector(page,send)
+    await compactInspector(page,send,session)
     await narrowControls(page,send)
   } finally { await session.detach() }
 }

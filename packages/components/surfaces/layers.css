@@ -149,8 +149,9 @@
 @media(max-width:540px) {
   .vq-sf[data-vq-surface=inspector] dialog { inset-block: auto max(12px,env(safe-area-inset-bottom)); transform-origin: bottom center; }
 }
-/* On short phones keep the preview in sight while editing its settings. */
-@media (pointer:coarse) and (max-height:640px) {
+/* Keep the preview and controls together in short windows, even when a
+   mouse or trackpad takes over from touch after rotation. */
+@media (max-height:640px) {
   .vq-sf[data-vq-surface=inspector] dialog[open] {
     display: grid;
     grid-template-columns: minmax(0,1fr) minmax(min(5em,70%),1fr);
@@ -159,8 +160,9 @@
   .vq-sf [data-side] > :is(.vq-sf-bar,[data-field],.vq-sf-options) { grid-column: 1/-1; }
   .vq-sf [data-side] [data-example] { align-self: center; }
   .vq-sf[data-vq-surface=inspector] [data-side] > label { padding-top: 0; align-self: center; }
+  .vq-sf [data-side] :is([data-apply],[data-close]) { min-width: 44px; min-height: 44px; }
 }
-@media (pointer:coarse) and (max-height:420px) and (min-width:440px) {
+@media (max-height:420px) and (min-width:440px) {
   .vq-sf[data-vq-surface=inspector] dialog[open] {
     --sf-preview: clamp(80px,100dvh - 200px,160px);
     width: min(34rem,100vw - 24px);

@@ -174,6 +174,11 @@ export async function check(page) {
       return el === document.activeElement && row.top >= list.top && row.bottom <= list.bottom
     }))
     const toggle = panel.locator('[data-expand]')
+    await session.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+    await p.clock.runFor(80)
+    assert(await toggle.isVisible(),'A mouse must not remove an open touch sheet’s controls')
+    await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
+    await p.clock.runFor(80)
     for (const expanded of [true,false]) {
       await tap(toggle)
       await panel.evaluate(el => el.getAnimations().forEach(a => a.finish()))
