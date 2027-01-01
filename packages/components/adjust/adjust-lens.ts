@@ -119,11 +119,12 @@ export function switchLens(path: HTMLElement, shell: HTMLElement, thumb: HTMLEle
   const state = switchMotion(), light = lighting(thumb, 'switch');
   const request = frames(signal, paint);
   const projection = switchProjection(thumb, signal, request);
-  let previous: number | undefined;
-  watchPreferences(() => { if (light.active || previous !== -1) paint(performance.now()) }, signal);
+  let previous: number | undefined, pressed = false;
+  watchPreferences(() => { if (pressed || light.active || previous !== -1) paint(performance.now()) }, signal);
   function paint(now: number) {
     const full = animated();
     const { x, h, fill, busy, speed, held, stretch, focus } = state.sample(now, !full);
+    pressed = held;
     const height = full ? h : Number(held);
     light.value = light.reversed ? 1 - x : x;
     light.fill = fill;

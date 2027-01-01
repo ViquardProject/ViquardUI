@@ -128,7 +128,7 @@ export async function check(page) {
       await tab.emulateMedia({reducedMotion:'reduce'})
       await tab.goto(page.url())
       await tab.waitForSelector('html[data-ready=true]')
-      assert.equal(await tab.locator('.lab-card:visible').count(),74)
+      assert.equal(await tab.locator('.lab-card:visible').count(),78)
       await density(tab,width)
       await compare(tab,width)
       assert.deepEqual(errors,[])

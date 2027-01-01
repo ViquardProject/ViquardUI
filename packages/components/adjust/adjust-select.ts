@@ -1,3 +1,4 @@
+import { arrowFocus } from '../shared/arrow-focus.js';
 import { clamp, toggleDraft } from '../../core/adjust.js';
 import { afterControlReset } from '../shared/field-reset.js';
 import { lens, selection, switchLens } from './adjust-lens.js';
@@ -168,6 +169,7 @@ export function bindSegments(host: HTMLElement, signal: AbortSignal) {
   } else window.addEventListener('resize', resize, { signal });
   // A consumer may handle change on the radio and stop it from bubbling.
   host.addEventListener('change', change, { capture: true, signal });
+  arrowFocus(host, signal, () => Array.from(host.querySelectorAll<HTMLInputElement>('input:enabled')));
   afterControlReset(Array.from(host.querySelectorAll('input')), signal, resize, cancel);
   resize();
 }

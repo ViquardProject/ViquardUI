@@ -78,7 +78,7 @@ type Begin = (event: PointerEvent) => Pull | undefined
 
 export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, finish: (suppress: boolean) => void) {
   const scope = new AbortController()
-  const signal = scope.signal, id = start.pointerId
+  const { signal } = scope, id = start.pointerId
   let moved = false, frame = 0, dx = 0, dy = 0
   function draw() {
     frame = 0
@@ -93,11 +93,11 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
     pull.end(cancelled,moved)
   }
   function update(event: PointerEvent) {
-    if (event.pointerId !== id) return
+    const up = event.type === 'pointerup'
+    if (event.pointerId !== id || (!up && !event.buttons)) return
     if (!el.isConnected || el.matches(':disabled,[aria-disabled=true]')) return end()
     dx = event.clientX - start.clientX
     dy = event.clientY - start.clientY
-    const up = event.type === 'pointerup'
     // A compositor-adjusted touchend may differ from the original tap by
     // a few pixels without any move. Preserve the normal drag threshold.
     const slop = start.pointerType === 'touch' ? (up ? 8 : 6) : 3
@@ -124,11 +124,11 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
   // loss bubbles when explicit capture transfers to the parent button.
   el.addEventListener('lostpointercapture',event => { if (event.target === el) lost(event) },{signal})
   for (const key of ['blur','resize','pagehide']) window.addEventListener(key,cancel,{signal})
-  // A scroll into view can precede pointerdown but notify us after it.
-  // Only a new viewport displacement or a nested scroll cancels the press.
+  // Ignore late scroll-into-view notifications and scrolling siblings.
+  // Only the viewport or a scrolling ancestor can displace the button.
   const x = scrollX, y = scrollY
   document.addEventListener('scroll',event => {
-    if (event.target !== document || x !== scrollX || y !== scrollY) cancel()
+    if (event.target instanceof Element ? event.target.contains(el) : x !== scrollX || y !== scrollY) cancel()
   },options)
   document.addEventListener('visibilitychange',cancel,{signal})
   document.addEventListener('keydown',e => {

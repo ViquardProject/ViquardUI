@@ -31,7 +31,7 @@
   font-variant-numeric: tabular-nums;
 }
 .vq-pages.vq-page-control {
-  --vq-dot-pitch: 18px;
+  --vq-dot-pitch: 24px;
   --vq-dot-pad: 9.5px;
   --vq-dot: #c6c6c9;
   --vq-dot-on: #0088ff;
@@ -91,6 +91,9 @@
 }
 .vq-pages .vq-page-edge:last-child { inset-inline-start: 100%; }
 .vq-pages .vq-page-edge:focus-visible { opacity: 1; pointer-events: auto; }
+@media (pointer:coarse) {
+  .vq-pages.vq-page-control { --vq-dot-pitch: 44px; }
+}
 .vq-page-control .vq-page-mark {
   top: 0;
   bottom: 0;

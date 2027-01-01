@@ -201,7 +201,7 @@ async function editing(page) {
   assert.equal(await search.locator('output').textContent(), '')
   await search.locator('[aria-expanded]').click()
   assert.equal(await field.inputValue(), '动态')
-  await search.locator('[data-clear]').click()
+  await search.locator('button[data-clear]').click()
   assert.equal(await field.inputValue(), '')
   await search.locator('[data-cancel]').click()
 }

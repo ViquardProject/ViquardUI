@@ -72,5 +72,9 @@
   {"id":"C71","steps":[["drag",".vc-compare input",95,0],["press",".vc-compare input","Home"]]},
   {"id":"C72","steps":[["click","[data-cmd=advance]"],["click","[data-cmd=advance]"],["click","[data-cmd=end]"]]},
   {"id":"C73","steps":[["click",".lab-contrast-pair > button"],["click",".lab-contrast-result button"]]},
-  {"id":"C74","steps":[["click","[data-weekdays]:nth-child(2)"],["click","label:nth-child(1)"]]}
+  {"id":"C74","steps":[["click","[data-weekdays]:nth-child(2)"],["click","label:nth-child(1)"]]},
+  {"id":"C75","steps":[["click",".vq-tag:first-child [aria-pressed]"],["click",".vq-tags[data-limit] [data-tag-more]"],["click",".vq-tag:first-child [data-tag-remove]"],["click",".vq-tags[data-limit] [data-tag-undo]"]]},
+  {"id":"C76","steps":[["click","[data-step-next]"],["click","[data-step=\"0\"]"],["click","[data-step-next]"]]},
+  {"id":"C77","steps":[["click","[data-alert-details]"],["click","[data-alert-dismiss]"],["click","[data-alert-restore]"]]},
+  {"id":"C78","steps":[["click","[data-fold]"],["click","[data-copy]"],["click","[data-fold]"]]}
 ]

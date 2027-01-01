@@ -260,7 +260,8 @@ export function paneGlass(main: HTMLElement, signal: AbortSignal) {
   const jobs = new Map<HTMLElement,AbortController>()
   const cleanup = new MutationObserver(() => {
     for (const [panel,ctl] of jobs) {
-      if (panel.isConnected && !panel.hidden && (!(panel instanceof HTMLDialogElement) || panel.open)) continue
+      if (panel.isConnected && panel.hasAttribute('data-vq-pane') && !panel.hidden &&
+        (!(panel instanceof HTMLDialogElement) || panel.open)) continue
       ctl.abort()
       jobs.delete(panel)
     }
@@ -269,8 +270,10 @@ export function paneGlass(main: HTMLElement, signal: AbortSignal) {
   const layouts = new MutationObserver(entries => {
     for (const entry of entries) {
       const panel = entry.target
-      if (!(panel instanceof HTMLElement) || !panel.isConnected || panel.hidden || jobs.has(panel)) continue
-      if (!jobs.size) cleanup.observe(main,{subtree:true,childList:true,attributeFilter:['hidden','open']})
+      // Inline search can release its surface without hiding the form.
+      if (!(panel instanceof HTMLElement) || !panel.hasAttribute('data-vq-pane') ||
+        !panel.isConnected || panel.hidden || jobs.has(panel)) continue
+      if (!jobs.size) cleanup.observe(main,{subtree:true,childList:true,attributeFilter:['hidden','open','data-vq-pane']})
       const ctl = new AbortController()
       jobs.set(panel,ctl)
       attach(panel,ctl.signal,'pane')

@@ -2,6 +2,8 @@ import { icon } from './icons.js'
 
 // Simple outlines keep the 37 navigation links distinguishable at a glance.
 const paths: Record<string,string> = {
+  C75: 'M3 3h10l9 9-10 10-9-9zM9 7a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
+  C76: 'M8 12h8M8 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Zm14 0a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
   C01: 'M9 15H7a5 5 0 0 1 0-10h10a5 5 0 0 1 4.5 7.2M12 10l1.8 10 2.5-3 3.2 3.2 1.6-1.6-3.2-3.2 3.2-1.8Z',
   C02: 'M3 4h9l9 9-8 8-10-10ZM8 8h.1',
   C03: 'M8 6h8a6 6 0 1 1 0 12H8A6 6 0 0 1 8 6Zm8 3a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
@@ -28,7 +30,7 @@ const symbols: Record<string,string> = {
   C45:'arrow-right', C46:'calendar', C47:'user', C48:'list', C49:'eye-off', C50:'layers',
   C51:'menu', C52:'search', C53:'share', C54:'popup', C55:'check', C56:'image', C57:'plus',
   C58:'grid', C59:'image', C60:'chevron-down', C61:'sliders', C62:'menu', C63:'star', C64:'list',
-  C65:'folder', C66:'popup', C67:'rotate', C68:'navigation', C69:'pause', C70:'copy', C71:'image', C72:'info', C73:'drop', C74:'calendar',
+  C65:'folder', C66:'popup', C67:'rotate', C68:'navigation', C69:'pause', C70:'copy', C71:'image', C72:'info', C73:'drop', C74:'calendar', C77:'info', C78:'table',
 }
 export function directoryIcon(id: string) {
   if (!paths[id]) return icon(symbols[id]!, 20)

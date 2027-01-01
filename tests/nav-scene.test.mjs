@@ -208,3 +208,26 @@ test('large text retains a bounded scene and reduced motion prevents a new proje
   assert.equal(inspect().drawn,1)
   controller.abort()
 })
+
+test('a held projection survives a zero-width reflow without repainting duplicate samples', t => {
+  const { resize, register, controller, project, inspect } = fixture(t)
+  const pose = { lift:1, offset:.5, stretch:0, gleam:0 }
+  register()
+  resize(80,54)
+  project(pose)
+  const first = inspect().canvas
+  project({...pose})
+  assert.equal(inspect().drawn,1)
+  resize(0,54)
+  assert.equal(first.width*first.height,0)
+  resize(64,54)
+  assert.equal(inspect().drawn,2)
+  assert.notEqual(inspect().canvas,first)
+  project({...pose,gleam:.02})
+  assert.equal(inspect().drawn,3)
+  resize(0,0)
+  project({...pose,lift:0})
+  resize(64,54)
+  assert.equal(inspect().drawn,3,'a cancelled pose reappeared')
+  controller.abort()
+})

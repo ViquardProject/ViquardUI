@@ -58,6 +58,12 @@
     background-size:100% 100%;
     background-origin:border-box;
     box-shadow:var(--vq-lip);
+    /* Soften the leading pane's edge even when its live blur is suspended.
+       Keep the transmitted image clear of any fill. */
+    &[data-dock] {
+      box-shadow: var(--vq-lip),calc(5px * var(--vq-sign)) 0
+        calc(12px + 8px * var(--vq-glass-tint,.5)) -9px var(--vq-coat-weight,#19233c28);
+    }
   }
   :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-liquid
     :is(.vq-search-field,.vq-select,.vq-color):not([data-vq-lit],:focus-visible)::after {

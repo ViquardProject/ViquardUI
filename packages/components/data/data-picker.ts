@@ -20,7 +20,8 @@ function place(anchor: HTMLElement, panel: HTMLElement, entering = false) {
   const above = box.top - top - 12
   const below = top + height - box.bottom - 12
   const popup = panel.matches('[role=menu]') && !matchMedia('(pointer:coarse)').matches
-  const up = !popup && below < 206 && above > below
+  const target = anchor.matches('[role=search]') ? 144 : 206
+  const up = !popup && below < target && above > below
   const size = Math.min(box.width, width - 16)
   const limit = Math.max(52, Math.min(320, popup ? height - 16 : up ? above : below))
   panel.toggleAttribute('data-above', up)
@@ -126,7 +127,7 @@ function observe(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   window.visualViewport?.addEventListener('scroll', position, { signal })
 }
 
-export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal, dismiss?: () => void) {
+export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal, dismiss?: () => void, bounds = anchor) {
   const track = trackRow(anchor, panel, signal)
   const motion = pickerMotion(panel)
   let session: AbortController | undefined
@@ -136,7 +137,7 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
   function position() {
     if (session && !frame) frame = requestFrame(() => {
       frame = 0
-      if (session) place(anchor, panel)
+      if (session) place(bounds, panel)
     })
   }
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => position()) : null
@@ -170,10 +171,10 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
       panel.hidden = false
       panel.showPopover?.()
     }
-    place(anchor, panel, true)
-    observe(anchor, panel, session.signal, position, dismiss ?? close)
+    place(bounds, panel, true)
+    observe(bounds, panel, session.signal, position, dismiss ?? close)
     resize?.observe(panel)
-    resize?.observe(anchor)
+    resize?.observe(bounds)
     motion.run(true, () => panel.removeAttribute('data-enter'))
   }
   signal.addEventListener('abort', () => {

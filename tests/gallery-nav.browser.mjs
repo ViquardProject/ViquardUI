@@ -36,6 +36,94 @@ async function stableFilter(page) {
   assert.deepEqual(changes,{empty:true,count:0},'Unchanged search results should not rewrite cards or navigation')
 }
 
+async function rankedSearch(page) {
+  const input = page.locator('#lab-search')
+  const active = page.locator('#lab-matches [aria-selected=true]')
+  const visible = () => page.locator('.lab-card:visible').evaluateAll(cards => cards.map(node => node.id))
+  await page.locator('#lab-theme').press('/')
+  assert(await input.evaluate(field => field === document.activeElement))
+  for (const query of ['Ｃ０４', 'C 4', '4', '#c-04', 'c4', ' 音量　SLIDER ', '拖动 / 滑块']) {
+    await input.fill(query)
+    assert.deepEqual(await visible(), ['C04'], query)
+    assert.equal(await input.getAttribute('aria-expanded'), 'true')
+    assert.equal(await input.getAttribute('aria-activedescendant'), await active.getAttribute('id'))
+  }
+  for (const [query, id] of [['file-drop','C27'], ['TimeWheel','C42'], ['input 表单与输入','C24']]) {
+    await input.fill(query)
+    assert.deepEqual(await visible(), [id], query)
+  }
+  await input.fill('操作与调节')
+  assert.deepEqual(await visible(), ['C01','C03','C04','C08','C02','C05','C06','C07'])
+  await input.fill('toolbar')
+  assert.equal(await active.getAttribute('id'), 'lab-result-C12')
+  assert.equal(await page.locator('#lab-results a').count(),4)
+  await input.press('ArrowUp')
+  assert.equal(await active.getAttribute('id'), await page.locator('#lab-matches [role=option]').last().getAttribute('id'))
+  await input.press('ArrowDown')
+  assert.equal(await active.getAttribute('id'), 'lab-result-C12')
+  await input.press('Escape')
+  assert.equal(await page.evaluate(() => document.activeElement.id),'lab-theme')
+  assert.equal(await input.getAttribute('aria-expanded'),'false')
+  assert.equal(await input.getAttribute('aria-activedescendant'),null)
+  assert.equal((await visible()).length, 78)
+  await input.fill('toolbar')
+  await input.press('Enter')
+  await page.locator('#lab-example #C12').waitFor()
+  assert.equal(await input.inputValue(),'')
+  await input.fill('按钮')
+  await input.press('ArrowDown')
+  assert.equal(await active.getAttribute('id'),'lab-result-C57')
+  assert(await input.evaluate(field => field === document.activeElement))
+  await input.press('Enter')
+  await page.locator('#lab-example #C57').waitFor()
+  await input.fill('音乐')
+  assert.equal(await active.getAttribute('href'),'#music')
+  await input.fill('project 工具栏')
+  await input.press('Enter')
+  await page.locator('#pjt').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id),'lab-studio')
+  assert.equal(await input.getAttribute('aria-expanded'),'false')
+  assert.equal(await input.getAttribute('aria-activedescendant'),null)
+  await page.locator('#lab-sidebar [data-group="-1"]').click()
+}
+
+async function composeSearch(page) {
+  const input = page.locator('#lab-search')
+  await input.fill('C04')
+  const state = await input.evaluate(field => {
+    const results = document.querySelector('#lab-matches')
+    const original = results.firstElementChild
+    field.dispatchEvent(new CompositionEvent('compositionstart'))
+    field.value = 'sousuo'
+    field.dispatchEvent(new InputEvent('input', {bubbles:true, isComposing:true}))
+    const keys = ['ArrowDown','Enter','Escape'].map(key =>
+      field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true })))
+    const intact = results.firstElementChild === original && !document.querySelector('#C04').hidden
+    field.value = '搜索'
+    field.dispatchEvent(new CompositionEvent('compositionend'))
+    const committed = results.firstElementChild
+    field.dispatchEvent(new InputEvent('input', {bubbles:true}))
+    return { intact, keys, id:committed?.id, stable:committed === results.firstElementChild,
+      focus:document.activeElement === field }
+  })
+  assert.deepEqual(state,{intact:true, keys:[true,true,true], id:'lab-result-C15', stable:true, focus:true})
+  await input.fill('联动 Search suggestions')
+  assert.equal(await page.locator('.lab-card:visible').getAttribute('id'), 'C15')
+  assert.equal(await page.locator('#C15 .lab-stage[data-example]').count(),0)
+  await page.locator('#lab-result-C15').click()
+  await page.locator('#C15 .lab-stage[data-example]').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id),'C15')
+  await page.locator('#C15 .lab-example').click()
+  await input.fill('C99')
+  await input.press('Enter')
+  assert.equal(await input.getAttribute('aria-activedescendant'),null)
+  assert.equal(await input.getAttribute('aria-expanded'),'false')
+  assert(await page.locator('#lab-empty').isVisible())
+  await page.locator('#lab-clear').click()
+  assert(await input.evaluate(field => field === document.activeElement))
+  await input.press('Escape')
+}
+
 async function tint(page) {
   const materials = () => page.evaluate(() =>
     ['.lab-side-panel', '.lab-display', '#C13 [data-dock]'].map(selector => {
@@ -95,7 +183,10 @@ async function directory(page) {
 }
 
 async function compact(page) {
+  await page.locator('#lab-sidebar [data-grade=L1]').click()
   await page.setViewportSize({ width: 390, height: 775 })
+  await page.locator('#lab-sidebar[inert]').waitFor({state:'attached'})
+  await searchMotion(page)
   const open = page.locator('#lab-open')
   const drawer = page.locator('#lab-sidebar')
   await open.click()
@@ -124,6 +215,29 @@ async function compact(page) {
   assert(await page.locator('#C11').evaluate(el => el === document.activeElement))
 }
 
+async function searchMotion(page) {
+  const reversal = await page.locator('#lab-search').evaluate(field => {
+    const rim = document.querySelector('.lab-search-rim')
+    const read = position => {
+      const animation = rim.getAnimations().find(a => a.id === 'vq-search-rim')
+      animation.pause()
+      animation.currentTime = position * animation.effect.getTiming().duration
+      const box = rim.getBoundingClientRect()
+      return [box.x,box.width]
+    }
+    const start = rim.getBoundingClientRect().width
+    field.focus()
+    const final = field.parentElement.getBoundingClientRect().width
+    const middle = read(.37)
+    field.blur()
+    const reverse = read(0)
+    for (const animation of document.querySelector('.lab-toolbar').getAnimations({subtree:true})) animation.finish()
+    return { start, final, middle, reverse }
+  })
+  assert(reversal.start < reversal.middle[1] && reversal.middle[1] < reversal.final, JSON.stringify(reversal))
+  assert(reversal.reverse.every((n,i) => Math.abs(n-reversal.middle[i]) < 1), JSON.stringify(reversal))
+}
+
 async function searchRow(page) {
   const input = page.locator('#lab-search')
   const cancel = page.locator('#lab-cancel-search')
@@ -142,7 +256,7 @@ async function searchRow(page) {
   assert(await input.evaluate(el => el === document.activeElement))
   await input.fill('C11')
   await cancel.click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 74)
+  assert.equal(await page.locator('.lab-card:visible').count(), 78)
   assert((await page.locator('#lab-title').boundingBox()).width > 1)
 }
 
@@ -168,6 +282,23 @@ async function largeText(page) {
   const header = await page.locator('.lab-toolbar').boundingBox()
   assert(heading.y >= header.y + header.height, 'Wrapped title must clear the target heading')
   await searchRow(page)
+  const input = page.locator('#lab-search')
+  await input.fill('toolbar')
+  assert.equal(await page.locator('.lab-search-rim').evaluate(rim => rim.getAnimations().length),0)
+  await input.press('ArrowUp')
+  const selected = await input.getAttribute('aria-activedescendant')
+  for (const width of [320,760,280]) {
+    await page.setViewportSize({width,height:420})
+    assert(await input.evaluate((field, selected) => {
+      const list = document.querySelector('#lab-matches')
+      const row = document.getElementById(selected)
+      return document.activeElement === field && row.getAttribute('aria-selected') === 'true' &&
+        field.getBoundingClientRect().width >= 64 && list.scrollWidth <= list.clientWidth + 1 &&
+        [...list.children].every(el => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight >= 44)
+    },selected), 'The active option and touch targets must survive reflow at ' + width + 'px')
+  }
+  await page.locator('#lab-result-C12').click()
+  await page.locator('#lab-example #C12').waitFor()
 }
 
 // Scrolling from the directory or tabbing must not leave a fixed panel
@@ -225,7 +356,7 @@ async function distantSection(page) {
   assert.equal(await section.evaluate(el=>getComputedStyle(el).contentVisibility ?? 'visible'),'visible')
   await scroll(first)
   assert.ok(Math.abs((await measure()).height-before.height)<=1,'Returning to the first section changed the page height')
-  assert.equal(await page.locator('.lab-card:visible').count(),74)
+  assert.equal(await page.locator('.lab-card:visible').count(),78)
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}))
 }
 
@@ -233,6 +364,8 @@ export async function check(page) {
   await distantSection(page)
   await palette(page)
   await stableFilter(page)
+  await rankedSearch(page)
+  await composeSearch(page)
   await tint(page)
   await directory(page)
   await compact(page)

@@ -9,6 +9,7 @@
 @import "./examples.css";
 @import "./color.css";
 @import "./specimens.css";
+@import "./search-demo.css";
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -151,17 +152,17 @@ svg { flex-shrink: 0; }
 #C37 { --span: var(--columns); }
 @container gallery (38rem <= width < 60rem) {
   :is(.lab-grid, #lab-example .lab-card) { --columns: 2; }
-  :is(#C23,#C30) { --span: 2; }
+  :is(#C23,#C30,#C77,#C78) { --span: 2; }
 }
 @container gallery (60rem <= width < 82rem) {
   :is(.lab-grid, #lab-example .lab-card) { --columns: 3; }
-  :is(#C06,#C07,#C22,#C23) { --span: 1.5; }
+  :is(#C06,#C07,#C22,#C23,#C75,#C76,#C77,#C78) { --span: 1.5; }
 }
 @container gallery (min-width: 82rem) {
   :is(.lab-grid, #lab-example .lab-card) { --columns: 4; }
   /* Balance five overlays as 3 + 2, keeping the final trigger off a row of its own. */
   :is(#C19,#C20,#C21,#C28,#C29,#C30) { --span: calc(4 / 3); }
-  :is(#C22,#C23,#C35,#C36,#C73,#C74) { --span: 2; }
+  :is(#C22,#C23,#C35,#C36,#C73,#C74,#C75,#C76,#C77,#C78) { --span: 2; }
 }
 #lab-main:not([data-examples]) .lab-grid {
   --cell: calc((100% + var(--grid-gap)) / var(--columns));

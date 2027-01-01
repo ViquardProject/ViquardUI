@@ -1,7 +1,8 @@
-import { rowTransfer, titleTransfer, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, searchBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
+import { rowTransfer, titleTransfer, disclosure, drawer, layoutMotion, menu, navIconMarkup, scrollBar, tabs, toolbar as bindToolbar } from '../../packages/components/nav.js'
 import { escape } from '../../packages/core/markup.js'
 import { flipGroup } from '../../packages/dom/morph.js'
 import { commands, group, tool, disclosure as menuAttributes } from './studio-parts.js'
+import { defaultDocuments, search } from './nav-search.js'
 import { bottomBar } from './nav-bottom.js'
 import { glyph, icon } from './icons.js'
 import { layers } from './nav-layers.js'
@@ -274,7 +275,6 @@ const sidebar: Demo = {
   },
 }
 
-export const defaultDocuments = ['材质研究', '动态原型', '组件接口', '测试计划']
 const folders: Demo = {
   id: 'C14', title: '折叠目录', name: 'Disclosure',
   html: `<div class="vq-nav vq-stack vq-nav-folders">
@@ -297,45 +297,6 @@ const folders: Demo = {
         target.setAttribute('aria-pressed', 'true')
       })
     }, { signal })
-  },
-}
-
-const search: Demo = {
-  id: 'C15', title: '搜索栏', name: 'Search',
-  html: `<div class="vq-nav vq-stack vq-nav-search">
-    ${button('search', '<span>搜索文档</span>', 'aria-expanded="false" aria-controls="vq-searchbar" aria-label="搜索文档"')}
-    <form role="search" id="vq-searchbar" hidden aria-label="文档">
-      <div>${icon('search')}<input aria-label="搜索文档" placeholder="搜索文档" autocomplete="off">
-      <button type="button" class="vq-action vq-inline-icon" data-clear aria-label="清除" hidden>${icon('x', 16)}</button></div>
-      ${navIconMarkup({ icon: 'close', label: '取消搜索', marker: 'cancel' })}
-    </form>
-    <div class="lab-find" aria-label="搜索示例" role="group"></div>
-    <output class="vq-muted"></output>
-  </div>`,
-  mount(root, signal) {
-    const output = part(root, 'output')
-    const documents: string[] = output.dataset.documents ? JSON.parse(output.dataset.documents) : defaultDocuments
-    const suggestions = part(root,'.lab-find')
-    const trigger = part(root,'[aria-expanded]')
-    const field = part<HTMLInputElement>(root,'input')
-    for (const title of documents.slice(0,2)) {
-      const item = document.createElement('button')
-      item.type = 'button'
-      item.className = 'vq-action'
-      item.textContent = title
-      item.addEventListener('click', () => {
-        if (!trigger.hidden) trigger.click()
-        field.value = title
-        field.dispatchEvent(new Event('input',{bubbles:true}))
-        field.select()
-      }, {signal})
-      suggestions.append(item)
-    }
-    searchBar(root, signal, query => {
-      suggestions.hidden = !!query.trim()
-      const hits = documents.filter(item => item.includes(query.trim()))
-      output.textContent = query.trim() ? hits.join(' · ') || output.dataset.empty || '未找到文档' : ''
-    }, () => { output.textContent = ''; suggestions.hidden = false })
   },
 }
 

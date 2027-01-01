@@ -1,0 +1,79 @@
+.lab-search-demo { grid-template-columns: minmax(0,1fr); }
+.lab-search-variants {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  border-radius: 25px;
+  background: color-mix(in srgb,var(--vq-ink) 5%,transparent);
+  padding: 3px;
+  margin-block-end: 14px;
+}
+.lab-search-variants .vq-action {
+  min-height: 34px;
+  color: var(--vq-muted);
+  font-size: var(--vq-subhead);
+  border-radius: 22px;
+}
+.lab-search-variants .vq-action[aria-pressed=true] {
+  background: var(--vq-surface);
+  color: var(--theme-ink,var(--vq-ink));
+  box-shadow: var(--vq-bar-shadow);
+  font-weight: var(--vq-semibold);
+}
+.lab-search-select { display: none; }
+@media (pointer: coarse) { .lab-search-variants .vq-action { min-height: 44px; } }
+@media (forced-colors: active) {
+  .lab-search-variants .vq-action[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+@container vq-search (width < 230px) or (width < 15em) {
+  .lab-search-variants { display: none; }
+  .lab-search-select {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--vq-muted);
+    font-size: var(--vq-subhead);
+    margin-block-end: 10px;
+  }
+  .lab-search-select select {
+    border: 1px solid var(--vq-line);
+    border-radius: 15px;
+    min-width: 0;
+    min-height: 44px;
+    max-width: 100%;
+    font: inherit;
+    color: var(--theme-ink,var(--vq-ink));
+    background: var(--vq-surface);
+    padding-inline: 5px;
+  }
+}
+.lab-search-demo .lab-find .vq-action { min-width: 0; }
+.lab-search-demo .lab-find { gap: 4px; }
+.lab-search-demo [data-find-status] { display: none; }
+.lab-search-demo [data-search-panel] [data-find-status]:not(:empty) {
+  display: block;
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  background: var(--vq-surface);
+  color: var(--theme-ink,var(--vq-ink));
+  box-shadow: var(--vq-bar-shadow);
+  border-radius: 18px;
+}
+.lab-search-demo > output:not(:empty) { min-height: 44px; overflow-wrap: anywhere; }
+@media (pointer:coarse) { .lab-search-demo > output:not(:empty) { min-height: 52px; } }
+.lab-search-demo:has([role=listbox]:not([hidden],[inert]),[data-search-panel] [data-find-status]:not(:empty)) > output {
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce]) .lab-search-variants button {
+    --switch-time: var(--vq-select,160ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+    transition: background-color var(--switch-time), color var(--switch-time);
+  }
+}

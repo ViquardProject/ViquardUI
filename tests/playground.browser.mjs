@@ -76,6 +76,10 @@ const edits = {
   C72: [{ labels: ['创建', '保存', '发布'] }, '.vc-guide button', '创建'],
   C73: [{ sample:'背景可读性' }, '.lab-contrast-proof','背景可读性'],
   C74: [{ weekdays:'办公日' }, '[data-weekdays]', '办公日'],
+  C75: [{ labels:['山川','森林'] }, '.vq-tag', '山川'],
+  C76: [{ labels:['预览','准备','导出','结束'] }, '[data-step]', '预览'],
+  C77: [{ title:'等待网络' }, '.vq-alert', '等待网络'],
+  C78: [{ title:'展览详情' }, '.vq-descriptions h4', '展览详情'],
 }
 
 const links = '#lab-sidebar .lab-directory a'

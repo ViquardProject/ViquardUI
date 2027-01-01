@@ -1,0 +1,137 @@
+.vq-descriptions {
+  container: vq-descriptions / inline-size;
+  box-sizing: border-box;
+  width: min(100%, 44rem);
+  min-width: 0;
+  padding: 14px 18px 8px;
+  font: var(--vq-body)/var(--vq-leading) var(--vq-font);
+  color: var(--vq-ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+  --vq-body-tint: calc(90% + 9% * var(--vq-glass-tint,.5));
+}
+/* Values and labels read against the panel. Only its rim and the
+   contacted control pick up light from the registered artwork. */
+.vq-descriptions :is(h4,dd) { color: var(--theme-ink,var(--vq-ink)); }
+.vq-descriptions h4 {
+  margin: 0 0 8px;
+  font-size: var(--vq-title);
+  font-weight: var(--vq-semibold);
+  letter-spacing: var(--vq-tracking);
+}
+.vq-descriptions dl {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0,1fr);
+  column-gap: 24px;
+  margin: 0;
+}
+.vq-descriptions dl > div {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  border-block-start: 1px solid var(--vq-line);
+}
+.vq-descriptions :is(dt,[role=status],[data-copy][aria-busy]) {
+  color: var(--theme-muted,var(--vq-muted));
+}
+.vq-descriptions dt, .vq-descriptions [role=status] {
+  font-size: var(--vq-subhead);
+}
+.vq-descriptions dt { padding-block: .5em .2em; }
+.vq-descriptions dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.vq-descriptions bdi { min-width: 0; padding-block-end: .5em; white-space: pre-wrap; user-select: text; }
+.vq-descriptions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 5px;
+  font: inherit;
+  color: color-mix(in srgb,var(--vq-accent) 90%,var(--theme-ink,var(--vq-ink)));
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.vq-descriptions button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.vq-descriptions button:active {
+  background-color: var(--vq-press-fill);
+  box-shadow: var(--details-lip,none);
+}
+@media (hover:hover) and (pointer:fine) {
+  .vq-descriptions button:hover:not(:active) {
+    background-color: var(--vq-hover-fill);
+    box-shadow: var(--details-lip,none);
+  }
+}
+.vq-descriptions [data-actions] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.vq-descriptions [data-fold] { margin-inline-start: auto; padding-inline: 9px; max-width: 100%; }
+.vq-descriptions [data-fold] span { min-width: 0; }
+.vq-descriptions svg, .vq-descriptions [data-copy] { flex-shrink: 0; }
+.vq-descriptions [data-fold][aria-expanded=true] svg { transform: rotate(180deg); }
+.vq-descriptions [data-copy] :is(g,svg > path) { transform-origin: center; }
+.vq-descriptions [data-copy]:not([data-copied]) svg > path,
+.vq-descriptions [data-copied] g { opacity: 0; transform: scale(.7); }
+.vq-descriptions [data-copy][aria-busy] { cursor: progress; }
+
+/* Interpolate the clipping edge, leaving each row's line height and hit
+   box intact. A reversal can reuse the current fraction at any width. */
+.vq-descriptions [data-extra] {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.vq-descriptions [data-extra] dl { overflow: hidden; }
+.vq-descriptions [data-extra][inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-descriptions {
+    --details-move: var(--vq-select,160ms) cubic-bezier(.2,.76,.27,1);
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-descriptions[data-vq-shine] {
+    --details-lip: var(--vq-coat-inlay,var(--vq-lip,none));
+  }
+  .vq-descriptions button {
+    transition: background-color var(--details-move,0s), box-shadow var(--details-move,0s);
+  }
+  .vq-descriptions [data-extra] {
+    transition: grid-template-rows var(--details-move,0s), opacity var(--details-move,0s), visibility var(--details-move,0s);
+  }
+  .vq-descriptions [data-fold] svg, .vq-descriptions [data-copy] :is(g,svg > path) {
+    transition: transform var(--details-move,0s), opacity var(--details-move,0s);
+  }
+}
+@container vq-descriptions (min-width: 14rem) {
+  .vq-descriptions dl > div { grid-template-columns: minmax(0, 32%) minmax(0, 1fr); gap: 8px; }
+  .vq-descriptions :is(dt,bdi) { padding-block: .5em; }
+}
+@container vq-descriptions (min-width: 30rem) {
+  .vq-descriptions dl { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (forced-colors:active) {
+  .vq-descriptions { border: 1px solid CanvasText; }
+  .vq-descriptions button { color: ButtonText; border: 1px solid ButtonText; }
+  .vq-descriptions button:active { border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; }
+}

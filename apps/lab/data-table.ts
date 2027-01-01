@@ -161,6 +161,29 @@ function bindSelection(table: HTMLTableElement, signal: AbortSignal, controls: S
   })
 }
 
+// Browsers may leave a keyboard target partly visible, or behind the
+// pinned name column. Scroll just this table without disturbing the page.
+function revealColumn(table: HTMLTableElement, signal: AbortSignal) {
+  const port = table.parentElement!
+  const name = table.tHead!.rows[0]!.cells[0]!
+  listen(signal, table, 'focusin', event => {
+    const item = event.target
+    if (!(item instanceof HTMLElement) || port.scrollWidth <= port.clientWidth) return
+    const cell = item.closest('th')
+    if (!cell) return
+    const style = getComputedStyle(name)
+    const rtl = style.direction === 'rtl'
+    const pinned = cell.cellIndex > 0 && style.insetInlineStart !== 'auto'
+    const reserve = pinned ? name.getBoundingClientRect().width : 0
+    const bounds = port.getBoundingClientRect(), box = item.getBoundingClientRect()
+    const left = bounds.left + port.clientLeft + (rtl ? 0 : reserve)
+    const right = bounds.left + port.clientLeft + port.clientWidth - (rtl ? reserve : 0)
+    const delta = box.width > right - left ? (rtl ? box.right - right : box.left - left)
+      : Math.min(0, box.left - left) + Math.max(0, box.right - right)
+    if (delta) port.scrollLeft += delta
+  })
+}
+
 export const table: Demo = {
   id: 'C32', title: '表格与排序', name: 'Data Table', html: tableMarkup,
   mount(root, signal) {
@@ -175,6 +198,7 @@ export const table: Demo = {
     scrollBar(element.parentElement!,element.tHead!,signal)
     const stop = bindSort(element,signal,compareRows)
     bindFilters(files,element,stop,signal)
+    revealColumn(element,signal)
     listen(signal,density,'click',()=>{
       stop()
       compact(!files.hasAttribute('data-compact'))

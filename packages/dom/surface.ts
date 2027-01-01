@@ -3,9 +3,9 @@ import { softPixels, frostPixels } from '../tokens/budget.js'
 // Reserve both tier variants for visible overlays. Repricing excludes the old
 // rectangle. Hidden, detached and closed panels never hold a reservation.
 const charges = new WeakMap<Element, {soft:number, frost:number}>()
-function available(panel: HTMLElement) {
+export function available(panel?: HTMLElement) {
   let soft = Number(softPixels), frost = Number(frostPixels)
-  for (const node of panel.ownerDocument.querySelectorAll('[data-vq-pane]')) {
+  for (const node of (panel?.ownerDocument ?? document).querySelectorAll('[data-vq-pane]')) {
     const used = charges.get(node)
     if (!used || node === panel || node.closest('[hidden]') || !node.getClientRects().length) continue
     soft -= used.soft
@@ -39,4 +39,10 @@ export function surface(panel: HTMLElement, width = panel.offsetWidth, height = 
   const charge = (left:number) => cost <= left ? cost : normal <= left ? normal : thin <= left ? thin : 0
   charges.set(panel,{soft:charge(soft), frost:pixels(10) <= frost ? pixels(10) : charge(frost)})
   panel.dataset.vqPane = cascade ? '3' : '1'
+}
+
+/** A responsive overlay can return to normal flow without leaving the DOM. */
+export function releaseSurface(panel:HTMLElement) {
+  if (!charges.delete(panel)) return
+  for (const name of ['vq-pane','small','frost','clear','rim','soft-rim']) panel.removeAttribute('data-' + name)
 }

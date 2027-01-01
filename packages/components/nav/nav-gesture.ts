@@ -14,7 +14,7 @@ interface Touch {
   start: number
   origin: number
   offset: number
-  width: number
+  hit: (x: number) => { point: number, pitch: number }
   moved: boolean
   owner: HTMLElement
 }
@@ -31,30 +31,19 @@ function begin(bar: HTMLElement, items: HTMLElement[], lens: Lens, event: Pointe
   const slot = items.findIndex(item => item.contains(event.target as Node))
   const owner = items[slot]
   if (!owner || !enabled(bar, owner)) return
-  const { left, width } = owner.getBoundingClientRect()
-  if (!width) return
-  const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
-  const point = slot + (event.clientX - left - width / 2) / pitch
+  // A split pane can reflow without a window resize. Measure only the
+  // captured cell, never the moving label or the rest of the row.
+  const hit = (x: number) => {
+    const { left, width } = owner.getBoundingClientRect()
+    const pitch = getComputedStyle(bar).direction === 'rtl' ? -width : width
+    return { left, pitch, point: pitch && slot + (x - left - width / 2) / pitch }
+  }
+  const { left, pitch, point } = hit(event.clientX)
+  if (!pitch) return
   lens.sample?.(event)
   const start = lens.press(slot, point, event, pitch, left)
-  return { id: event.pointerId, x: event.clientX, y: event.clientY, width: pitch, start, origin: point,
+  return { id: event.pointerId, x: event.clientX, y: event.clientY, hit, start, origin: point,
     offset: event.pointerType==='touch' && start!==slot ? 0 : point - start, owner, moved: false }
-}
-
-function directionOf(touch: Touch, event: PointerEvent) {
-  return intent(event.clientX-touch.x,event.clientY-touch.y,event.pointerType==='touch')
-}
-
-function capture(touch: Touch, event: PointerEvent): boolean {
-  const direction=directionOf(touch, event)
-  if(direction!=='drag')return direction==='wait'
-  try {
-    touch.owner.setPointerCapture(event.pointerId)
-    touch.moved = true
-    return true
-  } catch {
-    return false
-  }
 }
 
 function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => void) {
@@ -75,15 +64,22 @@ function listen(input: Touch, options: { signal: AbortSignal }, cancel: () => vo
   document.addEventListener('keydown', cancel, { signal: options.signal, capture:true })
 }
 
-function track(input: Touch, event: PointerEvent, count: number, lens: Lens, release = false) {
+function track(bar: HTMLElement, input: Touch, event: PointerEvent, count: number, lens: Lens, release: boolean) {
+  const { point: hit, pitch } = input.hit(event.clientX)
+  if (!pitch) return -1
+  if (!release && !input.moved) {
+    try { input.owner.setPointerCapture(input.id) } catch { return -1 }
+    input.moved = true
+    bar.setAttribute('data-vq-track', '')
+  }
   lens.sample?.(event)
-  const delta = (event.clientX - input.x) / input.width
+  const delta = hit - input.origin
   // Carry the initial grab offset into motion, blending it out over one slot.
   // On release only the fixed hit cells decide, independently of lens inertia.
-  const point = release ? input.origin + delta : input.start + delta + input.offset * Math.min(1, Math.abs(delta))
+  const point = release ? hit : input.start + delta + input.offset * Math.min(1, Math.abs(delta))
   const slot = Math.max(0, Math.min(count - 1, point))
   if (!release) {
-    const width = Math.abs(input.width)
+    const width = Math.abs(pitch)
     lens.track(slot, width, (point - slot) * width)
   }
   return Math.round(slot)
@@ -124,8 +120,8 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
     bar.setAttribute('data-vq-touch', '')
     gesture = new AbortController()
     const options = { signal: gesture.signal, passive: true }
-    window.addEventListener('pointermove', move, options)
-    window.addEventListener('pointerup', up, options)
+    window.addEventListener('pointermove', follow, options)
+    window.addEventListener('pointerup', follow, options)
     listen(touch, options, cancel)
   }, { signal })
   bar.addEventListener('dragstart', event => { if (touch) event.preventDefault() }, { signal })
@@ -135,26 +131,23 @@ export function drag(bar: HTMLElement, items: HTMLElement[], lens: Lens, signal:
     event.preventDefault()
     event.stopImmediatePropagation()
   }, { signal, capture: true })
-  function move(event: PointerEvent) {
+  function follow(event: PointerEvent) {
     if (!touch || event.pointerId !== touch.id) return
+    const release = event.type === 'pointerup'
+    if (release && !enabled(bar, touch.owner)) return cancel()
     if (!touch.moved) {
-      if (!capture(touch, event)) return cancel()
-      if (!touch.moved) return
-      bar.setAttribute('data-vq-track', '')
+      // A horizontal flick can finish before its first move is delivered.
+      const direction = intent(event.clientX-touch.x,event.clientY-touch.y,event.pointerType==='touch')
+      if (direction === 'cancel') return cancel()
+      if (direction === 'wait') {
+        if (release) { end(); blockClick = false; lens.release(true) }
+        return
+      }
     }
-    track(touch, event, items.length, lens)
-  }
-  function up(event: PointerEvent) {
-    if (!touch || event.pointerId !== touch.id) return
-    if (!enabled(bar, touch.owner)) return cancel()
-    // A quick swipe can finish before the browser delivers its first
-    // coalesced move. Respect the final hit without claiming a vertical pan.
-    if (!touch.moved) {
-      const direction = directionOf(touch, event)
-      if (direction==='cancel') return cancel()
-      if (direction==='wait') { end(); blockClick = false; lens.release(true); return }
-    }
-    activate(bar, items[track(touch, event, items.length, lens, true)]!, gesture)
+    const slot = track(bar, touch, event, items.length, lens, release)
+    if (slot < 0) return cancel()
+    if (!release) return
+    activate(bar, items[slot]!, gesture)
     cancel()
   }
   signal.addEventListener('abort', cancel, { once: true })

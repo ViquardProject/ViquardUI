@@ -167,9 +167,12 @@ function afterInteraction(signal: AbortSignal, lower: () => void) {
       const active = document.getAnimations().filter(a => {
         const end = a.effect?.getComputedTiming().endTime
         return typeof end === 'number' && end > 0 && end < 2400 &&
-          (a.pending || a.playState === 'running' || a.playState === 'paused')
+          (a.pending || a.playState === 'running')
       })
       if (!active.length) return lower()
+      // A running animation may be paused after this sample. Keep the
+      // deadline cancellable by another gesture or an explicit selection.
+      timer = window.setTimeout(() => { if (owner === revision) lower() }, 2400)
       void Promise.allSettled(active.map(a => a.finished)).then(() => {
         if (owner === revision) wait()
       })

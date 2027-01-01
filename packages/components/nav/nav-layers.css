@@ -46,7 +46,7 @@
   box-shadow: var(--vq-pane-shadow);
 }
 :root[data-theme=dark] :is(.vq-nav-menu,.vq-callout,.vq-glass-source) { --vq-pane-rgb: 59 59 62; }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   [data-vq-pane], [data-vq-pane]::before {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -59,10 +59,15 @@
     --vq-edge-content: none;
     --vq-alpha: var(--vq-pane-alpha,1);
   }
+  /* The six-sigma halo is charged in surface(). Never exceed the radius
+     reserved for this pane, even at maximum tint. */
   :root[data-tier=L1] [data-vq-pane][data-small],
   :root[data-tier=L2] [data-vq-pane][data-frost] {
-    --vq-pane-blur: blur(calc(6px + 8px * var(--vq-glass-tint,.5))) saturate(1.18);
+    --vq-pane-blur: blur(clamp(3px, calc(4px + 2px * var(--vq-glass-tint,.5)), 6px)) saturate(1.16);
     --vq-alpha: var(--vq-frost-alpha,1);
+  }
+  :root[data-tier=L2] [data-vq-pane][data-clear] {
+    --vq-pane-blur: blur(clamp(6px, calc(6px + 4px * var(--vq-glass-tint,.5)), 10px)) saturate(1.18);
   }
   :root:not([data-solid=true],[data-contrast=true],[data-motion=reduce])
     [data-vq-pane]:not([data-flow],[data-grab],[data-full],[data-landing],[data-enter]) {

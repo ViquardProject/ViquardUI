@@ -1,3 +1,5 @@
+import { keyTarget } from '../shared/arrow-focus.js'
+import { unavailable } from './nav-gesture.js'
 import type { menuMotion, MenuPoint } from './nav-menu.js'
 import { alignDestinations, parentPreview } from './nav-menu-trail.js'
 
@@ -9,11 +11,8 @@ export interface Anchor {
 }
 
 function searchByKey(items: HTMLElement[], key: string, index: number, prefix: string): HTMLElement | undefined {
-  if (key === 'Home') return items[0]
-  if (key === 'End') return items[items.length - 1]
-  if (key === 'ArrowDown') return items[(index + 1) % items.length]
-  if (key === 'ArrowUp') return items[(index + items.length - 1) % items.length]
-  if (!prefix) return undefined
+  const target = keyTarget(items, index, key)
+  if (target || !prefix) return target
   for (let i = 1; i <= items.length; i++) {
     const item = items[(index + i) % items.length]!
     if (item.textContent!.trim().toLowerCase().startsWith(prefix)) return item
@@ -43,9 +42,8 @@ function directory(panel: HTMLElement, layer: Anchor, motion: ReturnType<typeof 
   const history: ReturnPoint[] = []
   let level = ''
   const commands = () => Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-  const enabled = (item: HTMLElement) => !item.matches(':disabled,[aria-disabled="true"]')
   const { columns, trail } = motion
-  const items = () => commands().filter(item => item.parentElement === columns.current() && !item.hidden && enabled(item))
+  const items = () => commands().filter(item => item.parentElement === columns.current() && !item.matches(unavailable))
   const returning = (item: HTMLElement) => item.hasAttribute('data-back') ||
     item.dataset.branch === '' || history.some(parent => parent.level === item.dataset.branch)
 
@@ -89,7 +87,7 @@ function directory(panel: HTMLElement, layer: Anchor, motion: ReturnType<typeof 
     if (returning(item)) return back(keyboard)
     if (columns.enter(item)) return true
     const next = item.dataset.branch
-    if (!next || level === next || !commands().some(child => child.dataset.vqLevel === next && enabled(child))) return false
+    if (!next || level === next || !commands().some(child => child.dataset.vqLevel === next && !child.matches(':disabled,[aria-disabled=true]'))) return false
     const siblings = items()
     const previous = siblings.slice(0, siblings.indexOf(item))
     history.push({ level, title: panel.getAttribute('aria-label') || root, item, scroll: panel.scrollTop, previous })
@@ -118,7 +116,7 @@ export function bindMenu(trigger: HTMLElement, panel: HTMLElement, signal: Abort
   }, { signal })
   panel.addEventListener('click', event => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="menuitem"]') : null
-    if (!item || item.hidden || item.matches(':disabled,[aria-disabled="true"]')) return
+    if (!item || item.matches(unavailable)) return
     prefix = ''
     if (item.dataset.branch !== undefined) levels.enter(item, !event.detail)
     else {
@@ -129,7 +127,7 @@ export function bindMenu(trigger: HTMLElement, panel: HTMLElement, signal: Abort
     }
   }, { signal })
   panel.addEventListener('keydown', event => {
-    if (event.isComposing || event.metaKey || event.altKey || event.ctrlKey) return
+    if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) return
     motion.columns.cancel()
     if (event.key === 'Tab') return layer.close(true)
     const rtl = getComputedStyle(panel).direction === 'rtl'

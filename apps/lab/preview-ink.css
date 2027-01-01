@@ -1,6 +1,16 @@
 /* Keep the face free of paint. Blur lives on individual controls only,
    so it never becomes a containing block for a fixed menu. */
 :root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true],[data-motion=reduce]) #lab-main {
+  /* Reset at every face so a child never inherits a parent's reservation. */
+  .lab-stage * { --vq-print-filter: none; --lab-sample: ; }
+  .lab-stage [data-lab-blur] {
+    --lab-radius: 1px;
+    /* Use the full slider range within this face's reserved radius. */
+    --vq-print-filter: blur(calc(var(--lab-radius) * clamp(0,var(--vq-glass-tint,.5),1)));
+    --lab-sample: var(--vq-print-filter);
+  }
+  .lab-stage [data-lab-blur="3"] { --lab-radius: 3px; }
+  .lab-stage [data-lab-blur="6"] { --lab-radius: 6px; }
   :is(.lab-grid > .lab-card,.lab-viewport) .vq-collection > [data-glass=panel]:only-child:not([data-vq-shine=bevel]),
   :is(.lab-grid > .lab-card,.lab-viewport) .vq-sf > [data-glass=panel]:not(dialog,[data-vq-shine=bevel]),
   :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > .vq-vf.vq-crystal:not([data-vq-shine=bevel]),
@@ -8,11 +18,11 @@
   :is(.lab-grid > .lab-card,.lab-viewport) .vq-nav-work > .vq-field:not([data-vq-shine=bevel]),
   :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > .vq-step:not([data-vq-shine=bevel],[data-vq-flex])::before,
   :is(.lab-grid > .lab-card,.lab-viewport) .lab-stage > :is(.vq-row,.vq-stack,.vq-nav) > :is(.vq-chip,.vq-btn):not(.vq-primary,[data-vq-shine=bevel],[data-vq-flex],[data-vq-optic])::before {
-    -webkit-backdrop-filter: blur(var(--vq-diffusion));
-    backdrop-filter: blur(var(--vq-diffusion));
+    -webkit-backdrop-filter: var(--vq-print-filter,none);
+    backdrop-filter: var(--vq-print-filter,none);
   }
   :is(.lab-grid > .lab-card,.lab-viewport) {
-    --vq-diffusion: calc(7px * var(--vq-glass-tint,.5));
+    --vq-diffusion: 0px;
     /* The two native exposure intervals follow blur from 0–10–20px. */
     --vq-soft-blur: clamp(0,2 * var(--vq-glass-tint,.5),1);
     --vq-full-blur: clamp(0,2 * var(--vq-glass-tint,.5) - 1,1);
@@ -67,11 +77,6 @@
       color: color-mix(in srgb,var(--vq-ink) 84%,transparent);
       opacity: 1;
     }
-    /* Lenses and tracks stay optically clear. Reading surfaces spread
-       fine detail in the backdrop below the DOM glyphs. */
-    .vq-nav-rail, .vq-adjust-segments, .vq-adjust-axis, .vq-sf-postcard {
-      --vq-diffusion: max(0px,4px * var(--vq-glass-tint,.5) - 2px);
-    }
     [data-vq-detail] { --response: brightness(var(--vq-exposure,1)); }
     /* Keep scrolling and animated pages separate from WebKit's
        backdrop layer. Sticky cells own their crop inside the scroller. */
@@ -94,12 +99,11 @@
       border-radius: inherit;
     }
     :is(.vq-nav-route,.vq-nav-album,.vq-files,.vq-table-frame:not(.vq-files *))::before {
-      --frost: blur(calc(20px * var(--vq-glass-tint,.5))) saturate(1.06) var(--response,);
+      --frost: var(--lab-sample,) saturate(1.06) var(--response,);
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--frost);
     }
-    /* The ink on a shared print is known on entry. Give the outer reading
-       surfaces their blur right away, even while rim bitmaps are queued. */
+    /* Keep contrast correction independent of the optional live blur. */
     :is(.vq-sf > [data-glass=panel],.vq-notice,.vq-toolgroup,.vq-field,.vq-playing,
         .vq-color,.vq-drop,.vq-select,.vq-search-field,.vq-calendar-open,.vq-local-time,
         .vq-data-list,.vq-order,.vq-nav-dock,.vq-nav-search form > div,
@@ -108,15 +112,10 @@
         .vq-collection > [data-glass=panel],.vq-vf.vq-crystal):is([data-vq-tone],
         :where(.vq-data-list,.vq-order,.vq-field,.lab-stage > .vq-vf,.lab-contrast .vq-color,
             .vq-nav-work .vq-toolgroup,.vq-sf > [data-glass=panel]:not(dialog),.vq-collection > [data-glass=panel])) {
-      --focus-depth: 6px;
-      &:is(.vq-data-list,.vq-order) { --focus-depth: 9px; }
-      &:is(.vq-sf > [data-glass=panel],.vq-notice,.vq-collection > [data-glass=panel]) {
-        --focus-depth: 10px;
-      }
       &:not([data-vq-tone]) {
         color: var(--vq-ink);
       }
-      --frost: blur(calc(var(--focus-depth) * var(--vq-glass-tint,.5) * 2)) saturate(1.06) var(--response,);
+      --frost: var(--lab-sample,) saturate(1.06) var(--response,);
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--vq-active-map,) var(--frost);
     }
@@ -127,7 +126,7 @@
     /* Buttons put their optical face on the pseudo-element so a
        transformed face cannot filter its own label or capture a popup. */
     :is(.vq-btn:not(.vq-primary),.vq-chip,.vq-step,.vq-split > div,.vq-format):is([data-vq-tone],.vq-glass-source)::before {
-      --frost: blur(calc(12px * var(--vq-glass-tint,.5))) saturate(1.14) var(--response,);
+      --frost: var(--lab-sample,) saturate(1.14) var(--response,);
       box-shadow: var(--vq-lip);
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--vq-active-map,) var(--frost);
@@ -145,7 +144,7 @@
     button.vq-crystal[data-glass=accent]:not(:disabled,[aria-disabled=true]) {
       background: var(--vq-spark,none),var(--vq-ray-image,none) center / 100% 100%;
       box-shadow: var(--vq-rim-shadow),inset 0 0 0 1px color-mix(in srgb,var(--action-ink) 50%,transparent);
-      --frost: blur(calc(12px * var(--vq-glass-tint,.5))) saturate(1.09) var(--response,);
+      --frost: var(--lab-sample,) saturate(1.09) var(--response,);
       -webkit-backdrop-filter: var(--frost);
       backdrop-filter: var(--vq-active-map,) var(--frost);
     }

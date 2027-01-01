@@ -1,11 +1,14 @@
+import { requestFrame } from '../../dom/scheduler.js'
+
 /** Native reset buttons may run microtasks between event listeners, before
  * cancellation or the browser's default action. A scripted reset has normally
- * finished dispatch by then and can update the view in the same turn. */
+ * finished dispatch by then and can update the view in the same turn.
+ * For native activation, reconcile before paint even if timers are delayed. */
 export function afterResetEvent(event: Event, signal: AbortSignal, restore: () => void) {
   const apply = () => {
     if (!signal.aborted && !event.defaultPrevented) restore()
   }
-  queueMicrotask(() => event.eventPhase ? setTimeout(apply, 0) : apply())
+  queueMicrotask(() => event.eventPhase ? requestFrame(apply) : apply())
 }
 
 export function afterFormReset(form: HTMLFormElement | null, signal: AbortSignal, restore: () => void) {

@@ -1,3 +1,4 @@
+import { glassAllowed } from '../../packages/dom/preferences.js'
 import { requestFrame, cancelFrame } from '../../packages/dom/scheduler.js'
 import { dragStrain } from '../../packages/dom/strain.js'
 import { bindTranslation } from '../../packages/dom/point.js'
@@ -20,10 +21,22 @@ function flight(scene: Snapshot, update: () => void, signal: AbortSignal) {
   function schedule() {
     if (!pending && lens && !document.hidden) pending = requestFrame(paint)
   }
+  // Free movement and its return control also work without a projection.
+  function sync() {
+    if (scene.detached && glassAllowed()) {
+      lens ??= reader(scene.skin, schedule)
+      schedule()
+    } else {
+      cancelFrame(pending)
+      pending = 0
+      lens?.release()
+      lens = undefined
+    }
+  }
   function place(left: number, top: number) {
-    if (!lens) {
-      lens = reader(scene.skin, schedule)
+    if (!scene.detached) {
       scene.detached = true
+      sync()
       hero.toggleAttribute('data-floating', true)
       host.toggleAttribute('data-free', true)
       home.hidden = false
@@ -38,20 +51,18 @@ function flight(scene: Snapshot, update: () => void, signal: AbortSignal) {
     paint()
   }
   function stop() {
-    if (!lens) return
-    cancelFrame(pending)
-    pending = 0
-    lens.release()
-    lens = undefined
+    if (!scene.detached) return
     scene.detached = false
+    sync()
     home.hidden = true
     hero.removeAttribute('data-floating')
     host.removeAttribute('data-free')
   }
   document.addEventListener('scroll', schedule, { capture: true, passive: true, signal })
-  window.addEventListener('resize', () => { if (lens) place(x, y) }, { signal })
+  window.addEventListener('resize', () => { if (scene.detached) place(x, y) }, { signal })
   signal.addEventListener('abort', stop, { once: true })
-  return { place, stop, home, schedule }
+  document.addEventListener('visibilitychange', sync, {signal})
+  return { place, stop, home, sync }
 }
 
 function deform(scene: Snapshot, signal: AbortSignal, focus: () => void) {
@@ -67,6 +78,14 @@ function deform(scene: Snapshot, signal: AbortSignal, focus: () => void) {
     moving = false
   }
   return { ...strain, sample }
+}
+
+// Repeat keys start from the last clamped position. Cross and re-enter
+// on the edge in free mode, allowing for half a pixel of layout rounding.
+function outside(box:DOMRect,x:number,y:number,diameter:number,freeKey:boolean) {
+  const reach = freeKey ? .5 : diameter/2
+  return x + reach < box.left || x + diameter - reach > box.right ||
+    y + reach < box.top || y + diameter - reach > box.bottom
 }
 
 export function travel(scene: Snapshot, draw: Draw, update: () => void, park: () => void, signal: AbortSignal, focus: () => void) {
@@ -87,11 +106,10 @@ export function travel(scene: Snapshot, draw: Draw, update: () => void, park: ()
     strain.start(x,y)
     return {x,y}
   }
-  function move(x: number, y: number) {
-    const cx = x + scene.diameter / 2, cy = y + scene.diameter / 2
-    const { solid, contrast } = document.documentElement.dataset
+  function move(x: number, y: number, keyboard = false) {
+    const {solid,contrast} = document.documentElement.dataset
     if (!hero.closest('dialog') && solid !== 'true' && contrast !== 'true' &&
-        (cx < box.left || cx > box.right || cy < box.top || cy > box.bottom)) {
+        outside(box,x,y,scene.diameter,keyboard && free.getAttribute('aria-pressed')==='true')) {
       return glass.place(x, y)
     }
     glass.stop()
@@ -119,13 +137,13 @@ export function travel(scene: Snapshot, draw: Draw, update: () => void, park: ()
   const state = new MutationObserver(() => {
     const { solid, contrast } = document.documentElement.dataset
     if (scene.detached && (hero.hidden || solid === 'true' || contrast === 'true')) reset()
-    else glass.schedule()
+    else glass.sync()
   })
   state.observe(hero, { attributes: true, attributeFilter: ['hidden'] })
-  state.observe(document.documentElement, { attributes: true, attributeFilter: ['data-solid', 'data-contrast', 'data-theme'] })
+  state.observe(document.documentElement, { attributes: true, attributeFilter: ['data-solid', 'data-contrast', 'data-theme', 'data-tier', 'data-motion'] })
   signal.addEventListener('abort', () => state.disconnect(), { once: true })
   return {
-    step(dx: number, dy: number) { stop(); const start = read(); move(start.x + dx, start.y + dy) },
+    step(dx: number, dy: number) { stop(); const start = read(); move(start.x + dx, start.y + dy, true) },
     center() { stop(); glass.stop(); draw((scene.width-scene.diameter)/2, (scene.height-scene.diameter)/2) }
   }
 }

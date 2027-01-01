@@ -93,8 +93,9 @@
   color: var(--vq-accent);
 }
 .vq-tree [aria-selected=true] > span::after { content: '✓'; float: inline-end; font-weight: var(--vq-semibold); }
-.vq-confirmations > div { display: flex; align-items: center; gap: 14px; text-align: start; }
+.vq-confirmations > div { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; text-align: start; }
 .vq-confirmations output { font-size: var(--vq-subhead); overflow-wrap: anywhere; }
+.vq-confirmations .vq-btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .vq-confirmations .vq-btn[aria-haspopup] { flex: none; }
 .vq-decision.vq-nav-confirm {
   width: min(368px,calc(100vw - 24px));

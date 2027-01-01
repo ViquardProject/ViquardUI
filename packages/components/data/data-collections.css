@@ -158,6 +158,24 @@
 }
 .vq-fold .vq-note-menu { margin-inline-start: 10px; }
 .vq-fold .vq-note-menu::backdrop { opacity: inherit; }
+@container data (width < 16rem) {
+  .vq-data .vq-data-field { grid-template-columns: minmax(0, 1fr); }
+}
+/* Reserve the action outside the editor on narrow rows. Clearing the
+   field or revealing the password must not move the caret or the button. */
+@container data (width < 192px) {
+  .vq-data :is(.vq-password,.vq-completion) .vq-field {
+    width: calc(100% - 48px);
+    padding-inline: 7px;
+  }
+}
+/* Preserve the grip and both move buttons when a single row cannot
+   hold all three alongside a readable title. */
+@container data (width < calc(138px + 3em)) {
+  .vq-data .vq-order li { display: grid; grid-template-columns: 44px 1fr 44px 44px; }
+  .vq-order [data-name] { grid-column: 2 / -1; }
+  .vq-order [data-up] { grid-column: 3; }
+}
 .vq-long-order [data-scroll] {
   max-height: min(380px,max(224px,15em));
   padding-inline: 4px;
@@ -213,7 +231,18 @@
 .vq-long-order [data-drop=before]::after { top: 0; }
 .vq-long-order [data-drop=after]::after { bottom: 0; }
 @media (forced-colors: active) {
-  .vq-long-order .vq-order li[data-drop]::after { background: Highlight; }
+  .vq-order li[data-drop] { position: relative; }
+  .vq-order li[data-drop]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    pointer-events: none;
+    forced-color-adjust: none;
+    border-block-start: 2px solid Highlight;
+    height: 0;
+  }
+  .vq-order [data-drop=before]::after { top: 0; }
+  .vq-order [data-drop=after]::after { bottom: 0; }
 }
 :root[data-contrast=true] .vq-long-order .vq-order li[data-drop]::after { background: var(--vq-ink); }
 .vq-board [data-frame] {

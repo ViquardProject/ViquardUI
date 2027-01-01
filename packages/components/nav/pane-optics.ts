@@ -55,7 +55,7 @@ export function prepareOptics() {
   if (document.documentElement.dataset.tier==='L2') prepareMenuOptics()
   if (!/Chrome\//.test(navigator.userAgent) ||
     !CSS.supports('backdrop-filter', 'url(#vq-pane-bevel)')) return
-  if (document.documentElement.dataset.tier === 'L2') install('vq-pane-bevel','--vq-bend',false)
+  if (document.documentElement.dataset.tier === 'L2') install('vq-pane-bevel','--vq-pane-map',false)
   if (document.getElementById('vq-icon-bevel')) return
   for (const icon of document.querySelectorAll('.vq-nav-icon:not([hidden],.vq-nav-edge-top *)')) {
     if (!icon.getClientRects().length || getComputedStyle(icon).visibility !== 'visible') continue

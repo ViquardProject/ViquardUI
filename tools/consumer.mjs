@@ -57,7 +57,8 @@ async function installedVariants() {
     adjust: ['bindAdjust','sliderMarkup','switchMarkup','segmentsMarkup'],
     basic: ['bindStepper','stepperMarkup','bindChecks'],
     nav: ['bindTree','searchBar','bindDetails','handoffMenu','bindConfirmation','bindEditSheet','contrastRatio'],
-    data: ['bindSelectField','bindWeekdays','weeklySchedule',
+    data: ['tagMarkup','tagsMarkup','bindTags','bindSteps','bindAlert','alertMarkup','descriptionsMarkup','bindDescriptions',
+      'bindSelectField','bindWeekdays','weeklySchedule',
       'bindRetryAction','bindSuggestions','bindFileSelection','bindProgress','bindNotices','bindRecovery',
       'bindCollection','bindPageWindow','bindCollapsible','bindReorder','bindBoardTools']
   }
@@ -67,7 +68,7 @@ async function installedVariants() {
     for (const key of api) assert.equal(typeof exports[key], 'function', name + '.' + key)
   }
   const css = readFileSync(installed.resolve('@viquard/ui/style.css'), 'utf8')
-  for (const key of ['.vq-tree','.vq-edit-sheet','.vq-jobs','.vq-long-order','.vq-board']) {
+  for (const key of ['.vq-tag','.vq-steps','.vq-alert','.vq-descriptions','.vq-tree','.vq-edit-sheet','.vq-jobs','.vq-long-order','.vq-board']) {
     assert(css.includes(key), 'Missing installed variant style ' + key)
   }
   console.log('Verified installed component exports and variant CSS')

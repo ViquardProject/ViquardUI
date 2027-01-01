@@ -1,0 +1,147 @@
+/* Only the search field uses the toolbar's registered optical surface.
+   Keep its hit area and the writing position fixed while text is entered. */
+.lab-toolbar .lab-search {
+  --lab-search-tools: 32px;
+  min-height: max(34px, 1.4rem);
+  transition: box-shadow var(--lab-turn,0s);
+}
+.lab-toolbar .lab-search:focus-within { outline-offset: 2px; }
+.lab-toolbar .lab-search:focus-within > svg { color: var(--vq-accent); }
+.lab-search-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: -1;
+  transform-origin: 0 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--vq-accent), inset 0 2px 4px var(--vq-edge);
+}
+/* The dark toolbar's translucent idle tint must not leak into the solid tier. */
+:root:is([data-tier=L0],[data-motion=reduce],[data-solid=true],[data-contrast=true]) #lab-main .lab-search {
+  background: var(--lab-float);
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  transition: none;
+}
+:root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  #lab-main .lab-search:focus-within {
+  box-shadow: inset 0 1px 1px var(--vq-edge), 0 2px 6px var(--vq-depth);
+}
+/* Reuse the crystal edge and the existing contact point. The light only
+   reaches the mask, never the text. Dark surfaces keep a neutral rim. */
+:root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+  #lab-main .lab-search:focus-within {
+  box-shadow: inset 0 1px 1px var(--vq-edge), inset 0 -1px 1px var(--vq-depth), var(--vq-depth-shadow);
+}
+:root[data-tier=L2]:not([data-theme=dark],[data-motion=reduce],[data-solid=true],[data-contrast=true])
+  #lab-main .lab-search[data-vq-lit] {
+  --vq-action-light: radial-gradient(ellipse 48% 85% at var(--vq-light-at),var(--vq-edge),transparent);
+}
+/* A toolbar projection or a bevel already supplies the local image. */
+#lab-main .lab-toolbar:has(> [data-tool-glass]) .lab-search::after,
+#lab-main .lab-search[data-vq-shine=bevel]::after, .lab-search #lab-erase {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.lab-toolbar .lab-search :is(#lab-erase,kbd) {
+  flex: none;
+  width: var(--lab-search-tools);
+  text-align: center;
+}
+.lab-toolbar .lab-search kbd { padding-inline: 0; }
+@media (min-width: 651px) {
+  .lab-toolbar .lab-search input[type=search] { width: clamp(132px, 14vw, 236px); }
+}
+#lab-erase { min-height: var(--lab-search-tools); }
+#lab-erase:focus-visible { outline-offset: -3px; }
+#lab-main #lab-empty { text-align: center; padding-block: clamp(16px,8vh,70px); }
+#lab-empty small { color: var(--gallery-dim); font-size: var(--vq-subhead); }
+#lab-empty #lab-clear { min-height: 44px; }
+#lab-main #lab-results {
+  --lab-option-height: 34px;
+  color: var(--gallery-dim);
+}
+.lab-search-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  max-inline-size: 44rem;
+  gap: 4px 12px;
+  padding-block: 4px 8px;
+}
+#lab-search-help { font-size: var(--vq-caption); }
+#lab-matches {
+  max-inline-size: 44rem;
+  max-block-size: clamp(var(--lab-option-height), 25vh, 9rem);
+  max-block-size: clamp(var(--lab-option-height), 25dvh, 9rem);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 15px;
+  padding: 4px;
+  background-color: var(--lab-float);
+  box-shadow: var(--lab-shadow), 0 0 0 .65px var(--lab-line);
+}
+#lab-matches [role=option] {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 6px 10px;
+  width: 100%;
+  min-height: var(--lab-option-height);
+  border-radius: 11px;
+  line-height: 1.35;
+  text-align: start;
+  text-decoration: none;
+  color: var(--vq-ink);
+  outline-offset: -3px;
+  transition: background-color var(--lab-tap,0s);
+}
+#lab-matches small, #lab-matches em {
+  font-size: var(--vq-interface);
+  color: var(--gallery-dim);
+  font-style: normal;
+}
+#lab-matches small { flex: none; min-width: 2.2em; }
+#lab-matches em:empty { display: none; }
+#lab-matches :is(span,em) { min-width: 0; overflow-wrap: anywhere; }
+#lab-matches svg { margin-inline-start: auto; transform: scaleX(var(--lab-sign)); }
+#lab-matches [aria-selected=true] {
+  background-color: var(--gallery-selected);
+  color: var(--gallery-blue);
+}
+#lab-matches [aria-selected=true] :is(small,em) { color: inherit; }
+#lab-matches [role=option]:active { background-color: var(--vq-press-fill); }
+@media (hover:hover) and (pointer:fine) {
+  #lab-matches [aria-selected=false]:hover { background-color: var(--vq-hover-fill); }
+  #lab-erase:hover { color: var(--vq-ink); background: var(--vq-hover-fill); }
+}
+@media (max-width:900px), (any-pointer:coarse) {
+  #lab-main #lab-results { --lab-option-height: 44px; }
+  .lab-toolbar .lab-search { --lab-search-tools: 44px; min-height: max(44px,1.4rem); }
+  .lab-toolbar #lab-search { font-size: max(16px,1rem); }
+}
+@media (max-width:650px) {
+  #lab-main .searching .lab-search { gap: 6px; }
+  .lab-toolbar #lab-cancel-search { white-space: nowrap; }
+  #lab-search-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width:280px) {
+  #lab-main .searching .lab-search > svg { display: none; }
+}
+@media (max-width: 32rem) {
+  #lab-matches [role=option] {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+  #lab-matches em { grid-column: 2; }
+  #lab-matches [role=option] > svg { grid-column: 3; grid-row: 1; }
+}
+[data-contrast=true] #lab-matches [aria-selected=true] { outline: 2px solid currentColor; }
+[data-contrast=true] .lab-toolbar .lab-search:focus-within { outline: 2px solid var(--vq-ink); }
+@media (forced-colors:active) {
+  #lab-matches [aria-selected=true], #lab-main .lab-search:focus-within { outline: 2px solid Highlight; }
+}

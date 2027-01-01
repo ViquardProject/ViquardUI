@@ -25,7 +25,7 @@
 /* 封面在解码前就占好方形位置，取消和续传不改变面板高度。 */
 .lab-previews .vq-data-meter > div:first-child {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
 .lab-previews .vq-data-strip i {
   position: relative;
@@ -59,6 +59,35 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.lab-period { grid-template-columns: minmax(0,1fr); }
+.lab-selection-rail { min-width: 0; }
+.lab-selection-rail > .vq-adjust-segments { min-width: min-content; }
+@media (pointer: coarse) {
+  .lab-selection-rail > .vq-adjust-segments { width: min(100%,16.5rem); }
+}
+.lab-selection-rail > .vq-page-control { display: flex; width: max-content; margin-inline: auto; }
+.lab-selection-rail[data-scroll] {
+  overflow: auto;
+  padding-block: 12px;
+  margin-block: -12px;
+  overscroll-behavior-inline: contain;
+}
+/* Drag the selected lens as usual. A swipe elsewhere scrolls the strip. */
+.lab-selection-rail[data-scroll] :is(.vq-adjust-segments,.vq-page-control) { touch-action: auto; }
+.lab-selection-rail[data-scroll] :is(.vq-adjust-slot:has(:checked),[aria-current]) { touch-action: pan-y pinch-zoom; }
+/* When the side slots cannot fit, expose both page controls on a second row. */
+.lab-selection-rail[data-stacked] .vq-page-control { margin-bottom: 44px; }
+.lab-selection-rail[data-stacked] .vq-page-edge { inset-block-start: 100%; inset-inline-start: 0; opacity: 1; }
+.lab-selection-rail[data-stacked] .vq-page-edge:last-child { inset-inline-start: auto; inset-inline-end: 0; }
+.lab-selection-rail[data-stacked] .vq-page-edge[href] { pointer-events: auto; }
+/* Long sets scroll only their dots. Both arrows remain available below them. */
+.lab-selection-rail[data-stacked][data-scroll] .vq-page-edge {
+  position: sticky;
+  inset-block-start: auto;
+  transform: translateY(44px);
+  margin-inline-end: -44px;
+}
+.lab-selection-rail[data-stacked][data-scroll] .vq-page-edge:last-child { margin-inline: -44px 0; }
 .lab-period > :last-child { justify-content: space-between; padding-inline: 5px; }
 .lab-period-bars {
   display: flex;
@@ -118,3 +147,5 @@
   .lab-stage .vq-nav-work > .vq-field, .lab-stage > input.vq-field { padding-block: 6px; }
   .lab-stage .vq-sf[data-vq-surface=notifications] details summary { min-height: 36px; }
 }
+
+.lab-tags.vq-stack { width: min(100%, 24rem); grid-template-columns: minmax(0,1fr); gap: 10px; }

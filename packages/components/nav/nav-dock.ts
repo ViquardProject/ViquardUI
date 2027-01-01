@@ -192,6 +192,15 @@ function decoration(shell:HTMLElement, {width,height}:DOMRectReadOnly, tab:boole
   catch { return {canvas,map:undefined} }
 }
 
+// A vertical move or repeated horizontal sample can wake a settled
+// hold. The scene observer handles a late photo independently.
+function samePose(pose:LensFrame | undefined, frame:LensFrame) {
+  return pose && pose.lift === frame.lift && pose.offset === frame.offset &&
+    pose.stretch === frame.stretch && pose.gleam === frame.gleam
+}
+
+// A split pane can briefly have zero width. Release its pixels, but
+// retain the current pose even when a stationary hold has no next tick.
 export function labelProjection(bar:HTMLElement,signal:AbortSignal) {
   const nodes=layers(bar)
   if(!nodes)return
@@ -219,7 +228,8 @@ export function labelProjection(bar:HTMLElement,signal:AbortSignal) {
     const saved = map?.texture ?? compact
     clear()
     if (!rect.width && saved && folded(bar)) compact = saved
-    if (!rect.width || !rect.height || !bar.hasAttribute('data-vq-liquid')) return
+    if (!bar.hasAttribute('data-vq-liquid')) return
+    if (!rect.width || !rect.height) { pose = active; return }
     bounds = rect
     ;({canvas,map} = decoration(shell,rect,tab,saved))
     if (active) render(active)
@@ -230,6 +240,7 @@ export function labelProjection(bar:HTMLElement,signal:AbortSignal) {
       if (compact && !glassAllowed()) compact = undefined
       return
     }
+    if (scene && samePose(pose,frame)) return
     pose = frame
     if (!bounds) return
     if (!shell.hasAttribute('data-prism')) {

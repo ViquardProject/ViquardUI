@@ -18,7 +18,7 @@ export async function check(page) {
     }
     return summary
   })
-  assert.equal(report.length,74)
+  assert.equal(report.length,78)
   assert(report.every(([,n,leak])=>n>0 && !leak))
   const apply=async(id,values,reset=false)=>{
     const card=page.locator('#'+id)
@@ -58,7 +58,7 @@ export async function check(page) {
   assert.equal(await inspector.locator('input[type=number]').last().getAttribute('aria-label'),'浓度数值')
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.lab-copy').count(),0)
-  assert.equal(await page.locator('article[data-vq-component]').count(),74)
+  assert.equal(await page.locator('article[data-vq-component]').count(),78)
   // Switch back and forth after translating dynamic, generated accessible names.
   const pages=page.locator('#C33')
   const swap=()=>pages.locator('.lab-example').evaluate(el=>el.click())

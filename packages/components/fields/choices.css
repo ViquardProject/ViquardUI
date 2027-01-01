@@ -9,7 +9,10 @@
   grid-template-columns:repeat(auto-fit,minmax(min(100%,max(3.7em,calc((100% - 14px) / 3))),1fr));
   gap:7px;
 }
-.vf-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.vf-options {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,max(4em,calc((100% - 14px) / 3))),1fr));
+}
+.vf-total { flex-wrap:wrap; }
 .vf-options button, .vf-days button, .vf-times button, .vf-address button {
   padding:6px 3px;
   border-radius:14px;
@@ -36,7 +39,8 @@
 }
 .vq-vf .vf-times button:disabled { text-decoration:line-through; box-shadow:none; background:var(--vf-wash); }
 .vq-vf:is([data-vq-field=address],[data-vq-field=transfer]) { padding:12px; }
-.vf-transfer, .vf-address { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.vf-transfer, .vf-address { display:grid; gap:8px; }
+.vf-transfer { grid-template-columns:repeat(auto-fit,minmax(min(100%,max(6em,106px)),1fr)); }
 .vf-column {
   background:var(--vf-wash);
   border-radius:16px;

@@ -79,7 +79,7 @@ async function catalog(page) {
   await page.locator('#lab-results a[href="#music"]').click()
   await page.locator('.song-panel').waitFor()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 74)
+  assert.equal(await page.locator('.lab-card:visible').count(), 78)
   await page.setViewportSize({width:320,height:590})
   await page.locator('#C04 .lab-more').click()
   const sliderMenu = page.locator('#commands-C04')

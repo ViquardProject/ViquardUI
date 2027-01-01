@@ -86,7 +86,11 @@
 }
 /* At rest the opaque, settled selection covers the aligned source.
    Don't allocate off-slot masks for the other stationary icons. */
+.vq-nav-dock[data-vq-liquid] > [data-vq-far] [data-vq-sample],
 .vq-nav-dock[data-vq-liquid]:not([data-vq-moving],:has(> [data-prism])) > :not([aria-current]) [data-vq-sample] {
+  --vq-source-alpha: 1;
+  --vq-slot-distance: initial;
+  --vq-center: initial;
   mask-image: none;
 }
 .vq-nav-dock .vq-nav-glass > span {

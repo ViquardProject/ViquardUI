@@ -116,6 +116,8 @@
 }
 /* The stationary fade protects the title. One transparent strip draws just
    the exposed tool boundaries, without filtering a full-width sticky row. */
+/* Keep retiring projections out of flex layout even before observer cleanup. */
+:not([data-vq-pane]) > [data-pane-glass] { display: none; }
 .lab-toolbar > [data-tool-glass], [data-vq-pane] > [data-pane-glass] {
   position: absolute;
   pointer-events: none;
@@ -171,10 +173,11 @@
     outline: 1px solid color-mix(in srgb,currentColor 23%,transparent);
     outline-offset: -1px;
     &::after { background-color: transparent; }
-    &:has(> [data-pane-glass])::after {
-      -webkit-backdrop-filter: blur(7px);
-      backdrop-filter: blur(7px);
-    }
+  }
+  &[data-tier=L1] #lab-main .vq-callout[data-small][data-glass-ink]:has(> [data-pane-glass])::after,
+  &[data-tier=L2] #lab-main .vq-callout[data-frost][data-glass-ink]:has(> [data-pane-glass])::after {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
   }
   #lab-settings[data-glass-ink] :is(#lab-explore,.lab-setting-links a,.lab-setting-links button) {
     color: var(--vq-ink);

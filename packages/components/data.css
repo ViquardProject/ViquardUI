@@ -1,3 +1,7 @@
+@import './data/tags.css';
+@import './data/steps.css';
+@import './data/alert.css';
+@import './data/descriptions.css';
 @import './data/data-week.css';
 @import './data/data-picker.css';
 @import './data/data-collections.css';
@@ -36,7 +40,7 @@
 .vq-data .vq-field::placeholder { color: var(--vq-muted); opacity: 1; }
 .vq-data .vq-field:focus { border-color: var(--vq-accent); }
 .vq-data .vq-field[aria-invalid=true] { border-color: currentColor; border-style: dashed; }
-.vq-data .vq-btn { min-height: 44px; padding-inline: 14px; }
+.vq-data .vq-btn { min-height: 44px; padding-inline: 14px; max-width: 100%; white-space: normal; }
 .vq-data-icon, .vq-data-action, .vq-data-file, .vq-data-line, .vq-data-query, .vq-notice,
 .vq-table button, .vq-pages, .vq-pages a, .vq-format, .vq-order li, .vq-order [data-grip] {
   display: flex;
@@ -75,8 +79,11 @@
 [data-contrast=true] .vq-data button:disabled { opacity: 1; text-decoration: line-through; }
 .vq-data svg { flex-shrink: 0; }
 .vq-data-line { justify-content: space-between; flex-wrap: wrap; }
+.vq-data-query { flex-wrap: wrap; }
+.vq-data-query .vq-field { flex: 1 1 5rem; }
 .vq-data-file svg, .vq-data-action, .vq-data output { color: var(--vq-accent); }
 .vq-data-file > [role=status] { flex: 1; min-width: 0; }
+.vq-data.vq-stack:has(.vq-data-field), .vq-data:has(> .vq-order) { container: data / inline-size; }
 .vq-data-field { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); align-items: center; gap: 6px; }
 :is(.vq-password,.vq-completion) button:not([hidden]) {
   display: grid;
@@ -312,8 +319,8 @@
     :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true])
       .vq-liquid .vq-order[data-vq-tone] li::before {
       background-color: transparent;
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: var(--vq-print-filter,blur(10px));
+      backdrop-filter: var(--vq-print-filter,blur(10px));
     }
   }
   .vq-liquid .vq-order li[data-vq-shine]:not([data-dragging],[data-placing])::after {

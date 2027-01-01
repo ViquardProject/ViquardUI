@@ -68,6 +68,15 @@
 }
 .vq-tools > button { min-width: var(--tool-h); }
 .vq-toolgroup button { background: transparent; }
+.vq-nav-work .vq-tools[data-edit] .vq-toolgroup {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.vq-nav-work .vq-tools[data-edit] button {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .vq-tools button svg { width: var(--tool-icon); height: var(--tool-icon); display: block; }
 .vq-tools .vq-toolgroup:has(> :only-child) button:has(> svg:only-child) { padding-inline: 0; }
 .vq-tools button[aria-pressed=true], .vq-tools button[aria-expanded=true] { background-color: var(--tool-selected); }

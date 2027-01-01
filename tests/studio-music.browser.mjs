@@ -212,7 +212,7 @@ async function narrow(page) {
   }
   await page.locator('#lab-open').click()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
-  assert.equal(await page.locator('.lab-card:visible').count(), 74)
+  assert.equal(await page.locator('.lab-card:visible').count(), 78)
   assert.equal(await page.locator('.song-panel').count(),0)
 }
 

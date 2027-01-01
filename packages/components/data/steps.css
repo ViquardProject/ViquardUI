@@ -1,0 +1,212 @@
+.vq-data.vq-steps {
+  --steps-dot: max(26px,1.8125rem);
+  --steps-half: calc(var(--steps-dot) / 2);
+  display: grid;
+  gap: 12px;
+  width: min(100%,28rem);
+  container: steps / inline-size;
+}
+.vq-steps ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+}
+.vq-steps li {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+.vq-steps button[data-step] {
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 6px;
+  min-height: max(46px,calc(var(--steps-dot) + 16px));
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--vq-subhead);
+  text-align: start;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vq-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.vq-steps [data-step-label] {
+  line-height: var(--vq-tight);
+  padding-block: calc(var(--steps-half) - .625em);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vq-steps [data-step-done] { display: none; }
+.vq-steps [data-step-state=complete] [data-step-done] {
+  display: block;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.vq-steps button[aria-current=step] { color: var(--vq-accent); }
+.vq-steps button[data-step][aria-disabled=true] { color: var(--vq-muted); cursor: default; }
+.vq-steps .vq-steps-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--steps-dot);
+  height: var(--steps-dot);
+  border-radius: 50%;
+  background: var(--vq-surface);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--vq-contour);
+  font-variant-numeric: tabular-nums;
+}
+/* The mark owns the glass contact. Its travelling ring must never
+   intercept a tap on the next step. Keep the ink on the dyed face. */
+.vq-steps-mark > * { pointer-events: none; }
+.vq-steps-mark > :is(span,svg) { grid-area: 1 / 1; color: var(--theme-ink,var(--vq-ink)); }
+.vq-steps [aria-disabled=true] .vq-steps-mark > span { color: var(--theme-muted,var(--vq-muted)); }
+.vq-steps-mark > svg { width: 1.15em; height: 1.15em; opacity: 0; scale: .6; }
+.vq-steps [data-step-state=complete] .vq-steps-mark {
+  --vq-film-color: color-mix(in srgb,var(--vq-accent) 10%,var(--vq-surface));
+  background: var(--vq-film-color);
+}
+.vq-steps [data-step-state=complete] .vq-steps-mark > svg { color: var(--vq-accent); opacity: 1; scale: 1; }
+.vq-steps [data-step-state=complete] .vq-steps-mark > span { opacity: 0; scale: .6; }
+.vq-steps [aria-current=step] .vq-steps-mark {
+  --vq-film-color: var(--vq-accent);
+  background: var(--vq-film-color);
+  box-shadow: none;
+}
+.vq-steps [aria-current=step] .vq-steps-mark > span { color: var(--vq-on-accent); }
+.vq-steps [aria-current=step] .vq-steps-mark::before { opacity: .32; }
+.vq-steps-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--vq-accent);
+  opacity: 0;
+}
+.vq-steps [aria-current=step] .vq-steps-ring { opacity: 1; }
+.vq-steps [data-step]:focus-visible { outline: 2px solid var(--vq-accent); outline-offset: -1px; }
+
+/* Match the line ends to the two marks, even if a label wraps. */
+.vq-steps li:not(:last-child)::before, .vq-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(5px + var(--steps-half));
+  inset-block-start: calc(12px + var(--steps-dot));
+  block-size: calc(100% - var(--steps-dot) - 10px);
+  inline-size: 2px;
+  border-radius: 2px;
+  background-color: var(--vq-contour);
+  pointer-events: none;
+}
+.vq-steps li:not(:last-child)::after {
+  background-color: var(--vq-accent);
+  transform-origin: center top;
+  transform: scaleY(0);
+}
+.vq-steps-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.vq-steps .vq-steps-controls .vq-btn {
+  min-width: min(44px,100%);
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--vq-subhead);
+}
+.vq-steps .vq-steps-controls output {
+  text-align: center;
+  min-width: 0;
+  font-size: var(--vq-subhead);
+  color: var(--vq-ink);
+}
+.vq-steps output bdi { display: block; font-variant-numeric: tabular-nums; color: var(--vq-muted); }
+@container steps (min-width: 18rem) {
+  .vq-steps ol:not(:has(li:nth-child(5))) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0,1fr);
+  }
+  .vq-steps ol:not(:has(li:nth-child(5))) button[data-step] {
+    flex-direction: column;
+    align-items: center;
+    padding-inline: 2px;
+    gap: 9px;
+    text-align: center;
+  }
+  .vq-steps ol:not(:has(li:nth-child(5))) [data-step-label] { padding-block: 0; }
+  .vq-steps ol:not(:has(li:nth-child(5))) li:not(:last-child)::before,
+  .vq-steps ol:not(:has(li:nth-child(5))) li:not(:last-child)::after {
+    inset-block-start: calc(6px + var(--steps-half));
+    inset-inline-start: calc(50% + var(--steps-half) + 6px);
+    inline-size: calc(100% - var(--steps-dot) - 12px);
+    block-size: 2px;
+  }
+  .vq-steps ol:not(:has(li:nth-child(5))) li:not(:last-child)::after {
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+  .vq-steps ol:not(:has(li:nth-child(5))):dir(rtl) li:not(:last-child)::after { transform-origin: right center; }
+}
+.vq-steps ol li:not(:last-child):has(button[data-past])::after { transform: none; }
+@container steps (max-width: 17rem) {
+  .vq-steps-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .vq-steps-controls output { grid-column: 1 / -1; grid-row: 1; }
+  .vq-steps output bdi { display: inline; }
+}
+@container steps (max-width: 11rem) {
+  .vq-steps-controls { grid-template-columns: minmax(0,1fr); }
+}
+.vq-steps [data-step][aria-disabled=false]:active { background-color: var(--vq-press-fill); }
+:root[data-tier=L0] .vq-steps-controls button[aria-disabled=false]:active {
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .vq-steps [data-step][aria-disabled=false]:hover:not(:active) { background-color: var(--vq-hover-fill); }
+}
+/* Removing a duration alone keeps a running transition alive. Include the
+   controls' moving glass faces when a motion preference changes mid-press. */
+@media (prefers-reduced-motion:reduce), (forced-colors:active), (prefers-contrast:more) {
+  .vq-steps *, .vq-steps .vq-btn::before, .vq-steps li::after { transition: none !important; }
+}
+:root:is([data-tier=L0],[data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-steps {
+  *, .vq-btn::before, li::after { transition: none !important; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) and (prefers-contrast:no-preference) {
+  :root:is([data-tier=L1],[data-tier=L2]):not([data-motion=reduce],[data-solid=true],[data-contrast=true]) .vq-steps {
+    --steps-change: var(--vq-morph,220ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+    --steps-touch: var(--vq-press,80ms) var(--vq-ease,cubic-bezier(.183,0,.316,1));
+    --steps-press: .94;
+  }
+  :root[data-tier=L2]:not([data-motion=reduce],[data-solid=true],[data-contrast=true])
+    .vq-steps [aria-current=step] .vq-steps-mark::after {
+    padding: 1.45px;
+  }
+  .vq-steps button[data-step] { transition: background-color var(--steps-touch,0s); }
+  .vq-steps li::after { transition: transform var(--steps-change,0s); }
+  .vq-steps-mark > :is(span,svg) { transition: scale var(--steps-change,0s), opacity var(--steps-change,0s); }
+  .vq-steps .vq-steps-mark { transition: box-shadow var(--steps-change,0s), scale var(--steps-touch,0s); }
+  .vq-steps [data-step][aria-disabled=false]:active .vq-steps-mark { scale: var(--steps-press,none); }
+}
+@media (forced-colors:active) {
+  .vq-steps .vq-steps-mark { border: 1px solid ButtonText; }
+  .vq-steps [aria-disabled=true] .vq-steps-mark { border-color: GrayText; }
+  .vq-steps [aria-disabled=false]:active .vq-steps-mark { border: 2px solid Highlight; }
+  .vq-steps [aria-current=step] .vq-steps-ring { border: 2px solid Highlight; }
+  .vq-steps [data-step]:focus-visible { outline: 2px dashed CanvasText; }
+}

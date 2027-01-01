@@ -1,3 +1,4 @@
+import { previewBudget } from './preview-budget.js'
 import { bindGlassBackdrop, type GlassPlane } from '../../packages/components/basic.js'
 import { approvedArt } from './surfaces-art.js'
 import { backdropTone } from './backdrop-tone.js'
@@ -50,6 +51,7 @@ function postcards() {
 
 export function controlGlass(signal:AbortSignal) {
   backdropTone(signal)
+  previewBudget(signal)
   document.addEventListener('load',e=>{
     if(e.target instanceof HTMLImageElement && e.target.closest('.vq-sf-postcard'))
       e.target.dispatchEvent(new Event('vq-surface-change',{bubbles:true}))

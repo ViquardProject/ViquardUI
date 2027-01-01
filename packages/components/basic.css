@@ -72,7 +72,9 @@
 .vq-chip button[aria-pressed="false"] svg { display: none; }
 .vq-chip:has([aria-pressed="true"]) { color: var(--vq-accent); background: var(--vq-wash); }
 .vq-chip button[aria-pressed="true"] { color: var(--vq-accent); }
+.vq-step, .vq-row:has(> .vq-step) { max-width: 100%; }
 .vq-step input {
+  min-width: 0;
   background: transparent;
   text-align: center;
   border: none;
@@ -84,7 +86,7 @@
   font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
-.vq-step button { width: 44px; height: 42px; color: var(--vq-accent); }
+.vq-step button { flex: none; width: 44px; height: 42px; color: var(--vq-accent); }
 .vq-step button[aria-disabled="true"] { color: var(--vq-muted); cursor: default; }
 .vq-step input::-webkit-inner-spin-button, .vq-step input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .vq-checks label { gap: 6px; min-height: 32px; padding: 0 3px; cursor: pointer; }

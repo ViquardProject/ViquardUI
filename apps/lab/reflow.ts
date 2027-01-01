@@ -1,4 +1,4 @@
-import { motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
+import { glassAllowed, motionAllowed, watchMotion } from '../../packages/dom/preferences.js'
 import { anchorMorph } from '../../packages/dom/morph.js'
 import { travel, stopSurface } from '../../packages/dom/presence.js'
 import { motionPlan, visibleBox, tabMotion } from '../../packages/dom/transitions.js'
@@ -205,18 +205,24 @@ export function edgeMotion(side:HTMLElement,plate:HTMLElement,trigger:HTMLElemen
   }
 }
 
-// The expanded text field keeps its final layout and caret from frame one.
+// Only the highlight travels. The new hit area and caret are ready immediately.
 export function searchMotion(toolbar:HTMLElement,signal:AbortSignal) {
   const {play,cancel}=timeline(signal)
   const field=toolbar.querySelector('.lab-search')!
+  const rim=field.querySelector('.lab-search-rim')!
+  window.addEventListener('resize',cancel,{signal})
   return (state:boolean)=>{
     if(state===toolbar.classList.contains('searching')) return
-    const start=visible(field)
+    const start=glassAllowed() && visible(rim)
+    const glow=start && Number(getComputedStyle(rim).opacity)
     cancel()
     toolbar.classList.toggle('searching',state)
-    const end=visible(field)
+    const end=start && visible(rim)
     if(!start||!end||Math.abs(start.width-end.width)<1)return
-    fade(play,field,state ? adaptive.fade : adaptive.exit,'vq-search')
+    const move='translate('+(start.x-end.x)+'px,'+(start.y-end.y)+'px)'
+    const size=' scale('+start.width/end.width+','+start.height/end.height+')'
+    play(rim,[{transform:move+size,opacity:glow||.5},{transform:'none',opacity:0}],
+      adaptive.change,seatCurve,'vq-search-rim')
   }
 }
 

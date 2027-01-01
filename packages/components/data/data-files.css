@@ -54,6 +54,7 @@
 .vq-file-tools option { background: var(--vq-surface); color: var(--vq-ink); }
 .vq-file-tools select + svg { position: absolute; inset-inline-end: 9px; pointer-events: none; }
 .vq-file-tools button {
+  flex: none;
   height: var(--file-tool);
   width: var(--file-tool);
   justify-content: center;
@@ -171,6 +172,21 @@
   .vq-file-summary { font-size: .75rem; }
   .vq-file-tools select { padding-inline: 9px 21px; }
   .vq-file-tools select + svg { inset-inline-end: 6px; }
+}
+/* Reserve the complete search row when the filter and its icon would
+   otherwise consume the input's editing area. */
+@container files (width < 15rem) {
+  .vq-file-tools { flex-wrap: wrap; padding-inline: 6px; }
+  .vq-file-tools label:first-child { flex-basis: 100%; }
+  .vq-file-tools label:nth-child(2) { flex: 1 1 calc(4rem + 30px); }
+  .vq-file-tools button { margin-inline-start: auto; }
+}
+/* At its widest the pinned name consumes half the 16rem table.
+   Keep a second column and a scrollbar free, or pan all three together.
+   The header remains sticky on the block axis in either case. */
+@container files (width < calc(12rem + 18px)) {
+  .vq-files .vq-table th:first-child { inset-inline-start: auto; }
+  .vq-files .vq-table tbody th { position: static; }
 }
 @media (forced-colors:active) {
   .vq-file-tools label { border: 1px solid; }

@@ -1,4 +1,5 @@
-import { defaultDocuments, defaultPath } from './nav.js'
+import { defaultPath } from './nav.js'
+import { defaultDocuments, modes } from './nav-search.js'
 import { cities } from './nav-layers.js'
 import { part } from './nav-parts.js'
 import { album, entries, songs } from './nav-reading.js'
@@ -78,14 +79,16 @@ export const navigation: Record<string, Recipe> = {
       part<HTMLDetailsElement>(root, 'details:last-child').open = expandAll
     }),
   C15: recipe(
-    '输入文档名里的几个字，看看哪些文件符合条件。',
-    { placeholder: '搜索文档', items: defaultDocuments, empty: '未找到文档' },
+    '选择搜索栏形式。输入关键词，用方向键挑选文档，按回车确认。',
+    { placeholder: '搜索文档', items: defaultDocuments, empty: '未找到文档', mode: 'auto' },
     {
       placeholder: '搜索入口和空输入框里的提示。',
       items: '输入关键词时，从这些文档里查找。',
       empty: '没有匹配结果时显示的文字。',
+      mode: 'auto 自动适配，field 常驻，bar 展开，icon 图标，panel 浮层。空间不足时使用浮层。',
     },
-    (root, { placeholder, items, empty }) => {
+    (root, { placeholder, items, empty, mode }) => {
+      if (!Object.hasOwn(modes,mode)) throw new Error('mode 请填 auto、field、bar、icon 或 panel')
       const trigger = part(root, '[aria-expanded]')
       trigger.setAttribute('aria-label', placeholder)
       part(trigger, 'span span').textContent = placeholder
@@ -93,6 +96,7 @@ export const navigation: Record<string, Recipe> = {
       field.placeholder = placeholder
       field.setAttribute('aria-label', placeholder)
       const output = part(root, 'output')
+      output.dataset.mode = mode
       output.dataset.documents = JSON.stringify(items)
       output.dataset.empty = empty
     }),

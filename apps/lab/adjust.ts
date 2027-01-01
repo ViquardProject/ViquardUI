@@ -1,3 +1,4 @@
+import { selectionRail } from './selection-rail.js';
 import type { Demo } from './types.js';
 import { icon } from './icons.js';
 import {
@@ -27,7 +28,9 @@ function period(root: HTMLElement, signal: AbortSignal) {
   const output = root.querySelector('output')
   if (!output) return
   const bars = root.querySelector('.lab-period-bars')!
+  const reveal = selectionRail(root, signal)
   function summarize() {
+    reveal()
     const key = root.querySelector<HTMLInputElement>('input:checked')!.value as keyof typeof imports
     if (!Object.hasOwn(imports,key)) {
       output!.textContent = key
@@ -50,7 +53,7 @@ function period(root: HTMLElement, signal: AbortSignal) {
 
 export function periodMarkup(items: string[], index: number) {
   return `<div class="lab-period vq-stack">
-    ${segmentsMarkup({ label:'查看周期', name:'period', items, index })}
+    <div class="lab-selection-rail">${segmentsMarkup({ label:'查看周期', name:'period', items, index })}</div>
     <div><output></output><div class="lab-period-bars" aria-hidden="true"></div></div>
   </div>`
 }

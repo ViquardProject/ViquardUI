@@ -1,4 +1,4 @@
-import { glassAllowed, interruption, motionAllowed, watchMotion } from '../../dom/preferences.js'
+import { glassAllowed, interruption, motionAllowed, watchMotion, watchPreferences } from '../../dom/preferences.js'
 import { localPixels, opticsLimits } from '../../tokens/budget.js'
 import { backdropLens } from '../shared/facet.js'
 
@@ -10,17 +10,26 @@ export const travel='cubic-bezier(.374,.205,.196,1)'
 // Do not read or clone inputs: only the compositor can see the live backdrop.
 const lenses = new Map<HTMLElement,number>()
 export function illuminate(node:HTMLElement) {
-  const box=node.getBoundingClientRect()
-  const cost=box.width*box.height*devicePixelRatio**2
-  const busy=Array.from(lenses.values()).reduce((sum,px)=>sum+px,0)
-  const mapped=glassAllowed() && document.documentElement.dataset.tier==='L2' &&
-    busy+cost<=localPixels.highlight && lenses.size<opticsLimits.maxShapes-1
-  const release=mapped ? backdropLens(node,box) : undefined
-  if(release) lenses.set(node,cost)
-  return ()=>{
-    release?.()
+  let release:(()=>void) | undefined
+  function clear() {
+    if(!release)return
+    release()
+    release=undefined
     lenses.delete(node)
   }
+  function sync() {
+    if(!glassAllowed() || document.documentElement.dataset.tier!=='L2') return clear()
+    if(release || lenses.has(node) || !node.isConnected || lenses.size>=opticsLimits.maxShapes-1)return
+    const box=node.getBoundingClientRect()
+    const cost=box.width*box.height*devicePixelRatio**2
+    const busy=Array.from(lenses.values()).reduce((sum,px)=>sum+px,0)
+    if(!cost || busy+cost>localPixels.highlight)return
+    release=backdropLens(node,box)
+    if(release)lenses.set(node,cost)
+  }
+  const stop=watchPreferences(sync)
+  sync()
+  return ()=>{ stop(); clear() }
 }
 
 /** Interrupt on a preference change or abort. Taps never wait behind a previous tap. */
