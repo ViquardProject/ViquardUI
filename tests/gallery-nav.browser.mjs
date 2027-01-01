@@ -302,6 +302,16 @@ async function largeText(page) {
     const list = document.getElementById('lab-matches').getBoundingClientRect()
     const row = document.querySelector('#lab-matches [aria-selected=true]').getBoundingClientRect()
     return list.height >= 88 && list.bottom <= innerHeight + 1 && row.top >= list.top - 1 && row.top < list.bottom
+  }).catch(async error => {
+    console.error('Short viewport search geometry', await input.evaluate(field => {
+      const list = document.getElementById('lab-matches')
+      const row = document.getElementById(field.getAttribute('aria-activedescendant'))
+      return [innerHeight, list.scrollTop, ...[field,list,row].map(el => {
+        const {top,height,bottom} = el.getBoundingClientRect()
+        return [top,height,bottom]
+      })]
+    }))
+    throw error
   })
   await page.locator('#lab-result-C12').click()
   await page.locator('#lab-example #C12').waitFor()

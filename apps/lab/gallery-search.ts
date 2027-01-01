@@ -45,15 +45,20 @@ function summary(matches: GalleryMatch[]) {
 // Keep the selected row visible when the keyboard or a new line changes
 // the available space. Only the results list may scroll during a resize.
 function followOption(list: HTMLElement, search: HTMLInputElement, signal: AbortSignal) {
-  if (typeof ResizeObserver !== 'function') return
-  const observer = new ResizeObserver(() => {
+  function reveal() {
     if (document.activeElement !== search || list.hidden) return
     const row = list.querySelector('[aria-selected=true]')?.getBoundingClientRect()
     if (!row) return
     const box = list.getBoundingClientRect()
-    if (row.top < box.top || row.height > box.height) list.scrollTop += row.top - box.top
-    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom
-  })
+    const inset = parseFloat(getComputedStyle(list).paddingTop)
+    if (row.top < box.top || row.height > box.height - 2 * inset) list.scrollTop += row.top - box.top - inset
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom + inset
+  }
+  // A viewport change may rewrap preceding options without resizing the
+  // list itself. In that case ResizeObserver alone won't get a delivery.
+  window.addEventListener('resize', reveal, { signal })
+  if (typeof ResizeObserver !== 'function') return
+  const observer = new ResizeObserver(reveal)
   observer.observe(list)
   signal.addEventListener('abort', () => observer.disconnect(), { once:true })
 }

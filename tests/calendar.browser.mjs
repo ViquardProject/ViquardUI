@@ -238,7 +238,13 @@ async function compact(page) {
     const days = dialog.locator('[data-date]:not([hidden])')
     assert.equal(await days.count(),29)
     assert(await days.evaluateAll(list=>list.every(b=>b.offsetWidth>=44 && b.offsetHeight>=44)))
-    const label = await days.last().evaluate(b=>getComputedStyle(b,'::after').content)
+    // Gecko can serialize generated text as attr(data-weekday) instead of
+    // its resolved string. Check the actual date and the displayed label.
+    const label = await days.last().evaluate(b => {
+      const text = getComputedStyle(b,'::after').content
+      return text.replace(/attr\(data-weekday\)/g, b.dataset.weekday ?? '')
+    })
+    assert.equal(await days.last().getAttribute('data-date'),'2028-02-29')
     assert.equal(label.includes('周二'),width===280)
   }
   await dialog.getByRole('spinbutton', { name:'分钟' }).focus()
