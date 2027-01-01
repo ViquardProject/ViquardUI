@@ -10,7 +10,11 @@ function skipNavigation(event: MouseEvent) {
   if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   event.preventDefault()
   const main = get('main')
-  const target = main.dataset.scene ? get('studio') : get('example').querySelector<HTMLElement>('.lab-card') ?? main
+  // A focusable main can receive focus on a WebKit click inside settings
+  // and dismiss the panel before the checkbox or button gets its click.
+  const target = main.dataset.scene ? get('studio') : main.querySelector<HTMLElement>(
+    '#lab-example .lab-card, #lab-results:not([hidden]) a, .lab-section:not([hidden]) .lab-card:not([hidden])'
+  ) ?? get('clear')
   window.scrollTo({top:0,behavior:'instant'})
   target.focus({preventScroll:true})
 }

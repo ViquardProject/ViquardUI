@@ -170,7 +170,7 @@ export function gallery(demos: Demo[]) {
     <div class="lab-grid">${g.ids.map((id,i) => card(lookup.get(id)!,i)).join('')}</div>
   </section>`)
   return `<a href="#lab-main" id="lab-skip" class="lab-skip">跳至主要内容</a>
-    ${sidebar(lookup)}<main id="lab-main" tabindex="-1">
+    ${sidebar(lookup)}<main id="lab-main">
       ${header()}<section id="lab-studio" tabindex="-1" aria-labelledby="lab-title" hidden></section>${hero()}${playground()}
       <p id="lab-results" role="status" hidden></p>
       ${body.join('')}

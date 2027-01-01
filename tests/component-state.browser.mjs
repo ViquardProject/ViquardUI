@@ -150,13 +150,20 @@ async function splitOwners(page,read,value) {
 }
 
 async function disabledWeekdays(page) {
-  const snapshots=await page.evaluate(async()=>{
+  const {snapshots,native}=await page.evaluate(async()=>{
     const {root,signal,dispose}=mount('<form><fieldset id="outer"><fieldset id="week">'+
       '<legend><input type="checkbox" name="day" data-weekday value="MO" checked></legend>'+
       '<input type="checkbox" name="day" data-weekday value="FR" checked>'+
       '<button type="button" data-weekdays="MO FR">Both</button></fieldset></fieldset></form>')
     const week=root.querySelector('#week'), outer=root.querySelector('#outer')
     const preset=week.querySelector('button'), form=root.querySelector('form')
+    // Engines differ on a checkbox in the first legend when both fieldsets
+    // are disabled. Capture the browser's submission before binding anything.
+    week.disabled=true
+    outer.disabled=true
+    const native=new FormData(form).getAll('day')
+    outer.disabled=false
+    week.disabled=false
     let preview
     const results=[]
     ui.data.bindWeekdays(week,signal,state=>{preview=state})
@@ -176,15 +183,23 @@ async function disabledWeekdays(page) {
     await record()
     week.querySelector('input').disabled=true
     await record()
+    // The outer fieldset alone must remove Friday and restore it on enable.
+    outer.disabled=true
+    await record()
+    outer.disabled=false
+    await record()
     dispose()
     outer.disabled=true
     await record()
-    return results
+    return {snapshots:results,native}
   })
   const both=[['MO','FR'],['MO','FR'],'RRULE:FREQ=WEEKLY;BYDAY=MO,FR',3,'true']
   const first=[['MO'],['MO'],'RRULE:FREQ=WEEKLY;BYDAY=MO',3,'false']
   const friday=[['FR'],['FR'],'RRULE:FREQ=WEEKLY;BYDAY=FR',3,'false']
-  assert.deepEqual(snapshots,[both,first,[[],[],'',0,'false'],first,both,friday,[[],...friday.slice(1)]])
+  const none=[[],[],'',0,'false']
+  const nested=native.length ? first : none
+  assert.deepEqual(native,nested[0])
+  assert.deepEqual(snapshots,[both,first,nested,first,both,friday,none,friday,[[],...friday.slice(1)]])
 }
 
 async function instruments(page) {
