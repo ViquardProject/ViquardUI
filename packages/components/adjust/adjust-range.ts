@@ -1,6 +1,7 @@
 import { clamp, project, scale } from '../../core/adjust.js';
+import { afterControlReset } from '../shared/field-reset.js';
 import { lens } from './adjust-lens.js';
-import { pointer, notify, onReset, type Session } from './adjust-pointer.js';
+import { pointer, notify, type Session } from './adjust-pointer.js';
 
 function read(host: HTMLElement, signal: AbortSignal) {
   const inputs = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="range"]'));
@@ -30,7 +31,8 @@ type State = ReturnType<typeof read>;
 // The player can replace a track in place. Keep the same scale object
 // captured by the handles and avoid rebuilding it on every playback tick.
 function limits({ handles, domain, pair }: State, reset = false) {
-  const first = handles[0]!.input, last = (handles[1] || handles[0]!).input;
+  const [low, high = low] = handles;
+  const first = low!.input, last = high!.input;
   const min = +first.min, max = +last.max;
   const step = +first.step === domain.step ? +last.step : +first.step;
   if (min !== domain.min || max !== domain.max || step !== domain.step) {
@@ -191,10 +193,12 @@ function start(state: State, x: number, ms: number, y: number, touch: boolean): 
 export function bindRange(host: HTMLElement, signal: AbortSignal) {
   const state = read(host, signal);
   const cancel = pointer(state.axis, signal, start.bind(null, state));
-  onReset(state.handles[0]!.input, signal, cancel, () => {
-    if (state.pair) limits(state, true);
+  // The named controls and their number editors may have different form owners.
+  // Only lift the peer limits and restore both defaults on a joint reset.
+  afterControlReset(Array.from(host.querySelectorAll('input')), signal, form => {
+    limits(state, state.handles.every(h => h.input.form === form));
     sync(state);
-  });
+  }, cancel);
   const native = (event: Event) => {
     if (!state.writes) {
       cancel();

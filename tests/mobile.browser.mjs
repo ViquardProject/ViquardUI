@@ -150,6 +150,24 @@ async function releasedTap(page) {
   await page.locator('#C37 .vq-union[data-split]').waitFor({ state: 'detached' })
 }
 
+async function touchPicker(page) {
+  const field = page.locator('#vq-region')
+  const button = page.locator('#vq-region-trigger')
+  await button.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  await field.evaluate(el => {
+    el.innerHTML = '<option selected value="east">华东</option><option hidden>历史项</option>' +
+      '<optgroup label="已隐藏" hidden><option>组内项</option></optgroup><option value="south">华南</option>'
+  })
+  await button.tap()
+  const rows = page.locator('#vq-regions [role=menuitemradio]')
+  await rows.first().waitFor()
+  assert.deepEqual(await rows.allTextContents(),['华东','华南'])
+  await rows.last().tap()
+  await page.locator('#vq-regions').waitFor({state:'hidden'})
+  assert.deepEqual(await field.evaluate(el => [el.selectedIndex, el.value]),[3,'south'])
+  await page.locator('#C25 .lab-reset').evaluate(el => el.click())
+}
+
 export async function check(page) {
   await page.setViewportSize({ width: 360, height: 740 })
   const side = page.locator('#lab-sidebar')
@@ -190,6 +208,7 @@ export async function check(page) {
     assert(!(await input.isChecked()))
     await axis.tap()
     assert(await input.isChecked())
+    await touchPicker(page)
   }
   await page.setViewportSize({ width: 320, height: 750 })
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })

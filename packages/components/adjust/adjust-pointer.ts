@@ -20,17 +20,6 @@ export function focus(input: HTMLInputElement) {
   if (input !== document.activeElement) input.focus({ preventScroll: true });
 }
 
-// reset 事件早于浏览器恢复默认值，取消本次拖动，等原生事务完成后再同步装饰层。
-export function onReset(input: HTMLInputElement, signal: AbortSignal, cancel: () => void, sync: () => void) {
-  input.form?.addEventListener('reset', event => {
-    cancel();
-    const restore = () => {
-      if (!event.defaultPrevented && !signal.aborted && input.form === event.target) sync();
-    };
-    queueMicrotask(() => event.eventPhase ? setTimeout(restore, 0) : restore());
-  }, { signal });
-}
-
 // 仅拖动期间绑定环境事件。输入所属的指针不随装饰层位置、材质或档位变化。
 function watch(host: HTMLElement, input: HTMLInputElement, id: number, update: (event: PointerEvent) => void,
   cancel: () => void, invalidate: () => void) {
@@ -105,7 +94,7 @@ function gesture(host: HTMLElement, start: PointerEvent, session: Session, relea
     const decision = dragging ? 'drag' : intent(event.clientX - clientX, event.clientY - clientY, pointerType === 'touch');
     if (decision === 'cancel' || !host.isConnected || session.input.matches(':disabled')) return finish('cancel');
     dragging = decision === 'drag';
-    if (dragging) session.sample?.(event);
+    if (dragging && session.sample) session.sample(event);
     pending = event.clientX;
     if (event.type === 'pointerup') {
       cancelFrame(frame);
@@ -158,7 +147,7 @@ export function pointer(host: HTMLElement, signal: AbortSignal, begin: Start) {
       session.finish('cancel');
       return;
     }
-    session.sample?.(event);
+    if (session.sample) session.sample(event);
     active = gesture(host, event, session, () => { active = undefined; });
   }
 

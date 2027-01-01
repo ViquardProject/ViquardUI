@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { selectTier } from './motion-setup.mjs'
 
 const art = async (page, name) => {
   if (!process.argv.includes('--visual')) return
@@ -17,6 +18,66 @@ const setting = (page,key) => page.locator('#doc-inspector [data-setting=' + key
 const button = (page,key) => page.locator('#doc-toolbar [data-tool=' + key + ']')
 const block = (page,key) => page.locator('#doc-paper [data-block=' + key + ']')
 const action = (page,key) => page.locator('#doc-inspector [data-doc-action=' + key + ']')
+
+// The visible print is inside a moving lens in L1/L2 and a regular button
+// in L0. Check its ink against a clear patch of the composited selection.
+async function selectedContrast(page) {
+  const rail = page.locator('#doc-inspector [role=tablist]')
+  const png = await rail.screenshot({animations:'disabled'})
+  const sample = await rail.evaluate(async (el, bytes) => {
+    const selected = el.querySelector('[role=tab][aria-selected=true]')
+    const print = el.hasAttribute('data-vq-liquid') ? el.querySelector('.vq-nav-glass') : selected
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + bytes
+    await image.decode()
+    const row = el.getBoundingClientRect(), tab = selected.getBoundingClientRect()
+    const x = Math.floor((tab.x + tab.width * .2 - row.x) * image.width / row.width)
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(image,x,Math.floor(image.height / 2),1,1,0,0,1,1)
+    function luminance() {
+      const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data,n => {
+        const v = n / 255
+        return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
+      })
+      return .2126*r + .7152*g + .0722*b
+    }
+    const background = luminance()
+    ctx.fillStyle = getComputedStyle(print).color
+    ctx.fillRect(0,0,1,1)
+    const ink = luminance()
+    const {theme,tier} = document.documentElement.dataset
+    return {theme,tier,ratio:(Math.max(background,ink)+.05)/(Math.min(background,ink)+.05)}
+  },png.toString('base64'))
+  console.log('Inspector contrast',sample)
+  assert(sample.ratio >= 4.5,'Selected inspector label contrast '+JSON.stringify(sample))
+}
+
+async function countPosition(page) {
+  const separated = await page.locator('#doc-workspace').evaluate(workspace => {
+    const count = document.querySelector('.doc-count').getBoundingClientRect()
+    const viewport = workspace.getBoundingClientRect()
+    return count.height > 0 && viewport.bottom <= count.top && count.bottom <= innerHeight + 1
+  })
+  assert(separated,'The word count needs space outside the scrolling page')
+}
+
+async function inspector(page) {
+  if (page.context().browser().browserType().name() !== 'chromium') return selectedContrast(page)
+  for (const tier of ['L0','L2','L1']) {
+    await selectTier(page,tier,'document inspector')
+    await selectedContrast(page)
+    await countPosition(page)
+  }
+  for (const flag of ['solid','contrast']) {
+    const option = page.locator('#lab-'+flag)
+    await option.evaluate(el => el.click())
+    await page.waitForSelector('html[data-'+flag+'=true][data-tier=L0]')
+    await selectedContrast(page)
+    await option.evaluate(el => el.click())
+    await page.waitForSelector('html[data-'+flag+'=false]')
+  }
+  await selectTier(page,'L1','document inspector')
+}
 
 async function controls(page) {
   await setting(page,'drop').check()
@@ -44,6 +105,14 @@ async function controls(page) {
   await page.locator('#doc-tab-style').press('ArrowRight')
   await setting(page,'indent').fill('2')
   assert.equal(await body.evaluate(el => el.style.textIndent),'2em')
+  await page.locator('#doc-tab-extra').click()
+  const count = setting(page,'count')
+  const visibleHeight = await page.locator('#doc-workspace').evaluate(el => el.clientHeight)
+  await count.uncheck()
+  assert(await page.locator('.doc-count').isHidden())
+  assert(await page.locator('#doc-workspace').evaluate(el => el.clientHeight) > visibleHeight)
+  await count.check()
+  await countPosition(page)
   await button(page,'page').click()
   await setting(page,'landscape').selectOption('yes')
   await setting(page,'margin').fill('12')
@@ -118,6 +187,12 @@ async function templates(page) {
   const modal = page.locator('#doc-chooser')
   await button(page,'templates').click()
   await modal.waitFor()
+  const active = modal.locator('[data-template][aria-pressed=true]')
+  assert(await active.evaluate(el => el === document.activeElement))
+  await page.keyboard.press('/')
+  assert.equal(new URL(page.url()).hash,'#document')
+  assert(await modal.isVisible())
+  assert(await active.evaluate(el => el === document.activeElement))
   await art(page,'templates')
   await modal.locator('[data-filter="基本"]').click()
   assert.equal(await modal.locator('[data-template]:visible').count(),3)
@@ -127,6 +202,7 @@ async function templates(page) {
   assert.equal(await modal.locator('[data-template="4"]').getAttribute('aria-pressed'),'true')
   await page.keyboard.press('Escape')
   await modal.waitFor({state:'hidden'})
+  await page.waitForSelector('#doc-toolbar [data-tool=templates]:focus')
   assert.equal(await block(page,'title').innerText(),'海边，星期日')
   await button(page,'templates').click()
   await modal.locator('[data-template="2"]').click()
@@ -173,6 +249,7 @@ async function compact(page) {
     'A landscape page must grow under the text ' + JSON.stringify(bounds))
   await page.locator('#doc-close').click()
   await panel.waitFor({state:'hidden'})
+  await countPosition(page)
   await button(page,'extras').click()
   await page.locator('#doc-toolbar-extras').getByRole('menuitem',{name:'选择模板'}).click()
   const chooser = page.locator('#doc-chooser')
@@ -195,8 +272,12 @@ export async function check(page) {
   await page.locator('#lab-sidebar [data-scene=document]').click()
   await page.locator('#doc-stage').waitFor()
   await noOverflow(page)
+  await inspector(page)
   await art(page,'light')
   await page.locator('#lab-theme').click()
+  await page.setViewportSize({width:1168,height:735})
+  await countPosition(page)
+  await inspector(page)
   await page.setViewportSize({width:1051,height:1093})
   await noOverflow(page)
   await art(page,'dark')

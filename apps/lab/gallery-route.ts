@@ -5,6 +5,16 @@ import type { mountGallery } from './examples.js'
 
 const get = (key: string) => document.getElementById('lab-' + key)!
 
+// The fragment belongs to the scene or editor. A skip link only moves focus.
+function skipNavigation(event: MouseEvent) {
+  if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  event.preventDefault()
+  const main = get('main')
+  const target = main.dataset.scene ? get('studio') : get('example').querySelector<HTMLElement>('.lab-card') ?? main
+  window.scrollTo({top:0,behavior:'instant'})
+  target.focus({preventScroll:true})
+}
+
 function folders(side: HTMLElement, signal: AbortSignal) {
   side.querySelectorAll<HTMLElement>('.lab-disclose').forEach(button => {
     const list = document.getElementById(button.getAttribute('aria-controls')!)!
@@ -21,6 +31,7 @@ function folders(side: HTMLElement, signal: AbortSignal) {
 
 export function directory(signal: AbortSignal, close: () => void, reveal: () => void) {
   const side = get('sidebar')
+  get('skip').addEventListener('click', skipNavigation, { signal })
   folders(side, signal)
   return (gallery: ReturnType<typeof mountGallery>) => {
     const arrive = tabMotion(signal)

@@ -19,10 +19,10 @@
 | [C01](../index.html#C01) 按钮 | WP01 | 添加、忙碌防连点、图标操作、[原位取消、失败重试](../index.html?example=C01) | 已接入联动 | 失败保留原宽与焦点，重试只执行一次 | [control-variants](../tests/control-variants.browser.mjs) |
 | [C02](../index.html#C02) 筛选标签 | WP06 | 切换、删除、拖后回弹、相邻还焦 | 补验证 | 混合禁用及隐藏项，删除最后一项时读出组名 | [basic](../tests/basic.browser.mjs) |
 | [C03](../index.html#C03) 开关 | WP01、WP02、WP05 | 点击、拖动预选、提交或取消 | 复测 | 默认档快速反向，记录第一次简化及降档前的帧 | [timing](../tests/timing.browser.mjs) |
-| [C04](../index.html#C04) 滑块 | WP01、WP02、WP05 | 音量只抓把手，进度可点轨 | 复测 | WebKit 按住捕获抬升峰值，样本不足单列 | [timing](../tests/timing.browser.mjs) |
+| [C04](../index.html#C04) 滑块 | WP01、WP02、WP05 | 音量只抓把手，进度可点轨，[改绑表单后重置](../tests/component-state.browser.mjs) | 复测 | WebKit 按住捕获抬升峰值，样本不足单列 | [timing](../tests/timing.browser.mjs) |
 | [C05](../index.html#C05) 双端范围 | WP02、WP05 | 双输入联动、重合、键盘分离 | 补验证 | 重合后触摸选端、反向和只禁用一端 | [adjust](../tests/adjust.browser.mjs) |
 | [C06](../index.html#C06) 步进器 | WP06 | 单步、手输、限值、表单复位、[按住连调](../index.html?example=C06) | 已接入变体 | 可选长按连调到边、失焦或取消立即停止 | [control-variants](../tests/control-variants.browser.mjs) |
-| [C07](../index.html#C07) 选择框 | WP06 | 全选、半选、单选、重置同步 | 补验证 | 取消重置、动态移除和全部不可选时的汇总状态 | [basic](../tests/basic.browser.mjs) |
+| [C07](../index.html#C07) 选择框 | WP06 | 全选、半选、单选、动态增删和重置同步 | 补验证 | 跨表单移走成员、取消重置和全部不可选时的汇总状态 | [basic](../tests/basic.browser.mjs) |
 | [C08](../index.html#C08) 分段选择 | WP01、WP02、WP05 | 原生单选、滑选、键盘及字稿 | 复测 | 默认档提交后检查简化及降档，再验禁用槽、RTL 和放大连切 | [timing](../tests/timing.browser.mjs) |
 
 <a id="c09"></a>
@@ -58,7 +58,7 @@
 | 组件 | 实施工作包 | 当前示例 | 实施状态 | 重点验收 | 测试入口 |
 | --- | --- | --- | --- | --- | --- |
 | [C24](../index.html#C24) 文本输入 | WP06 | 昵称、密码显隐和选区、多行增高 | 补验证 | 系统自动填充、真实输入法、错误关联及只读复制 | [data-interactions](../tests/data-interactions.browser.mjs) |
-| [C25](../index.html#C25) 选择与补全 | WP06 | 地区下拉、城市本地过滤和键盘选择、[请求失效、空结果及重试](../index.html?example=C25) | 已接入联动 | 交错请求、空结果、失败重试和取消后迟到 | [control-variants](../tests/control-variants.browser.mjs) |
+| [C25](../index.html#C25) 选择与补全 | WP06 | [地区下拉跳过隐藏项与隐藏组](../tests/picker.browser.mjs)、城市本地过滤和键盘选择、[请求失效、空结果及重试](../index.html?example=C25) | 已接入联动 | 交错请求、空结果、失败重试和取消后迟到 | [control-variants](../tests/control-variants.browser.mjs) |
 | [C26](../index.html#C26) 日期与时间 | WP06 | 日期、时间、日期与时间各有单值和范围，按需显示日历与时分步进 | 补验证 | 区分紧凑遮罩写回、桌面外点放弃和整表保存 | [calendar](../tests/calendar.browser.mjs) |
 | [C27](../index.html#C27) 文件与拖放 | WP06 | 单图校验、拒绝保留、模拟取消、[校验接进度与重试](../index.html?example=C27) | 已接入联动 | 拖出、多文件、断线和重试后旧任务不能写回 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
 | [C28](../index.html#C28) 进度与加载 | WP06 | 可计量进度、忙碌、逐张解码预览、取消后继续、[未知总量和骨架](../index.html?example=C28) | 已接入变体 | 未知进度转有值、骨架切内容，取消后无动画与播报 | [feedback-variants](../tests/feedback-variants.browser.mjs) |
@@ -137,7 +137,7 @@
 | 组件 | 实施工作包 | 当前示例 | 实施状态 | 重点验收 | 测试入口 |
 | --- | --- | --- | --- | --- | --- |
 | [C73](../index.html#C73) 文字配色对比度 | WP06 | 交换文字和底色，自动挑选字色 | 补验证 | 临界比值按原始精度计算，交换后数值不变 | [utilities](../tests/utilities.browser.mjs) |
-| [C74](../index.html#C74) 每周重复 | WP06 | 日期多选、三次预览与 RRULE | 补验证 | 跨月、闰年和表单复位，空选择清除规则 | [utilities](../tests/utilities.browser.mjs) |
+| [C74](../index.html#C74) 每周重复 | WP06 | 日期多选、三次预览与 RRULE、[外层禁用与复位](../tests/component-state.browser.mjs) | 补验证 | 跨月、闰年和表单复位，空选择清除规则 | [utilities](../tests/utilities.browser.mjs) |
 
 ## 公共能力
 

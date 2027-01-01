@@ -102,6 +102,107 @@ async function checkReset(page) {
   assert.equal(state.mounted, true)
 }
 
+// Real user input can deliver DOM mutations between click, input and change.
+// Synchronous element.click() alone would miss that timing.
+async function liveChecks(page) {
+  const card = page.locator('#C07')
+  const all = card.locator('[data-all]')
+  const states = () => card.locator('[data-choice]').evaluateAll(items => items.map(i => i.checked))
+  await all.evaluate(master => {
+    const root = master.closest('.vq-checks')
+    const status = document.createElement('output')
+    root.append(status)
+    master.addEventListener('input', () => { status.textContent = String(master.checked) })
+  })
+  await all.click()
+  assert.deepEqual(await states(),[true,true])
+  await all.evaluate(master => master.addEventListener('input', () => {
+    const root = master.closest('.vq-checks')
+    const extra = root.querySelector('[data-choice]').cloneNode()
+    extra.checked = true
+    root.append(extra)
+  },{once:true}))
+  await all.click()
+  assert.deepEqual(await states(),[false,false,false])
+  await all.evaluate(master => master.addEventListener('click', e => e.preventDefault(),{once:true}))
+  await all.click()
+  assert.deepEqual(await states(),[false,false,false])
+  await card.locator('.lab-reset').evaluate(el => el.click())
+}
+
+async function dynamicChecks(page) {
+  const result = await page.locator('#C07').evaluate(async card => {
+    const choices = card.querySelector('.vq-checks')
+    const all = choices.querySelector('[data-all]')
+    const [a,b] = choices.querySelectorAll('[data-choice]')
+    const form = document.createElement('form')
+    const other = document.createElement('form')
+    other.id = 'other-checks'
+    choices.before(form, other)
+    form.append(choices)
+    const saved = owner => new FormData(owner).getAll('items')
+    const read = () => [all.checked, all.indeterminate, all.disabled]
+    a.name = b.name = 'items'
+    a.value = 'A'
+    b.value = 'B'
+    other.append(b)
+    await Promise.resolve()
+    const removed = read()
+    const events = []
+    for (const type of ['input','change']) other.addEventListener(type, e => events.push(e.target.value))
+    all.click()
+    all.click()
+    const moved = saved(other)
+
+    const box = document.createElement('fieldset')
+    const c = b.cloneNode()
+    c.value = 'C'
+    box.append(c)
+    choices.append(box)
+    await Promise.resolve()
+    const added = read()
+    c.click()
+    const selected = read()
+    form.reset()
+    await Promise.resolve()
+    const reset = read()
+    all.click()
+    const submitted = saved(form)
+
+    all.click()
+    a.click()
+    box.disabled = true
+    await Promise.resolve()
+    const disabled = read()
+    box.disabled = false
+    c.setAttribute('form', other.id)
+    await Promise.resolve()
+    const reassigned = read()
+    all.click()
+    all.click()
+    const unrelated = saved(other)
+    c.removeAttribute('form')
+    await Promise.resolve()
+    a.click()
+    // The host can change the group synchronously, before the observer runs.
+    a.addEventListener('input', () => other.append(c), {once:true})
+    all.click()
+    const interrupted = [saved(form), saved(other), read()]
+    a.remove()
+    await Promise.resolve()
+    const empty = read()
+    card.querySelector('.lab-reset').click()
+    return { removed, moved, added, selected, reset, submitted, disabled, reassigned,
+      unrelated, interrupted, events, empty, released: !all.disabled }
+  })
+  const full = [true,false,false], partial = [false,true,false]
+  assert.deepEqual(result, {
+    removed:full, moved:[], added:partial, selected:full, reset:partial, submitted:['A','C'],
+    disabled:full, reassigned:full, unrelated:[], interrupted:[['A'],[],full], events:[],
+    empty:[false,false,true], released:true,
+  })
+}
+
 async function fields(page) {
   const value = page.locator('#C06 input')
   await page.locator('#C06 [data-action=up]').click()
@@ -343,6 +444,8 @@ export async function check(page) {
   await fields(page)
   await checkReset(page)
   await limits(page)
+  await liveChecks(page)
+  await dynamicChecks(page)
   await light(page)
   await rebound(page)
   await pagerReversal(page)

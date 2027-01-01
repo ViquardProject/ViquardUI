@@ -5,12 +5,27 @@ export function afterResetEvent(event: Event, signal: AbortSignal, restore: () =
   const apply = () => {
     if (!signal.aborted && !event.defaultPrevented) restore()
   }
-  queueMicrotask(() => {
-    if (event.eventPhase === Event.NONE) apply()
-    else setTimeout(apply, 0)
-  })
+  queueMicrotask(() => event.eventPhase ? setTimeout(apply, 0) : apply())
 }
 
 export function afterFormReset(form: HTMLFormElement | null, signal: AbortSignal, restore: () => void) {
   form?.addEventListener('reset', event => afterResetEvent(event, signal, restore), {signal})
+}
+
+/** A control can move between forms or be reassociated through its form attribute.
+ * Stop any drag before the native reset, then recheck ownership after dispatch. */
+export function afterControlReset(
+  fields: (HTMLInputElement | HTMLSelectElement)[], signal: AbortSignal,
+  restore: (form: EventTarget | null) => void, cancel?: () => void,
+) {
+  const first = fields[0]
+  if (!first) return
+  first.getRootNode().addEventListener('reset', event => {
+    const owns = () => fields.some(field => field.form === event.target)
+    if (!owns()) return
+    if (cancel) cancel()
+    afterResetEvent(event, signal, () => {
+      if (owns()) restore(event.target)
+    })
+  }, {capture: true, signal})
 }

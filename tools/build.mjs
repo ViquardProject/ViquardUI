@@ -107,7 +107,7 @@ const preview = `<!doctype html><html lang="zh-CN" data-tier="L0"><head><meta ch
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>底部导航 · Viquard UI</title><link rel="icon" href="data:,">
 <style>${dockStyle}</style></head><body>
-<header><a class="vq-action" href="../index.html#C10">组件画廊</a><a class="vq-action" id="replay" href="controls-replay.html?component=dock">逐帧对照</a></header>
+<header><a class="vq-action" href="../index.html#C10">组件画廊</a><a class="vq-action" id="replay" href="controls-replay.html?component=dock" hidden>逐帧对照</a></header>
 <main id="C10">${dockDemo.html}</main><script>${dockScript}</script></body></html>`
 measure('dock.html', preview)
 writeFileSync('dist/dock.html', preview)

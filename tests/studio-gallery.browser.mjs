@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 
+async function shortcuts(page) {
+  const pane = page.locator('#lab-studio')
+  const skip = page.locator('#lab-skip')
+  const search = page.locator('#lab-search')
+  await page.locator('#lab-sidebar [data-scene=project]').click()
+  await page.locator('#pjt').waitFor()
+  await skip.press('Enter')
+  assert.equal(new URL(page.url()).hash,'#project')
+  assert(await pane.evaluate(el => el === document.activeElement))
+  const mac = process.platform === 'darwin' && page.context().browser().browserType().name() === 'webkit'
+  await page.keyboard.press(mac ? 'Alt+Tab' : 'Tab')
+  assert(await pane.evaluate(el => el !== document.activeElement && el.contains(document.activeElement)))
+  await page.keyboard.press('/')
+  await search.waitFor()
+  assert(await search.evaluate(el => el === document.activeElement))
+  await search.fill('vqzzzz')
+  assert(await page.locator('#lab-empty').isVisible())
+  assert.equal(await page.locator('#lab-results a').count(),0)
+  await search.fill('文稿')
+  assert.match(await page.locator('#lab-results').innerText(),/^找到 1 个场景/)
+  assert(await page.locator('#lab-empty').isHidden())
+  await search.press('Enter')
+  await page.locator('#doc-stage').waitFor()
+  assert(await pane.evaluate(el => el === document.activeElement))
+  await page.locator('#lab-sidebar [data-group="-1"]').click()
+  await page.locator('#C01').waitFor()
+}
+
 async function catalog(page) {
   const card = page.locator('#C01')
   const more = card.locator('.lab-more')
@@ -39,6 +67,9 @@ async function catalog(page) {
   const search = page.locator('#lab-search')
   await search.fill('toolbar')
   assert.equal(await page.locator('#lab-results a').count(),4)
+  const count = await page.locator('.lab-card:visible').count()
+  assert(count > 0)
+  assert((await page.locator('#lab-results').innerText()).startsWith(`找到 ${count} 个组件、4 个场景`))
   await page.locator('#lab-results a[href="#music"]').click()
   await page.locator('.song-panel').waitFor()
   await page.locator('#lab-sidebar [data-group="-1"]').click()
@@ -64,5 +95,6 @@ async function catalog(page) {
 }
 
 export async function check(page) {
+  await shortcuts(page)
   await catalog(page)
 }

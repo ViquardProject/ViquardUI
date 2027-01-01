@@ -68,3 +68,20 @@ reject('unknown variant entry', inventory, '?example=C01', '?example=C09', /quer
 reject('wrong variant status', inventory, '已接入联动 | 失败保留原宽', '已接入变体 | 失败保留原宽', /example status C01/)
 reject('wrong integration suite', inventory, '[control-variants](../tests/control-variants.browser.mjs)',
   '[layer-variants](../tests/layer-variants.browser.mjs)', /example suite C01/)
+
+test('a prerelease verifies the new package separately from published downloads', () => {
+  const files = new Map(valid)
+  const pkg = JSON.parse(files.get('package.json'))
+  const current = pkg.version
+  const stableVersion = pkg.stableVersion ?? current
+  const version = '9.0.0-rc.2'
+  files.set('package.json', JSON.stringify({ ...pkg, version, stableVersion }))
+  files.set('README.md', files.get('README.md').replace('`v'+current+'`','') + '\n`v' + version + '`\n')
+  assert.throws(() => checkPlan(files), /candidate tarball/)
+  files.set('docs/usage.md', files.get('docs/usage.md') + '\nviquard-ui-' + version + '.tgz\n')
+  assert.equal(checkPlan(files).version, version)
+  files.set('package.json', JSON.stringify({ ...pkg, version, stableVersion: undefined }))
+  assert.throws(() => checkPlan(files), /missing stable release/)
+  files.set('package.json', JSON.stringify({ ...pkg, version: '9.0.0', stableVersion }))
+  assert.throws(() => checkPlan(files), /stable build must use its own version/)
+})

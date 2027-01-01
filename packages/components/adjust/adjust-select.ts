@@ -1,7 +1,8 @@
 import { clamp, toggleDraft } from '../../core/adjust.js';
+import { afterControlReset } from '../shared/field-reset.js';
 import { lens, selection, switchLens } from './adjust-lens.js';
 import { glyphLens } from './adjust-glyphs.js';
-import { focus, notify, onReset, pointer, type Session } from './adjust-pointer.js';
+import { focus, notify, pointer, type Session } from './adjust-pointer.js';
 
 function choose(input: HTMLInputElement, checked: boolean) {
   if (input.checked === checked || input.matches(':disabled')) return;
@@ -63,7 +64,7 @@ export function bindSwitch(host: HTMLElement, signal: AbortSignal) {
     sync('tap');
   };
   input.addEventListener('change', change, { signal });
-  onReset(input, signal, cancel, () => sync('sync'));
+  afterControlReset([input], signal, () => sync('sync'), cancel);
   sync('sync');
 }
 
@@ -167,6 +168,6 @@ export function bindSegments(host: HTMLElement, signal: AbortSignal) {
   } else window.addEventListener('resize', resize, { signal });
   // A consumer may handle change on the radio and stop it from bubbling.
   host.addEventListener('change', change, { capture: true, signal });
-  onReset(host.querySelector('input')!, signal, cancel, resize);
+  afterControlReset(Array.from(host.querySelectorAll('input')), signal, resize, cancel);
   resize();
 }

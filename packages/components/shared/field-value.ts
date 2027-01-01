@@ -1,4 +1,4 @@
-import { afterFormReset } from './field-reset.js'
+import { afterControlReset } from './field-reset.js'
 import { observeFieldsets } from './disabled.js'
 
 /** Restore the original field on teardown. The browser owns its form value,
@@ -19,10 +19,10 @@ export function bindValue(
   }
   for (const type of ['input', 'change', 'vq-sync']) field.addEventListener(type, display, { signal })
   field.addEventListener('focus', () => button.focus(), { signal })
-  afterFormReset(field.form, signal, display)
+  afterControlReset([field], signal, display)
   const observer = new MutationObserver(display)
   observer.observe(field, { subtree: true, childList: true, characterData: true,
-    attributeFilter: ['disabled', 'selected', 'label', 'aria-label'] })
+    attributeFilter: ['disabled', 'hidden', 'selected', 'label', 'aria-label'] })
   observeFieldsets(field, observer)
   signal.addEventListener('abort', () => {
     observer.disconnect()

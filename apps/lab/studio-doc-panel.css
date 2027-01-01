@@ -51,7 +51,15 @@
   --vq-tab-paper: var(--doc-amber);
   --vq-tab-raised: #ffba50;
 }
-#doc-inspector .vq-nav-glass, #doc-inspector [role=tab][aria-selected=true] { color: var(--doc-on); }
+/* In motion the amber backing and the dark text travel together.
+   Uncovered labels must still contrast with the stationary rail. */
+#doc-inspector .vq-nav-glass, #doc-inspector :not([data-vq-liquid]) > [role=tab][aria-selected=true] {
+  color: var(--doc-on);
+}
+#doc-inspector .vq-nav-glass::before {
+  --vq-control-mix: 100%;
+  opacity: 1;
+}
 #doc-inspector .doc-buttons {
   --tool-selected: var(--doc-amber);
   --tool-tint: var(--doc-rail);
@@ -112,7 +120,4 @@
   .doc-pair:has(.vq-step) { flex-wrap: wrap; }
   .doc-pair .vq-select-field:first-child { flex: 1 1 80px; }
   .doc-pair .vq-step { margin-inline-start: auto; }
-}
-:root:is([data-contrast=true],[data-solid=true]) #doc-inspector [role=tab][aria-selected=true] {
-  color: var(--vq-ink);
 }

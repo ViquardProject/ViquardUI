@@ -15,13 +15,16 @@ const terms = [
 
 export function suggestions(results: HTMLElement, query: string, count: number) {
   const entries = query ? terms.filter(([,keys]) => keys.toLowerCase().includes(query)) : []
-  results.textContent = `找到 ${count} 个组件`
+  const totals = []
+  if (count || !entries.length) totals.push(`${count} 个组件`)
+  if (entries.length) totals.push(`${entries.length} 个场景`)
+  results.textContent = '找到 ' + totals.join('、')
   for (const [id] of entries) {
     const link = document.createElement('a')
     link.className = 'vq-action'
     link.href = '#' + id
     link.textContent = scenes.find(s => s[0] === id)![1]
-    results.append(link)
+    results.append(' ',link)
   }
   return entries.length
 }
@@ -45,12 +48,16 @@ export function setupScenes(root: HTMLElement, signal: AbortSignal, select: Sele
     }
     close()
     const search = part<HTMLInputElement>(root,'#lab-search')
+    const results = part(root,'#lab-results')
+    const fromSearch = search === document.activeElement || results.contains(document.activeElement)
     search.value = ''
     search.parentElement!.classList.remove('has-query')
+    results.hidden = true
     select(link, () => {
       categories.forEach(b => b.setAttribute('aria-pressed','false'))
       links.forEach(b => b.setAttribute('aria-pressed',String(b === link)))
       display(id)
+      if (fromSearch) part(root,'#lab-studio').focus({preventScroll:true})
       window.scrollTo(0,0)
     })
   }

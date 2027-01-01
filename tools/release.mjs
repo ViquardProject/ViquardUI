@@ -19,7 +19,10 @@ assert.equal(readFileSync('dist/LICENSE','utf8'),license)
 const target=resolve('artifacts/release/v'+version)
 mkdirSync(target,{recursive:true})
 const catalog=read('dist/components.json')
-const config=parseDesign(read('viquard.config.json'),new Set(catalog.map(c=>c.id)))
+const ids=catalog.map(c=>c.id).sort()
+const known=new Set(ids)
+assert.equal(known.size,ids.length,'Duplicate component ids in catalog')
+const config=parseDesign(read('viquard.config.json'),known)
 // Each HTML file can be downloaded on its own. Keep the complete notice
 // with the embedded icon set, even when packaging outside the zip.
 const notice=readFileSync('assets/studio/LICENSE-Phosphor','utf8')
@@ -33,7 +36,8 @@ for (const name of assets) {
     assert(html.includes('<!-- '+notice+' -->'),name+' is missing the Phosphor MIT notice')
     const match=html.match(/<script type="application\/json" id="lab-design">([^<]*)<\/script>/)
     assert.deepEqual(JSON.parse(match[1]),config)
-    assert.equal((html.match(/<article id="C\d+"/g)||[]).length,catalog.length)
+    assert.deepEqual([...html.matchAll(/<article id="(C\d+)"/g)].map(m=>m[1]).sort(),ids,
+      name+' does not match the component catalog')
   }
   copyFileSync(path,join(target,name))
 }

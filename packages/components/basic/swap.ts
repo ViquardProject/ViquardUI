@@ -1,5 +1,5 @@
 import { motionPlan } from '../../dom/transitions.js'
-import { afterReset } from './form-state.js'
+import { afterControlReset } from '../shared/field-reset.js'
 import { motionAllowed, watchMotion } from '../../dom/preferences.js'
 import { seatCurve, revealCurve } from '../../tokens/timing.js'
 
@@ -59,7 +59,7 @@ export function pickRadio(root:HTMLElement,signal:AbortSignal) {
       bead=flight=undefined
     }
     signal.addEventListener('abort',clear,{once:true})
-    afterReset(Array.from(group.querySelectorAll<HTMLInputElement>('input[type=radio]')),signal,()=>{
+    afterControlReset(Array.from(group.querySelectorAll<HTMLInputElement>('input[type=radio]')),signal,()=>{
       clear()
       selected=checked()
     })

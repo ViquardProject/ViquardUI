@@ -78,6 +78,115 @@ async function range(page) {
   assert.deepEqual(result.events,[])
 }
 
+async function reassignedControls(page) {
+  await page.evaluate(()=>{
+    const {sliderMarkup,rangeMarkup,bindAdjust}=ui.adjust
+    const {root,signal,events,dispose}=mount('<form id="old">'+
+      sliderMarkup({name:'level',label:'Level',value:25,unit:'%'})+
+      rangeMarkup({name:'span',label:'Span',low:20,high:80,unit:'%'})+
+      '</form><form id="owner"><button type="reset">Reset</button></form>')
+    bindAdjust(root,signal)
+    const owner=root.querySelector('#owner')
+    owner.append(root.querySelector('[data-adjust=slider]'))
+    for (const field of root.querySelectorAll('[data-adjust=range] input')) field.setAttribute('form',owner.id)
+    window.resetState=async()=>{
+      await frame()
+      const read=selector=>{
+        const host=root.querySelector(selector)
+        const values=[...host.querySelectorAll('[type=range]')]
+        const entries=host.querySelectorAll('[type=number]')
+        const slides=host.querySelectorAll('.vq-adjust-slide')
+        return values.map((el,i)=>[el.value,entries[i].value,el.getAttribute('aria-valuetext'),slides[i].style.insetInlineStart])
+      }
+      const data=new FormData(owner)
+      return [data.get('level'),data.getAll('span'),...read('[data-adjust=slider]'),...read('[data-adjust=range]'),events.length]
+    }
+    window.dispose=dispose
+    window.clearEvents=()=>{events.length=0}
+  })
+  const slider=page.locator('[data-adjust=slider] [type=range]')
+  const handles=page.locator('[data-adjust=range] [type=range]')
+  const read=()=>page.evaluate(()=>resetState())
+  const value=n=>[String(n),String(n),n+'%',n+'%']
+  await slider.press('End')
+  await handles.first().press('Home')
+  await handles.last().press('Home')
+  await page.evaluate(()=>{
+    clearEvents()
+    document.querySelector('#old').reset()
+    document.querySelector('#owner').addEventListener('reset',e=>e.preventDefault(),{once:true})
+  })
+  const moved=['100',['0','0'],value(100),value(0),value(0),0]
+  assert.deepEqual(await read(),moved)
+  const reset=page.locator('#owner button')
+  await reset.click()
+  assert.deepEqual(await read(),moved)
+  await reset.click()
+  assert.deepEqual(await read(),['25',['20','80'],value(25),value(20),value(80),0])
+  await splitOwners(page,read,value)
+  await slider.press('End')
+  await page.evaluate(()=>{document.querySelector('#owner').reset(); dispose()})
+  assert.deepEqual((await read())[2],['25','25','100%','100%'])
+}
+
+async function splitOwners(page,read,value) {
+  // Only move the named slider and upper range input. Their editors stay in #owner.
+  await page.evaluate(()=>{
+    const slider=document.querySelector('[data-adjust=slider] [type=range]')
+    const [lo,hi]=document.querySelectorAll('[data-adjust=range] [type=range]')
+    for (const field of [slider,hi]) field.setAttribute('form','old')
+    for (const [field,n] of [[slider,90],[lo,40],[hi,60]]) {
+      field.value=n
+      field.dispatchEvent(new Event('vq-sync'))
+    }
+    document.querySelector('#owner').reset()
+  })
+  assert.deepEqual(await read(),[null,['20'],value(90),value(20),value(60),0])
+  await page.evaluate(()=>document.querySelector('#old').reset())
+  assert.deepEqual(await read(),[null,['20'],value(25),value(20),value(80),0])
+  await page.evaluate(()=>{
+    for (const field of document.querySelectorAll('[form=old]')) field.setAttribute('form','owner')
+  })
+}
+
+async function disabledWeekdays(page) {
+  const snapshots=await page.evaluate(async()=>{
+    const {root,signal,dispose}=mount('<form><fieldset id="outer"><fieldset id="week">'+
+      '<legend><input type="checkbox" name="day" data-weekday value="MO" checked></legend>'+
+      '<input type="checkbox" name="day" data-weekday value="FR" checked>'+
+      '<button type="button" data-weekdays="MO FR">Both</button></fieldset></fieldset></form>')
+    const week=root.querySelector('#week'), outer=root.querySelector('#outer')
+    const preset=week.querySelector('button'), form=root.querySelector('form')
+    let preview
+    const results=[]
+    ui.data.bindWeekdays(week,signal,state=>{preview=state})
+    const record=async()=>{
+      await Promise.resolve()
+      results.push([new FormData(form).getAll('day'),preview.days,preview.rule,preview.dates.length,
+        preset.getAttribute('aria-pressed')])
+    }
+    await record()
+    week.disabled=true
+    await record()
+    outer.disabled=true
+    await record()
+    outer.disabled=false
+    await record()
+    week.disabled=false
+    await record()
+    week.querySelector('input').disabled=true
+    await record()
+    dispose()
+    outer.disabled=true
+    await record()
+    return results
+  })
+  const both=[['MO','FR'],['MO','FR'],'RRULE:FREQ=WEEKLY;BYDAY=MO,FR',3,'true']
+  const first=[['MO'],['MO'],'RRULE:FREQ=WEEKLY;BYDAY=MO',3,'false']
+  const friday=[['FR'],['FR'],'RRULE:FREQ=WEEKLY;BYDAY=FR',3,'false']
+  assert.deepEqual(snapshots,[both,first,[[],[],'',0,'false'],first,both,friday,[[],...friday.slice(1)]])
+}
+
 async function instruments(page) {
   for (const action of ['cancel','commit','host-cancel','host-release','host-change','host-blur','host-dispose',
     'host-same','disable','disabled']) {
@@ -357,6 +466,8 @@ async function popover(page) {
 export async function check(page) {
   await setup(page)
   await range(page)
+  await reassignedControls(page)
+  await disabledWeekdays(page)
   await instruments(page)
   await sharedGesture(page)
   await slider(page)
