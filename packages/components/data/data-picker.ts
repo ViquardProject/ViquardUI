@@ -121,14 +121,16 @@ function observe(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal,
   }
   listen(signal, document, 'pointerdown', outside)
   listen(signal, document, 'focusin', outside)
-  followAnchor(anchor, signal, () => place(anchor, panel), leave, false)
+  followAnchor(anchor, signal, () => fitChoices(anchor, panel), leave, false)
   // 只在视口变化遮挡输入框时调整滚动位置。用户主动滚走仍应关闭列表。
   const view = window.visualViewport
   const resize = () => {
     const field = document.activeElement
     if (field instanceof HTMLInputElement && anchor.contains(field) && !anchor.hasAttribute('popover')) {
       const box = field.getBoundingClientRect(), top = view?.offsetTop ?? 0
-      if (box.top < top || box.bottom > top + (view?.height ?? innerHeight)) {
+      // A sticky toolbar can cover a field that still lies inside the viewport.
+      const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+      if (box.top < top + inset || box.bottom > top + (view?.height ?? innerHeight)) {
         field.scrollIntoView({ block:'center', inline:'nearest', behavior:'instant' })
       }
     }
@@ -146,6 +148,14 @@ export function revealChoice(panel: HTMLElement, active: HTMLElement) {
   else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight
 }
 
+// A resize can trigger a second scroll after the first placement. Keep
+// the highlighted row in view whichever notification arrives last.
+function fitChoices(bounds: HTMLElement, panel: HTMLElement) {
+  place(bounds, panel)
+  const active = panel.querySelector<HTMLElement>(':focus,[aria-selected=true]')
+  if (active) revealChoice(panel, active)
+}
+
 export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: AbortSignal, dismiss?: () => void, bounds = anchor) {
   const track = trackRow(anchor, panel, signal)
   const motion = pickerMotion(panel)
@@ -157,9 +167,7 @@ export function choicePanel(anchor: HTMLElement, panel: HTMLElement, signal: Abo
     if (session && !frame) frame = requestFrame(() => {
       frame = 0
       if (!session) return
-      place(bounds, panel)
-      const active = panel.querySelector<HTMLElement>(':focus,[aria-selected=true]')
-      if (active) revealChoice(panel, active)
+      fitChoices(bounds, panel)
     })
   }
   const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => position()) : null

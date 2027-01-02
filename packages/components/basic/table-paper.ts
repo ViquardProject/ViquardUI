@@ -43,7 +43,15 @@ export function tablePaper(port:HTMLElement,box:DOMRect,scene:GlassScene,aspect:
     const bounds=port.getBoundingClientRect()
     const cells=Array.from(port.querySelectorAll<HTMLElement>(pinned ? 'thead th,tbody th' : 'thead th'),
       cell=>({cell,rect:cell.getBoundingClientRect()}))
+    // The sticky header clips the start of the scrolling body. Reserve
+    // diffusion only for rows that can paint, including partial edge rows.
+    const start=cells[0]?.rect.bottom ?? bounds.top
+    const end=bounds.top+port.clientTop+port.clientHeight
     for(const {cell,rect} of cells) {
+      if(files && (rect.bottom<=start || rect.top>=end) && cell.closest('tbody')) {
+        cell.removeAttribute('data-vq-pin')
+        continue
+      }
       const dx=bounds.left-rect.left,dy=bounds.top-rect.top
       const offset=pair(dx,dy)
       if(cell.dataset.vqPin && cell.style.getPropertyValue('--vq-cell-port')===offset)continue

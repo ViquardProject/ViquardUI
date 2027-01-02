@@ -131,9 +131,12 @@ async function drawer(page) {
     assert(r.area <= 44000 && r.hidden === 'true' && r.events === 'none')
   }
   await verify()
-  const offset = await panel.evaluate(el => { el.scrollTop = 85; return el.scrollTop })
+  const directory = panel.locator(':scope > nav')
+  const offset = await directory.evaluate(el => { el.scrollTop = 85; return el.scrollTop })
   assert(offset > 0)
   await wait(page)
+  assert.equal(await panel.evaluate(el => el.scrollTop), 0)
+  assert(await panel.locator('#lab-tiers').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
   await verify()
   const reused = await glass.evaluate(canvas => {
     document.querySelector('#lab-close').click()
@@ -143,6 +146,7 @@ async function drawer(page) {
   assert(reused, 'An interrupted drawer close must preserve the live surface and restore focus')
   await wait(page)
   assert.equal(await panel.evaluate(el => el.scrollTop), 0)
+  assert.equal(await directory.evaluate(el => el.scrollTop), 0)
   await verify()
   await grade(page,'L0')
   await glass.waitFor({state:'detached'})

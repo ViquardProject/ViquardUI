@@ -20,7 +20,12 @@ async function shortViewport(page, stage, field, trigger, list) {
   const last=await list.locator('li').last().getAttribute('id')
   assert.equal(await field.getAttribute('aria-activedescendant'),last)
   // 先压缩到软键盘上方的高度，再旋转。保留正在编辑的输入和最后一个候选项。
-  for(const [width,height] of [[320,202],[480,250],[320,480]]) {
+  for(const [width,height] of [[320,202],[480,250],[320,480],[320,460]]) {
+    // Leave the focused field just behind the sticky toolbar, still within
+    // the document's viewport, before the last simulated keyboard resize.
+    if(height===460) await field.evaluate(el=>window.scrollBy({
+      top:el.getBoundingClientRect().top-12,behavior:'instant'
+    }))
     await page.setViewportSize({width,height})
     await page.waitForFunction(id=>{
       const input=document.querySelector('#C15 form input')

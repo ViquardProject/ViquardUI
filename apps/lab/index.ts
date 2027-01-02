@@ -30,6 +30,7 @@ function drawer() {
   const screen = matchMedia('(max-width: 900px)')
   const main = get('main')
   const plate = side.querySelector<HTMLElement>('.lab-side-panel')!
+  const directory = plate.querySelector('nav')!
   const glass = settingGlass(plate, signal)
   const hinge=edgeMotion(side,plate,open,signal)
   function toggle(shown: boolean, focus = true) {
@@ -50,7 +51,10 @@ function drawer() {
     open.setAttribute('aria-expanded', String(shown))
     document.body.style.overflow = shown ? 'hidden' : ''
     if (focus) {
-      if (shown && plate.scrollTop) plate.scrollTop = 0
+      if (shown) {
+        plate.scrollTop = 0
+        directory.scrollTop = 0
+      }
       ;(shown ? get('close') : open).focus({ preventScroll: true })
     }
   }
