@@ -85,7 +85,19 @@ export async function check(page) {
   }
   await field.press('Escape')
   assert(await trigger.evaluate(el=>el===document.activeElement))
+  // Reproduce a fractional focus correction even on engines that expose
+  // only integral scroll offsets. Keep the real pointer and click events.
+  await page.evaluate(()=>window.addEventListener('pointerdown',()=>{
+    const original=Object.getOwnPropertyDescriptor(window,'scrollY')
+    Object.defineProperty(window,'scrollY',{configurable:true,value:scrollY+.25})
+    try { document.dispatchEvent(new Event('scroll')) }
+    finally {
+      if(original) Object.defineProperty(window,'scrollY',original)
+      else delete window.scrollY
+    }
+  },{once:true}))
   await trigger.click()
+  assert(await active())
   assert.equal(await field.inputValue(),'组件接口')
   await card.locator('button[data-clear]').click()
   await list.locator('li').last().click()

@@ -30,6 +30,15 @@ async function pullMenu(page, send) {
   await trigger.tap()
   await page.waitForSelector('#vq-file[data-fits]:not([data-flow],[data-landing])')
   const item = page.locator('#vq-file [data-value=star]')
+  // Let the compositor pick up the fitted menu's touch-action before
+  // dispatching a vertical drag. It must hit the row, not the old page.
+  assert(await item.evaluate(async node => {
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    const box = node.getBoundingClientRect()
+    return getComputedStyle(node).touchAction === 'pinch-zoom' &&
+      node.contains(document.elementFromPoint(box.x+box.width*.55,box.y+box.height/2))
+  }))
   const rect = await item.boundingBox()
   const at = dy => [{x:rect.x+rect.width*.55,y:rect.y+rect.height/2+dy}]
   await send('touchStart',at(0))
@@ -38,7 +47,8 @@ async function pullMenu(page, send) {
   await page.waitForFunction(()=>document.querySelector('#vq-file').style.translate.includes('px'))
   await send('touchEnd',[])
   await page.waitForFunction(()=>!document.querySelector('#vq-file').style.translate)
-  assert(await item.isVisible())
+  assert(await item.isVisible(), 'A menu pull must not close or activate the row: ' +
+    await page.locator('#C19 output').textContent() + ', scrollY=' + await page.evaluate(()=>scrollY))
   assert.equal(await item.innerText(),'标星')
   await page.keyboard.press('Escape')
 }

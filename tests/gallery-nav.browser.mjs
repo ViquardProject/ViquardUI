@@ -205,6 +205,9 @@ async function compact(page) {
   await open.click()
   const portrait = page.viewportSize()
   await page.setViewportSize({ width:568, height:320 })
+  // Rotate during entry, then measure the actual controls, not the scaled
+  // opening frame anchored to the portrait toolbar.
+  await page.locator('#lab-sidebar.open:not([data-morph])').waitFor()
   for (const grade of ['L0', 'L1', 'L2']) {
     assert(await drawer.evaluate(side => {
       const nav = side.querySelector('nav')
