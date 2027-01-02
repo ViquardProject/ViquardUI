@@ -124,11 +124,11 @@ export function pullSession(el: HTMLElement, start: PointerEvent, pull: Pull, fi
   // loss bubbles when explicit capture transfers to the parent button.
   el.addEventListener('lostpointercapture',event => { if (event.target === el) lost(event) },{signal})
   for (const key of ['blur','resize','pagehide']) window.addEventListener(key,cancel,{signal})
-  // Ignore late scroll-into-view notifications and scrolling siblings.
-  // Only the viewport or a scrolling ancestor can displace the button.
+  // Focus can settle at a fractional scroll offset between down and up.
+  // Measure from the start so small deltas still cancel once they add up.
   const x = scrollX, y = scrollY
   document.addEventListener('scroll',event => {
-    if (event.target instanceof Element ? event.target.contains(el) : x !== scrollX || y !== scrollY) cancel()
+    if (event.target instanceof Element ? event.target.contains(el) : Math.hypot(x-scrollX,y-scrollY) >= .5) cancel()
   },options)
   document.addEventListener('visibilitychange',cancel,{signal})
   document.addEventListener('keydown',e => {

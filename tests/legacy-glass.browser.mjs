@@ -293,21 +293,36 @@ export async function check(page) {
     await port.locator('th[data-vq-pin]').first().waitFor()
     const aligned=await port.evaluate(async el=>{
       const frame=el.closest('.lab-viewport')
-      if(el.matches('.vq-data-scroll')) el.querySelector('table').style.minWidth='440px'
-      el.scrollTo(56,78)
-      await new Promise(requestAnimationFrame)
-      await new Promise(requestAnimationFrame)
-      const art=getComputedStyle(frame).backgroundImage
-      const box=frame.getBoundingClientRect()
-      return el.scrollTop>0 && Array.from(el.querySelectorAll('th')).every(th=>{
-        const css=getComputedStyle(th), rect=th.getBoundingClientRect()
-        const [x,y]=css.backgroundPosition.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
-        const [w,h]=css.backgroundSize.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
-        const layer=getComputedStyle(th,'::before')
-        return css.position==='sticky' && css.backgroundImage.includes(art) &&
-          (layer.backdropFilter || layer.webkitBackdropFilter).includes('blur(') &&
-          Math.abs(rect.left+x+w/2-box.left-box.width/2)<1 && Math.abs(rect.top+y+h/2-box.top-box.height/2)<1
-      })
+      const files=el.matches('.vq-data-scroll')
+      if(files) el.querySelector('table').style.minWidth='440px'
+      const cells=Array.from(el.querySelectorAll('th')), seen=new Set()
+      // Cover every row, including partially exposed rows, without charging
+      // the mobile blur budget for rows hidden behind the header or footer.
+      for(const yScroll of files ? [78,el.scrollHeight,0] : [78]){
+        el.scrollTo(56,yScroll)
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        if((yScroll && !el.scrollTop) || (files && !el.scrollLeft)) return false
+        const art=getComputedStyle(frame).backgroundImage
+        const box=frame.getBoundingClientRect()
+        const start=el.querySelector('thead th').getBoundingClientRect().bottom
+        const end=el.getBoundingClientRect().top+el.clientTop+el.clientHeight
+        for(const th of cells){
+          const css=getComputedStyle(th), rect=th.getBoundingClientRect()
+          if(files && th.closest('tbody') && (rect.bottom<=start || rect.top>=end)){
+            if(th.hasAttribute('data-lab-blur')) return false
+            continue
+          }
+          const [x,y]=css.backgroundPosition.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
+          const [w,h]=css.backgroundSize.split(',')[1]?.trim().split(' ').map(parseFloat) ?? []
+          const layer=getComputedStyle(th,'::before')
+          if(!(css.position==='sticky' && css.backgroundImage.includes(art) &&
+            (layer.backdropFilter || layer.webkitBackdropFilter).includes('blur(') &&
+            Math.abs(rect.left+x+w/2-box.left-box.width/2)<1 && Math.abs(rect.top+y+h/2-box.top-box.height/2)<1)) return false
+          seen.add(th)
+        }
+      }
+      return seen.size===cells.length
     })
     assert(aligned,id+' pinned background must remain aligned')
   }

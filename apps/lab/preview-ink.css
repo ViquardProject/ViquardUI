@@ -137,6 +137,9 @@
     }
     :is(.vq-btn.vq-primary,button.vq-crystal[data-glass=accent]):not(:disabled,[aria-disabled=true]) {
       --action-ink: color-mix(in srgb,var(--paper-mark) 84%,var(--vq-accent));
+      /* The quick-action lens paints the accent over its own photograph.
+         The gallery wallpaper behind that photograph cannot set its ink. */
+      &[data-vq-lens] { --action-ink: var(--vq-on-accent); }
       color: var(--action-ink);
       background-color: transparent;
     }

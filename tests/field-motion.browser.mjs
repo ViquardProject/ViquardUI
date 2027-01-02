@@ -68,6 +68,9 @@ async function suggestions(page) {
 async function previews(page) {
   const start = page.locator('#C28 .vq-primary')
   const ready = page.locator('#C28 .vq-data-strip [data-ready]')
+  const targets = () => page.locator('#C28 .vq-row button').evaluateAll(buttons =>
+    buttons.map(button => [button.offsetLeft, button.offsetWidth]))
+  const initial = await targets()
   // Trigger cancellation at the first published preview. A slow compositor
   // can spend the entire remaining four timer ticks on click actionability.
   // data.browser also covers a physical click on the cancel button.
@@ -84,12 +87,14 @@ async function previews(page) {
   assert.equal(await page.locator('#C28 [aria-busy]').getAttribute('aria-busy'),'false')
   assert.equal(await ready.count(),1)
   assert.equal(await start.innerText(),'继续')
+  assert.deepEqual(await targets(), initial, 'Cancelling previews moved the controls')
   const first = await ready.locator('img').elementHandle()
   assert(await page.locator('#C28 .vq-row button').last().isDisabled())
   assert.equal(await ready.count(), Number(await page.locator('#C28 progress').getAttribute('value')))
   await start.click()
   await page.waitForFunction(() => document.querySelector('#C28 progress').value === 5)
   assert.equal(await ready.count(), 5)
+  assert.deepEqual(await targets(), initial, 'Restart label moved the controls')
   assert(await first.evaluate(el => el.isConnected))
   assert(await ready.locator('img').evaluateAll(images => images.length === 5 && images.every(i => i.naturalWidth > 0)))
   assert.equal(await page.locator('#C28 .vq-meter-track [data-ready]').count(), 0)

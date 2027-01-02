@@ -9,7 +9,7 @@ export { bindGlassBackdrop,type GlassSource,type GlassPlane } from './basic/regi
 export { facet, backdropLens } from './basic/facet.js'
 export { radiance as bindRadiance } from './basic/radiance.js'
 import { contactFlex } from './basic/flex.js'
-import { registerChips } from './basic/chips.js'
+import { registerChips, removeChip } from './basic/chips.js'
 import { localPixels } from '../tokens/budget.js'
 import { requestFrame, cancelFrame } from '../dom/scheduler.js'
 import { interruption, glassAllowed as allowLight } from '../dom/preferences.js'
@@ -40,7 +40,7 @@ export function bindChips(root: HTMLElement, signal: AbortSignal) {
       const group = chip.closest<HTMLElement>('[role=group]') ?? root
       let next = chip.nextElementSibling, previous = chip.previousElementSibling
       shrinkChip(chip,signal)
-      move(()=>Array.from(root.querySelectorAll('.vq-chip')),()=>chip.remove())
+      move(()=>Array.from(root.querySelectorAll('.vq-chip')),()=>removeChip(chip, signal))
       // 同距时优先后一个标签。样式隐藏或祖先不可聚焦时继续找。
       while (next || previous) {
         for (const sibling of [next, previous]) {

@@ -64,15 +64,19 @@ async function navigate(page) {
 
 async function reversal(page) {
   await page.locator('#lab-sidebar [data-grade=L1]').evaluate(button => button.click())
-  const path = await page.locator(root).evaluate(view => {
+  const path = await page.locator(root).evaluate(async view => {
     view.scrollIntoView({block:'center',behavior:'instant'})
     const active = () => view.querySelector('[aria-current=step] .vq-steps-ring')
+    // navigate() ends by returning from step 3. Starting at its first frame
+    // would leave no distance to travel back to 3 and no animation to sample.
+    await Promise.allSettled(active().getAnimations().filter(a => a.id === 'vq-steps').map(a => a.finished))
     const point = () => {
       const {x,y} = active().getBoundingClientRect()
       return [x,y]
     }
     const sample = part => {
       const a = active().getAnimations().find(a => a.id === 'vq-steps')
+      if (!a) throw new Error('Missing step indicator motion at fraction ' + part)
       a.pause()
       a.currentTime = part * a.effect.getTiming().duration
       return point()

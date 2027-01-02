@@ -123,6 +123,7 @@
 .vq-liquid :is(.vq-data-action, .vq-password button, .vq-order button, .vq-table button):is(:active:hover,[data-vq-pulse]):not([aria-disabled=true],:disabled) {
   background: var(--vq-press-fill);
 }
+.vq-order + small { text-wrap: balance; }
 .vq-liquid .vq-order li {
   position: relative;
   z-index: 0;
@@ -167,6 +168,9 @@
   box-shadow: inset 0 0 0 1px var(--vq-line), 0 3px 8px -4px var(--vq-depth);
 }
 .vq-liquid .vq-split .vq-divider { z-index: 1; }
+@media (max-width:700px), (any-pointer:coarse) {
+  .vq-split .vq-divider { width: 44px; inset-inline-start: calc(var(--vq-share, 50%) - 22px); }
+}
 .vq-liquid .vq-split .vq-divider::after {
   width: 5px;
   left: calc(50% - 2.5px);

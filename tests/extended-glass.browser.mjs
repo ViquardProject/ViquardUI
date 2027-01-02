@@ -6,6 +6,23 @@ const groups=[
   [62,63,64,65,66],[67,68,69,70,71,72]
 ]
 
+async function quickActionInk(page) {
+  const trigger = page.locator('#C57 [data-trigger]')
+  await trigger.evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}))
+  await page.locator('#C57[data-ink] [data-trigger][data-vq-lens]').waitFor()
+  const colors = await trigger.evaluate(async el => {
+    await Promise.allSettled(el.getAnimations().map(a => a.finished))
+    const probe = document.createElement('span')
+    probe.hidden = true
+    probe.style.color = 'var(--vq-on-accent)'
+    el.append(probe)
+    const expected = getComputedStyle(probe).color
+    probe.remove()
+    return [getComputedStyle(el.querySelector('svg')).color, expected]
+  })
+  assert.equal(colors[0], colors[1], 'C57 icon must contrast with its accent lens, independently of the gallery print')
+}
+
 export async function check(page) {
   await page.setViewportSize({width:1360,height:960})
   await page.locator('#lab-scenery').evaluate(el=>{if(!el.checked)el.click()})
@@ -61,6 +78,9 @@ export async function check(page) {
     await page.waitForFunction(n=>!document.querySelector('#C'+n+' dialog').style.getPropertyValue('--vq-environment'),id)
   }
   await page.locator('[data-grade=L1]').evaluate(el=>el.click())
+  await page.setViewportSize({width:320,height:568})
+  await quickActionInk(page)
+  await page.setViewportSize({width:1360,height:960})
   await page.locator('#C71').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}))
   await page.waitForFunction(painted,[71])
   // At each stop the whole handle samples just one side of the comparison.

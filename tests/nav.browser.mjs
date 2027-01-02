@@ -1,5 +1,6 @@
 import { lens, regrab, tabGestures } from './nav-lens.mjs'
 import { interruptedTrips } from './nav-interruptions.mjs'
+import { centerBeforePress } from './motion-setup.mjs'
 import assert from 'node:assert/strict'
 
 const focused = item => item.evaluate(node => node === document.activeElement)
@@ -188,7 +189,9 @@ async function editing(page) {
 
   const search = page.locator('#C15')
   const field = search.locator('input')
-  await search.locator('[aria-expanded]').click()
+  const searchTrigger = search.locator('button[aria-controls=vq-searchbar]')
+  await centerBeforePress(searchTrigger)
+  await searchTrigger.click()
   assert(await focused(field))
   await field.fill('动态')
   assert.equal(await search.locator('output').innerText(), '动态原型')
@@ -199,7 +202,8 @@ async function editing(page) {
   await field.press('Escape')
   assert(await field.isHidden())
   assert.equal(await search.locator('output').textContent(), '')
-  await search.locator('[aria-expanded]').click()
+  await searchTrigger.click()
+  assert(await focused(field))
   assert.equal(await field.inputValue(), '动态')
   await search.locator('button[data-clear]').click()
   assert.equal(await field.inputValue(), '')

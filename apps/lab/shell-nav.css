@@ -167,7 +167,6 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
 }
 #lab-tiers::before { background: var(--vq-film); transition-duration: 0s; }
 [data-theme=dark] #lab-tiers { --vq-film: #5a5a60; }
-#lab-state { font-size: var(--vq-caption); color: var(--vq-muted); margin: 11px 9px 0; }
 #lab-state[data-limited]::after { content: " · 细节简化"; }
 #lab-main .lab-toolbar {
   position: sticky;
@@ -304,7 +303,8 @@ html:not([data-tier="L0"],[data-solid="true"],[data-contrast="true"]) .lab-side-
   .lab-actions { gap: 4px; }
 }
 @media (max-height: 540px) {
-  .lab-side-panel nav { overflow: visible; flex: none; }
+  /* Keep the drawer controls reachable without passing all 78 entries. */
+  .lab-side-panel nav { min-height: 88px; }
 }
 [data-contrast="true"] :is(.lab-nav,#lab-tiers button)[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
 :is([data-solid="true"],[data-contrast="true"]) .lab-toolbar::before { background: var(--lab-bg); inset-block-end: 0; }

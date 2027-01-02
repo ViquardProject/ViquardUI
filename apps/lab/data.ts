@@ -101,7 +101,7 @@ const order: Demo = {
         <button class="vq-data-icon" data-vq-elastic="inline" data-down aria-label="下移${label}">${icon('chevronDown', 17)}</button>
       </li>`).join('')}
     </ol>
-    <small class="vq-muted" role="status">拖动把手，或在标题上左滑上移、右滑下移</small>
+    <small class="vq-muted" role="status">拖动把手，或左滑标题上移、右滑下移</small>
   </div>`,
   mount(root, signal) {
     const status = root.querySelector('small')!

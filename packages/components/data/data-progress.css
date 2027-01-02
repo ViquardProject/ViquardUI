@@ -17,6 +17,10 @@
   transform: none;
 }
 
+/* Keep Cancel in place as Start changes to Restart and the status updates. */
+.vq-data-meter + .vq-row > .vq-primary { min-width: min(100%, 4em + 32px); }
+.vq-data-meter + .vq-row > [role=status] { min-width: min(100%, 4em); }
+
 /* Stable, readable inline status. Only the temporary notice floats. */
 .vq-recovery {
   min-height: 50px;

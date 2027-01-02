@@ -3,7 +3,8 @@
 .vq-sf details + details { border-top: 1px solid var(--vq-contour); }
 :where(:root:is([data-tier=L1],[data-tier=L2]):not([data-solid=true],[data-contrast=true]))
   .vq-sf :is(details[open],details[open] + details) { border-top-color: transparent; }
-.vq-sf details p { margin: 0; padding-block: 2px 13px; padding-inline: 35px 8px; line-height: 1.62; color: var(--sf-sub); }
+.vq-sf details p { margin: 0; padding-block: 2px 13px; padding-inline: 35px 8px; line-height: 1.62; color: var(--sf-sub); text-wrap: pretty; }
+.vq-sf[data-vq-surface=accordion] details p { text-wrap: balance; }
 .vq-sf details > summary {
   display: flex;
   align-items: center;

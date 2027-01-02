@@ -158,13 +158,20 @@
   .vq-files .vq-table tbody tr:hover th button { color: var(--file-action); }
   .vq-file-tools button:hover { background: var(--vq-hover-fill); }
 }
-@media (pointer:coarse) {
+@media (max-width:700px), (any-pointer:coarse) {
   /* The 1px divider is outside the button. Keep four or five complete
      rows in the same viewport without shrinking the compact hit area. */
   .vq-files { --file-head: 45px; --file-row: 56.25px; --file-body: 225px; --file-tool: 44px; }
   .vq-files[data-compact] { --file-row: 45px; }
   .vq-file-summary button { min-width: 44px; }
   .vq-file-tools input, .vq-file-tools select { font-size: 1rem; }
+  /* At the widest name setting, the pages column can be just 64px.
+     Give 14px to the grip and keep a full 44px sort button beside it. */
+  .vq-files .vq-table { min-width: max(256px,16rem); }
+  .vq-files .vq-table thead th:first-child { padding-inline-end: 30px; }
+  .vq-files .vq-table thead th:first-child button { width: 100%; }
+  .vq-files .vq-table thead th:nth-child(2) { padding-inline: 14px 6px; }
+  .vq-files .vq-table thead .vq-divider { width: 44px; inset-inline-end: -14px; }
 }
 @container files (max-width: 19rem) {
   .vq-files .vq-table { font-size: .8125rem; --file-pad: 9px; }

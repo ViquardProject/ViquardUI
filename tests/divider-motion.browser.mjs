@@ -107,10 +107,35 @@ async function reduced(page) {
   }
 }
 
+async function narrowDividers(page) {
+  await page.setViewportSize({width:320,height:568})
+  const table=page.locator('#C32 .vq-files')
+  for(const dir of ['ltr','rtl']){
+    await table.evaluate((el,dir)=>{el.dir=dir},dir)
+    for(const key of ['Home','End']){
+      await handle(page,32).press(key)
+      const controls=await table.locator('thead button, thead .vq-divider').evaluateAll(items=>
+        items.map(el=>el.getBoundingClientRect()).sort((a,b)=>a.x-b.x)
+          .map(({left,right,width,height})=>({left,right,width,height})))
+      assert.equal(controls.length,4)
+      assert(controls.every((r,i)=>r.width>=44 && r.height>=44 &&
+        (!i || r.left>=controls[i-1].right-.5)),dir+' '+key+' '+JSON.stringify(controls))
+    }
+  }
+  const split=handle(page,34)
+  await point(split)
+  assert(await split.evaluate(el=>{
+    const r=el.getBoundingClientRect()
+    return r.width>=44 && [-21,0,21].every(dx=>
+      el.contains(document.elementFromPoint(r.x+r.width/2+dx,r.y+r.height/2)))
+  }),'C34 must accept an off-centre grip')
+}
+
 export async function check(page) {
   const grade=page.locator('[data-grade=L2]')
   if(await grade.count())await grade.evaluate(el=>el.click())
   const column=await grip(page,32),split=await grip(page,34)
   assert(column.width<split.width&&column.height<split.height,'Column and panel lenses have different geometry')
   await reduced(page)
+  await narrowDividers(page)
 }

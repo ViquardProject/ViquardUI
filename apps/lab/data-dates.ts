@@ -95,7 +95,7 @@ function formMarkup(kind: Kind, range: boolean, start: string, end: string) {
       <button class="vq-btn" type="reset">取消</button>
       <button class="vq-btn vq-primary" type="submit">确认</button>
     </div>
-    <span id="vq-range-format" class="vq-calendar-caption">格式为${format}，按 Alt 加下方向键打开选择器</span>
+    <span id="vq-range-format" class="vq-calendar-caption">格式为${format}。轻点输入框旁的按钮或按 Alt 加下方向键打开选择器。</span>
     <small role="status" id="vq-range-status" class="vq-muted">${hint}</small>
   </form><div class="vq-calendar-layer">${panel(kind,range)}</div>`
 }
@@ -202,7 +202,7 @@ function check(value: string, kind: Kind) {
 }
 
 export const dateRecipe = recipe(
-  '选择日期、时间或两者，打开「范围」可分别设置起止值。按 Alt 加下方向键打开选择器。',
+  '选择日期、时间或两者，打开「范围」可分别设置起止值。轻点输入框旁的按钮或按 Alt 加下方向键打开选择器。',
   { ...preset } as Values,
   { kind:'date 只选日期，time 只选时间，datetime 同时选择日期和时间。', range:'开启后选择开始与结束，关闭后只使用 start。',
     start:'填写日期、24 小时时间或用空格分隔的日期与时间。', end:'范围的结束值，不能早于开始值。' },

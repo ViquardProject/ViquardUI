@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { centerBeforePress } from './motion-setup.mjs'
 
 async function gallery(page) {
   const cards = page.locator('.lab-card:visible')
@@ -114,6 +115,7 @@ async function liveChecks(page) {
     root.append(status)
     master.addEventListener('input', () => { status.textContent = String(master.checked) })
   })
+  await centerBeforePress(all)
   await all.click()
   assert.deepEqual(await states(),[true,true])
   await all.evaluate(master => master.addEventListener('input', () => {
