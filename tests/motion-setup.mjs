@@ -1,3 +1,13 @@
+// A real scroll during a press deliberately cancels it. Finish moving the
+// viewport and delivering its layout notifications before starting a gesture.
+export function centerBeforePress(target) {
+  return target.evaluate(async el => {
+    el.scrollIntoView({ block:'center', behavior:'instant' })
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  })
+}
+
 // Earlier gestures may have caused a real downgrade. Record it, then select
 // the requested tier before measuring an animation specific to that tier.
 export async function selectTier(page,tier,scene) {

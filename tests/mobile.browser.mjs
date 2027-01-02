@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { centerBeforePress } from './motion-setup.mjs'
 
 async function pullButton(page, send) {
   const target = page.locator('#C01 [aria-pressed]')
@@ -25,7 +26,7 @@ async function pullButton(page, send) {
 
 async function pullMenu(page, send) {
   const trigger = page.locator('#C19 .vq-menu-source')
-  await trigger.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+  await centerBeforePress(trigger)
   await trigger.tap()
   await page.waitForSelector('#vq-file[data-fits]:not([data-flow],[data-landing])')
   const item = page.locator('#vq-file [data-value=star]')
